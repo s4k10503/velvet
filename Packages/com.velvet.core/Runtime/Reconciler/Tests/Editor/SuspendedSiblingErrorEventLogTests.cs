@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using NUnit.Framework;
 using Velvet.TestUtilities;
 
@@ -16,6 +17,8 @@ namespace Velvet.Tests
         private enum Boundary { None, AroundTheHost, AroundTheThrower, AroundTheThrowerReadingInItsFallback }
 
         private static Dictionary<string, VelvetTaskCompletionSource<int>> s_sources;
+        private static Dictionary<string, CancellationToken> s_tokens;
+        private static Func<VNode[]> s_mounted;
         private static Boundary s_boundary;
         private static bool s_suspense;
         private static bool s_throws;
@@ -27,6 +30,7 @@ namespace Velvet.Tests
         {
             _log = new EventLog();
             s_sources = new Dictionary<string, VelvetTaskCompletionSource<int>>();
+            s_tokens = new Dictionary<string, CancellationToken>();
             s_boundary = Boundary.None;
             s_suspense = true;
             s_throws = false;
@@ -39,10 +43,11 @@ namespace Velvet.Tests
         {
             var log = EventLog.UseLog();
             EventLog.UseRender(props.Name, props.Key);
-            Hooks.Use<int>(_ =>
+            Hooks.Use<int>(token =>
             {
                 if (props.Key == 0) return VelvetTask.FromResult(0);
                 log.Add("load:" + props.Name);
+                s_tokens[props.Name] = token;
                 return (s_sources[props.Name] = new VelvetTaskCompletionSource<int>()).Task;
             }, props.Key);
             return V.Div(children: new[] { props.Below });
@@ -81,13 +86,47 @@ namespace Velvet.Tests
             return s_suspense ? V.Suspense(fallback: V.Label(text: "loading"), children: children) : V.Div(children: children);
         }
 
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "Outer")]
+        private static VNode Outer(VNode below)
+        {
+            Hooks.UseFallback(static _ => V.Label(text: "failed"));
+            return below;
+        }
+
+        private static VNode ReaderOf(string name) => V.Component(Reader, new ReaderProps(name, 1), key: name);
+
+        private static VNode CatchingAround(params VNode[] below)
+            => V.Component(Catching, (VNode)V.Fragment(children: below), key: "catching");
+
+        [Component(Compiler = false)]
+        private static VNode MountingHost()
+        {
+            var (key, _) = EventLog.UseState("Key", 0);
+            EventLog.UseTransition("Host");
+            EventLog.UseRender("Host", key);
+            return V.Div(children: key == 0 ? Array.Empty<VNode>() : s_mounted());
+        }
+
+        private MountedTree MountAndMountInATransition(Func<VNode[]> mountedByIt)
+        {
+            (s_throws, s_mounted) = (true, mountedByIt);
+            var mounted = MountHost(V.Component(MountingHost, key: "host"));
+            StartTheTransition(mounted);
+            return mounted;
+        }
+
+        private MountedTree MountHost(VNode host)
+        {
+            var mounted = V.Mount(new UnityEngine.UIElements.VisualElement(), _log.Provide(host), _log.ReportingErrors());
+            mounted.DrainForTest();
+            return mounted;
+        }
+
         private MountedTree Mount()
         {
             VNode host = V.Component(Host, key: "host");
             if (s_boundary == Boundary.AroundTheHost) host = V.Component(Catching, host, key: "around");
-            var mounted = V.Mount(new UnityEngine.UIElements.VisualElement(), _log.Provide(host), _log.ReportingErrors());
-            mounted.DrainForTest();
-            return mounted;
+            return MountHost(host);
         }
 
         private static void Flush(MountedTree mounted)
@@ -195,6 +234,74 @@ namespace Velvet.Tests
             // Assert
             Assert.That(FromTheFirstRenderOfTheUpdate(), Is.EqualTo(
                 "render:Host=1 render:A=1 load:A render:Bad=1 render:FB=1 load:FB render:B=1 load:B"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base stops at the pending read, so it renders the thrower only once that has settled; deleting the CarriedReads.Drop call in FiberRenderer.UnmountWork reddens it.
+        [Test]
+        public void Given_AReaderATransitionMountsInTheBoundaryThatCatchesBehindIt_When_ItsReadSettles_Then_TheBoundaryShowsItsFallback()
+        {
+            // Arrange
+            using var mounted = MountAndMountInATransition(
+                () => new[] { CatchingAround(ReaderOf("A"), V.Component(Bad, 1, key: "bad")) });
+
+            // Act
+            Settle(mounted, "A");
+
+            // Assert
+            Assert.That(_log.ToString(), Does.EndWith("render:Host=1 render:A=1 render:Bad=1 caught:O:bad"));
+        }
+
+        [TestCase("A", "B")]
+        [TestCase("B", "A")]
+        public void Given_AReaderInTheBoundaryThatCatchesAndOneBehindIt_When_BothReadsSettle_Then_NeitherIsStartedAgain(string first, string last)
+        {
+            // Arrange
+            using var mounted = MountAndMountInATransition(
+                () => new[] { CatchingAround(ReaderOf("A"), V.Component(Bad, 1, key: "bad")), ReaderOf("B") });
+            Settle(mounted, first);
+
+            // Act
+            Settle(mounted, last);
+
+            // Assert
+            Assert.That(_log.ToString(), Does.EndWith("render:Host=1 render:A=1 render:Bad=1 render:B=1 caught:O:bad"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base stops at the pending read, so it renders the outer thrower only once that has settled; deleting the CarriedReads.Drop call in FiberRenderer.UnmountWork reddens it.
+        [Test]
+        public void Given_AFallbackThatReadsInsideABoundaryCatchingBehindIt_When_ItsReadSettles_Then_TheOuterBoundaryShowsItsFallback()
+        {
+            // Arrange
+            s_boundary = Boundary.AroundTheThrowerReadingInItsFallback;
+            using var mounted = MountAndMountInATransition(() => new VNode[]
+            {
+                V.Component(Outer, (VNode)V.Fragment(children: new[]
+                {
+                    CatchingAround(V.Component(Bad, 1, key: "bad")), V.Component(Bad, 1, key: "behind"),
+                }), key: "outer"),
+            });
+
+            // Act
+            Settle(mounted, "FB");
+
+            // Assert
+            Assert.That(_log.ToString(), Does.EndWith(
+                "render:Host=1 render:Bad=1 render:FB=1 render:Bad=1 caught:Outer:bad"));
+        }
+
+        [Test]
+        public void Given_AReaderAnUpdateMountsInTheBoundaryThatCatchesBehindIt_When_TheFallbackIsShown_Then_ItsReadIsCancelled()
+        {
+            // Arrange
+            (s_throws, s_mounted) = (true, () => new[] { CatchingAround(ReaderOf("A"), V.Component(Bad, 1, key: "bad")) });
+            using var mounted = MountHost(V.Component(MountingHost, key: "host"));
+
+            // Act
+            _log.Setter<int>("Key").Invoke(1);
+            Flush(mounted);
+
+            // Assert
+            Assert.That(s_tokens["A"].IsCancellationRequested, Is.True);
         }
 
         [TestCase(true, "caught:O:bad")]

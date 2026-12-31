@@ -83,14 +83,16 @@ namespace Velvet.Tests
             using var reconciler = new Reconciler();
             var context = reconciler.Context;
             var named = new HashSet<string>(s_writtenAtTheCommit.Concat(s_endedByTheDiscard).Concat(s_trueOfAnyRender));
-            var fields = FieldsOf(typeof(ReconcilerContext)).ToList();
-            var copied = fields.Where(field => IsA(field.FieldType, typeof(WalkCopy<>)))
-                .Select(field => CopiedBy(field.GetValue(context))).ToList();
+            var host = FieldsOf(typeof(UIToolkitHostContext)).Select(section => section.GetValue(context.Host));
+            var fields = host.Prepend(context)
+                .SelectMany(owner => FieldsOf(owner.GetType()).Select(field => (Field: field, Value: field.GetValue(owner)))).ToList();
+            var copied = fields.Where(held => IsA(held.Field.FieldType, typeof(WalkCopy<>)))
+                .Select(held => CopiedBy(held.Value)).ToList();
 
             // Act
-            var without = fields.Where(field => IsCollection(field.FieldType) && !IsLogged(field.FieldType)
-                    && !copied.Any(live => ReferenceEquals(live, field.GetValue(context))))
-                .Select(NameOf).Where(name => !named.Contains(name));
+            var without = fields.Where(held => IsCollection(held.Field.FieldType) && !IsLogged(held.Field.FieldType)
+                    && !copied.Any(live => ReferenceEquals(live, held.Value)))
+                .Select(held => NameOf(held.Field)).Where(name => !named.Contains(name));
 
             // Assert
             Assert.That(string.Join(", ", without), Is.Empty,

@@ -909,8 +909,10 @@ namespace Velvet.Tests
             Assert.That(state, Is.Not.Null, "A request that ends starts the entry's removal timer over, as a request landing does");
         }
 
-        [Test]
-        public void Given_TwoRequests_When_CancelQueriesNamesOneKey_Then_TheOtherKeepsRunning_Tokens0IsCancellationRequested()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0, true, TestName = "Given_TwoRequests_When_CancelQueriesNamesOneKey_Then_TheOtherKeepsRunning_Tokens0IsCancellationRequested")]
+        [TestCase(1, false, TestName = "Given_TwoRequests_When_CancelQueriesNamesOneKey_Then_TheOtherKeepsRunning_Tokens1IsCancellationRequested")]
+        public void Given_TwoRequests_When_CancelQueriesNamesOneKey_Then_OnlyThatOneIsCancelled(int request, bool cancelled)
         {
             // Arrange
             _ = s_client.FetchQuery(Options(Todos));
@@ -920,21 +922,7 @@ namespace Velvet.Tests
             s_client.CancelQueries(new QueryFilters { QueryKey = Todos });
 
             // Assert
-            Assert.That(s_tokens[0].IsCancellationRequested, Is.EqualTo(true));
-        }
-
-        [Test]
-        public void Given_TwoRequests_When_CancelQueriesNamesOneKey_Then_TheOtherKeepsRunning_Tokens1IsCancellationRequested()
-        {
-            // Arrange
-            _ = s_client.FetchQuery(Options(Todos));
-            _ = s_client.FetchQuery(Options(Users));
-
-            // Act
-            s_client.CancelQueries(new QueryFilters { QueryKey = Todos });
-
-            // Assert
-            Assert.That(s_tokens[1].IsCancellationRequested, Is.EqualTo(false));
+            Assert.That(s_tokens[request].IsCancellationRequested, Is.EqualTo(cancelled));
         }
 
         [Test]
@@ -1475,8 +1463,11 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", selected.Select(pair => pair.Value)), Is.EqualTo("1"));
         }
 
-        [Test]
-        public void Given_AFreshAndAnInvalidatedEntry_When_FiltersSelectStale_Then_OnlyTheInvalidatedOneIsSelected()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(true, "2", TestName = "Given_AFreshAndAnInvalidatedEntry_When_FiltersSelectStale_Then_OnlyTheInvalidatedOneIsSelected")]
+        [TestCase(false, "1", TestName = "Given_AFreshAndAnInvalidatedEntry_When_FiltersSelectFresh_Then_OnlyTheFreshOneIsSelected")]
+        public void Given_AFreshAndAnInvalidatedEntry_When_FiltersSelectByStaleness_Then_OnlyTheMatchingOneIsSelected(
+            bool stale, string expected)
         {
             // Arrange
             s_client.SetQueryData(Todos, 1);
@@ -1484,25 +1475,10 @@ namespace Velvet.Tests
             s_client.InvalidateQueries(Users);
 
             // Act
-            var selected = s_client.GetQueriesData<int>(new QueryFilters { Stale = true });
+            var selected = s_client.GetQueriesData<int>(new QueryFilters { Stale = stale });
 
             // Assert
-            Assert.That(string.Join(",", selected.Select(pair => pair.Value)), Is.EqualTo("2"));
-        }
-
-        [Test]
-        public void Given_AFreshAndAnInvalidatedEntry_When_FiltersSelectFresh_Then_OnlyTheFreshOneIsSelected()
-        {
-            // Arrange
-            s_client.SetQueryData(Todos, 1);
-            s_client.SetQueryData(Users, 2);
-            s_client.InvalidateQueries(Users);
-
-            // Act
-            var selected = s_client.GetQueriesData<int>(new QueryFilters { Stale = false });
-
-            // Assert
-            Assert.That(string.Join(",", selected.Select(pair => pair.Value)), Is.EqualTo("1"));
+            Assert.That(string.Join(",", selected.Select(pair => pair.Value)), Is.EqualTo(expected));
         }
 
         [Test]

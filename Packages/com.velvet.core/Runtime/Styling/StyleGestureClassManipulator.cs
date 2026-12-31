@@ -30,6 +30,8 @@ namespace Velvet
         private bool _isTapped;
         private bool _isFocused;
 
+        internal bool IsOn => _isHovered || _isTapped || _isFocused;
+
         // Owns the element-local signal detection (pointer/focus edges, worldBound bubbling); this
         // manipulator keeps only the per-state gesture-class bookkeeping below.
         private ElementLocalVariantSignals _signals = null!;

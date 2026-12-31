@@ -1961,6 +1961,13 @@ namespace Velvet
             var portalScope = _ctx.PortalChildKeyScopeHere;
             // A primary the boundary has committed is kept, hidden; one it has not committed is discarded.
             var committed = _ctx.TakeSuspensePrimaryReproduced(boundaryFiber, walk.Parent, portalScope, suspenseAt);
+            var recorded = _ctx.SuspenseRecordAt(boundaryFiber, walk.Parent, portalScope, suspenseAt);
+            if (LeavesThePrimaryWaiting(suspense, boundaryFiber, in recorded))
+            {
+                KeepShowingTheFallback(walk, suspense, boundaryFiber, committed, fallbackPosition);
+                RecordSuspenseDecision(walk, boundaryFiber, portalScope, suspenseAt, recorded);
+                return;
+            }
             var retains = RetainsPrimary(commit, committed, out var declines);
             // Snapshot the fiber set so the post-expansion pending check can be scoped to THIS
             // Suspense's own primary children (the fibers newly added during its expansion).
@@ -1968,9 +1975,11 @@ namespace Velvet
             fibersBefore.UnionWith(walk.NewFibers);
             var primary = new OpenPrimary(_ctx, walk, boundaryFiber, committed, fibersBefore)
             {
-                Waited = _ctx.SuspenseRecordAt(boundaryFiber, walk.Parent, portalScope, suspenseAt) ?? default,
+                Waited = recorded ?? default,
                 Declines = declines,
             };
+            var began = _ctx.CountSuspenseWork();
+            var attemptedAt = 0;
             var attempt = retains || (!declines && CanGiveUpAMount(commit, boundaryFiber)) ? new PrimaryAttempt(_ctx, walk) : null;
             bool suspended;
             bool hides;
@@ -1988,14 +1997,15 @@ namespace Velvet
                     var given = attempt;
                     attempt = null;
                     given.GiveUp(fibersBefore, committed?.Providers ?? 0, boundaryFiber);
-                    if (hides) HideCommittedPrimary(in primary);
+                    attemptedAt = began;
+                    if (hides) HideCommittedPrimary(walk, primary.Committed!.Value, primary.Rows, boundaryFiber);
                 }
                 else
                 {
                     TakeRenderedPrimary(in primary, suspended);
                 }
                 if (suspended) OweARetry(in primary, stopped);
-                if (suspended && suspense.Fallback != null) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
+                if (suspended) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
             }
             finally
             {
@@ -2003,13 +2013,37 @@ namespace Velvet
                 _ctx.BufferPool.ReturnFiberSet(fibersBefore);
             }
             RecordSuspenseDecision(walk, boundaryFiber, portalScope, suspenseAt,
-                suspended ? FallbackRecordOf(suspense, in primary, hides) : null);
+                suspended ? FallbackRecordOf(suspense, in primary, hides, attemptedAt) : null);
+        }
+
+        // As React bails a Suspense it is handed again: its children are not tried again where nothing has asked for them
+        // since the attempt that suspended.
+        private bool LeavesThePrimaryWaiting(
+            SuspenseNode suspense, ComponentFiber? boundaryFiber, in ReconcilerContext.SuspenseFallbackRecord? recorded)
+            => ReferenceEquals(recorded?.Node, suspense)
+                && recorded?.AttemptedAt > (boundaryFiber?.SuspenseAskedAt ?? 0)
+                // Kept apart from React on purpose: it does not try children it has never shown again for a new Provider
+                // value, so its fallback stays until the read they waited for settles. Trying them shows them sooner.
+                && !_ctx.ContextValueChanged;
+
+        private void KeepShowingTheFallback(InlineWalk walk, SuspenseNode suspense, ComponentFiber? boundaryFiber,
+            ReconcilerContext.CommittedPrimary? committed, WalkPosition fallbackPosition)
+        {
+            _ctx.CarriedReads.KeepSkipped(boundaryFiber, suspense);
+            if (committed is { } hidden)
+            {
+                HideCommittedPrimary(walk, hidden, RowsOf(walk), boundaryFiber);
+                // The old side counted the Providers of the committed primary.
+                walk.NewProviderOrdinal += hidden.Providers;
+            }
+            ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
         }
 
         private ReconcilerContext.SuspenseFallbackRecord FallbackRecordOf(
-            SuspenseNode suspense, in OpenPrimary primary, bool hides)
+            SuspenseNode suspense, in OpenPrimary primary, bool hides, int attemptedAt)
             => new(suspense, hides)
             {
+                AttemptedAt = attemptedAt,
                 Primary = hides ? primary.Committed!.Value.Children : null,
                 Lanes = LanesWith(in primary),
             };
@@ -2070,10 +2104,11 @@ namespace Velvet
                 && (AnyPrimaryChildStillPending(primary.Walk, primary.FibersBefore)
                     || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk)));
 
-        private void HideCommittedPrimary(in OpenPrimary primary)
+        private void HideCommittedPrimary(
+            InlineWalk walk, ReconcilerContext.CommittedPrimary committed, int from, ComponentFiber? boundaryFiber)
         {
-            var end = AdoptCommittedPrimary(primary.Walk, primary.Committed!.Value, primary.Boundary);
-            SetPrimaryHidden(primary.Walk, primary.Walk.Commit!, primary.Rows, end, primary.Boundary, hidden: true);
+            var end = AdoptCommittedPrimary(walk, committed, boundaryFiber);
+            SetPrimaryHidden(walk, walk.Commit!, from, end, boundaryFiber, hidden: true);
         }
 
         private void TakeRenderedPrimary(in OpenPrimary primary, bool suspended)
@@ -2289,8 +2324,9 @@ namespace Velvet
         }
 
         private void ExpandSuspenseFallback(
-            InlineWalk walk, VNode fallback, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
+            InlineWalk walk, VNode? fallback, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
         {
+            if (fallback == null) return;
             var enclosingFallbackOwner = _ctx.EnterSuspenseFallback(boundaryFiber);
             try
             {
@@ -3313,7 +3349,7 @@ namespace Velvet
             bool staggers)
         {
             var anchor = FiberNodeFactory.FindFirstMotionDescendant(node);
-            return ExitPlays(anchor, staggers)
+            return ExitPlays(anchor, state.MotionElements.GetValueOrDefault(key), staggers)
                 || CollectDescendantExits(state, key, anchor, into: null, staggers) > 0
                 || PropagatingPresenceHoldsChildren(state, key);
         }
@@ -3523,6 +3559,7 @@ namespace Velvet
         {
             var label = MotionVariantResolver.IsControlling(motion) ? motion.Exit : inheritedExit;
             StyleTransitionConfig? exitTransition = null;
+            StyleTransitionConfig? played = null;
             string? exitPoseClass = null;
             var claims = MotionVariantResolver.IsVariantChild(motion) && frame != null;
             var claimed = claims ? frame!.ClaimNextChildDelaySec() : default;
@@ -3538,16 +3575,15 @@ namespace Velvet
                 exitTransition = hasPose ? motion.PoseTransition(pose.Transition)
                     : motion.Exit != null ? motion.Transition : null;
                 exitPoseClass = hasPose ? pose.ClassName : null;
-                if (exitTransition?.PlaysExit(hasPose || NamesExitClasses(exitTransition), walk.Staggers || !claimed.IsZero) == true)
+                played = hasPose ? ExitFrom(element, exitTransition, exitPoseClass) : exitTransition;
+                var held = walk.Staggers || !claimed.IsZero;
+                if (hasPose ? PoseExitPlays(played, element, held) : ClassicExitPlays(played, held))
                 {
                     if (!ReferenceEquals(motion, walk.Anchor))
                     {
                         plays = 1;
                         entryIndex = walk.Into?.Count ?? -1;
-                        walk.Into?.Add(new ReconcilerContext.PresenceDescendantExit(element,
-                            hasPose
-                                ? exitTransition.WithExitClasses(RestingVariantClass(element), pose.ClassName ?? string.Empty)
-                                : exitTransition,
+                        walk.Into?.Add(new ReconcilerContext.PresenceDescendantExit(element, played!,
                             RestoresResting: hasPose));
                     }
                 }
@@ -3557,7 +3593,8 @@ namespace Velvet
             // A count reads no delay, so it opens no frame and measures no span.
             if (walk.Into != null)
             {
-                var fromClasses = V.ParseClassNames(RestingVariantClass(element));
+                var fromClasses = exitPoseClass != null && played != null ? played.ExitFromClasses
+                    : V.ParseClassNames(RestingVariantClass(element));
                 var toClasses = V.ParseClassNames(exitPoseClass);
                 frame = FiberNodePatcher.ResolveChildOrchestration(motion, exitTransition,
                     childLabelChanged: label != null, frame, claimed, fromClasses, toClasses, element,
@@ -3572,6 +3609,14 @@ namespace Velvet
                 Motion = motion, Claimed = claimed, EntryIndex = entryIndex, SpanSec = spanSec,
             };
             return plays;
+        }
+
+        // ExitBetween for the pose the element rests at now.
+        private StyleTransitionConfig? ExitFrom(VisualElement element, StyleTransitionConfig? transition, string? exitClass)
+        {
+            if (transition == null) return null;
+            using var themeScope = StyleThemeTokens.Use(_ctx, element);
+            return ExitBetween(transition, element, RestingVariantClass(element), exitClass);
         }
 
         // The variant classes the element rests at now: its exit swaps from these.
@@ -3721,10 +3766,13 @@ namespace Velvet
             // without a resolved element the variant path is unavailable and the classic,
             // anchor-targeted transition plays instead.
             // A child mounted already leaving rests at its initial pose, which is where its exit starts from.
-            var variantExit = ghostMotionElement != null
-                ? TryResolveVariantExit(ghostMotionNode,
-                    state.LeavingMounts.Contains(key) ? RestingVariantClass(ghostMotionElement) : null)
-                : null;
+            StyleTransitionConfig? variantExit = null;
+            if (ghostMotionElement != null)
+            {
+                using var themeScope = StyleThemeTokens.Use(_ctx, ghostMotionElement);
+                variantExit = TryResolveVariantExit(ghostMotionNode,
+                    state.LeavingMounts.Contains(key) ? RestingVariantClass(ghostMotionElement) : null, ghostMotionElement);
+            }
             var exitTransition = variantExit ?? ghostMotionNode?.Transition;
             var exitTarget = variantExit != null ? ghostMotionElement! : ClassicTarget(ghostAnchor, ghostMotionElement);
             // See the completion comment in ExpandAnimatePresenceInline: a completion that fires while this
@@ -3752,7 +3800,7 @@ namespace Velvet
             var descendants = new List<ReconcilerContext.PresenceDescendantExit>();
             var anchorStart = new AnchorExitStart();
             CollectDescendantExits(state, key, ghostMotionNode, descendants, staggers, anchorStart);
-            var anchorPlays = ExitPlays(ghostMotionNode, staggers || !anchorStart.Start.IsZero);
+            var anchorPlays = ExitPlays(ghostMotionNode, ghostMotionElement, staggers || !anchorStart.Start.IsZero);
             var inners = PresencesRunningExitsUnder(state, key);
             if (!anchorPlays && descendants.Count == 0 && inners == null)
             {
@@ -3795,7 +3843,8 @@ namespace Velvet
                     if (anchorPlays)
                     {
                         var onExitSwap = variantExit != null
-                            ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
+                            ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitFromClasses,
+                                variantExit.ExitToClasses)
                             : null;
                         // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
                         // cancelled (the key is re-added before it finishes) the element must return to that resting
@@ -3864,7 +3913,7 @@ namespace Velvet
             var landsInExit = LandsInExit(exit.Config, plays: true, onElement: true);
             var onExitSwap = exit.RestoresResting
                 ? _patcher.PlanInlineExit(element, _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames,
-                    exit.Config.ExitToClasses)
+                    exit.Config.ExitFromClasses, exit.Config.ExitToClasses)
                 : null;
             _ctx.StyleAnimationScheduler.PlayExit(element, exit.Config, () => wait.CompleteDescendant(element),
                 restoreFromOnCancel: exit.RestoresResting, additionalDelaySec: staggerSec + exit.Start.SlotSec,
@@ -4199,7 +4248,8 @@ namespace Velvet
             VisualElement? motionElement,
             MotionNode? motion)
         {
-            var completedExit = TryResolveVariantExit(motion);
+            using var themeScope = StyleThemeTokens.Use(_ctx, anchor);
+            var completedExit = TryResolveVariantExit(motion, element: motionElement);
             if (completedExit == null)
             {
                 // A completed classic exit leaves its to classes on the anchor it played on.
@@ -4656,10 +4706,33 @@ namespace Velvet
         internal static StyleTransitionConfig? ResolveEnterTransition(MotionNode? motion)
             => TryResolveVariantInitial(motion, out _, out _, out var transition) ? transition : motion?.Transition;
 
-        private static bool ExitPlays(MotionNode? motion, bool held)
-            => TryResolveExitVariant(motion, out _, out _, out var pose)
-                ? pose?.PlaysExit(toAPose: true, held) == true
-                : motion?.Transition?.PlaysExit(NamesExitClasses(motion.Transition), held) == true;
+        // element: motion's, null where none is known.
+        private bool ExitPlays(MotionNode? motion, VisualElement? element, bool held)
+        {
+            if (!TryResolveExitVariant(motion, out _, out var exitClass, out var pose))
+            {
+                return ClassicExitPlays(motion?.Transition, held);
+            }
+            return element == null
+                ? V.ParseClassNames(exitClass).Length > 0 && pose?.PlaysExit(toAPose: true, held) == true
+                : PoseExitPlays(ExitFrom(element, pose, exitClass), element, held);
+        }
+
+        private static bool ClassicExitPlays(StyleTransitionConfig? transition, bool held)
+            => transition?.PlaysExit(NamesExitClasses(transition), held) == true;
+
+        // transition: ExitBetween's.
+        private bool PoseExitPlays(StyleTransitionConfig? transition, VisualElement element, bool held)
+            => transition != null && NamesExitClasses(transition) && transition.PlaysExit(toAPose: true, held)
+                && !StandsAtExit(transition, element);
+
+        // As motion.dev animates no value that is where its target is and not on its way.
+        private bool StandsAtExit(StyleTransitionConfig transition, VisualElement element)
+        {
+            using var themeScope = StyleThemeTokens.Use(_ctx, element);
+            return StyleTransitionHold.Moved.Same(element, transition.ExitFromClasses, transition.ExitToClasses)
+                && _ctx.StyleAnimationScheduler.IsAtRest(element);
+        }
 
         private static bool NamesExitClasses(StyleTransitionConfig transition)
             => transition.ExitFromClasses.Length + transition.ExitToClasses.Length > 0;
@@ -4698,7 +4771,8 @@ namespace Velvet
         // own, so a wrapped Motion's exit variant animates the same element its resting variant classes
         // live on. restingOverride stands in for variants[Animate] as the pose the exit starts from, for an
         // element resting at another.
-        internal static StyleTransitionConfig? TryResolveVariantExit(MotionNode? motion, string? restingOverride = null)
+        internal static StyleTransitionConfig? TryResolveVariantExit(MotionNode? motion, string? restingOverride = null,
+            VisualElement? element = null)
         {
             if (!TryResolveExitVariant(motion, out var restingClass, out var exitClass, out var transition)
                 || transition == null)
@@ -4710,7 +4784,18 @@ namespace Velvet
             // Damping/Mass, so a spring-configured Motion's variant EXIT is also spring-driven and hands off to
             // a reversal spring on an exit-cancel instead of silently falling back to a tween) and replaces
             // only the exit class pair — a single source for that knob list instead of hand-copying it here.
-            return transition.WithExitClasses(restingOverride ?? restingClass, exitClass);
+            return ExitBetween(transition, element, restingOverride ?? restingClass, exitClass);
+        }
+
+        // transition playing an exit from what it moves of the resting pose; the rest of that pose stays on element.
+        private static StyleTransitionConfig ExitBetween(StyleTransitionConfig transition, VisualElement? element,
+            string restingClass, string? exitClass)
+        {
+            var resting = V.ParseClassNames(restingClass);
+            var exit = StyleSpacingPrecedence.InlineNarrowerPose(resting,
+                StyleTransitionHold.Moved.Outranking(element, resting, V.ParseClassNames(exitClass)));
+            return transition.WithExitClasses(
+                string.Join(" ", StyleTransitionHold.Moved.GivingWay(element, resting, exit)), string.Join(" ", exit));
         }
 
         #endregion

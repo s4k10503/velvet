@@ -192,6 +192,101 @@ namespace Velvet.Tests
             Assert.That((litWhileFocused, s_ring.IsFocusVisible), Is.EqualTo((true, false)));
         }
 
+        private static StateUpdater<bool> s_suspend;
+        private static VelvetTaskCompletionSource<int> s_pending;
+
+        [Component]
+        private static VNode Reader()
+        {
+            var (suspended, setSuspended) = Hooks.UseState(false);
+            s_suspend = setSuspended;
+            var value = Hooks.Use<int>(_ => suspended ? s_pending.Task : VelvetTask.FromResult(0), suspended);
+            return V.Label(text: "reader:" + value);
+        }
+
+        [Component]
+        private static VNode SuspendingRingHost()
+            => V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[]
+            {
+                V.Div(name: "primary", children: new VNode[] { V.Component(RingHost, key: "ring") }),
+                V.Component(Reader, key: "reader"),
+            });
+
+        // Whether the element was hidden in between.
+        private bool HideAndRevealTheFocusedRing(VisualElement parent = null)
+        {
+            s_pending = new VelvetTaskCompletionSource<int>();
+            _mounted = V.Mount(parent ?? _host.Root, V.Component(SuspendingRingHost, key: "root"));
+            PressAKey();
+            _host.Root.Q<VisualElement>("target").Focus();
+            _mounted.FlushStateForTest();
+            s_suspend.Invoke(true);
+            _mounted.FlushStateForTest();
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var hidden = _host.Root.Q<VisualElement>("primary").style.display == DisplayStyle.None;
+            s_pending.TrySetResult(1);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            _mounted.FlushStateForTest();
+            return hidden;
+        }
+
+        [Test]
+        public void Given_AFocusedRing_When_ASuspenseHidesAndRevealsItBeforeALayoutPass_Then_IsFocusedStaysTrue()
+        {
+            // Act
+            var hidden = HideAndRevealTheFocusedRing();
+
+            // Assert
+            Assert.That(hidden ? s_ring.IsFocused : (bool?)null, Is.True);
+        }
+
+        [Test]
+        public void Given_AFocusVisibleRing_When_ASuspenseHidesAndRevealsItBeforeALayoutPass_Then_IsFocusVisibleStaysTrue()
+        {
+            // Act
+            var hidden = HideAndRevealTheFocusedRing();
+
+            // Assert
+            Assert.That(hidden ? s_ring.IsFocusVisible : (bool?)null, Is.True);
+        }
+
+        // The panel names the list as its focused element while something inside the list holds the focus.
+        [Test]
+        public void Given_AFocusedRingInsideAListView_When_ItsElementUnmountsWhileTheComponentSurvives_Then_IsFocusedReturnsToFalse()
+        {
+            // Arrange
+            var list = new ListView();
+            _host.Root.Add(list);
+            _mounted = V.Mount(list.Q<ScrollView>().contentContainer, V.Component(CollapsingRingHost, key: "root"));
+            _host.Root.Q<VisualElement>("target").Focus();
+            _mounted.FlushStateForTest();
+            var lit = s_ring.IsFocused;
+
+            // Act
+            s_setShowTarget.Invoke(false);
+            _mounted.FlushStateForTest();
+            EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);
+            _mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(lit ? s_ring.IsFocused : (bool?)null, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base's ref cleanup leaves the flag of a ring inside a list as it was.
+        [Test]
+        public void Given_AFocusedRingInsideAListView_When_ASuspenseHidesAndRevealsItBeforeALayoutPass_Then_IsFocusedStaysTrue()
+        {
+            // Arrange
+            var list = new ListView();
+            _host.Root.Add(list);
+
+            // Act
+            var hidden = HideAndRevealTheFocusedRing(list.Q<ScrollView>().contentContainer);
+
+            // Assert
+            Assert.That(hidden ? s_ring.IsFocused : (bool?)null, Is.True);
+        }
+
         [Component]
         private static VNode SwappingRingHost()
         {

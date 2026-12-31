@@ -94,34 +94,21 @@ namespace Velvet.Tests
                 Is.EqualTo((true, false)));
         }
 
-        [Test]
-        public void Given_AClassNameWithoutAContainerVariant_When_ItGainsOne_Then_TheLeafIsTracked()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("p-2", "p-2 @md:bg-red-500", false, true,
+            TestName = "Given_AClassNameWithoutAContainerVariant_When_ItGainsOne_Then_TheLeafIsTracked")]
+        [TestCase("p-2 @md:bg-red-500", "p-2", true, false,
+            TestName = "Given_AClassNameWithAContainerVariant_When_ItLosesIt_Then_TheLeafIsNoLongerTracked")]
+        [TestCase("@md:bg-red-500", "@lg:bg-red-500", true, true,
+            TestName = "Given_AClassNameWithAContainerVariant_When_ItSwapsForAnother_Then_TheLeafStaysTracked")]
+        public void Given_AClassName_When_ItsContainerVariantChanges_Then_TheLeafIsTrackedWhileItHasOne(
+            string firstClasses, string nextClasses, bool trackedFirst, bool trackedNext)
         {
             // Act
-            var tracked = TrackedAcrossClassChange("p-2", "p-2 @md:bg-red-500");
+            var tracked = TrackedAcrossClassChange(firstClasses, nextClasses);
 
             // Assert
-            Assert.That(tracked, Is.EqualTo((false, true)));
-        }
-
-        [Test]
-        public void Given_AClassNameWithAContainerVariant_When_ItLosesIt_Then_TheLeafIsNoLongerTracked()
-        {
-            // Act
-            var tracked = TrackedAcrossClassChange("p-2 @md:bg-red-500", "p-2");
-
-            // Assert
-            Assert.That(tracked, Is.EqualTo((true, false)));
-        }
-
-        [Test]
-        public void Given_AClassNameWithAContainerVariant_When_ItSwapsForAnother_Then_TheLeafStaysTracked()
-        {
-            // Act
-            var tracked = TrackedAcrossClassChange("@md:bg-red-500", "@lg:bg-red-500");
-
-            // Assert
-            Assert.That(tracked, Is.EqualTo((true, true)));
+            Assert.That(tracked, Is.EqualTo((trackedFirst, trackedNext)));
         }
 
         [Test]

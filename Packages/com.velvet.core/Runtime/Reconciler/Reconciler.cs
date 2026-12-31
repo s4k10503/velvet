@@ -143,7 +143,7 @@ namespace Velvet
                     () =>
                     {
                         _ctx.BeginStoreSnapshotWave();
-                        FiberWave.Open(_ctx);
+                        FiberWave.Open(_ctx, owner: null);
                     },
                     () =>
                     {
@@ -529,6 +529,7 @@ namespace Velvet
                 _ctx.PendingPortalMounts.Clear();
                 _ctx.PendingSettles.Clear();
                 _ctx.CleanedElements.Clear();
+                _ctx.CarriedReads.DisposeDropped();
                 // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,
                 // and each placeholder is queued once, where FiberNodeFactory creates it, so an entry outliving
                 // the queue cleared above is never read again; what keeping it costs is holding the element.
@@ -826,7 +827,7 @@ namespace Velvet
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A VirtualList range ran with no entry on the stack.");
             if (_ctx.SharedReconcileDepth > 0) return false;
-            FiberWave.Open(_ctx);
+            FiberWave.Open(_ctx, host);
             ChildListWrites.BeginRecording(_ctx.Pass);
             _ctx.Pass.BeginSegment(host);
             _ctx.SharedReconcileDepth++;
@@ -834,12 +835,14 @@ namespace Velvet
             return true;
         }
 
-        void IReconcilerBridge.EndRangeForController(VisualElement container)
+        bool IReconcilerBridge.EndRangeForController(VisualElement container)
         {
             _ctx.SharedReconcileDepth--;
             _ctx.RangeBracketDepth = 0;
             PointerEventsScope.NoteReconciledInto(_ctx, container);
+            var givenUp = _ctx.SuspendDiscardsWave;
             FiberWave.End(_ctx);
+            return givenUp;
         }
 
         void IReconcilerBridge.CommitRangeForController() => FiberWave.Commit(_ctx);
@@ -1173,23 +1176,7 @@ namespace Velvet
             // Inline (not deferred) user cancel: a deferred item would fire against the disposed tree,
             // or never fire when the panel dies with it.
             _ctx.ActiveDrag?.CancelForTeardown(deferUserCallback: false);
-            foreach (var (element, binding) in _ctx.DraggableBindings)
-            {
-                DndDraggableDriver.Detach(element, binding, _ctx);
-            }
-            _ctx.DraggableBindings.Clear();
-            foreach (var (element, _) in _ctx.DragOverlayBindings)
-            {
-                DndOverlayDriver.Detach(element, _ctx);
-            }
-            _ctx.DragOverlayBindings.Clear();
-            _ctx.DndScopeBindings.Clear();
-            _ctx.DroppableBindings.Clear();
-            // MUTANT_SURVIVES(equivalent, line removed): the set is read only by DndActiveDrag.Offer and the walk
-            // it calls, reached only from a draggable's sensor offers; the loop above detaches every offer still registered, and
-            // Reconcile returns on the context marked disposed at the top of Dispose, so none attaches
-            // again. The clear only drops references to elements the unmount cleaner did not reach.
-            _ctx.NoDragElements.Clear();
+            _ctx.Host.DragAndDrop.Release(_ctx);
         }
 
         private void ReleaseManipulators()

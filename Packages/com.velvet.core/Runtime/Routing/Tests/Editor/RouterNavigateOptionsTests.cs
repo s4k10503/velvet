@@ -172,43 +172,36 @@ namespace Velvet.Tests
             Assert.That(router.CurrentLocation!.State, Is.EqualTo("carried"));
         }
 
-        [Test]
-        public void Given_AFragmentInTheTarget_When_Navigated_Then_ThePathHoldsNoneOfIt()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/a", "/b?q=1#section", "/b?q=1", TestName = "Given_AFragmentInTheTarget_When_Navigated_Then_ThePathHoldsNoneOfIt")]
+        [TestCase("/a?q=1", "#section", "/a", TestName = "Given_ATargetThatIsOnlyAFragment_When_Navigated_Then_ItKeepsThePathAndDropsTheQuery")]
+        [TestCase("/a?old=1", "?q=1", "/a?q=1", TestName = "Given_ASearchOnlyTarget_When_Navigated_Then_ItKeepsThePathAndTakesTheSearch")]
+        public void Given_ATarget_When_Navigated_Then_ThePathIsResolvedWithoutItsFragment(
+            string start, string target, string expected)
+        {
+            // Arrange
+            var router = BuildAt(start);
+
+            // Act
+            Navigate(router, target);
+
+            // Assert
+            Assert.That(router.CurrentLocation!.Path, Is.EqualTo(expected));
+        }
+
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/b?q=1#section", "#section", TestName = "Given_AFragmentInTheTarget_When_Navigated_Then_TheHashHoldsItWithItsMark")]
+        [TestCase("/a#top", "#top", TestName = "Given_ANavigationThatOnlyAddsAFragment_When_Committed_Then_TheLocationHoldsTheHash")]
+        public void Given_AFragmentInTheTarget_When_Navigated_Then_TheLocationHoldsItAsTheHash(string target, string hash)
         {
             // Arrange
             var router = BuildAt("/a");
 
             // Act
-            Navigate(router, "/b?q=1#section");
+            Navigate(router, target);
 
             // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/b?q=1"));
-        }
-
-        [Test]
-        public void Given_AFragmentInTheTarget_When_Navigated_Then_TheHashHoldsItWithItsMark()
-        {
-            // Arrange
-            var router = BuildAt("/a");
-
-            // Act
-            Navigate(router, "/b?q=1#section");
-
-            // Assert
-            Assert.That(router.CurrentLocation!.Hash, Is.EqualTo("#section"));
-        }
-
-        [Test]
-        public void Given_ATargetThatIsOnlyAFragment_When_Navigated_Then_ItKeepsThePathAndDropsTheQuery()
-        {
-            // Arrange
-            var router = BuildAt("/a?q=1");
-
-            // Act
-            Navigate(router, "#section");
-
-            // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/a"));
+            Assert.That(router.CurrentLocation!.Hash, Is.EqualTo(hash));
         }
 
         [Test]
@@ -400,45 +393,21 @@ namespace Velvet.Tests
             Assert.That(seen, Is.EqualTo(keyOfB));
         }
 
-        [Test]
-        public void Given_ASearchOnlyTarget_When_Navigated_Then_ItKeepsThePathAndTakesTheSearch()
-        {
-            // Arrange
-            var router = BuildAt("/a?old=1");
-
-            // Act
-            Navigate(router, "?q=1");
-
-            // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/a?q=1"));
-        }
-
-        [Test]
-        public void Given_ANavigationThatOnlyAddsAFragment_When_Navigated_Then_NoLoaderRunsAgain()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/a", "/a#top", 1, TestName = "Given_ANavigationThatOnlyAddsAFragment_When_Navigated_Then_NoLoaderRunsAgain")]
+        [TestCase("/a#top", "/a", 2, TestName = "Given_ANavigationThatRemovesTheFragment_When_Navigated_Then_TheLoaderRunsAgain")]
+        public void Given_ANavigationBetweenAPathAndItsFragment_When_Navigated_Then_TheLoaderRunsAgainOnlyWhereTheFragmentGoes(
+            string start, string target, int expectedRuns)
         {
             // Arrange
             var runs = 0;
-            var router = BuildRouter("/a", Route("a", loader: (_, _) => VelvetTask.FromResult((object)(++runs))));
+            var router = BuildRouter(start, Route("a", loader: (_, _) => VelvetTask.FromResult((object)(++runs))));
 
             // Act
-            Navigate(router, "/a#top");
+            Navigate(router, target);
 
             // Assert
-            Assert.That(runs, Is.EqualTo(1));
-        }
-
-        [Test]
-        public void Given_ANavigationThatRemovesTheFragment_When_Navigated_Then_TheLoaderRunsAgain()
-        {
-            // Arrange
-            var runs = 0;
-            var router = BuildRouter("/a#top", Route("a", loader: (_, _) => VelvetTask.FromResult((object)(++runs))));
-
-            // Act
-            Navigate(router, "/a");
-
-            // Assert
-            Assert.That(runs, Is.EqualTo(2));
+            Assert.That(runs, Is.EqualTo(expectedRuns));
         }
 
         [Test]
@@ -513,19 +482,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(RouterHistoryProbe.CountOf(router), Is.EqualTo(2));
-        }
-
-        [Test]
-        public void Given_ANavigationThatOnlyAddsAFragment_When_Committed_Then_TheLocationHoldsTheHash()
-        {
-            // Arrange
-            var router = BuildAt("/a");
-
-            // Act
-            Navigate(router, "/a#top");
-
-            // Assert
-            Assert.That(router.CurrentLocation!.Hash, Is.EqualTo("#top"));
         }
 
         [Test]

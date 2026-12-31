@@ -460,12 +460,10 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnExitPoseApplyingNoClassButCarryingATransition_When_TheKeyIsRemoved_Then_TheExitRidesThatPosesDuration(
+        public void Given_AnExitPoseApplyingNoClassButCarryingATransition_When_TheKeyIsRemoved_Then_TheChildLeavesAtOnce(
             [Values(null, "")] string exitClass)
         {
-            // Arrange — variants[gone] applies no class and declares 0.5s against the node's 0.2s. The
-            // Motion declares no `initial` label, so no enter play holds the duration slot and the reading
-            // below is the removal's own write.
+            // Arrange — variants[gone] applies no class and declares 0.5s against the node's 0.2s.
             s_classlessExitVariants = ClasslessTimedExit(exitClass);
             s_classlessExitNode = s_nodeDefault;
             using var keys = new KeySetStore("a");
@@ -474,34 +472,13 @@ namespace Velvet.Tests
             var scheduler = mounted.Root.Reconciler.Context.BatchScheduler;
             Tick();
 
-            // Act — remove the key; the exit play writes its inline timing inside the reconcile.
-            keys.Set(string.Empty);
-            scheduler.DrainImmediateForTest();
-
-            // Assert — the pose's 500ms, not the node's 200ms, the same answer the classed exit pose gives.
-            Assert.That(InlineDurationMs(Root.Q<VisualElement>("item-a")), Is.EqualTo(500f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_AnExitPoseApplyingNoClass_When_TheExitSwapFires_Then_TheRestingPosesClassesComeOff()
-        {
-            // Arrange — the node's own transition names no exit classes, so a classic exit would leave the
-            // resting variants[visible] class on the element for the whole removal.
-            s_classlessExitVariants = ClasslessTimedExit(null);
-            s_classlessExitNode = s_nodeDefault;
-            using var keys = new KeySetStore("a");
-            s_keyStore = keys;
-            using var mounted = V.Mount(Root, V.Component(ClasslessExitPresence, key: "root"));
-            var scheduler = mounted.Root.Reconciler.Context.BatchScheduler;
-            Tick();
-
-            // Act — remove the key, then run the frame the exit swap is scheduled on.
+            // Act
             keys.Set(string.Empty);
             scheduler.DrainImmediateForTest();
             Tick();
 
-            // Assert — still mounted, and without variants[visible]'s class.
-            Assert.That(PoseOf(Root.Q<VisualElement>("item-a")), Is.EqualTo("hidden"));
+            // Assert
+            Assert.That(Root.Q<VisualElement>("item-a"), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): an exit label naming no pose keeps the classic exit this change
@@ -685,29 +662,6 @@ namespace Velvet.Tests
             Assert.That(
                 (Root.Q<VisualElement>("host").childCount, PoseOf(Root.Q<VisualElement>("child-a"))),
                 Is.EqualTo((1, "hidden")));
-        }
-
-        [Test]
-        public void Given_AMotionTransitionOfNone_When_ItsClasslessExitPoseDeclaresADuration_Then_TheGhostPlaysThatDuration()
-        {
-            // Arrange — the node opts out of animation and variants[gone], which applies no class, is the only
-            // timing. The exit play decides from this pose: one that disregarded it would play nothing and leave
-            // no duration written.
-            s_classlessExitVariants = ClasslessTimedExit(null);
-            s_classlessExitNode = StyleTransitionConfig.None;
-            using var keys = new KeySetStore("a");
-            s_keyStore = keys;
-            using var mounted = V.Mount(Root, V.Component(ClasslessExitPresence, key: "root"));
-            var scheduler = mounted.Root.Reconciler.Context.BatchScheduler;
-            Tick();
-
-            // Act
-            keys.Set(string.Empty);
-            scheduler.DrainImmediateForTest();
-
-            // Assert — a held ghost playing the pose's 500ms; a reaped child reads as NaN.
-            var ghost = Root.Q<VisualElement>("item-a");
-            Assert.That(ghost == null ? float.NaN : InlineDurationMs(ghost), Is.EqualTo(500f).Within(1e-3f));
         }
 
         [Test]

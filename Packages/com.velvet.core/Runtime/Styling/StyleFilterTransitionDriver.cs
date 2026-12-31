@@ -245,13 +245,8 @@ namespace Velvet
             b.Target = to;
             b.AdjustedStart = adjustedStart;
             b.ReversingFactor = factor;
-            b.DurationSec = Mathf.Max(0, durationMs) / 1000f * factor;
-            // MUTANT_SURVIVES(equivalent, boundary): a zero delay shortens to zero either way.
-            b.DelaySec = delayMs < 0 ? delayMs / 1000f * factor : delayMs / 1000f;
-            b.Easing = easing;
-            b.Curve = StyleEaseCurve.CurveFor(element, easing, "filter");
             b.Clock = clock;
-            b.StartTime = clock.NowSec;
+            Time(element, b, durationMs, delayMs, easing);
             // Write the start frame now so there is no one-frame flash of the pre-change value.
             ApplyFrame(element, b, Progress(b));
             // Reuse a running tick — resetting StartTime/Channels/Target redirects it in place (the tick reads
@@ -261,6 +256,31 @@ namespace Velvet
                 StartTick(element, b);
             }
             return true;
+        }
+
+        private static void Time(VisualElement element, StyleFilterTransitionBinding b, int durationMs, int delayMs,
+            EasingMode easing)
+        {
+            b.DurationSec = Mathf.Max(0, durationMs) / 1000f * b.ReversingFactor;
+            // MUTANT_SURVIVES(equivalent, boundary): a zero delay shortens to zero either way.
+            b.DelaySec = delayMs < 0 ? delayMs / 1000f * b.ReversingFactor : delayMs / 1000f;
+            b.Easing = easing;
+            b.Curve = StyleEaseCurve.CurveFor(element, easing, "filter");
+            b.StartTime = b.Clock.NowSec;
+        }
+
+        // As StyleTransitionInterpolation.Held.Restart.
+        internal static void Restart(VisualElement element)
+        {
+            if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (b.Clock is not MotionClock.Stopped held) return;
+            if (!TryFindTransition(element, FilterPropertyName, null, out var durationMs, out var delayMs, out var easing)) return;
+            if (!TryBuildChannels(element.style.filter.value, b.Target, out var channels)) return;
+            b.Channels = channels;
+            b.AdjustedStart = Copy(element.style.filter.value);
+            b.ReversingFactor = 1f;
+            b.Clock = held.Running;
+            Time(element, b, durationMs, delayMs, easing);
         }
 
         // The USS names of the filter property and of the one the inline-filter setter animates a list write by.

@@ -417,44 +417,20 @@ namespace Velvet.Tests
             return (string)router.CurrentLoaderData.GetValueOrDefault("0");
         }
 
-        [Test]
-        public void Given_ASpaceInTheSearch_When_ALoaderReadsItsRequestUrl_Then_ItIsPercentEncoded()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/search?q=a b", "http://localhost/search?q=a%20b",
+            TestName = "Given_ASpaceInTheSearch_When_ALoaderReadsItsRequestUrl_Then_ItIsPercentEncoded")]
+        [TestCase("/café", "http://localhost/caf%C3%A9", TestName = "Given_ANonAsciiPath_When_ALoaderReadsItsRequestUrl_Then_ItsUtf8BytesAreEncoded")]
+        [TestCase("/a^b", "http://localhost/a%5Eb", TestName = "Given_ACaretInThePath_When_ALoaderReadsItsRequestUrl_Then_ItIsEncoded")]
+        [TestCase("/a/./b/../c", "http://localhost/a/c", TestName = "Given_DotSegmentsInThePath_When_ALoaderReadsItsRequestUrl_Then_TheyAreResolved")]
+        public void Given_APathHoldingWhatAUrlRewrites_When_ALoaderReadsItsRequestUrl_Then_ItIsWrittenAsTheUrlParserDoes(
+            string location, string expected)
         {
             // Arrange / Act
-            var url = UrlAt("/search?q=a b");
+            var url = UrlAt(location);
 
             // Assert
-            Assert.That(url, Is.EqualTo("http://localhost/search?q=a%20b"));
-        }
-
-        [Test]
-        public void Given_ANonAsciiPath_When_ALoaderReadsItsRequestUrl_Then_ItsUtf8BytesAreEncoded()
-        {
-            // Arrange / Act
-            var url = UrlAt("/café");
-
-            // Assert
-            Assert.That(url, Is.EqualTo("http://localhost/caf%C3%A9"));
-        }
-
-        [Test]
-        public void Given_ACaretInThePath_When_ALoaderReadsItsRequestUrl_Then_ItIsEncoded()
-        {
-            // Arrange / Act
-            var url = UrlAt("/a^b");
-
-            // Assert
-            Assert.That(url, Is.EqualTo("http://localhost/a%5Eb"));
-        }
-
-        [Test]
-        public void Given_DotSegmentsInThePath_When_ALoaderReadsItsRequestUrl_Then_TheyAreResolved()
-        {
-            // Arrange / Act
-            var url = UrlAt("/a/./b/../c");
-
-            // Assert
-            Assert.That(url, Is.EqualTo("http://localhost/a/c"));
+            Assert.That(url, Is.EqualTo(expected));
         }
 
         [Test]

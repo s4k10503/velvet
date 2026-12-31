@@ -321,8 +321,6 @@ namespace Velvet.Tests
 
         #endregion
 
-        // Each lane drains in a flush of its own, so how many flushes leave the transition's alone depends on what
-        // was queued ahead of it.
         private static void FlushUntilOnlyTheTransitionLaneIsLeft(MountedTree mounted, ComponentFiber fiber)
         {
             for (var flushes = 0;

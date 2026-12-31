@@ -234,19 +234,19 @@ namespace Velvet
         // delegates of the shared generic dispatch cannot carry.
         internal void ApplyDndContext(VisualElement element, DndContextSettings? settings)
         {
-            if (_ctx.DndScopeBindings.TryGetValue(element, out var binding))
+            if (_ctx.Host.DragAndDrop.DndScopeBindings.TryGetValue(element, out var binding))
             {
                 if (settings == null)
                 {
                     DndScopeDriver.Detach(element, _ctx);
-                    _ctx.DndScopeBindings.Remove(element);
+                    _ctx.Host.DragAndDrop.DndScopeBindings.Remove(element);
                     return;
                 }
                 DndScopeDriver.Update(binding, settings);
             }
             else if (settings != null)
             {
-                _ctx.DndScopeBindings[element] = DndScopeDriver.Attach(element, settings);
+                _ctx.Host.DragAndDrop.DndScopeBindings[element] = DndScopeDriver.Attach(element, settings);
             }
         }
 
@@ -279,49 +279,49 @@ namespace Velvet
         internal void ApplyDraggable(VisualElement element, DraggableSettings? settings)
         {
             ExpectDragGates(element, settings);
-            if (_ctx.DraggableBindings.TryGetValue(element, out var binding))
+            if (_ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(element, out var binding))
             {
                 if (settings == null)
                 {
                     DndDraggableDriver.Detach(element, binding, _ctx);
-                    _ctx.DraggableBindings.Remove(element);
+                    _ctx.Host.DragAndDrop.DraggableBindings.Remove(element);
                     return;
                 }
                 DndDraggableDriver.Update(element, binding, settings, _ctx);
             }
             else if (settings != null)
             {
-                _ctx.DraggableBindings[element] = DndDraggableDriver.Attach(element, settings, _ctx);
+                _ctx.Host.DragAndDrop.DraggableBindings[element] = DndDraggableDriver.Attach(element, settings, _ctx);
             }
         }
 
         internal void ApplyDroppable(VisualElement element, DroppableSettings? settings)
         {
             ExpectDragGates(element, settings);
-            if (_ctx.DroppableBindings.TryGetValue(element, out var binding))
+            if (_ctx.Host.DragAndDrop.DroppableBindings.TryGetValue(element, out var binding))
             {
                 if (settings == null)
                 {
                     DndDroppableDriver.Detach(element, _ctx);
-                    _ctx.DroppableBindings.Remove(element);
+                    _ctx.Host.DragAndDrop.DroppableBindings.Remove(element);
                     return;
                 }
                 DndDroppableDriver.Update(element, binding, settings, _ctx);
             }
             else if (settings != null)
             {
-                _ctx.DroppableBindings[element] = DndDroppableDriver.Attach(element, settings, _ctx);
+                _ctx.Host.DragAndDrop.DroppableBindings[element] = DndDroppableDriver.Attach(element, settings, _ctx);
             }
         }
 
         internal void ApplyDragOverlay(VisualElement element, DragOverlaySettings? settings)
         {
-            if (_ctx.DragOverlayBindings.TryGetValue(element, out var binding))
+            if (_ctx.Host.DragAndDrop.DragOverlayBindings.TryGetValue(element, out var binding))
             {
                 if (settings == null)
                 {
                     DndOverlayDriver.Detach(element, _ctx);
-                    _ctx.DragOverlayBindings.Remove(element);
+                    _ctx.Host.DragAndDrop.DragOverlayBindings.Remove(element);
                 }
                 else
                 {
@@ -331,7 +331,7 @@ namespace Velvet
             }
             if (settings != null)
             {
-                _ctx.DragOverlayBindings[element] = DndOverlayDriver.Attach(element, settings, _ctx);
+                _ctx.Host.DragAndDrop.DragOverlayBindings[element] = DndOverlayDriver.Attach(element, settings, _ctx);
             }
         }
 
@@ -339,11 +339,11 @@ namespace Velvet
         {
             if (noDrag)
             {
-                _ctx.NoDragElements.Add(element);
+                _ctx.Host.DragAndDrop.NoDragElements.Add(element);
             }
             else
             {
-                _ctx.NoDragElements.Remove(element);
+                _ctx.Host.DragAndDrop.NoDragElements.Remove(element);
             }
         }
 
