@@ -27,14 +27,20 @@ namespace Velvet.Tests
             if (index >= 0) container.Insert(index, child);
         }
 
+        // The letters alone, or in the first child of an element, which the walk is through with ahead of the others.
+        private static VNode[] Tree(string letters, bool inAChild)
+            => inAChild ? new VNode[] { V.Div(key: "box", children: Letters(letters)), V.Div(key: "1"), V.Div(key: "2"), V.Div(key: "3") } : Letters(letters);
+
         // Null once the render ends in fewer slices than that.
-        private static string RowsAfterAChangeBehind(int slices, string before, string row, int index, string after)
+        private static string RowsAfterAChangeBehind(
+            int slices, bool inAChild, string before, string row, int index, string after)
         {
-            var container = new VisualElement();
+            var root = new VisualElement();
             using var reconciler = new Reconciler();
-            reconciler.Reconcile(container, Array.Empty<VNode>(), Letters(before));
+            reconciler.Reconcile(root, Array.Empty<VNode>(), Tree(before, inAChild));
+            var container = inAChild ? root[0] : root;
             if (before.Contains('m')) Change(container, "m", before.IndexOf('m'));
-            reconciler.Reconcile(container, Letters(before), Letters(after), TinyBudgetMs);
+            reconciler.Reconcile(root, Tree(before, inAChild), Tree(after, inAChild), TinyBudgetMs);
             for (var slice = 1; slice < slices && reconciler.HasPendingWork; slice++) reconciler.ContinueReconcile(TinyBudgetMs);
             if (!reconciler.HasPendingWork) return null;
             Change(container, row, index);
@@ -60,7 +66,10 @@ namespace Velvet.Tests
         {
             // Act
             var shown = new List<string>();
-            for (var slices = 1; RowsAfterAChangeBehind(slices, before, row, index, after) is { } rows; slices++) shown.Add(rows);
+            foreach (var inAChild in new[] { false, true })
+            {
+                for (var slices = 1; RowsAfterAChangeBehind(slices, inAChild, before, row, index, after) is { } rows; slices++) shown.Add(rows);
+            }
 
             // Assert
             Assert.That(shown.Distinct(), Is.EqualTo(new[] { expected }));
