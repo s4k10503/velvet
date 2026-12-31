@@ -80,12 +80,20 @@ Three focus-related element props ride `FiberElementProps` alongside the existin
 `DelegatesFocus` (focusing the element forwards to its first focusable child), and `FocusScope`
 (the settings record behind the scope knobs above).
 
+A pointer press focuses the nearest element that can take focus, from the one pressed upwards, and clears the
+focus when there is none. When that element declares `DelegatesFocus` and the focus is already inside it, the
+focus stays where it is, as in a shadow host with `delegatesFocus`.
+
 `Focusable`, `TabIndex` and `DelegatesFocus` are restored rather than coalesced when a later render
 stops declaring one: dropping the prop hands the element back the value it was constructed with, so a
 `V.Div` that carried `Focusable = true` for one render stops being a Tab stop again, and a control
 that is focusable by construction keeps its own default. The same holds for the other two, and it has
 to: a `Label` reached through `V.Custom` is built out of the tab ring, while a `TextField` is built
 delegating focus to the input beneath it — so a constant would hand one type another type's answer.
+
+An element with a `whileTapClass` takes focus at `TabIndex` 0, as Framer Motion gives an element with a
+`whileTap` a `tabIndex` of 0, so Tab reaches it and Enter lights the tap. A declared `Focusable` or `TabIndex`
+wins, and dropping the class restores what the element was built with.
 
 ## Focus-visible styling and state
 

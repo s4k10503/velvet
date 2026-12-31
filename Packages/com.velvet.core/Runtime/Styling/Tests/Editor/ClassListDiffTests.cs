@@ -111,12 +111,17 @@ namespace Velvet.Tests
             CollectionAssert.AreEquivalent(new[] { "btn", "btn--primary" }, element.GetClasses());
         }
 
-        [Test]
-        public void Given_UnchangedClassList_When_Reconciled_Then_MembershipIsUnchanged()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("btn btn--primary", "btn btn--primary", "btn", "btn--primary",
+            TestName = "Given_UnchangedClassList_When_Reconciled_Then_MembershipIsUnchanged")]
+        [TestCase("old-a old-b", "new-x new-y", "new-x", "new-y",
+            TestName = "Given_CompletelyDifferentClassList_When_Reconciled_Then_OldClassesReplacedByNew")]
+        public void Given_AClassList_When_Reconciled_Then_TheElementHoldsTheNewOne(
+            string oldClasses, string newClasses, string first, string second)
         {
             // Arrange
-            var oldTree = new VNode[] { V.Div("btn btn--primary") };
-            var newTree = new VNode[] { V.Div("btn btn--primary") };
+            var oldTree = new VNode[] { V.Div(oldClasses) };
+            var newTree = new VNode[] { V.Div(newClasses) };
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), oldTree);
 
             // Act
@@ -124,23 +129,7 @@ namespace Velvet.Tests
 
             // Assert
             CollectionAssert.AreEquivalent(
-                new[] { "btn", "btn--primary" }, _root.ElementAt(0).GetClasses());
-        }
-
-        [Test]
-        public void Given_CompletelyDifferentClassList_When_Reconciled_Then_OldClassesReplacedByNew()
-        {
-            // Arrange
-            var oldTree = new VNode[] { V.Div("old-a old-b") };
-            var newTree = new VNode[] { V.Div("new-x new-y") };
-            _reconciler.Reconcile(_root, Array.Empty<VNode>(), oldTree);
-
-            // Act
-            _reconciler.Reconcile(_root, oldTree, newTree);
-
-            // Assert
-            CollectionAssert.AreEquivalent(
-                new[] { "new-x", "new-y" }, _root.ElementAt(0).GetClasses());
+                new[] { first, second }, _root.ElementAt(0).GetClasses());
         }
 
         [Test]

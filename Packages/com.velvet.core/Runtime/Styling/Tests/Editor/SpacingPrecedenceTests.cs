@@ -287,31 +287,20 @@ namespace Velvet.Tests
             Assert.That(ok, Is.False);
         }
 
-        // GREEN_ON_BASE(characterization): the base lets the later inline pose hold the top by arrival, and so must this change.
-        [Test]
-        public void Given_ABaseLonghandAndAPoseShorthand_When_TheMotionMerges_Then_ThePoseHoldsTheTop()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("p-[52px]", "pt-[8px]", "on", TestName = "Given_ABaseLonghandAndAPoseShorthand_When_TheMotionMerges_Then_ThePoseHoldsTheTop")]
+        [TestCase("p-[52px]", "pt-2", "on",
+            TestName = "Given_AClassBaseLonghandAndAnInlinePoseShorthand_When_TheMotionMerges_Then_ThePoseHoldsTheTop")]
+        [TestCase("pt-2", "p-[52px]", "off", TestName = "Given_AnInlineBaseShorthandAndNoPoseNaming_When_TheMotionMerges_Then_TheBaseHoldsTheTop")]
+        public void Given_ABaseAndAPose_When_TheMotionMerges_Then_ThePoseInForceElseTheBaseHoldsTheTop(
+            string poseClasses, string baseClasses, string pose)
         {
             // Arrange
             var root = new VisualElement();
-            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = "p-[52px]" };
+            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = poseClasses };
 
             // Act
-            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: "pt-[8px]", variants: variants, animate: "on", enterOnMount: false, transition: StyleTransition.Fade));
-
-            // Assert
-            Assert.That(root.Q<VisualElement>("leaf").style.paddingTop.value.value, Is.EqualTo(52f));
-        }
-
-        // GREEN_ON_BASE(characterization): an inline pose outranks a base class on the base too, and this change must not undo it.
-        [Test]
-        public void Given_AClassBaseLonghandAndAnInlinePoseShorthand_When_TheMotionMerges_Then_ThePoseHoldsTheTop()
-        {
-            // Arrange
-            var root = new VisualElement();
-            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = "p-[52px]" };
-
-            // Act
-            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: "pt-2", variants: variants, animate: "on", enterOnMount: false, transition: StyleTransition.Fade));
+            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: baseClasses, variants: variants, animate: pose, enterOnMount: false, transition: StyleTransition.Fade));
 
             // Assert
             Assert.That(root.Q<VisualElement>("leaf").style.paddingTop.value.value, Is.EqualTo(52f));
@@ -354,21 +343,6 @@ namespace Velvet.Tests
             // Assert
             var style = root.Q<VisualElement>("leaf").style;
             Assert.That((style.paddingTop.value.value, style.paddingLeft.value.value), Is.EqualTo((8f, 52f)));
-        }
-
-        // GREEN_ON_BASE(characterization): with no pose applied the base shorthand holds the top there too.
-        [Test]
-        public void Given_AnInlineBaseShorthandAndNoPoseNaming_When_TheMotionMerges_Then_TheBaseHoldsTheTop()
-        {
-            // Arrange
-            var root = new VisualElement();
-            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = "pt-2" };
-
-            // Act
-            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: "p-[52px]", variants: variants, animate: "off", enterOnMount: false, transition: StyleTransition.Fade));
-
-            // Assert
-            Assert.That(root.Q<VisualElement>("leaf").style.paddingTop.value.value, Is.EqualTo(52f));
         }
 
         // GREEN_ON_BASE(characterization): the later inline logical pose holds the left by arrival on the base, and so must this change.

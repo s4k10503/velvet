@@ -1,6 +1,7 @@
 // annotations only: incremental nullable hygiene. See the comment at the top of Velvet's core Hooks.cs for details.
 #nullable enable annotations
 using System;
+using System.Linq;
 using System.Reflection;
 using UnityEngine.UIElements;
 
@@ -109,7 +110,44 @@ namespace Velvet.TestUtilities
 
             evt.target = element;
             GetCurrentTargetField().SetValue(evt, element);
+            ReportInteraction(element, evt);
             GetInvokeCallbacksMethod().Invoke(registry, new object[] { evt, PropagationPhase.BubbleUp });
+        }
+
+        // The styling states are read at the panel's root, which an event that crosses no panel does not reach, so
+        // the one element is told here what the root would tell it. By name, since a base-red run compiles this
+        // file against sources that may not hold the type.
+        private static void ReportInteraction(VisualElement element, EventBase evt)
+        {
+            var assembly = typeof(VNode).Assembly;
+            // Sources without the type listen on the element itself, through this method.
+            if (assembly.GetType("Velvet.ElementLocalVariantSignals")?.GetMethod("OnPointerDown",
+                    BindingFlags.Instance | BindingFlags.NonPublic) != null) return;
+            var interactions = Named("Velvet.ElementInteractions");
+            if (evt is PointerDownEvent)
+            {
+                Call("Notify", element, Call("KindsOn", element, Call("KindsOf", evt)), true);
+            }
+            else if (evt is PointerUpEvent or PointerCancelEvent)
+            {
+                var kinds = Named("Velvet.PressKinds");
+                Call("Release", element, Enum.ToObject(kinds, Enum.GetValues(kinds).Cast<int>().Aggregate((all, kind) => all | kind)));
+            }
+            else if (evt is PointerOverEvent or PointerOutEvent or FocusEvent or BlurEvent or FocusInEvent or FocusOutEvent)
+            {
+                Call("Relay", element, evt);
+            }
+
+            Type Named(string name) => assembly.GetType(name)
+                ?? throw new InvalidOperationException($"Could not find {name}, which tells an element what a panel's root heard.");
+
+            object Call(string name, params object[] arguments)
+            {
+                var method = Array.Find(interactions.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public),
+                    candidate => candidate.Name == name && candidate.GetParameters().Length == arguments.Length)
+                    ?? throw new InvalidOperationException($"Could not find {interactions.FullName}.{name}.");
+                return method.Invoke(null, arguments);
+            }
         }
 
         /// <summary>
@@ -137,6 +175,7 @@ namespace Velvet.TestUtilities
 
             evt.target = target;
             GetCurrentTargetField().SetValue(evt, element);
+            ReportInteraction(element, evt);
             GetInvokeCallbacksMethod().Invoke(registry, new object[] { evt, PropagationPhase.BubbleUp });
         }
 

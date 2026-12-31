@@ -80,9 +80,7 @@ namespace Velvet
     // pointer focus (no focus-visible); any other focus (Tab navigation, Focus()) lights
     // it up. A subsequent pointer-down while focused also clears it, matching browsers dropping the
     // focus ring on mouse interaction.
-    // Hover uses the <em>bubbling</em> PointerOverEvent / PointerOutEvent pair, not
-    // the non-bubbling PointerEnter/PointerLeave: when a child element (a label/icon) covers the
-    // interior, only a bubbling event reaches this element while the pointer is over that child — matching the
+    // Hover holds while the pointer is over a child (a label/icon) too, matching the
     // CSS :hover ancestor chain. On PointerOut the hover is cleared only
     // once the pointer has actually left this element's bounds; while it merely crosses between descendants the
     // payload is kept, avoiding a per-crossing remove/re-add that restarts any transition.

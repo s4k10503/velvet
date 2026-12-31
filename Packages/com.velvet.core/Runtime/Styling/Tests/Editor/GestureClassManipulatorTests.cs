@@ -755,12 +755,13 @@ namespace Velvet.Tests
             Assert.That(Read(child, property), Is.EqualTo(resting));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's painted-skew cases were deleted and its shared probe stopped consulting the painted-skew bindings.
-        [Test]
-        public void Given_AHoverBracketColor_When_Hovered_Then_ItApplies()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("bg-blue-500", TestName = "Given_AHoverBracketColor_When_Hovered_Then_ItApplies")]
+        [TestCase("hover:bg-[#0000ff]", TestName = "Given_AHoverBracketOfTheClassName_When_AHoverBracketSetsTheSameColor_Then_TheHoverClassWins")]
+        public void Given_AHoverBracketColor_When_Hovered_Then_ItWinsOverTheClassName(string className)
         {
             // Arrange
-            var (child, _) = Mount("", "bg-blue-500", hover: "bg-[#ff0000]");
+            var (child, _) = Mount("", className, hover: "bg-[#ff0000]");
 
             // Act
             Hover(child, true);
@@ -954,20 +955,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(child.resolvedStyle.backgroundColor, Is.EqualTo(reference.resolvedStyle.backgroundColor));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's painted-skew cases were deleted and its shared probe stopped consulting the painted-skew bindings.
-        [Test]
-        public void Given_AHoverBracketOfTheClassName_When_AHoverBracketSetsTheSameColor_Then_TheHoverClassWins()
-        {
-            // Arrange
-            var (child, _) = Mount("", "hover:bg-[#0000ff]", hover: "bg-[#ff0000]");
-
-            // Act
-            Hover(child, true);
-
-            // Assert
-            Assert.That(child.resolvedStyle.backgroundColor, Is.EqualTo(Color.red));
         }
 
         private static StateUpdater<bool> s_setLit;

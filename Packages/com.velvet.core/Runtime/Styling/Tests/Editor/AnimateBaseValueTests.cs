@@ -55,17 +55,22 @@ namespace Velvet.Tests
             base.TearDown();
         }
 
-        [Test]
-        public void Given_APulseOverANamedOpacity_When_AQuarterThroughItsLoop_Then_ItIsHalfwayFromThatOpacityToHalf()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("w-[40px] h-[40px] bg-red-500 opacity-75 animate-pulse", 0.25f, 0.625f, 1e-4f,
+            TestName = "Given_APulseOverANamedOpacity_When_AQuarterThroughItsLoop_Then_ItIsHalfwayFromThatOpacityToHalf")]
+        [TestCase("w-[40px] h-[40px] bg-red-500 opacity-[.3] animate-pulse", 0f, 0.3f, 1e-5f,
+            TestName = "Given_APulseOverAnArbitraryOpacity_When_ItsLoopStarts_Then_ItStartsFromThatOpacity")]
+        public void Given_APulseOverAnOpacity_When_PartOfItsLoopHasPassed_Then_ItRunsFromThatOpacityToHalf(
+            string classes, float phase, float expected, float tolerance)
         {
             // Arrange
-            var (element, binding) = Mount("w-[40px] h-[40px] bg-red-500 opacity-75 animate-pulse");
+            var (element, binding) = Mount(classes);
 
             // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0.25f);
+            StyleAnimateDriver.ApplyFrame(element, binding, phase);
 
             // Assert
-            Assert.That(element.style.opacity.value, Is.EqualTo(0.625f).Within(1e-4f));
+            Assert.That(element.style.opacity.value, Is.EqualTo(expected).Within(tolerance));
         }
 
         [Test]
@@ -86,19 +91,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.style.opacity.value, Is.EqualTo(0.5f).Within(1e-5f));
-        }
-
-        [Test]
-        public void Given_APulseOverAnArbitraryOpacity_When_ItsLoopStarts_Then_ItStartsFromThatOpacity()
-        {
-            // Arrange
-            var (element, binding) = Mount("w-[40px] h-[40px] bg-red-500 opacity-[.3] animate-pulse");
-
-            // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0f);
-
-            // Assert
-            Assert.That(element.style.opacity.value, Is.EqualTo(0.3f).Within(1e-5f));
         }
 
         [Test]
@@ -133,69 +125,42 @@ namespace Velvet.Tests
             Assert.That(element.style.opacity.value, Is.EqualTo(1f).Within(1e-5f));
         }
 
-        [Test]
-        public void Given_ASpinOverANamedRotation_When_AQuarterThroughItsLoop_Then_ItHasTurnedAQuarterFromThatRotation()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("w-[40px] h-[40px] bg-red-500 rotate-45 animate-spin", 135f,
+            TestName = "Given_ASpinOverANamedRotation_When_AQuarterThroughItsLoop_Then_ItHasTurnedAQuarterFromThatRotation")]
+        [TestCase("w-[40px] h-[40px] bg-red-500 rotate-[30deg] animate-spin", 120f,
+            TestName = "Given_ASpinOverAnArbitraryRotation_When_AQuarterThroughItsLoop_Then_ItHasTurnedAQuarterFromThatRotation")]
+        public void Given_ASpinOverARotation_When_AQuarterThroughItsLoop_Then_ItHasTurnedAQuarterFromThatRotation(
+            string classes, float degrees)
         {
             // Arrange
-            var (element, binding) = Mount("w-[40px] h-[40px] bg-red-500 rotate-45 animate-spin");
+            var (element, binding) = Mount(classes);
 
             // Act
             StyleAnimateDriver.ApplyFrame(element, binding, 0.25f);
 
             // Assert
-            Assert.That(element.style.rotate.value.angle.ToDegrees(), Is.EqualTo(135f).Within(1e-3f));
+            Assert.That(element.style.rotate.value.angle.ToDegrees(), Is.EqualTo(degrees).Within(1e-3f));
         }
 
-        [Test]
-        public void Given_ASpinOverAnArbitraryRotation_When_AQuarterThroughItsLoop_Then_ItHasTurnedAQuarterFromThatRotation()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("w-[40px] h-[40px] bg-red-500", 0.75f, 0f, 2f,
+            TestName = "Given_APingAtItsEndKeyframe_When_FrameApplied_Then_TheElementIsTwiceItsSizeAndGone")]
+        [TestCase("w-[40px] h-[40px] bg-red-500 opacity-75 scale-50", 0f, 0.75f, 0.5f,
+            TestName = "Given_APingOverAnOpacityAndAScale_When_ItsLoopStarts_Then_ItStartsFromThoseValues")]
+        [TestCase("w-[40px] h-[40px] bg-red-500 opacity-75 scale-50", 0.75f, 0f, 1f,
+            TestName = "Given_APingOverAnOpacityAndAScale_When_ItReachesItsEndKeyframe_Then_ItIsGoneAndTheScaleIsDoubled")]
+        public void Given_APing_When_FrameApplied_Then_ItRunsFromItsOwnValuesToTwiceTheScaleAndGone(
+            string classes, float phase, float opacity, float scale)
         {
             // Arrange
-            var (element, binding) = Mount("w-[40px] h-[40px] bg-red-500 rotate-[30deg] animate-spin");
+            var (element, binding) = MountAndAttach(classes, AnimateMode.Ping);
 
             // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0.25f);
+            StyleAnimateDriver.ApplyFrame(element, binding, phase);
 
             // Assert
-            Assert.That(element.style.rotate.value.angle.ToDegrees(), Is.EqualTo(120f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_APingAtItsEndKeyframe_When_FrameApplied_Then_TheElementIsTwiceItsSizeAndGone()
-        {
-            // Arrange
-            var (element, binding) = MountAndAttach("w-[40px] h-[40px] bg-red-500", AnimateMode.Ping);
-
-            // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0.75f);
-
-            // Assert
-            Assert.That((element.style.opacity.value, element.style.scale.value.value.x), Is.EqualTo((0f, 2f)));
-        }
-
-        [Test]
-        public void Given_APingOverAnOpacityAndAScale_When_ItsLoopStarts_Then_ItStartsFromThoseValues()
-        {
-            // Arrange
-            var (element, binding) = MountAndAttach("w-[40px] h-[40px] bg-red-500 opacity-75 scale-50", AnimateMode.Ping);
-
-            // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0f);
-
-            // Assert
-            Assert.That((element.style.opacity.value, element.style.scale.value.value.x), Is.EqualTo((0.75f, 0.5f)));
-        }
-
-        [Test]
-        public void Given_APingOverAnOpacityAndAScale_When_ItReachesItsEndKeyframe_Then_ItIsGoneAndTheScaleIsDoubled()
-        {
-            // Arrange
-            var (element, binding) = MountAndAttach("w-[40px] h-[40px] bg-red-500 opacity-75 scale-50", AnimateMode.Ping);
-
-            // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0.75f);
-
-            // Assert
-            Assert.That((element.style.opacity.value, element.style.scale.value.value.x), Is.EqualTo((0f, 1f)));
+            Assert.That((element.style.opacity.value, element.style.scale.value.value.x), Is.EqualTo((opacity, scale)));
         }
 
         [Test]
@@ -213,17 +178,21 @@ namespace Velvet.Tests
                 Is.EqualTo((StyleKeyword.Null, StyleKeyword.Null)));
         }
 
-        [Test]
-        public void Given_ABounceAtItsFirstKeyframe_When_FrameApplied_Then_TheElementIsAQuarterOfItsHeightUp()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("w-[40px] h-[40px] bg-red-500", 10f,
+            TestName = "Given_ABounceAtItsFirstKeyframe_When_FrameApplied_Then_TheElementIsAQuarterOfItsHeightUp")]
+        [TestCase("w-[40px] h-[40px] bg-red-500 scale-50", 5f,
+            TestName = "Given_ABounceOverAScale_When_ItIsFullyLifted_Then_TheLiftIsScaledWithTheElement")]
+        public void Given_ABounce_When_ItIsFullyLifted_Then_ItIsUpAQuarterOfItsDrawnHeight(string classes, float lift)
         {
             // Arrange
-            var (element, binding) = MountAndAttach("w-[40px] h-[40px] bg-red-500", AnimateMode.Bounce);
+            var (element, binding) = MountAndAttach(classes, AnimateMode.Bounce);
 
             // Act
             StyleAnimateDriver.ApplyFrame(element, binding, 0f);
 
             // Assert
-            Assert.That(element.style.translate.value.y.value, Is.EqualTo(-10f).Within(1e-3f));
+            Assert.That(element.style.translate.value.y.value, Is.EqualTo(-lift).Within(1e-3f));
         }
 
         [Test]
@@ -250,19 +219,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.style.translate.value.y.value, Is.EqualTo(40f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_ABounceOverAScale_When_ItIsFullyLifted_Then_TheLiftIsScaledWithTheElement()
-        {
-            // Arrange
-            var (element, binding) = MountAndAttach("w-[40px] h-[40px] bg-red-500 scale-50", AnimateMode.Bounce);
-
-            // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0f);
-
-            // Assert
-            Assert.That(element.style.translate.value.y.value, Is.EqualTo(-5f).Within(1e-3f));
         }
 
         [Test]
