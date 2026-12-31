@@ -5,7 +5,7 @@
   {
    "case": "Velvet.Tests.PanelTickerTests.Given_APollRestingOnAStillPanel_When_ThePanelChanges_Then_ItRunsForTheChangeAndOnceMoreAfterIt",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelTickerTests.cs": "e35b834dbd6040e6a237148951f5cea1c989a5916a2de46535edb69050db3456",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelTickerTests.cs": "eccb69968bacc974eddba2031686e309d743c60a66416f7a473c7f393ac538e9",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
@@ -14,14 +14,14 @@
   {
    "case": "Velvet.Tests.PanelTickerTests.Given_APollWaitingForAChange_When_AStillPanelTicks_Then_ItRunsForTheStartAndOnceMoreAfterIt",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelTickerTests.cs": "e35b834dbd6040e6a237148951f5cea1c989a5916a2de46535edb69050db3456",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelTickerTests.cs": "eccb69968bacc974eddba2031686e309d743c60a66416f7a473c7f393ac538e9",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
    }
   }
  ],
- "measured_by": "52274188595",
+ "measured_by": "52885705346",
  "mutant": {
   "after": "",
   "before": " && _settled",
@@ -37,6 +37,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "tests": "522c2e0860c07320ee0347735efd76f725cb293be4eb8049d1f10660b50ed3cd",
  "verdict": "killed"
 }

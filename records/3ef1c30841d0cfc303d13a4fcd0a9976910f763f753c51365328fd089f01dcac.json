@@ -1,8 +1,27 @@
 {
- "detail": "EditMode survived; PlayMode: -",
+ "detail": "EditMode: 2 failed: Given_AStillPanelLaidOverAnother_When_TheOtherChangesScale_Then_TheNextIntervalResnaps, Given_ATrackedElement_When_ThePanelTicksAtTheScaleItHad_Then_NothingIsResnapped",
  "file": "ae35bbddfb8c0258ab7292e8a8d7512d3c24f950248293a3931e383f0dc817b9",
- "killers": [],
- "measured_by": "52274188595",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PanelScaleWatchPollTests.Given_AStillPanelLaidOverAnother_When_TheOtherChangesScale_Then_TheNextIntervalResnaps",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelScaleWatchPollTests.cs": "9e5e3ec8abaca5d4016fb9240d68ba05c70b3196a28ad151ec798b789fa8ee16",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PanelScaleWatchPollTests.Given_ATrackedElement_When_ThePanelTicksAtTheScaleItHad_Then_NothingIsResnapped",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelScaleWatchPollTests.cs": "9e5e3ec8abaca5d4016fb9240d68ba05c70b3196a28ad151ec798b789fa8ee16",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  }
+ ],
+ "measured_by": "52885705346",
  "mutant": {
   "after": ";",
   "before": "watch.Scale = panel.scaledPixelsPerPoint;",
@@ -13,9 +32,9 @@
   "shadowed": []
  },
  "mutator": 10,
- "platform": "PlayMode",
+ "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
- "verdict": "survived"
+ "tests": "522c2e0860c07320ee0347735efd76f725cb293be4eb8049d1f10660b50ed3cd",
+ "verdict": "killed"
 }

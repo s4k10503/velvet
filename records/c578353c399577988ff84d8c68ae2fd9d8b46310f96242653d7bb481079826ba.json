@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed: Given_OneMountOnAPanel_When_ItIsDisposed_Then_TheWatchsPollHasStopped",
+ "file": "b7e8c4019ee987e341bbacc698361908d9555e4c16fba0d820bd8d4d3d403621",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PanelSheetWatchLifetimeTests.Given_OneMountOnAPanel_When_ItIsDisposed_Then_TheWatchsPollHasStopped",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelSheetWatchLifetimeTests.cs": "501d1f8ec160cbbab9e8c1a6a364525e68d45388ada4b5690db0948d15bd1984",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  }
+ ],
+ "measured_by": "52885705346",
+ "mutant": {
+  "after": ";",
+  "before": "watch.Poll.Stop();",
+  "column": 16,
+  "line": 523,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/BorderPreflight.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "522c2e0860c07320ee0347735efd76f725cb293be4eb8049d1f10660b50ed3cd",
+ "verdict": "killed"
+}

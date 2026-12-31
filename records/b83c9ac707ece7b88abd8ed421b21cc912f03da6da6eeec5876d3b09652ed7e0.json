@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed: Given_OneMountOnAPanel_When_ItIsDisposed_Then_NoAncestorIsWatched, Given_OneMountOnAPanel_When_ItIsDisposed_Then_TheWatchsPollHasStopped",
+ "file": "95b119397027e92604f6bb18161df23d49c0395ae6c6bbb86a2c6e6c95e4e1c2",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PanelSheetWatchLifetimeTests.Given_OneMountOnAPanel_When_ItIsDisposed_Then_NoAncestorIsWatched",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelSheetWatchLifetimeTests.cs": "501d1f8ec160cbbab9e8c1a6a364525e68d45388ada4b5690db0948d15bd1984",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PanelSheetWatchLifetimeTests.Given_OneMountOnAPanel_When_ItIsDisposed_Then_TheWatchsPollHasStopped",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelSheetWatchLifetimeTests.cs": "501d1f8ec160cbbab9e8c1a6a364525e68d45388ada4b5690db0948d15bd1984",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  }
+ ],
+ "measured_by": "52885705346",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 97,
+  "line": 142,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/DefaultFamilyRoots.cs",
+  "shadowed": [
+   "clause removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "522c2e0860c07320ee0347735efd76f725cb293be4eb8049d1f10660b50ed3cd",
+ "verdict": "killed"
+}
