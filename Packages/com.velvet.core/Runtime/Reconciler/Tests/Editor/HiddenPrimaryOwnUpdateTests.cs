@@ -142,7 +142,7 @@ namespace Velvet.Tests
             Assert.That(shown, Is.EqualTo("ready"));
         }
 
-        // GREEN_ON_BASE(characterization): as above.
+        // GREEN_ON_BASE(characterization): the base renders the Suspense on its way to the consumer here too.
         [Test]
         public void Given_AHiddenComponentUnderAnElement_When_AContextAboveItsSuspenseStopsThePendingRead_Then_TheChildrenAreShownAtOnce()
         {
