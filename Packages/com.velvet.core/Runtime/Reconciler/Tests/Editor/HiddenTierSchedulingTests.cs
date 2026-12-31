@@ -21,6 +21,8 @@ namespace Velvet.Tests
         private static readonly List<string> s_log = new();
         private static StateUpdater<int> s_setVisible;
         private static StateUpdater<int> s_setHidden;
+        private static StateUpdater<bool> s_hide;
+        private static TransitionStarter s_start;
         private static Action? s_whileRendering;
 
         private MountedTree? _mounted;
@@ -41,18 +43,24 @@ namespace Velvet.Tests
         }
 
         [Component(Compiler = false)]
-        private static VNode Host(bool eachFrame)
-            => V.Div(children: new VNode[]
+        private static VNode Host((bool EachFrame, bool Hidden) start)
+        {
+            var (hidden, hide) = Hooks.UseState(start.Hidden);
+            s_hide = hide;
+            if (hidden) s_log.Add("hide");
+            return V.Div(children: new VNode[]
             {
-                V.Component(Visible, eachFrame, key: "visible"),
-                V.Activity(ActivityMode.Hidden, new VNode[] { V.Component(Hidden, key: "hidden") }),
+                V.Component(Visible, start.EachFrame, key: "visible"),
+                V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, new VNode[] { V.Component(Hidden, key: "hidden") }),
             });
+        }
 
         [Component(Compiler = false)]
         private static VNode Visible(bool eachFrame)
         {
             var (value, set) = Hooks.UseState(0);
             s_setVisible = set;
+            (_, s_start) = Hooks.UseTransition();
             Hooks.UseFrame(_ =>
             {
                 if (eachFrame) set.Invoke(static last => last + 1);
@@ -91,9 +99,9 @@ namespace Velvet.Tests
             }
         }
 
-        private void Mount(bool eachFrame = false)
+        private void Mount(bool eachFrame = false, bool hidden = true)
         {
-            _mounted = V.Mount(Root, V.Component(Host, eachFrame, key: "host"));
+            _mounted = V.Mount(Root, V.Component(Host, (eachFrame, hidden), key: "host"));
             Frames(8);
             s_log.Clear();
         }
@@ -170,6 +178,28 @@ namespace Velvet.Tests
             var rows = Root.Query<VisualElement>("row").ToList();
             Assert.That(rows.Count + " rows, " + rows.FindAll(static row => row.style.display == DisplayStyle.None).Count + " hidden",
                 Is.EqualTo("6 rows, 6 hidden"));
+        }
+
+        // Rows of the state before the transition are not in the log.
+        [TestCase(false, "row0 row1 row2 row3 hide row0 row1 row2 row3")]
+        [TestCase(true, "row0 hide row0 row1 row2 row3")]
+        public void Given_ATransitionLeftPartway_When_AnUpdateHidesItsTree_Then_OnlyAnUrgentOneGoesAheadOfIt(
+            bool urgent, string expected)
+        {
+            // Arrange
+            Mount(hidden: false);
+            s_whileRendering = Busy;
+            s_start.Invoke(static () => s_setHidden.Invoke(1));
+            for (var i = 0; i < 4 && s_log.Count == 0; i++) Tick();
+
+            // Act
+            FiberWorkLoop.IsInDiscreteEvent = urgent;
+            s_hide.Invoke(true);
+            FiberWorkLoop.IsInDiscreteEvent = false;
+            Frames(12);
+
+            // Assert
+            Assert.That(string.Join(" ", s_log), Is.EqualTo(expected));
         }
     }
 }

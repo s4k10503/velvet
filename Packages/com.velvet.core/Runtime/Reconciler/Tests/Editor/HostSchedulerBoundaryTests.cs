@@ -7,9 +7,9 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Fails when the render core schedules on the panel itself rather than through <see cref="IHostScheduler"/>: a
-    /// call, in <see cref="FiberBatchScheduler"/>, <see cref="HiddenTierQueue"/>, <see cref="FiberWorkLoop"/>,
-    /// <see cref="FiberEffects"/>, <see cref="FiberRenderer"/> or <see cref="FiberCommitWork"/> or in a type the compiler generated inside one of
-    /// them, that reads <c>VisualElement.schedule</c> or <c>VisualElement.panel</c>, or a mention of
+    /// call, in <see cref="FiberBatchScheduler"/>, <see cref="HiddenTierQueue"/>,
+    /// <see cref="HiddenTierPass"/>, <see cref="FiberWorkLoop"/>, <see cref="FiberEffects"/>, <see cref="FiberRenderer"/>
+    /// or <see cref="FiberCommitWork"/> or in a type the compiler generated inside one of them, that reads <c>VisualElement.schedule</c> or <c>VisualElement.panel</c>, or a mention of
     /// <c>IPanel</c> or <c>PanelSchedulerCallback</c>. Read from the compiled assembly, so a call is found by what it
     /// calls and not by its spelling.
     /// </summary>
@@ -20,6 +20,7 @@ namespace Velvet.Tests
         {
             typeof(FiberBatchScheduler).FullName!,
             typeof(HiddenTierQueue).FullName!,
+            typeof(HiddenTierPass).FullName!,
             typeof(FiberWorkLoop).FullName!,
             typeof(FiberEffects).FullName!,
             typeof(FiberRenderer).FullName!,

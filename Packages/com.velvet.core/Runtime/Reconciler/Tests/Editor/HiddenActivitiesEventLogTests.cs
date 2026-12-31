@@ -182,6 +182,21 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ATransitionQueuedWithTheHide_When_AnUpdateOfTheSameStateFollows_Then_TheUpdateCommitsAloneFirst()
+        {
+            // Arrange
+            Mount(false, (hidden, _) => Activity(hidden, Group()));
+
+            // Act
+            Play(Both(InTransition(Set("G", 1)), Hide, Increment("G")));
+
+            // Assert
+            Assert.That(Log, Is.EqualTo(Steps(
+                "render:G=0 render:C=0 render:D=0 render:E=0 ins:C ins:D ins:E ref:C lay:C ref:D lay:D ref:E lay:E eff:C eff:D eff:E",
+                "lay-x:C ref-x:C lay-x:D ref-x:D lay-x:E ref-x:E eff-x:C eff-x:D eff-x:E render:G=1 render:C=1 render:D=1 render:E=1 ins-x:C ins:C ins-x:D ins:D ins-x:E ins:E render:G=2 render:C=2 render:D=2 render:E=2 ins-x:C ins:C ins-x:D ins:D ins-x:E ins:E")));
+        }
+
+        [Test]
         public void Given_ATransitionOfAComponentBeingHidden_When_TheyRender_Then_ItIsPendingUntilItsUpdateRenders()
         {
             // Arrange

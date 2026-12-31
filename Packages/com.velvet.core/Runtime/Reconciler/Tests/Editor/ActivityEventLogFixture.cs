@@ -90,6 +90,8 @@ namespace Velvet.Tests
 
         protected Action Set<T>(string name, T value) => () => _log.Setter<T>(name).Invoke(value);
 
+        protected Action Increment(string name) => () => _log.Setter<int>(name).Invoke(static last => last + 1);
+
         protected Action InTransition(Action update) => () => _log.Transition("T").Invoke(update);
 
         protected Action Note(Func<string> reading) => () => _log.Add(reading());
