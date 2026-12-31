@@ -70,8 +70,10 @@ namespace Velvet.Tests
         {
             var (key, setKey) = Hooks.UseState(name == "a" && s_mode == 'm' ? "p" : "none");
             s_set[name] = setKey;
+            var (mark, setMark) = Hooks.UseState("");
+            s_set[name.ToUpperInvariant()] = setMark;
             Read(key);
-            return V.Label(text: "/" + key);
+            return V.Label(text: "/" + key + mark);
         }
 
         [Component(Compiler = false)]
@@ -79,9 +81,11 @@ namespace Velvet.Tests
         {
             var (value, setValue) = Hooks.UseState("none");
             s_set["v"] = setValue;
+            var (mark, setMark) = Hooks.UseState("");
+            s_set["V"] = setMark;
             var deferred = s_mode == 'n' ? Hooks.UseDeferredValue(value) : Hooks.UseDeferredValue(value, "ready0");
             Read(deferred);
-            return V.Label(text: value + "," + deferred);
+            return V.Label(text: value + "," + deferred + mark);
         }
 
         [Component(Compiler = false)]
@@ -111,8 +115,8 @@ namespace Velvet.Tests
                 children: s_mode == 'h' ? new VNode[] { V.Div(children: children) } : children);
         }
 
-        // "a=q" sets a's state, "Ta=q" does in a transition, "!q" settles that read, "host" renders the component of the
-        // Suspense, "act" starts an async action and "end" ends it.
+        // "a=q" sets a's key, "A=1" the mark shown behind it, "Ta=q" sets the key in a transition, "!q" settles that read,
+        // "host" renders the component of the Suspense, "act" starts an async action and "end" ends it.
         private static void Do(string part)
         {
             switch (part)
@@ -179,6 +183,7 @@ namespace Velvet.Tests
 
         [TestCase(WithoutActions, TestName = "Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayed_Then_ItShowsWhatReactShows")]
         [TestCase(WithActions, TestName = "Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows")]
+        [TestCase(WithTwoStatesEach, TestName = "Given_ASuspenseHidingItsChildren_When_AnActionStartsInTheEventThatUpdatesTwoOfTheirStates_Then_ItShowsWhatReactShows")]
         public void ItShowsWhatReactShows(string rows)
         {
             // Arrange
@@ -191,6 +196,10 @@ namespace Velvet.Tests
             // Assert
             Assert.That(string.Join("\n", actual.Except(expected)), Is.Empty);
         }
+
+        private const string WithTwoStatesEach = @"i|a=p>Ta=none A=1 act>end|_,_/_/_>->=>_,_/_1/_>=>=>=>=>=>=
+i|a=p>TA=1 v=heavy act>end|_,_/_/_>->=>=>=>heavy,heavy/p1/_>=>=>=>=
+i|a=p>Ta=none v=heavy act>V=1>end|_,_/_/_>->heavy,ready0/_/_>heavy,ready01/_/_>=>=>heavy,heavy1/_/_>=>=>=>=";
 
         private const string WithoutActions = @"i|a=p>!p|_,_/_/_>->_,_/p/_>=>=>=>=>=>=
 n|a=p Tb=ready1>v=ready2>a=none|_,_/_/_>->=>ready2,ready2/_/ready1>=>=>=>=>=>=
