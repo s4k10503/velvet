@@ -99,10 +99,10 @@ namespace Velvet.Tests
         private static VNode RowAroundAReader(string item)
             => V.Div(name: item, className: "row", children: new VNode[] { V.Component(PendingRead) });
 
-        private static VNode ListOfReaders() => V.VirtualList(
+        private static VNode ListOfReaders(float itemHeight = 10f) => V.VirtualList(
             items: s_suspendingRows,
             keySelector: item => item,
-            itemHeight: 10f,
+            itemHeight: itemHeight,
             renderer: item => item == "plain" ? V.Div(name: item, className: "row")
                 : item == "around" ? V.Component(RowAroundAReader, item, key: item)
                 : V.Component(ReadingRow, item, key: item),
@@ -113,7 +113,11 @@ namespace Velvet.Tests
         private static VNode ListOfReadersHost() => ListOfReaders();
 
         [Component]
-        private static VNode CompiledListOfReadersHost() => ListOfReaders();
+        private static VNode CompiledListOfReadersHost()
+        {
+            var (itemHeight, _) = Hooks.UseState(10f);
+            return ListOfReaders(itemHeight);
+        }
 
         [Component(Compiler = false)]
         private static VNode ReadsForever(bool reads)
@@ -287,6 +291,7 @@ namespace Velvet.Tests
             mounted.Dispose();
         }
 
+        // GREEN_ON_BASE(characterization): the base stops the range at the row; naming the reader as the owner in FiberRenderer.GivesTheWaveUp reddens it.
         [TestCase(true)]
         [TestCase(false)]
         public void Given_AScrollThatBroughtInARowWhoseChildReads_When_TheReadSettles_Then_TheRangeItAskedForIsShown(bool compiled)

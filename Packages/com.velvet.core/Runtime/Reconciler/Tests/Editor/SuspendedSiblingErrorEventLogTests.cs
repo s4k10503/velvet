@@ -87,7 +87,7 @@ namespace Velvet.Tests
             return s_suspense ? V.Suspense(fallback: V.Label(text: "loading"), children: children) : V.Div(children: children);
         }
 
-        [Component(Compiler = false, IsErrorBoundary = true)]
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "Outer")]
         private static VNode Outer(VNode below)
         {
             Hooks.UseFallback(static _ => V.Label(text: "failed"));
@@ -119,11 +119,14 @@ namespace Velvet.Tests
             var rows = new VNode[key == 0 ? 1 : 41];
             for (var i = 0; i < rows.Length; i++) rows[i] = V.Label(text: "row-" + i);
             if (key == 0) return V.Fragment(children: rows);
-            rows[20] = InAPortal(ReaderOf("A"));
+            rows[20] = InAPortal(V.Component(Around, ReaderOf("A"), key: "around"));
             rows[25] = InAPortal(CatchingAround(V.Component(Bad, key, key: "bad")));
             rows[30] = InAPortal(ReaderOf("B"));
             return V.Fragment(children: rows);
         }
+
+        [Component(Compiler = false)]
+        private static VNode Around(VNode below) => V.Div(children: new[] { below });
 
         private static VNode InAPortal(VNode child) => V.Portal(new UnityEngine.UIElements.VisualElement(), new[] { child });
 
@@ -256,6 +259,7 @@ namespace Velvet.Tests
                 "render:Host=1 render:A=1 load:A render:Bad=1 render:FB=1 load:FB render:B=1 load:B"));
         }
 
+        // GREEN_ON_BASE(characterization): the base stops at the pending read, so it renders the thrower only once that has settled; deleting the CarriedReads.Drop call in FiberRenderer.UnmountWork reddens it.
         [Test]
         public void Given_AReaderATransitionMountsInTheBoundaryThatCatchesBehindIt_When_ItsReadSettles_Then_TheBoundaryShowsItsFallback()
         {
@@ -286,6 +290,7 @@ namespace Velvet.Tests
             Assert.That(_log.ToString(), Does.EndWith("render:Host=1 render:A=1 render:Bad=1 render:B=1 caught:O:bad"));
         }
 
+        // GREEN_ON_BASE(characterization): the base stops at the pending read, so it renders the outer thrower only once that has settled; deleting the CarriedReads.Drop call in FiberRenderer.UnmountWork reddens it.
         [Test]
         public void Given_AFallbackThatReadsInsideABoundaryCatchingBehindIt_When_ItsReadSettles_Then_TheOuterBoundaryShowsItsFallback()
         {
@@ -307,7 +312,6 @@ namespace Velvet.Tests
                 "render:Host=1 render:Bad=1 render:FB=1 render:Bad=1 caught:Outer:bad"));
         }
 
-        // GREEN_ON_BASE(characterization): the base cancels it as the boundary catches; deleting the CarriedReads.DisposeDropped call in Reconciler.FinishPass reddens it.
         [Test]
         public void Given_AReaderAnUpdateMountsInTheBoundaryThatCatchesBehindIt_When_TheFallbackIsShown_Then_ItsReadIsCancelled()
         {
@@ -324,7 +328,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AReaderALaterSliceReaches_When_ABoundaryBesideItCatches_Then_TheReadBehindBothStarts()
+        public void Given_AComponentWhoseChildReadsInALaterSlice_When_ABoundaryBesideItCatches_Then_TheReadBehindBothStarts()
         {
             // Arrange
             s_throws = true;
