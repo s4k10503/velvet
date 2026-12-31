@@ -20,7 +20,7 @@ namespace Velvet.Tests
         private static readonly HashSet<string> s_skipped = new()
         {
             "BufferPool", "_emptied", "_freeUnits", "_freePending", "_durationPool", "_stopwatch", "PassiveEffectDrainScheduled", "Applied",
-            "PresenceChildEmissionCount", "ZLayerCandidates", "PassesEnded",
+            "PresenceChildEmissionCount", "ZLayerCandidates", "PassesEnded", "_suspenseWork", "SuspenseAskedAt",
             "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
             "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
             // What StyleThemeTokens.Scope has worked out of a class so far, which is the same whichever render asked.

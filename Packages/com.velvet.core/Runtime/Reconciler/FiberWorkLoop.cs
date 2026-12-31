@@ -633,9 +633,23 @@ namespace Velvet
         private static void RetryWhatASuspendHolds(
             ComponentFiber fiber, FiberUpdatePriority priority, SuspendedPrimary onSuspend)
         {
-            if (fiber.Reconciler?.Context is not { WaveOpen: false } context) return;
+            if (fiber.Reconciler?.Context is not { } context) return;
+            if (context.WaveOpen)
+            {
+                AskTheSuspensesHiding(fiber, context);
+                return;
+            }
             context.HeldUpdates.Release();
             RetryTheSuspenseHiding(fiber, priority, onSuspend);
+        }
+
+        // No retry is requested while a wave renders, so the next walk to reach one of them tries its children again.
+        private static void AskTheSuspensesHiding(ComponentFiber fiber, ReconcilerContext context)
+        {
+            for (var boundary = SuspenseHiding(fiber); boundary != null; boundary = SuspenseHiding(boundary))
+            {
+                boundary.SuspenseAskedAt = context.CountSuspenseWork();
+            }
         }
 
         // For a render asked for again rather than for an update: it keeps what a retry among its lanes was to render.
