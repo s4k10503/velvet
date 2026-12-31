@@ -1,6 +1,8 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using NUnit.Framework;
@@ -9,7 +11,7 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Specifies how a <see cref="HostInstance"/> is told from another: by the object the host put in it, whatever that
-    /// object says of its own equality.
+    /// object says of its own equality. Comparing one with null is refused at compile time.
     /// </summary>
     [TestFixture]
     internal sealed class HostInstanceTests
@@ -46,6 +48,26 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(same, Is.False);
+        }
+
+        [Test]
+        public void Given_AnInstanceComparedWithNull_When_TheOperatorsItBindsToAreRead_Then_EachRefusesToCompile()
+        {
+            // Arrange
+            var literal = typeof(HostInstance.NullLiteral);
+            var operators = typeof(HostInstance).GetMethods(BindingFlags.Public | BindingFlags.Static);
+
+            // Act
+            var refusing = operators
+                .Where(method => method.GetParameters().Any(parameter => parameter.ParameterType == literal)
+                    && method.GetCustomAttribute<ObsoleteAttribute>() is { IsError: true })
+                .Select(method => method.Name + (method.GetParameters()[0].ParameterType == literal ? " null first" : " null last"));
+
+            // Assert
+            Assert.That(refusing, Is.EquivalentTo(new[]
+            {
+                "op_Equality null first", "op_Equality null last", "op_Inequality null first", "op_Inequality null last",
+            }));
         }
 
         // An identity test against a boxed instance, or its look-up in a table of elements, matches nothing.
