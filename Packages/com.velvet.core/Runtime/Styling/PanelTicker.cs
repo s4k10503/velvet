@@ -34,14 +34,15 @@ namespace Velvet
             private readonly Action _run;
             private readonly long _everyMs;
             private readonly bool _onChange;
+            private readonly bool _rechecks;
             private long? _ranAt;
             private uint? _seen;
             private bool _settled;
 
             internal bool Stopped { get; private set; }
 
-            internal Poll(Action run, long everyMs, bool onChange)
-                => (_run, _everyMs, _onChange) = (run, everyMs, onChange);
+            internal Poll(Action run, long everyMs, bool onChange, bool rechecks)
+                => (_run, _everyMs, _onChange, _rechecks) = (run, everyMs, onChange, rechecks);
 
             internal void Stop() => Stopped = true;
 
@@ -67,7 +68,7 @@ namespace Velvet
                 var still = version != null && _seen == version();
                 if (still && _settled)
                 {
-                    return RanWithin(RecheckMs, now);
+                    return !_rechecks || RanWithin(RecheckMs, now);
                 }
                 _settled = still;
                 return false;
@@ -75,11 +76,11 @@ namespace Velvet
         }
 
         // Runs run on panel's scheduler at most once in everyMs until the poll is stopped. With onChange,
-        // only while the panel changes, and every RecheckMs besides.
-        internal static Poll Start(IPanel panel, Action run, long everyMs, bool onChange)
+        // only while the panel changes, and, unless rechecks is false, every RecheckMs besides.
+        internal static Poll Start(IPanel panel, Action run, long everyMs, bool onChange, bool rechecks = true)
         {
             var ticker = s_tickers.GetValue(panel, static key => new PanelTicker(key));
-            var poll = new Poll(run, everyMs, onChange);
+            var poll = new Poll(run, everyMs, onChange, rechecks);
             ticker._polls.Add(poll);
             ticker._item ??= ticker._root.schedule.Execute(ticker.Tick).Every(0);
             ticker._item.Resume();

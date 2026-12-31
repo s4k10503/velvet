@@ -564,7 +564,7 @@ namespace Velvet
                 stash.BorderColors[(int)s_slotSides[side]] = colour;
                 stash._sideKept[(int)s_slotSides[side]] = true;
                 stash._sidePreflight[(int)s_slotSides[side]] = true;
-                element.MarkDirtyRepaint();
+                FaceBorderOverlay.RepaintWith(element);
             }
         }
 
@@ -576,7 +576,7 @@ namespace Velvet
                 stash._sidePreflight[(int)s_slotSides[side]] = false;
                 stash._sideKept[(int)s_slotSides[side]] = false;
                 stash._rulesHash = null;
-                element.MarkDirtyRepaint();
+                FaceBorderOverlay.RepaintWith(element);
             }
         }
 
@@ -611,6 +611,7 @@ namespace Velvet
 
         internal static void NotifyClassesChanged(VisualElement element)
         {
+            FaceBorderOverlay.Repaint(element);
             if (s_owners.TryGetValue(element, out var stash))
             {
                 stash.SyncOnPatch(element, classesChanged: true);
@@ -657,7 +658,7 @@ namespace Velvet
 
             if (classesChanged)
             {
-                element.MarkDirtyRepaint();
+                FaceBorderOverlay.RepaintWith(element);
             }
         }
 
@@ -930,7 +931,7 @@ namespace Velvet
                 }
                 if (stash.Advance(element, dtSec))
                 {
-                    element.MarkDirtyRepaint();
+                    FaceBorderOverlay.RepaintWith(element);
                 }
             }
             if (check.Stashes.Count == 0)
