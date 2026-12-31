@@ -58,7 +58,7 @@ namespace Velvet
                 {
                     changes.Note(dest, ShowRule(dest, core, priority, ctx), core);
                 }
-                changes.Note(dest, ctx != null && ctx.TrackPlayGate(dest, core, priority, on: true), core);
+                changes.Note(dest, ctx != null && ctx.TrackPlayGate(dest, core, priority, on: true, important), core);
                 var also = Companions.Of(element, dest, core, important);
                 if (also.Shared != null)
                 {
@@ -67,8 +67,8 @@ namespace Velvet
                     {
                         changes.Note(also.Shared, ShowRule(also.Shared, core, priority, ctx), core);
                     }
-                    changes.Note(also.Shared, ctx != null && ctx.TrackPlayGate(also.Shared, core, priority, on: true),
-                        core);
+                    changes.Note(also.Shared, ctx != null && ctx.TrackPlayGate(also.Shared, core, priority, on: true,
+                        important), core);
                 }
                 if (also.Text != null)
                 {

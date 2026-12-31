@@ -223,8 +223,9 @@ namespace Velvet
             internal static string[] GivingWay(VisualElement? element, string[] resting, string[] exit)
                 => System.Array.FindAll(resting, cls => System.Array.IndexOf(exit, cls) >= 0 || GivesWay(element, cls, exit));
 
-            // exit, each class spelled so that what it writes shows over the classes of resting beside it: important where
-            // one of those is, and inline over an application's, which can write more than the exit names.
+            // exit, each class spelled so that what it writes shows over the classes of resting beside it: important and
+            // inline where one of those is important, a class of the sheets with no inline spelling staying as it is for want
+            // of an important rule; and inline over an application's, which can write more than the exit names.
             internal static string[] Outranking(VisualElement? element, string[] resting, string[] exit)
             {
                 var important = System.Array.Exists(resting, IsImportant);
@@ -234,9 +235,11 @@ namespace Velvet
                 {
                     if (IsKnownToSheetsAlone(cls)) return cls;
                     var written = By(element, cls);
-                    var spelled = System.Array.Exists(sheets, own => !written.Shared(By(element, own)).IsEmpty)
-                        ? MotionPropertyClassParser.InlineSpelling(cls) ?? cls : cls;
-                    return important && !IsImportant(spelled) ? "!" + spelled : spelled;
+                    var inline = important || System.Array.Exists(sheets, own => !written.Shared(By(element, own)).IsEmpty)
+                        ? MotionPropertyClassParser.InlineSpelling(cls) : null;
+                    var ranks = important && !IsImportant(cls)
+                        && (inline != null || StyleVariantPayload.IsImportanceAware(Payload(cls)));
+                    return (ranks ? "!" : "") + (inline ?? cls);
                 });
             }
 
