@@ -38,17 +38,14 @@ namespace Velvet
             // What the last write here put on the element, or null for a write taking it back.
             public FontAsset? Written;
 
-            // Whether the element is followed from panel to panel, which it is only while a default family resolves and it
-            // is held, and the poll on the panel it is on (PanelTicker).
-            public bool Followed;
-            public PanelTicker.Poll? Poll;
+            // Started only while a default family resolves and the element is held.
+            public readonly ElementPoll Poll;
             public int Stamp;
-            public readonly Action Tick;
 
             public Root(VisualElement element)
             {
                 Element = new WeakReference<VisualElement>(element);
-                Tick = () =>
+                Poll = new ElementPoll(element, () =>
                 {
                     if (!Element.TryGetTarget(out var held)) return;
 
@@ -56,12 +53,8 @@ namespace Velvet
                     {
                         Decide(held, this, DefaultAsset());
                     }
-                };
+                }, everyMs: 0, onChange: true);
             }
-
-            public void StartPoll(IPanel panel) => Poll = PanelTicker.Start(panel, Tick, 0, onChange: true);
-
-            public void StopPoll() => Poll?.Stop();
         }
 
         private static readonly ConditionalWeakTable<VisualElement, Root> s_roots = new();
@@ -209,38 +202,14 @@ namespace Velvet
             Write(element, root, asset == null || InsideAnother(element) || AuthorFont(element) ? null : asset);
             if (asset == null)
             {
-                Unfollow(element, root);
+                root.Poll.Stop();
                 return;
             }
 
             // MUTANT_SURVIVES(equivalent, line removed): with no stamp kept, each update decides again and writes what
             // the last decision wrote; keeping it is what lets an update that moved nothing allocate nothing.
             root.Stamp = ChainStamp(element);
-            Follow(element, root);
-        }
-
-        private static readonly EventCallback<AttachToPanelEvent, Root> s_onAttached =
-            static (evt, root) => root.StartPoll(evt.destinationPanel);
-
-        private static readonly EventCallback<DetachFromPanelEvent, Root> s_onDetached =
-            static (_, root) => root.StopPoll();
-
-        private static void Follow(VisualElement element, Root root)
-        {
-            if (root.Followed) return;
-
-            root.Followed = true;
-            element.RegisterCallback(s_onAttached, root);
-            element.RegisterCallback(s_onDetached, root);
-            if (element.panel != null) root.StartPoll(element.panel);
-        }
-
-        private static void Unfollow(VisualElement element, Root root)
-        {
-            root.Followed = false;
-            element.UnregisterCallback(s_onAttached);
-            element.UnregisterCallback(s_onDetached);
-            root.StopPoll();
+            root.Poll.Start();
         }
 
         private static void Write(VisualElement element, Root root, FontAsset? asset)

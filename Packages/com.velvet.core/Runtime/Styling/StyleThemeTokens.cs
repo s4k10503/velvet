@@ -42,7 +42,7 @@ namespace Velvet
             public readonly ConditionalWeakTable<string[], string[]> Decided = new();
             // The field class lists StyleInputBoxSurface.RouteThemed routed here.
             public readonly ConditionalWeakTable<string[], string[]> Routed = new();
-            public IVisualElementScheduledItem? PollItem;
+            public ElementPoll? Poll;
 
             // The last value a project sheet declares for each --breakpoint-*, --container-* and --animate-* name,
             // as CSS text: what a reader holding no element falls back to.
@@ -281,7 +281,7 @@ namespace Velvet
             {
                 return;
             }
-            ctx.ThemeScope?.PollItem?.Pause();
+            ctx.ThemeScope?.Poll?.Stop();
             ctx.ThemeScope = null;
             if (ctx.ThemeRoot != null && s_mounts.TryGetValue(ctx.ThemeRoot, out var registered) && ReferenceEquals(registered, ctx))
             {
@@ -507,14 +507,15 @@ namespace Velvet
             var scope = new Scope
             {
                 Signature = signature,
-                PollItem = held?.PollItem ?? ctx.ThemeRoot.schedule.Execute(() =>
+                Poll = held?.Poll ?? new ElementPoll(ctx.ThemeRoot, () =>
                 {
                     if (weak.TryGetTarget(out var live))
                     {
                         RefreshAfterStyles(live);
                     }
-                }).Every(PollMs),
+                }, PollMs, onChange: true),
             };
+            scope.Poll.Start();
             for (var element = ctx.ThemeRoot; element != null; element = element.hierarchy.parent)
             {
                 for (var i = 0; i < element.styleSheets.count; i++)
