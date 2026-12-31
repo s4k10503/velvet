@@ -3432,6 +3432,7 @@ namespace Velvet
         {
             var label = MotionVariantResolver.IsControlling(motion) ? motion.Exit : inheritedExit;
             StyleTransitionConfig? exitTransition = null;
+            StyleTransitionConfig? played = null;
             string? exitPoseClass = null;
             var claims = MotionVariantResolver.IsVariantChild(motion) && frame != null;
             var claimed = claims ? frame!.ClaimNextChildDelaySec() : default;
@@ -3447,16 +3448,15 @@ namespace Velvet
                 exitTransition = hasPose ? motion.PoseTransition(pose.Transition)
                     : motion.Exit != null ? motion.Transition : null;
                 exitPoseClass = hasPose ? pose.ClassName : null;
-                if (exitTransition?.PlaysExit(hasPose || NamesExitClasses(exitTransition), walk.Staggers || !claimed.IsZero) == true)
+                played = hasPose ? ExitFrom(element, exitTransition, exitPoseClass) : exitTransition;
+                var held = walk.Staggers || !claimed.IsZero;
+                if (hasPose ? PoseExitPlays(played, held) : ClassicExitPlays(played, held))
                 {
                     if (!ReferenceEquals(motion, walk.Anchor))
                     {
                         plays = 1;
                         entryIndex = walk.Into?.Count ?? -1;
-                        walk.Into?.Add(new ReconcilerContext.PresenceDescendantExit(element,
-                            hasPose
-                                ? exitTransition.WithExitClasses(RestingVariantClass(element), pose.ClassName ?? string.Empty)
-                                : exitTransition,
+                        walk.Into?.Add(new ReconcilerContext.PresenceDescendantExit(element, played!,
                             RestoresResting: hasPose));
                     }
                 }
@@ -3466,7 +3466,8 @@ namespace Velvet
             // A count reads no delay, so it opens no frame and measures no span.
             if (walk.Into != null)
             {
-                var fromClasses = V.ParseClassNames(RestingVariantClass(element));
+                var fromClasses = exitPoseClass != null && played != null ? played.ExitFromClasses
+                    : V.ParseClassNames(RestingVariantClass(element));
                 var toClasses = V.ParseClassNames(exitPoseClass);
                 frame = FiberNodePatcher.ResolveChildOrchestration(motion, exitTransition,
                     childLabelChanged: label != null, frame, claimed, fromClasses, toClasses, element,
@@ -3481,6 +3482,14 @@ namespace Velvet
                 Motion = motion, Claimed = claimed, EntryIndex = entryIndex, SpanSec = spanSec,
             };
             return plays;
+        }
+
+        // ExitBetween for the pose the element rests at now.
+        private StyleTransitionConfig? ExitFrom(VisualElement element, StyleTransitionConfig? transition, string? exitClass)
+        {
+            if (transition == null) return null;
+            using var themeScope = StyleThemeTokens.Use(_ctx, element);
+            return ExitBetween(transition, element, RestingVariantClass(element), exitClass);
         }
 
         // The variant classes the element rests at now: its exit swaps from these.
@@ -3630,10 +3639,13 @@ namespace Velvet
             // without a resolved element the variant path is unavailable and the classic,
             // anchor-targeted transition plays instead.
             // A child mounted already leaving rests at its initial pose, which is where its exit starts from.
-            var variantExit = ghostMotionElement != null
-                ? TryResolveVariantExit(ghostMotionNode,
-                    state.LeavingMounts.Contains(key) ? RestingVariantClass(ghostMotionElement) : null)
-                : null;
+            StyleTransitionConfig? variantExit = null;
+            if (ghostMotionElement != null)
+            {
+                using var themeScope = StyleThemeTokens.Use(_ctx, ghostMotionElement);
+                variantExit = TryResolveVariantExit(ghostMotionNode,
+                    state.LeavingMounts.Contains(key) ? RestingVariantClass(ghostMotionElement) : null, ghostMotionElement);
+            }
             var exitTransition = variantExit ?? ghostMotionNode?.Transition;
             var exitTarget = variantExit != null ? ghostMotionElement! : ClassicTarget(ghostAnchor, ghostMotionElement);
             // See the completion comment in ExpandAnimatePresenceInline: a completion that fires while this
@@ -3704,7 +3716,8 @@ namespace Velvet
                     if (anchorPlays)
                     {
                         var onExitSwap = variantExit != null
-                            ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
+                            ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitFromClasses,
+                                variantExit.ExitToClasses)
                             : null;
                         // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
                         // cancelled (the key is re-added before it finishes) the element must return to that resting
@@ -3773,7 +3786,7 @@ namespace Velvet
             var landsInExit = LandsInExit(exit.Config, plays: true, onElement: true);
             var onExitSwap = exit.RestoresResting
                 ? _patcher.PlanInlineExit(element, _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames,
-                    exit.Config.ExitToClasses)
+                    exit.Config.ExitFromClasses, exit.Config.ExitToClasses)
                 : null;
             _ctx.StyleAnimationScheduler.PlayExit(element, exit.Config, () => wait.CompleteDescendant(element),
                 restoreFromOnCancel: exit.RestoresResting, additionalDelaySec: staggerSec + exit.Start.SlotSec,
@@ -4108,7 +4121,8 @@ namespace Velvet
             VisualElement? motionElement,
             MotionNode? motion)
         {
-            var completedExit = TryResolveVariantExit(motion);
+            using var themeScope = StyleThemeTokens.Use(_ctx, anchor);
+            var completedExit = TryResolveVariantExit(motion, element: motionElement);
             if (completedExit == null)
             {
                 // A completed classic exit leaves its to classes on the anchor it played on.
@@ -4566,9 +4580,16 @@ namespace Velvet
             => TryResolveVariantInitial(motion, out _, out _, out var transition) ? transition : motion?.Transition;
 
         private static bool ExitPlays(MotionNode? motion, bool held)
-            => TryResolveExitVariant(motion, out _, out _, out var pose)
-                ? pose?.PlaysExit(toAPose: true, held) == true
-                : motion?.Transition?.PlaysExit(NamesExitClasses(motion.Transition), held) == true;
+            => TryResolveExitVariant(motion, out _, out var exitClass, out var pose)
+                ? V.ParseClassNames(exitClass).Length > 0 && pose?.PlaysExit(toAPose: true, held) == true
+                : ClassicExitPlays(motion?.Transition, held);
+
+        private static bool ClassicExitPlays(StyleTransitionConfig? transition, bool held)
+            => transition?.PlaysExit(NamesExitClasses(transition), held) == true;
+
+        // transition: ExitBetween's.
+        private static bool PoseExitPlays(StyleTransitionConfig? transition, bool held)
+            => transition != null && NamesExitClasses(transition) && transition.PlaysExit(toAPose: true, held);
 
         private static bool NamesExitClasses(StyleTransitionConfig transition)
             => transition.ExitFromClasses.Length + transition.ExitToClasses.Length > 0;
@@ -4607,7 +4628,8 @@ namespace Velvet
         // own, so a wrapped Motion's exit variant animates the same element its resting variant classes
         // live on. restingOverride stands in for variants[Animate] as the pose the exit starts from, for an
         // element resting at another.
-        internal static StyleTransitionConfig? TryResolveVariantExit(MotionNode? motion, string? restingOverride = null)
+        internal static StyleTransitionConfig? TryResolveVariantExit(MotionNode? motion, string? restingOverride = null,
+            VisualElement? element = null)
         {
             if (!TryResolveExitVariant(motion, out var restingClass, out var exitClass, out var transition)
                 || transition == null)
@@ -4619,7 +4641,17 @@ namespace Velvet
             // Damping/Mass, so a spring-configured Motion's variant EXIT is also spring-driven and hands off to
             // a reversal spring on an exit-cancel instead of silently falling back to a tween) and replaces
             // only the exit class pair — a single source for that knob list instead of hand-copying it here.
-            return transition.WithExitClasses(restingOverride ?? restingClass, exitClass);
+            return ExitBetween(transition, element, restingOverride ?? restingClass, exitClass);
+        }
+
+        // transition playing an exit from what it moves of the resting pose; the rest of that pose stays on element.
+        private static StyleTransitionConfig ExitBetween(StyleTransitionConfig transition, VisualElement? element,
+            string restingClass, string? exitClass)
+        {
+            var resting = V.ParseClassNames(restingClass);
+            var exit = StyleSpacingPrecedence.InlineNarrowerPose(resting, V.ParseClassNames(exitClass));
+            return transition.WithExitClasses(
+                string.Join(" ", StyleTransitionHold.Moved.GivingWay(element, resting, exit)), string.Join(" ", exit));
         }
 
         #endregion

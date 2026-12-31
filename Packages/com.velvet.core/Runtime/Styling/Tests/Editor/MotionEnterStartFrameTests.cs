@@ -1344,6 +1344,7 @@ namespace Velvet.Tests
         [TestCase("omitted border width")]
         [TestCase("omitted minimum width")]
         [TestCase("classic omitting scale")]
+        [TestCase("a button's omitted padding")]
         public void Given_AStaggeredChildHalfEntered_When_ItsExitLeavesAValueWhereItWasHeading_Then_ThatValueRunsOn(
             string kind)
         {
@@ -1381,23 +1382,6 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not part way.
             Assert.That(element.resolvedStyle.opacity,
-                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
-        }
-
-        [Test]
-        public void Given_AStaggeredButtonHalfEntered_When_ItsExitOmitsItsZeroPadding_Then_ThePaddingHolds()
-        {
-            // Arrange — without the class the button goes back to its own padding.
-            var element = SecondStaggeredChild("a button's omitted padding", enteredMs: 500);
-            var reached = Unchanged(element, "a button's omitted padding");
-
-            // Act
-            Show(false);
-            Frame(FrameMs);
-            Frame(300);
-
-            // Assert — NaN where the enter was not part way.
-            Assert.That(Unchanged(element, "a button's omitted padding"),
                 Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
         }
 

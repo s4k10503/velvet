@@ -181,9 +181,11 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   `transition:`, belong to the child's *anchor*: the child itself when it is a Motion, else the first
   Motion found through the `V.Provider`s, `V.Fragment`s and z-managed elements it wraps. A keyed
   `V.Fragment` child holds every element it places until its Motions' exits finish.
-- A classless `exit` pose is still a variant exit: the removal takes the resting pose's classes
-  off, on the timing that pose resolves; see *Transition semantics* below. An `exit` label naming no
-  pose plays the classic exit instead.
+- An `exit` pose moves the values it names. One it omits stays where the `animate` pose has it until the child is
+  unmounted, as in Framer, where `animate` stays active under `exit`: a width beside an exit's opacity, the right
+  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y. A filter is one value. An `exit`
+  pose with no class animates nothing, so the child is unmounted at once, unless a Motion below it plays an exit of its
+  own. An `exit` label naming no pose plays the classic exit instead.
 - An `exit` on a Motion outside every `V.AnimatePresence` plays nothing, as in Framer.
 - A `mode:` naming no `AnimatePresenceMode` member is refused at construction: `V.AnimatePresence`
   throws `ArgumentOutOfRangeException`, naming the parameter.

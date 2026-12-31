@@ -1333,10 +1333,11 @@ namespace Velvet
         // RestoreInlineAfterExit writes the resting ones back. Returns the play's onSwap, or null when the exit
         // moves no such token. The onSwap writes the record, so a play that never runs it leaves
         // RestoreInlineAfterExit nothing to write back; PlayVariantEnter's onSwap says which plays those are.
-        internal Action? PlanInlineExit(VisualElement element, string[]? baseClasses, string[] exitVariantClasses)
+        internal Action? PlanInlineExit(VisualElement element, string[]? baseClasses, string[] fromClasses,
+            string[] exitVariantClasses)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            var exitTokens = CollectInlineResolved(exitVariantClasses);
+            var exitTokens = ExitTokens(RestingClassSet(element, baseClasses), fromClasses, exitVariantClasses);
             if (SameTokens(exitTokens, CollectInlineResolved(RestingClassSet(element, baseClasses).VariantClasses)))
             {
                 return null;
@@ -1362,6 +1363,18 @@ namespace Velvet
                 var resting = RestingClassSet(element, baseClasses);
                 SyncClassDrivenStyling(element, WithExitTokens(baseClasses, resting, exitTokens), resting.Merged);
             }
+        }
+
+        // The inline-resolved tokens an exit rests at: those of the resting pose it leaves, then its own.
+        private static string[] ExitTokens(MotionAppliedClassSet resting, string[] from, string[] to)
+        {
+            var tokens = new List<string>(CollectInlineResolved(resting.VariantClasses));
+            tokens.RemoveAll(cls => Array.IndexOf(from, cls) >= 0);
+            foreach (var cls in CollectInlineResolved(to))
+            {
+                if (!tokens.Contains(cls)) tokens.Add(cls);
+            }
+            return tokens.ToArray();
         }
 
         private static string[] WithExitTokens(string[]? baseClasses, MotionAppliedClassSet resting,
@@ -3349,12 +3362,12 @@ namespace Velvet
             if (play.ShowsFrom)
             {
                 _ctx.MotionHeldInline.Remove(element);
-                _ctx.StyleAnimationScheduler.SwapWith(element, play.IsExit ? PlanInlineExit(element, baseClasses, play.To)
+                _ctx.StyleAnimationScheduler.SwapWith(element, play.IsExit ? PlanInlineExit(element, baseClasses, play.From, play.To)
                     : TryHoldInline(element, baseClasses, play.From, resting)?.Release);
             }
             else if (play.IsExit)
             {
-                var exitTokens = CollectInlineResolved(play.To);
+                var exitTokens = ExitTokens(resting, play.From, play.To);
                 if (SameTokens(exitTokens, CollectInlineResolved(resting.VariantClasses))) _ctx.MotionInlineExits.Remove(element);
                 else _ctx.MotionInlineExits[element] = exitTokens;
             }

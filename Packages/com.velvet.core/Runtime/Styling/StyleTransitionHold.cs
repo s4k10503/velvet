@@ -217,13 +217,79 @@ namespace Velvet
                 => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
                     ? writes._longhands : null;
 
+            // The classes of resting an exit to exit swaps out: those it names a value of, as motion.dev leaves the values
+            // an exit omits at the ones its `animate` gives. exit: each class inline where one it narrows is
+            // (StyleSpacingPrecedence.InlineNarrowerPose).
+            internal static string[] GivingWay(VisualElement? element, string[] resting, string[] exit)
+                => System.Array.FindAll(resting, cls => System.Array.IndexOf(exit, cls) >= 0 || GivesWay(element, cls, exit));
+
+            private static bool GivesWay(VisualElement? element, string cls, string[] exit)
+            {
+                var token = Payload(cls);
+                var own = By(element, token);
+                var taken = StyleLonghandSet.Empty;
+                foreach (var named in exit)
+                {
+                    var over = Payload(named);
+                    var other = By(element, over);
+                    var shared = other.Shared(own);
+                    if (own.MeetsBeyondLonghands(other) || SharesPaint(own, token, other, over)
+                        || (!shared.IsEmpty && !Narrows(over, token)))
+                    {
+                        return true;
+                    }
+                    taken = taken.Union(Except(shared, own.BothAxesOverOneOf(other)));
+                }
+                return !taken.IsEmpty && taken == own._longhands;
+            }
+
+            private bool MeetsBeyondLonghands(Moved other)
+                => (_anything && other._anything) || (Filter && other.Filter) || (Backdrop && other.Backdrop);
+
+            // The translate and the scale this writes both axes of and other writes one of.
+            private StyleLonghandSet BothAxesOverOneOf(Moved other)
+            {
+                var both = StyleLonghandSet.Empty;
+                if (Axes.Translate == null && other.Axes.Translate != null) both = both.Union(StyleLonghandSet.Of(StyleLonghand.Translate));
+                if (Axes.Scale == null && other.Axes.Scale != null) both = both.Union(StyleLonghandSet.Of(StyleLonghand.Scale));
+                return both;
+            }
+
+            private static bool SharesPaint(Moved own, string token, Moved other, string over)
+            {
+                var (layers, drawn) = (FiberPaintLeases.Named(new[] { token }), FiberPaintLeases.Named(new[] { over }));
+                if (layers == 0 && drawn == 0) return own._paint && other._paint;
+                var (axis, across) = (SkewAxis(token), SkewAxis(over));
+                return (layers & drawn) != 0 && (axis == null || across == null || axis == across);
+            }
+
+            private static string Payload(string cls)
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                return core.Substring(StyleSpacingPrecedence.VariantsLength(core));
+            }
+
+            // Whether over, beside token on one element, is the one shown where the two meet.
+            private static bool Narrows(string over, string token)
+                => !IsKnownToSheetsAlone(over) && !IsKnownToSheetsAlone(token)
+                    && StyleRuleOrder.CompareUtilities(over, token) > 0
+                    && (FiberNodePatcher.IsInlineResolved(over) || !FiberNodePatcher.IsInlineResolved(token));
+
+            private static char? SkewAxis(string token)
+            {
+                var name = token.StartsWith("-", System.StringComparison.Ordinal) ? token.Substring(1) : token;
+                return name.StartsWith("skew-x-", System.StringComparison.Ordinal) ? 'x'
+                    : name.StartsWith("skew-y-", System.StringComparison.Ordinal) ? 'y' : null;
+            }
+
+            internal static bool IsKnownToSheetsAlone(string cls) => !string.IsNullOrEmpty(cls) && By(null, cls)._anything;
+
             internal static StyleLonghandSet WrittenBy(VisualElement element, IEnumerable<string> classes)
             {
                 var written = new Moved();
                 foreach (var cls in classes) written.Add(By(element, cls));
                 return written.Longhands;
             }
-            internal static bool IsKnownToSheetsAlone(string cls) => !string.IsNullOrEmpty(cls) && By(null, cls)._anything;
 
             private static Moved By(VisualElement? element, string cls)
             {
