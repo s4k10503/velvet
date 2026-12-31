@@ -48,6 +48,8 @@ namespace Velvet.Tests
                 [StyleLonghand.FlexBasis] = ((s, f) => s.flexBasis = 100f * f, r => r.flexBasis.value / 100f),
             };
 
+        // GREEN_ON_BASE(characterization): the longhands the base's table lacks are in no case there. Name FlexBasis under
+        // padding too and this reddens: it lands at once.
         [Test]
         public void Given_ATransitionNamingEachShorthand_When_EachLonghandItNamesChanges_Then_TheEngineRunsTheChangeOnThatTransition()
         {
