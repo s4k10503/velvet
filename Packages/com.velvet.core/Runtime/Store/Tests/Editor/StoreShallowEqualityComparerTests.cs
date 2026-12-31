@@ -101,14 +101,16 @@ namespace Velvet.Tests.Editor
             Assert.That(result, Is.False);
         }
 
-        [Test]
-        public void Given_DistinctButValueEqualReferenceTypeElements_When_Compared_Then_AreNotEqual()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(2, TestName = "Given_DistinctButValueEqualReferenceTypeElements_When_Compared_Then_AreNotEqual")]
+        [TestCase(99, TestName = "Given_DifferentReferenceTypeElements_When_Compared_Then_AreNotEqual")]
+        public void Given_ReferenceTypeElementsOfDistinctInstances_When_Compared_Then_AreNotEqual(int secondId)
         {
             // Arrange
             var cmp = StoreShallowEqualityComparer.Sequence<Item>();
 
             // Act
-            var result = cmp.Equals(new[] { new Item(1), new Item(2) }, new[] { new Item(1), new Item(2) });
+            var result = cmp.Equals(new[] { new Item(1), new Item(2) }, new[] { new Item(1), new Item(secondId) });
 
             // Assert
             Assert.That(result, Is.False);
@@ -127,19 +129,6 @@ namespace Velvet.Tests.Editor
 
             // Assert
             Assert.That(result, Is.True);
-        }
-
-        [Test]
-        public void Given_DifferentReferenceTypeElements_When_Compared_Then_AreNotEqual()
-        {
-            // Arrange
-            var cmp = StoreShallowEqualityComparer.Sequence<Item>();
-
-            // Act
-            var result = cmp.Equals(new[] { new Item(1), new Item(2) }, new[] { new Item(1), new Item(99) });
-
-            // Assert
-            Assert.That(result, Is.False);
         }
 
         [Test]

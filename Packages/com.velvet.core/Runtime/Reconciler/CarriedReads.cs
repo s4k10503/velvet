@@ -14,10 +14,15 @@ namespace Velvet
         {
             internal object? PositionKey;
             internal object Identity = null!;
+            // Where the node it was mounted from stands in the output of the component above it, by key or, of a child
+            // with none, by index. Null where it is not found there, as a row of a list is not.
+            internal List<(string? Key, int Index)>? Place;
+            internal DetachedHostCapture? Under;
             internal bool InTransition;
             // The pass that carried it (FiberPassJournal.PassesEnded).
             internal int CarriedIn;
             internal AsyncReads Reads;
+            internal ComponentFiber? Retries;
             internal List<Mount>? Below;
 
             internal bool IsEmpty => Reads.IsEmpty && Below is not { Count: > 0 };
@@ -41,27 +46,30 @@ namespace Velvet
         }
 
         // Called before the discard disposes the mounts, which would dispose what they read. retries is the component
-        // rendering the Suspense that hides the primary they were mounted in, where the rest of the pass goes on.
+        // rendering the Suspense that hides the primary they were mounted in, where the rest of the pass goes on. Where all
+        // of it is discarded, what an earlier pass carried for such a component is carried for it again.
         internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null)
         {
             if (mounted.Count == 0) return;
-            Action onSettled = retries == null ? _onSettled : () => OnSettled(retries);
             var mounts = new Dictionary<ComponentFiber, Mount>();
-            foreach (var (fiber, positionKey, identity) in mounted)
+            foreach (var (fiber, positionKey, identity, under) in mounted)
             {
                 if (fiber.IsDisposed || mounts.ContainsKey(fiber)) continue;
                 _below.Remove(fiber, out var unclaimed);
+                var retriedBy = retries ?? fiber.RetriedByItsReads;
                 mounts.Add(fiber, new Mount
                 {
                     PositionKey = positionKey,
                     Identity = identity,
+                    Under = under,
                     InTransition = inTransition,
                     CarriedIn = _ctx.Pass.Journal.PassesEnded,
-                    Reads = fiber.TakeAsync(onSettled),
+                    Reads = fiber.TakeAsync(retriedBy == null ? _onSettled : () => OnSettled(retriedBy)),
+                    Retries = retriedBy,
                     Below = unclaimed,
                 });
             }
-            foreach (var (fiber, _, _) in mounted)
+            foreach (var (fiber, _, _, _) in mounted)
             {
                 if (!mounts.TryGetValue(fiber, out var mount) || fiber.Parent == null) continue;
                 if (!mounts.TryGetValue(fiber.Parent, out var above)) continue;
@@ -77,6 +85,7 @@ namespace Velvet
                 }
                 if (mounts.ContainsKey(fiber.Parent) || !Prune(mount)) continue;
                 if (!_below.TryGetValue(fiber.Parent, out var kept)) _below[fiber.Parent] = kept = new List<Mount>();
+                mount.Place = PlaceOf(fiber);
                 kept.Add(mount);
             }
         }
@@ -99,9 +108,160 @@ namespace Velvet
                 mounts.RemoveAt(i);
                 if (mounts.Count == 0) _below.Remove(parent);
                 fiber.AdoptAsync(mount.Reads);
+                fiber.RetriedByItsReads = mount.Retries;
+                if (mount.Reads.SetAside is { Count: > 0 }) _ctx.Pass.Journal.LetReplacedReadsGoOnceShown(fiber);
                 if (mount.Below is { Count: > 0 }) _below[fiber] = mount.Below;
                 return;
             }
+        }
+
+        // A walk that stopped at a suspend reached none of the places behind it, so none of them is unclaimed by it.
+        internal void KeepUnreached(ComponentFiber? boundary)
+        {
+            if (boundary == null || !_below.TryGetValue(boundary, out var mounts)) return;
+            foreach (var mount in mounts) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
+        }
+
+        // The same for a walk that skipped node, for the places a component of it can be mounted at.
+        internal void KeepSkipped(ComponentFiber? rendered, VNode? node)
+        {
+            if (rendered == null) return;
+            if (!_below.TryGetValue(rendered, out var mounts)) return;
+            foreach (var mount in mounts)
+            {
+                if (Mounts(node, mount)) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
+            }
+        }
+
+        private bool Mounts(VNode? skipped, Mount mount)
+        {
+            if (mount.Place != null) return StandsUnder(skipped, _ctx.CurrentFiberTree, mount, depth: 0, within: false);
+            if (ListAround(mount.Under) is not { } list) return MayMount(skipped, mount.Identity);
+            return HoldsList(skipped, list)
+                || (IsInARowOf(list, _ctx.ComponentContextStack.Frame.EnclosingCapture) && MayMount(skipped, mount.Identity));
+        }
+
+        // Innermost first, as a list in a row of another is rendered with that row.
+        private static DetachedHost? ListAround(DetachedHostCapture? capture)
+        {
+            while (capture is { Host: { IsList: false } }) capture = capture.EnclosingCapture;
+            return capture?.Host;
+        }
+
+        private static bool IsInARowOf(DetachedHost list, DetachedHostCapture? capture)
+        {
+            while (capture != null && !ReferenceEquals(capture.Host, list)) capture = capture.EnclosingCapture;
+            return capture != null;
+        }
+
+        private bool HoldsList(VNode? node, DetachedHost list)
+        {
+            if (node is VirtualListNode) return IsNodeOf(list, node);
+            foreach (var children in ChildrenAt(node))
+            {
+                foreach (var child in children)
+                {
+                    if (HoldsList(child, list)) return true;
+                }
+            }
+            return false;
+        }
+
+        private bool IsNodeOf(DetachedHost list, VNode node)
+        {
+            foreach (var controller in _ctx.VirtualListControllers.Values)
+            {
+                if (ReferenceEquals(controller.DetachedHost, list)) return ReferenceEquals(controller.Node, node);
+            }
+            return false;
+        }
+
+        // The children of node, at each place of its own where it is a memo.
+        private IEnumerable<VNode?[]> ChildrenAt(VNode? node)
+        {
+            if (node is not MemoNode memo)
+            {
+                yield return ChildrenOf(node) ?? Array.Empty<VNode?>();
+                yield break;
+            }
+            foreach (var inner in _ctx.FiberMemoCache.InnersOf(memo)) yield return new VNode?[] { inner };
+        }
+
+        private static bool MayMount(VNode? node, object identity) => node switch
+        {
+            VirtualListNode or MemoNode => true,
+            ComponentNode component => Equals(component.ResolvedIdentity, identity),
+            _ => AnyMayMount(ChildrenOf(node), identity),
+        };
+
+        private static VNode?[]? ChildrenOf(VNode? node) => node switch
+        {
+            BaseElementNode element => element.Children,
+            FragmentNode fragment => fragment.Children,
+            ContextProviderNode provider => provider.Children,
+            PortalNode portal => portal.Children,
+            WorldSpaceNode panel => panel.Children,
+            AnimatePresenceNode presence => presence.Children,
+            SuspenseNode suspense => new[] { suspense.Fallback, V.Fragment(suspense.Children ?? Array.Empty<VNode?>()) },
+            _ => null,
+        };
+
+        private List<(string? Key, int Index)>? PlaceOf(ComponentFiber fiber)
+        {
+            var place = new List<(string? Key, int Index)>();
+            return fiber.SourceNode != null && FindPlace(fiber.SourceTree, fiber.SourceNode, place) ? place : null;
+        }
+
+        private bool FindPlace(VNode?[]? nodes, VNode sought, List<(string? Key, int Index)> place)
+        {
+            for (var i = 0; i < (nodes?.Length ?? 0); i++)
+            {
+                place.Add((nodes![i]?.Key, i));
+                if (ReferenceEquals(nodes[i], sought)) return true;
+                foreach (var children in ChildrenAt(nodes[i]))
+                {
+                    if (FindPlace(children, sought, place)) return true;
+                }
+                place.RemoveAt(place.Count - 1);
+            }
+            return false;
+        }
+
+        private static VNode? ChildAt(VNode?[] nodes, string? key, int index)
+        {
+            if (key != null) return Array.Find(nodes, child => child?.Key == key);
+            if (index >= nodes.Length) return null;
+            return nodes[index]?.Key == null ? nodes[index] : null;
+        }
+
+        // Whether the place mount was at in an earlier output is at or below skipped, and mounts the same in nodes. A memo the
+        // walk has yet to reach resolves to nothing here, and the walk mounts what it holds; one below skipped stands as it was.
+        private bool StandsUnder(VNode? skipped, VNode?[]? nodes, Mount mount, int depth, bool within)
+        {
+            var (key, index) = mount.Place![depth];
+            var node = ChildAt(nodes ?? Array.Empty<VNode?>(), key, index);
+            if (node == null) return false;
+            within |= ReferenceEquals(node, skipped);
+            if (depth == mount.Place.Count - 1)
+            {
+                return within && node is ComponentNode component && Equals(component.ResolvedIdentity, mount.Identity);
+            }
+            if (within && node is MemoNode) return true;
+            foreach (var children in ChildrenAt(node))
+            {
+                if (StandsUnder(skipped, children, mount, depth + 1, within)) return true;
+            }
+            return false;
+        }
+
+        private static bool AnyMayMount(VNode?[]? nodes, object identity)
+        {
+            if (nodes == null) return false;
+            foreach (var node in nodes)
+            {
+                if (MayMount(node, identity)) return true;
+            }
+            return false;
         }
 
         // A committed render that did not mount a place again has no use for what was read there, but for a transition's,
@@ -140,7 +300,7 @@ namespace Velvet
             {
                 FiberWorkLoop.CompleteParkedPass(settled.Ctx);
                 settled.Ctx.HeldUpdates.ReleaseSettled();
-                if (settled.Retries is { IsDisposed: false, IsMounted: true } boundary) FiberWorkLoop.RequestSuspenseRetry(boundary);
+                if (settled.Retries is { IsDisposed: false, IsMounted: true } boundary) FiberWorkLoop.RetryForASettledRead(boundary);
             });
         }
     }
@@ -182,6 +342,8 @@ namespace Velvet
         }
     }
 
-    // A component a pass mounted, with where it is registered (ComponentRegistry.RegisterFiber).
-    internal readonly record struct MountedInPass(ComponentFiber Fiber, object? PositionKey, object Identity);
+    // A component a pass mounted, with where it is registered (ComponentRegistry.RegisterFiber) and the detached children it
+    // was rendered in.
+    internal readonly record struct MountedInPass(
+        ComponentFiber Fiber, object? PositionKey, object Identity, DetachedHostCapture? Under);
 }

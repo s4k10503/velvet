@@ -3569,6 +3569,7 @@ class OutstandingMutationTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "already records a held mutation"):
             holder.hold(campaign.source, "second", "second mutated", "the second campaign")
 
+    # GREEN_ON_BASE(refactor): the base puts the source back as well; only how the held child waits changed.
     def test_Given_AHeldMutation_When_TheProcessIsSignalled_Then_TheSourceIsPutBack(self):
         # Arrange — SIGTERM runs no `finally` under the default handler, and it is what `TaskStop`, a
         # timeout and a killed session all send.
@@ -3586,7 +3587,9 @@ class OutstandingMutationTests(unittest.TestCase):
             holder.hold(source, original, "mutated\\n", "held")
             open(source, "w").write("mutated\\n")
             print("held", flush=True)
-            time.sleep(120)
+            # Short sleeps: a signal that lands just before one long sleep is handled only once it ends.
+            for _ in range(2400):
+                time.sleep(0.05)
             """))
 
         # Act

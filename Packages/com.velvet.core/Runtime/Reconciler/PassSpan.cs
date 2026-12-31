@@ -4,8 +4,8 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // The part of a pass a Suspense records while it renders a primary it had committed. React commits nothing of such a
-    // primary where it suspends: what is on screen is hidden as it stands, and the updates wait for the reveal. GiveUp
+    // The part of a pass a Suspense records while it renders its primary. React commits nothing of a primary where it
+    // suspends: one on screen is hidden as it stands, and the updates wait for the reveal. GiveUp
     // takes the part back as FiberWorkLoop.DiscardRecordedPass takes back a whole pass, in the same order, and leaves what
     // the pass had recorded ahead of it; Keep makes it the pass's own. Spans nest, as Suspenses do.
     internal sealed class PassSpan

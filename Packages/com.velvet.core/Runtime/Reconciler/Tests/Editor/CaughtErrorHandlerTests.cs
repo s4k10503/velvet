@@ -815,11 +815,10 @@ namespace Velvet.Tests
             Assert.That(string.Join(", ", _calls), Is.EqualTo("one, two"));
         }
 
-        // GREEN_ON_BASE(characterization): the base reports at the catch; here the Suspense boundary the
-        // resolution would reveal is gone with the rest of the error boundary's content, so the resolution's
-        // own entry is what commits the report.
+        // GREEN_ON_BASE(characterization): the base renders the child as its read settles, and reports there.
+        // CarriedReads.OnSettled not asking for the Suspense's retry reddens it.
         [Test]
-        public void Given_ASuspenseBoundaryInsideAnErrorBoundary_When_ItsChildsResourceFaults_Then_TheErrorBoundaryReportsWithoutAFurtherFlush()
+        public void Given_ASuspenseBoundaryInsideAnErrorBoundary_When_ItsChildsResourceFaults_Then_TheErrorBoundaryReports()
         {
             // Arrange
             s_source = new VelvetTaskCompletionSource<string>();
@@ -827,6 +826,7 @@ namespace Velvet.Tests
 
             // Act
             s_source.TrySetException(new InvalidOperationException("boom"));
+            _mounted.DrainForTest();
 
             // Assert
             Assert.That(Outcome(), Is.EqualTo(Reported));

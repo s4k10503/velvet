@@ -380,46 +380,24 @@ namespace Velvet.Tests
             Assert.That(Capture.Match, Is.Null);
         }
 
-        [Test]
-        public void Given_LocationWithQueryString_When_UseSearchParams_Then_ParsesFirstParam()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/search?q=velvet&page=2", "q", "velvet", TestName = "Given_LocationWithQueryString_When_UseSearchParams_Then_ParsesFirstParam")]
+        [TestCase("/search?q=velvet&page=2", "page", "2", TestName = "Given_LocationWithQueryString_When_UseSearchParams_Then_ParsesSecondParam")]
+        [TestCase("/search?a=1&a=2", "a", "1", TestName = "Given_LocationWithRepeatedKey_When_UseSearchParams_Then_GetReturnsFirstValue")]
+        [TestCase("/search?q=hello+world", "q", "hello world", TestName = "Given_PlusInValue_When_UseSearchParams_Then_DecodesPlusAsSpace")]
+        [TestCase("/search?op=1%2B2", "op", "1+2", TestName = "Given_EncodedPlusInValue_When_UseSearchParams_Then_DecodesToLiteralPlus")]
+        public void Given_ALocationWithAQueryString_When_UseSearchParams_Then_GetReturnsTheDecodedFirstValue(
+            string location, string name, string expected)
         {
             // Arrange
             var router = new Router(new[] { Route("search", element: V.Component(StubA)) });
-            router.NavigateSync("/search?q=velvet&page=2");
+            router.NavigateSync(location);
 
             // Act
             using var mounted = MountAt(router);
 
             // Assert
-            Assert.That(Capture.SearchParams!.Get("q"), Is.EqualTo("velvet"));
-        }
-
-        [Test]
-        public void Given_LocationWithQueryString_When_UseSearchParams_Then_ParsesSecondParam()
-        {
-            // Arrange
-            var router = new Router(new[] { Route("search", element: V.Component(StubA)) });
-            router.NavigateSync("/search?q=velvet&page=2");
-
-            // Act
-            using var mounted = MountAt(router);
-
-            // Assert
-            Assert.That(Capture.SearchParams!.Get("page"), Is.EqualTo("2"));
-        }
-
-        [Test]
-        public void Given_LocationWithRepeatedKey_When_UseSearchParams_Then_GetReturnsFirstValue()
-        {
-            // Arrange
-            var router = new Router(new[] { Route("search", element: V.Component(StubA)) });
-            router.NavigateSync("/search?a=1&a=2");
-
-            // Act
-            using var mounted = MountAt(router);
-
-            // Assert
-            Assert.That(Capture.SearchParams!.Get("a"), Is.EqualTo("1"));
+            Assert.That(Capture.SearchParams!.Get(name), Is.EqualTo(expected));
         }
 
         [Test]
@@ -434,34 +412,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Capture.SearchParams!.GetAll("a"), Is.EqualTo(new[] { "1", "2" }));
-        }
-
-        [Test]
-        public void Given_PlusInValue_When_UseSearchParams_Then_DecodesPlusAsSpace()
-        {
-            // Arrange
-            var router = new Router(new[] { Route("search", element: V.Component(StubA)) });
-            router.NavigateSync("/search?q=hello+world");
-
-            // Act
-            using var mounted = MountAt(router);
-
-            // Assert
-            Assert.That(Capture.SearchParams!.Get("q"), Is.EqualTo("hello world"));
-        }
-
-        [Test]
-        public void Given_EncodedPlusInValue_When_UseSearchParams_Then_DecodesToLiteralPlus()
-        {
-            // Arrange
-            var router = new Router(new[] { Route("search", element: V.Component(StubA)) });
-            router.NavigateSync("/search?op=1%2B2");
-
-            // Act
-            using var mounted = MountAt(router);
-
-            // Assert
-            Assert.That(Capture.SearchParams!.Get("op"), Is.EqualTo("1+2"));
         }
 
         [Test]

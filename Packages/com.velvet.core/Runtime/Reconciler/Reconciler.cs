@@ -1175,23 +1175,7 @@ namespace Velvet
             // Inline (not deferred) user cancel: a deferred item would fire against the disposed tree,
             // or never fire when the panel dies with it.
             _ctx.ActiveDrag?.CancelForTeardown(deferUserCallback: false);
-            foreach (var (element, binding) in _ctx.DraggableBindings)
-            {
-                DndDraggableDriver.Detach(element, binding, _ctx);
-            }
-            _ctx.DraggableBindings.Clear();
-            foreach (var (element, _) in _ctx.DragOverlayBindings)
-            {
-                DndOverlayDriver.Detach(element, _ctx);
-            }
-            _ctx.DragOverlayBindings.Clear();
-            _ctx.DndScopeBindings.Clear();
-            _ctx.DroppableBindings.Clear();
-            // MUTANT_SURVIVES(equivalent, line removed): the set is read only by DndActiveDrag.Offer and the walk
-            // it calls, reached only from a draggable's sensor offers; the loop above detaches every offer still registered, and
-            // Reconcile returns on the context marked disposed at the top of Dispose, so none attaches
-            // again. The clear only drops references to elements the unmount cleaner did not reach.
-            _ctx.NoDragElements.Clear();
+            _ctx.Host.DragAndDrop.Release(_ctx);
         }
 
         private void ReleaseManipulators()

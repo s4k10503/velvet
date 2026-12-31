@@ -222,21 +222,26 @@ namespace Velvet.Tests
             Assert.That(write, Throws.ArgumentNullException.With.Property("ParamName").EqualTo("updater"));
         }
 
-        [Test]
-        public void Given_DataWrittenByHand_When_AQueryMountsWithinItsStaleTime_Then_NothingIsFetched_Calls()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(89, 0, "Written data is fresh from the moment it was written",
+            TestName = "Given_DataWrittenByHand_When_AQueryMountsWithinItsStaleTime_Then_NothingIsFetched_Calls")]
+        [TestCase(90, 1, "Written data ages like fetched data",
+            TestName = "Given_DataWrittenByHand_When_AQueryMountsOnceItsStaleTimeHasPassed_Then_ItFetches")]
+        public void Given_DataWrittenByHand_When_AQueryMounts_Then_ItFetchesOnlyOnceTheStaleTimeHasPassed(
+            int seconds, int calls, string because)
         {
             // Arrange
             s_staleTime = TimeSpan.FromMinutes(1);
             s_now = TimeSpan.FromSeconds(30);
             s_client.SetQueryData(Todos, 4);
-            s_now = TimeSpan.FromSeconds(89);
+            s_now = TimeSpan.FromSeconds(seconds);
 
             // Act
             using var mounted = V.Mount(_root, V.Component(Reader, key: "reader"));
             mounted.FlushEffectsForTest();
 
             // Assert
-            Assert.That(s_calls, Is.EqualTo(0), "Written data is fresh from the moment it was written");
+            Assert.That(s_calls, Is.EqualTo(calls), because);
         }
 
         [Test]
@@ -254,23 +259,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Last().Data, Is.EqualTo(4), "Written data is fresh from the moment it was written");
-        }
-
-        [Test]
-        public void Given_DataWrittenByHand_When_AQueryMountsOnceItsStaleTimeHasPassed_Then_ItFetches()
-        {
-            // Arrange
-            s_staleTime = TimeSpan.FromMinutes(1);
-            s_now = TimeSpan.FromSeconds(30);
-            s_client.SetQueryData(Todos, 4);
-            s_now = TimeSpan.FromSeconds(90);
-
-            // Act
-            using var mounted = V.Mount(_root, V.Component(Reader, key: "reader"));
-            mounted.FlushEffectsForTest();
-
-            // Assert
-            Assert.That(s_calls, Is.EqualTo(1), "Written data ages like fetched data");
         }
 
         [Test]
