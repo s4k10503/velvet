@@ -421,15 +421,20 @@ namespace Velvet.Tests
                 Is.EqualTo((4f, 3f, 3f, 3f)));
         }
 
-        [Test]
-        public void Given_AClassWrittenInlineBesideAnInlineWidthOfTheSameProperty_When_Reconciled_Then_TheOneTailwindEmitsLastHoldsTheWidth()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("size-[10px] w-[10px] w-4",
+            TestName = "Given_AClassWrittenInlineBesideAnInlineWidthOfTheSameProperty_When_Reconciled_Then_TheOneTailwindEmitsLastHoldsTheWidth")]
+        [TestCase("size-[10px] w-4 w-[10px]",
+            TestName = "Given_AClassWrittenInlineBeforeAnInlineWidthOfTheSameProperty_When_Reconciled_Then_TheInlineWidthHoldsIt")]
+        public void Given_AClassWrittenInlineAndAnInlineWidth_When_Reconciled_Then_TheOrderTheyAreWrittenInDecidesNothing(
+            string classes)
         {
             // Arrange
             using var reconciler = new Reconciler();
             var root = new VisualElement();
 
             // Act
-            var element = MountOne(reconciler, root, "size-[10px] w-[10px] w-4");
+            var element = MountOne(reconciler, root, classes);
 
             // Assert
             Assert.That((element.style.width.value.value, element.style.height.value.value), Is.EqualTo((10f, 10f)));
@@ -448,21 +453,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That((element.style.paddingTop.value.value, element.style.paddingRight.value.value),
                 Is.EqualTo((10f, 3f)));
-        }
-
-        // GREEN_ON_BASE(characterization): the base lets the token written last hold the width, which here is the one Tailwind emits last.
-        [Test]
-        public void Given_AClassWrittenInlineBeforeAnInlineWidthOfTheSameProperty_When_Reconciled_Then_TheInlineWidthHoldsIt()
-        {
-            // Arrange
-            using var reconciler = new Reconciler();
-            var root = new VisualElement();
-
-            // Act
-            var element = MountOne(reconciler, root, "size-[10px] w-4 w-[10px]");
-
-            // Assert
-            Assert.That((element.style.width.value.value, element.style.height.value.value), Is.EqualTo((10f, 10f)));
         }
     }
 }

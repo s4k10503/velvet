@@ -553,11 +553,18 @@ namespace Velvet.Tests
             Assert.That(classes, Does.Contain("caret-inherit"));
         }
 
-        [Test]
-        public void Given_ADivideBracketOfAnotherTypeReadingNoColour_When_ItsReaderIsRead_Then_TheDividerHasNoColour()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("[--x:5px] divide-x-2 divide-[#ff0000] divide-[number:var(--x)]/50",
+            TestName = "Given_ADivideBracketOfAnotherTypeReadingNoColour_When_ItsReaderIsRead_Then_TheDividerHasNoColour")]
+        [TestCase("[--w:auto] divide-x-2 divide-[#0000ff] divide-[number:var(--w)]/50",
+            TestName = "Given_ADivideBracketOfAnotherTypeReadingAWordNamingNoColour_When_ItsReaderIsRead_Then_TheDividerHasNoColour")]
+        [TestCase("[--c:#ff0000] divide-x-2 divide-[#0000ff] divide-[number:var(--c)]/150",
+            TestName = "Given_ADivideBracketOfAnotherTypeReadingAColourWithAModifierPast100_When_ItsReaderIsRead_Then_TheDividerHasNoColour")]
+        public void Given_ADivideBracketOfAnotherTypeReadingNoUsableColour_When_ItsReaderIsRead_Then_TheDividerHasNoColour(
+            string classes)
         {
             // Act
-            var found = StyleDivideClass.TryExtract(ComposedFor("[--x:5px] divide-x-2 divide-[#ff0000] divide-[number:var(--x)]/50"), out var spec);
+            var found = StyleDivideClass.TryExtract(ComposedFor(classes), out var spec);
 
             // Assert
             Assert.That(found && !spec.HasColor, Is.True);
@@ -610,16 +617,23 @@ namespace Velvet.Tests
                 Is.EqualTo("FF000080"));
         }
 
-        [Test]
-        public void Given_AStopBracketOfAnotherTypeReadingAColour_When_ItsReaderIsRead_Then_ItIsThatColourAtThatOpacity()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("[--c:#ff0000] bg-linear-to-r from-[#0000ff] from-[number:var(--c)]/50 to-[#00ff00]", "FF000080",
+            TestName = "Given_AStopBracketOfAnotherTypeReadingAColour_When_ItsReaderIsRead_Then_ItIsThatColourAtThatOpacity")]
+        [TestCase("[--w:auto] bg-linear-to-r from-[#0000ff] from-[number:var(--w)]/50 to-[#00ff00]", "00000000",
+            TestName = "Given_AStopBracketOfAnotherTypeReadingAWordNamingNoColour_When_ItsReaderIsRead_Then_TheStopIsTransparent")]
+        [TestCase("[--c:#ff0000] bg-linear-to-r from-[#0000ff] from-[number:var(--c)]/150 to-[#00ff00]", "00000000",
+            TestName = "Given_AStopBracketOfAnotherTypeReadingAColourWithAModifierPast100_When_ItsReaderIsRead_Then_TheStopIsTransparent")]
+        public void Given_AStopBracketOfAnotherType_When_ItsReaderIsRead_Then_TheStopIsTheColourReadOrTransparent(
+            string classes, string expected)
         {
             // Act
             StyleGradientClass.TryExtract(
-                ComposedFor("[--c:#ff0000] bg-linear-to-r from-[#0000ff] from-[number:var(--c)]/50 to-[#00ff00]"), out var spec);
+                ComposedFor(classes), out var spec);
 
             // Assert
             Assert.That(spec.Stops != null && spec.Stops.Length > 0 ? ColorUtility.ToHtmlStringRGBA(spec.Stops[0].Color) : "no stop",
-                Is.EqualTo("FF000080"));
+                Is.EqualTo(expected));
         }
 
         // GREEN_ON_BASE(characterization): the base reads no such caret, so it writes no unset; the case holds that the reader
@@ -652,28 +666,6 @@ namespace Velvet.Tests
             Assert.That(scope.Root[0].style.backgroundColor.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Initial));
         }
 
-        [Test]
-        public void Given_ADivideBracketOfAnotherTypeReadingAWordNamingNoColour_When_ItsReaderIsRead_Then_TheDividerHasNoColour()
-        {
-            // Act
-            var found = StyleDivideClass.TryExtract(ComposedFor("[--w:auto] divide-x-2 divide-[#0000ff] divide-[number:var(--w)]/50"), out var spec);
-
-            // Assert
-            Assert.That(found && !spec.HasColor, Is.True);
-        }
-
-        [Test]
-        public void Given_AStopBracketOfAnotherTypeReadingAWordNamingNoColour_When_ItsReaderIsRead_Then_TheStopIsTransparent()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                ComposedFor("[--w:auto] bg-linear-to-r from-[#0000ff] from-[number:var(--w)]/50 to-[#00ff00]"), out var spec);
-
-            // Assert
-            Assert.That(spec.Stops != null && spec.Stops.Length > 0 ? ColorUtility.ToHtmlStringRGBA(spec.Stops[0].Color) : "no stop",
-                Is.EqualTo("00000000"));
-        }
-
         // A modifier past 100% leaves the colour invalid: Chromium makes a literal stop transparent and unsets a divider or
         // a stop reading a variable.
         [Test]
@@ -682,28 +674,6 @@ namespace Velvet.Tests
             // Act
             StyleGradientClass.TryExtract(
                 new[] { "bg-linear-to-r", "from-[#0000ff]", "from-[#ff0000]/150", "to-[#00ff00]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Stops != null && spec.Stops.Length > 0 ? ColorUtility.ToHtmlStringRGBA(spec.Stops[0].Color) : "no stop",
-                Is.EqualTo("00000000"));
-        }
-
-        [Test]
-        public void Given_ADivideBracketOfAnotherTypeReadingAColourWithAModifierPast100_When_ItsReaderIsRead_Then_TheDividerHasNoColour()
-        {
-            // Act
-            var found = StyleDivideClass.TryExtract(ComposedFor("[--c:#ff0000] divide-x-2 divide-[#0000ff] divide-[number:var(--c)]/150"), out var spec);
-
-            // Assert
-            Assert.That(found && !spec.HasColor, Is.True);
-        }
-
-        [Test]
-        public void Given_AStopBracketOfAnotherTypeReadingAColourWithAModifierPast100_When_ItsReaderIsRead_Then_TheStopIsTransparent()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                ComposedFor("[--c:#ff0000] bg-linear-to-r from-[#0000ff] from-[number:var(--c)]/150 to-[#00ff00]"), out var spec);
 
             // Assert
             Assert.That(spec.Stops != null && spec.Stops.Length > 0 ? ColorUtility.ToHtmlStringRGBA(spec.Stops[0].Color) : "no stop",

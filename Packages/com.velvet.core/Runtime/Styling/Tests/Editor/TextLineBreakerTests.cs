@@ -91,21 +91,15 @@ namespace Velvet.Tests
             Assert.That(breaks, Is.EqualTo("none"));
         }
 
-        [Test]
-        public void Given_TextThatFitsOneLine_When_Balanced_Then_NothingIsChanged()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(200f, 10f, 10f, TestName = "Given_TextThatFitsOneLine_When_Balanced_Then_NothingIsChanged")]
+        [TestCase(64f, 30f, 30f, TestName = "Given_LinesThatAreAlreadyEven_When_Balanced_Then_NothingIsChanged")]
+        [TestCase(100f, 30f, 300f, TestName = "Given_AWordWiderThanTheLine_When_Balanced_Then_NothingIsChanged")]
+        public void Given_TextBalancingCannotImprove_When_Balanced_Then_NothingIsChanged(
+            float available, float word, float thirdWord)
         {
             // Arrange / Act
-            var breaks = Plan(200f, TextWrapStyle.Balance, 10f, 10f, 10f, 10f);
-
-            // Assert
-            Assert.That(breaks, Is.EqualTo("none"));
-        }
-
-        [Test]
-        public void Given_LinesThatAreAlreadyEven_When_Balanced_Then_NothingIsChanged()
-        {
-            // Arrange / Act
-            var breaks = Plan(64f, TextWrapStyle.Balance, 30f, 30f, 30f, 30f);
+            var breaks = Plan(available, TextWrapStyle.Balance, word, word, thirdWord, word);
 
             // Assert
             Assert.That(breaks, Is.EqualTo("none"));
@@ -127,16 +121,6 @@ namespace Velvet.Tests
         {
             // Arrange / Act — six lines, over the four, with a last word that would otherwise qualify.
             var breaks = Plan(64f, TextWrapStyle.Pretty, 30f, 30f, 30f, 30f, 30f, 30f, 30f, 30f, 30f, 30f, 5f);
-
-            // Assert
-            Assert.That(breaks, Is.EqualTo("none"));
-        }
-
-        [Test]
-        public void Given_AWordWiderThanTheLine_When_Balanced_Then_NothingIsChanged()
-        {
-            // Arrange / Act
-            var breaks = Plan(100f, TextWrapStyle.Balance, 30f, 30f, 300f, 30f);
 
             // Assert
             Assert.That(breaks, Is.EqualTo("none"));
