@@ -209,6 +209,20 @@ namespace Velvet
             }
         }
 
+        // As StyleTransitionInterpolation.Held.Restart.
+        internal void Restart()
+        {
+            if (_transition is not { Clock: MotionClock.Stopped } held) return;
+            if (!StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter", null, out var durationMs,
+                out var delayMs, out var easing))
+            {
+                return;
+            }
+            var from = held.Now;
+            _transition = null;
+            _transition = Started(from, held.To, durationMs / 1000f, delayMs / 1000f, easing);
+        }
+
         internal float Resume()
         {
             if (_transition is not { Clock: MotionClock.Stopped held } running)

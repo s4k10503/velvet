@@ -1095,8 +1095,9 @@ namespace Velvet
             // What a class of the theme's writes is known only in the theme's scope.
             using (StyleThemeTokens.Use(Context, play.Element))
             {
-                moved = StyleTransitionHold.Moved.Between(play.Element, play.FromClasses, play.ToClasses,
-                    RestingClassesOf(play.Element));
+                moved = StyleTransitionHold.Moved.Replacing(play.Element, play.FromClasses, play.ToClasses,
+                    RestingClassesOf(play.Element),
+                    PinOf(play.Element) != null ? PresencePopLayoutPin.Longhands : StyleLonghandSet.Empty);
             }
             moved.Take(MotionShownToEnd.TakenAway(play.Element, play.ToClasses));
             // An axis whose end no driver reads goes with the whole value, on whatever moves that.
@@ -2526,6 +2527,7 @@ namespace Velvet
                 longhands = longhands.Union(StyleLonghandSet.Of(longhand));
             }
             longhands = longhands.Union(MotionShownToEnd.TakenAway(play.Element, play.ToClasses));
+            if (moved != null) longhands = longhands.Union(moved.Renewed);
             var skews = TweenDrivesSkew(in play, play.DurationSec);
             var running = RunningOn(play.Element);
             if (skews || (moved?.Longhands.Overlaps(s_transform) == true && running.Any(static on => State(on)!.DrawsSkew)))
@@ -3859,6 +3861,11 @@ namespace Velvet
         public bool IsExiting(VisualElement element) => _pendingExits.ContainsKey(element);
 
         internal bool IsEntering(VisualElement element) => _pendingEnters.ContainsKey(element);
+
+        // Whether nothing moves element: no play, no transition and no gesture state.
+        internal bool IsAtRest(VisualElement element)
+            => InPlay(element) == null && RunningOn(element).Count == 0 && RunningStyleAnimations.Any(element) != true
+                && Context?.GestureManipulators.GetValueOrDefault(element)?.IsOn != true;
 
         // Cancels every animation and removes the applied CSS classes and inline styles.
         public void CancelAll()

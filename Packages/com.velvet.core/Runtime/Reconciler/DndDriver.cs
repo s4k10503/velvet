@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Reconciler-side bookkeeping for one DndContext element, keyed in ReconcilerContext.DndScopeBindings
+    // Reconciler-side bookkeeping for one DndContext element, keyed in DragAndDropState.DndScopeBindings
     // by the scope element. Holds only the latest settings — the scope carries no listeners of its own;
     // draggables resolve their innermost scope at pointer-down time by walking the parent chain (the
     // FiberFocusNavigator pattern), so a scope that re-renders with fresh delegates is picked up with no
@@ -163,7 +163,7 @@ namespace Velvet
     internal static class DndDroppableDriver
     {
         public static DndDroppableBinding Attach(VisualElement element, DroppableSettings settings, ReconcilerContext ctx)
-            => new(settings, ctx.NextDroppableOrder++);
+            => new(settings, ctx.Host.DragAndDrop.NextDroppableOrder++);
 
         public static void Update(VisualElement element, DndDroppableBinding binding, DroppableSettings settings, ReconcilerContext ctx)
         {
@@ -200,7 +200,7 @@ namespace Velvet
         public static void Detach(VisualElement positioner, ReconcilerContext ctx)
         {
             ctx.ActiveDrag?.OnOverlayInvalidated(positioner);
-            if (ctx.DragOverlayBindings.TryGetValue(positioner, out var binding))
+            if (ctx.Host.DragAndDrop.DragOverlayBindings.TryGetValue(positioner, out var binding))
             {
                 DndDropAnimator.Stop(binding);
             }

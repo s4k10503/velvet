@@ -11,6 +11,8 @@ namespace Velvet
     /// </summary>
     internal sealed class StyleTransitionHold
     {
+        private static readonly StylePropertyName s_filter = new("filter");
+
         private readonly VisualElement _element;
         private readonly Moved _moved;
         private readonly ReconcilerContext? _context;
@@ -40,6 +42,14 @@ namespace Velvet
             // The axes the swap keeps its translate and its scale to; of one class, those it writes alone.
             internal MotionLoneAxes Axes { get; set; }
 
+            // Those of Longhands both poses give one value, which a style pass finds nothing to start a transition for.
+            internal StyleLonghandSet Renewed { get; private set; }
+
+            // The same of the filter and the backdrop, which no driver is handed.
+            private bool RenewsFilter { get; set; }
+
+            internal bool RenewsBackdrop { get; private set; }
+
             // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
             // the element has with no class writing it.
             private readonly struct Token
@@ -49,7 +59,7 @@ namespace Velvet
                     Class = cls;
                     Writes = By(element, cls);
                     Axis = Writes.Axes.Translate ?? Writes.Axes.Scale;
-                    Value = FiberNodePatcher.ValueKey(cls);
+                    Value = KeyOf(element, cls);
                     IsUnset = Moved.IsUnset(cls, plain);
                 }
 
@@ -63,6 +73,16 @@ namespace Velvet
 
             // The values a swap of from for to changes. resting: every class the element rests with.
             internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting)
+                => Swapped(element, from, to, resting, restarted: null);
+
+            // Between, with what to gives the value it had, as a play in place of an unfinished one takes it over, besides
+            // what a pin holds.
+            internal static Moved Replacing(VisualElement element, string[] from, string[] to, IEnumerable<string> resting,
+                StyleLonghandSet pinned)
+                => Swapped(element, from, to, resting, restarted: Except(null, pinned));
+
+            private static Moved Swapped(VisualElement element, string[] from, string[] to, IEnumerable<string> resting,
+                StyleLonghandSet? restarted)
             {
                 var plain = element.GetType() == typeof(VisualElement) || element is SkewPick.VisualElement;
                 var (before, after) = (Read(element, from, plain), Read(element, to, plain));
@@ -71,6 +91,9 @@ namespace Velvet
                 // A class whose writes are unknown may change what no other class of the two poses writes.
                 var unknown = Differ(before, after, under, static cls => cls._anything);
                 bool Changes(System.Func<Moved, bool> writes)
+                    => (restarted != null && after.Exists(cls => writes(cls.Writes))) || Swaps(writes);
+                bool Restarts(StyleLonghand longhand) => restarted?.Contains(longhand) == true;
+                bool Swaps(System.Func<Moved, bool> writes)
                     => before.Exists(cls => writes(cls.Writes)) || after.Exists(cls => writes(cls.Writes))
                         ? Differ(before, after, under, writes)
                         : unknown;
@@ -82,19 +105,24 @@ namespace Velvet
                     Filter = Changes(static cls => cls.Filter),
                     Backdrop = Changes(static cls => cls.Backdrop),
                 };
+                moved.RenewsFilter = moved.Filter && !Swaps(static cls => cls.Filter);
+                moved.RenewsBackdrop = moved.Backdrop && !Swaps(static cls => cls.Backdrop);
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                 {
                     var longhand = (StyleLonghand)i;
                     if (MotionAtOnce.Longhands.Contains(longhand)) continue;
-                    if (Changes(cls => cls._longhands.Contains(longhand)))
+                    var swaps = Swaps(cls => cls._longhands.Contains(longhand));
+                    if (swaps || (Restarts(longhand) && after.Exists(cls => cls.Writes._longhands.Contains(longhand))))
                     {
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
+                        if (!swaps) moved.Renewed = moved.Renewed.Union(StyleLonghandSet.Of(longhand));
                     }
                 }
                 // Whether the swap changes the longhand where what writes its other axis alone is left out.
                 bool Slides(StyleLonghand longhand, ArbitraryProperty other)
                 {
                     List<Token> Leaving(List<Token> tokens) => tokens.FindAll(cls => cls.Axis != other);
+                    if (Restarts(longhand) && Leaving(after).Exists(cls => cls.Writes._longhands.Contains(longhand))) return true;
                     return Differ(Leaving(before), Leaving(after), Leaving(under), cls => cls._longhands.Contains(longhand));
                 }
                 ArbitraryProperty? Lone(StyleLonghand longhand, ArbitraryProperty x, ArbitraryProperty y)
@@ -108,6 +136,19 @@ namespace Velvet
                     Lone(StyleLonghand.Scale, ArbitraryProperty.ScaleX, ArbitraryProperty.ScaleY));
                 return moved;
             }
+
+            // Whether the two name the same values.
+            internal static bool Same(VisualElement element, string[] from, string[] to)
+            {
+                var (before, after) = (new HashSet<string>(), new HashSet<string>());
+                foreach (var cls in MotionPresetClasses.Expand(from)) before.Add(KeyOf(element, cls));
+                foreach (var cls in MotionPresetClasses.Expand(to)) after.Add(KeyOf(element, cls));
+                return before.SetEquals(after);
+            }
+
+            // One key for a stylesheet class and the inline spelling Outranking gives it.
+            private static string KeyOf(VisualElement element, string cls)
+                => FiberNodePatcher.ValueKey(MotionPropertyClassParser.InlineSpelling(element, cls) ?? cls);
 
             // Skips a class under a variant prefix, such as hover:scale-105, and one a play sets as it starts.
             private static List<Token> Read(VisualElement element, IEnumerable<string> classes, bool plain)
@@ -217,13 +258,111 @@ namespace Velvet
                 => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
                     ? writes._longhands : null;
 
+            // The classes of resting an exit to exit swaps out: those it names a value of, as motion.dev leaves the values
+            // an exit omits at the ones its `animate` gives. exit: each class inline where one it narrows is
+            // (StyleSpacingPrecedence.InlineNarrowerPose), and spelled by Outranking.
+            internal static string[] GivingWay(VisualElement? element, string[] resting, string[] exit)
+                => System.Array.FindAll(resting, cls => System.Array.IndexOf(exit, cls) >= 0 || GivesWay(element, cls, exit));
+
+            // exit, each class spelled so that what it writes shows over the classes of resting beside it: important and
+            // inline where one of those it meets is important, a class of the sheets with no inline spelling staying as it is for want
+            // of an important rule; and inline over an application's, which can write more than the exit names.
+            internal static string[] Outranking(VisualElement? element, string[] resting, string[] exit)
+            {
+                var ranked = System.Array.FindAll(resting, IsImportant);
+                var sheets = System.Array.FindAll(resting, IsKnownToSheetsAlone);
+                if (ranked.Length + sheets.Length == 0) return exit;
+                return System.Array.ConvertAll(exit, cls =>
+                {
+                    if (IsKnownToSheetsAlone(cls)) return cls;
+                    var written = By(element, cls);
+                    var important = System.Array.Exists(ranked, own => written.Meets(By(element, own)));
+                    var inline = important || System.Array.Exists(sheets, own => !written.Shared(By(element, own)).IsEmpty)
+                        ? MotionPropertyClassParser.InlineSpelling(element, cls) : null;
+                    var ranks = important && !IsImportant(cls)
+                        && (inline != null || StyleVariantPayload.IsImportanceAware(Payload(cls)));
+                    return (ranks ? "!" : "") + (inline ?? cls);
+                });
+            }
+
+            private static bool IsImportant(string cls)
+            {
+                StyleArbitraryValueResolver.StripImportant(cls, out var important);
+                return important;
+            }
+
+            private static bool GivesWay(VisualElement? element, string cls, string[] exit)
+            {
+                var token = Payload(cls);
+                var own = By(element, token);
+                var taken = StyleLonghandSet.Empty;
+                foreach (var named in exit)
+                {
+                    var over = Payload(named);
+                    var other = By(element, over);
+                    var shared = other.Shared(own);
+                    if (own.MeetsBeyondLonghands(other) || SharesPaint(token, over)
+                        || (!shared.IsEmpty && !Narrows(over, token)))
+                    {
+                        return true;
+                    }
+                    taken = taken.Union(Except(shared, own.BothAxesOverOneOf(other)));
+                }
+                return !taken.IsEmpty && taken == own._longhands && !own._anything && !own.Filter;
+            }
+
+            private bool Meets(Moved other)
+                => MeetsBeyondLonghands(other) || (_paint && other._paint) || !Shared(other).IsEmpty;
+
+            private bool MeetsBeyondLonghands(Moved other)
+                => (_anything && other._anything) || (Filter && other.Filter) || (Backdrop && other.Backdrop);
+
+            // The translate and the scale this writes both axes of and other writes one of.
+            private StyleLonghandSet BothAxesOverOneOf(Moved other)
+            {
+                var both = StyleLonghandSet.Empty;
+                if (Axes.Translate == null && other.Axes.Translate != null) both = both.Union(StyleLonghandSet.Of(StyleLonghand.Translate));
+                if (Axes.Scale == null && other.Axes.Scale != null) both = both.Union(StyleLonghandSet.Of(StyleLonghand.Scale));
+                return both;
+            }
+
+            // Of the gate tokens, those of a paint layer alone: of the others a class pass reads the exit's over a resting one.
+            private static bool SharesPaint(string token, string over)
+            {
+                var (layers, drawn) = (FiberPaintLeases.Named(new[] { token }), FiberPaintLeases.Named(new[] { over }));
+                var (axis, across) = (SkewAxis(token), SkewAxis(over));
+                return (layers & drawn) != 0 && (axis == null || across == null || axis == across);
+            }
+
+            private static string Payload(string cls)
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                return core.Substring(StyleSpacingPrecedence.VariantsLength(core));
+            }
+
+            // Whether over, beside token on one element, is the one shown where the two meet.
+            private static bool Narrows(string over, string token)
+                => !IsKnownToSheetsAlone(over)
+                    && (IsKnownToSheetsAlone(token)
+                        ? FiberNodePatcher.IsInlineResolved(over)
+                        : StyleRuleOrder.CompareUtilities(over, token) > 0
+                            && (FiberNodePatcher.IsInlineResolved(over) || !FiberNodePatcher.IsInlineResolved(token)));
+
+            private static char? SkewAxis(string token)
+            {
+                var name = token.StartsWith("-", System.StringComparison.Ordinal) ? token.Substring(1) : token;
+                return name.StartsWith("skew-x-", System.StringComparison.Ordinal) ? 'x'
+                    : name.StartsWith("skew-y-", System.StringComparison.Ordinal) ? 'y' : null;
+            }
+
+            internal static bool IsKnownToSheetsAlone(string cls) => !string.IsNullOrEmpty(cls) && By(null, cls)._anything;
+
             internal static StyleLonghandSet WrittenBy(VisualElement element, IEnumerable<string> classes)
             {
                 var written = new Moved();
                 foreach (var cls in classes) written.Add(By(element, cls));
                 return written.Longhands;
             }
-            internal static bool IsKnownToSheetsAlone(string cls) => !string.IsNullOrEmpty(cls) && By(null, cls)._anything;
 
             private static Moved By(VisualElement? element, string cls)
             {
@@ -262,7 +401,8 @@ namespace Velvet
                 => new()
                 {
                     _element = _element, _anything = _anything, _paint = _paint, _longhands = Except(_longhands, longhands),
-                    Filter = Filter, Backdrop = Backdrop,
+                    Filter = Filter, Backdrop = Backdrop, Renewed = Except(Renewed, longhands),
+                    RenewsFilter = RenewsFilter, RenewsBackdrop = RenewsBackdrop,
                 };
 
             // Every other longhand; not the filter, whose tween a detach leaves running.
@@ -340,17 +480,21 @@ namespace Velvet
                 }
             }
 
-            internal IEnumerable<StylePropertyName> Properties()
+            internal IEnumerable<StylePropertyName> Properties() => Named(_longhands, Filter);
+
+            internal IEnumerable<StylePropertyName> RenewedProperties() => Named(Renewed, RenewsFilter);
+
+            private static List<StylePropertyName> Named(StyleLonghandSet longhands, bool filter)
             {
                 var names = new List<StylePropertyName>();
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                 {
-                    if (_longhands.Contains((StyleLonghand)i))
+                    if (longhands.Contains((StyleLonghand)i))
                     {
                         names.Add(new StylePropertyName(StyleUtilityProperties.UssName((StyleLonghand)i)));
                     }
                 }
-                if (Filter) names.Add(new StylePropertyName("filter"));
+                if (filter) names.Add(s_filter);
                 return names;
             }
         }
@@ -456,12 +600,26 @@ namespace Velvet
             => _context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(Hold, null, null));
 
         // The play's swap has run: what it moves goes on from the value held, and what it left where it was heading runs
-        // on to there, once a style pass has told the two apart.
+        // on to there, once a style pass has told the two apart: on the play's own timing where the play names it.
         internal void EndAtSwap(VisualElement? host)
         {
             Stop();
             if (host == null) Resume();
-            else host.schedule.Execute(() => Resume());
+            else host.schedule.Execute(() =>
+            {
+                Restart();
+                Resume();
+            });
+        }
+
+        private void Restart()
+        {
+            foreach (var property in _moved.RenewedProperties())
+            {
+                _transitions.Restart(property);
+                if (property == s_filter) StyleFilterTransitionDriver.Restart(_element);
+            }
+            if (_moved.RenewsBackdrop) Layer?.Restart();
         }
 
         // The play was cancelled: everything runs on to where it was heading. Returns the milliseconds that takes.
