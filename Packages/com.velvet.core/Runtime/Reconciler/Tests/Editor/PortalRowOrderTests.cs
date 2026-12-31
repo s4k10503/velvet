@@ -1,0 +1,116 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine.UIElements;
+using Velvet.TestUtilities;
+
+namespace Velvet.Tests
+{
+    /// <summary>
+    /// Specifies the order rows stand in where Portals share an element, with each other or with the rows written in it.
+    /// Each expectation is what React 19.2.3 gives for the same renders.
+    /// </summary>
+    internal sealed class PortalRowOrderTests
+    {
+        // Where the Portals of a case go: the element the trees are rendered in, or one that holds nothing else.
+        internal enum Target { TheContainer, AnotherElement }
+
+        private static StateUpdater<string> s_setTree;
+        private static VisualElement? s_target;
+
+        private VisualElement _root = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = new VisualElement();
+            s_target = null;
+        }
+
+        // "r1" is an element, "p1" a Portal, "f1" a Fragment and "c1" a component, each keyed by that name and with its
+        // children in brackets.
+        private static VNode[] Parse(string tree, ref int at)
+        {
+            var nodes = new List<VNode>();
+            while (at < tree.Length && tree[at] != ']')
+            {
+                if (tree[at] == ' ')
+                {
+                    at++;
+                    continue;
+                }
+                var start = at;
+                while (at < tree.Length && tree[at] is not (' ' or '[' or ']')) at++;
+                var key = tree.Substring(start, at - start);
+                var children = System.Array.Empty<VNode>();
+                if (at < tree.Length && tree[at] == '[')
+                {
+                    at++;
+                    children = Parse(tree, ref at);
+                    at++;
+                }
+                nodes.Add(key[0] switch
+                {
+                    'r' => V.Div(name: key, key: key, children: children),
+                    'p' => V.Portal(s_target!, key: key, children: children),
+                    'f' => V.Fragment(key: key, children: children),
+                    _ => V.Component(RendersItsChildren, children, key: key),
+                });
+            }
+            return nodes.ToArray();
+        }
+
+        [Component]
+        private static VNode RendersItsChildren(VNode[] children) => V.Fragment(children: children);
+
+        [Component]
+        private static VNode TheContainer()
+        {
+            var (tree, setTree) = Hooks.UseState("");
+            s_setTree = setTree;
+            var at = 0;
+            return V.Div(name: "container", children: Parse(tree, ref at));
+        }
+
+        private void Render(MountedTree mounted, string tree)
+        {
+            s_setTree.Invoke(tree);
+            mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
+        }
+
+        private void PortalsGoTo(Target target)
+            => s_target = target == Target.TheContainer ? _root.Q<VisualElement>("container") : new VisualElement();
+
+        private static string RowsShown()
+            => string.Join(" ", s_target!.Children().Select(static row => row.name).Where(static name => !string.IsNullOrEmpty(name)));
+
+        [TestCase(Target.TheContainer, "f0[r1 p2[r3] r4]", "r3 r1 r4")]
+        [TestCase(Target.TheContainer, "c0[r1 p2[r3] r4]", "r3 r1 r4")]
+        [TestCase(Target.TheContainer, "f0[r1] | f0[r1 p2[r3] r4]", "r1 r3 r4")]
+        [TestCase(Target.TheContainer, "f0[r1 p2[r3] r4] r5 | r5 f0[r1 p2[r3 r6] r4]", "r3 r5 r6 r1 r4")]
+        [TestCase(Target.TheContainer, "p1 | p2[r3] r4 p1", "r3 r4")]
+        [TestCase(Target.TheContainer, "p1[r2] r3[r4] | r5[p6] p1[r2 r7]", "r2 r5 r7")]
+        [TestCase(Target.TheContainer, "r0[p1[r2]]", "r2 r0")]
+        [TestCase(Target.TheContainer, "r0 r4 p5[r6] | r4 r0 r1 p5[r6]", "r4 r6 r0 r1")]
+        [TestCase(Target.TheContainer, "p0 p5 | r4 p5 p0[p1[p2]] | p0 r4 p5[r6]", "r4 r6")]
+        [TestCase(Target.AnotherElement, "p1[r2] p3[r4] | p3[r4 r5] p1[r2 r6]", "r2 r4 r5 r6")]
+        [TestCase(Target.AnotherElement, "p1[r2 p3[r4]] | p1[r2 r5 p3[r4 r6]]", "r2 r4 r5 r6")]
+        [TestCase(Target.AnotherElement, "p0[p1[r2] r3]", "r2 r3")]
+        [TestCase(Target.AnotherElement, "r0 | r0 p1[f2[r3 p4[r5] r6]]", "r5 r3 r6")]
+        public void Given_PortalsThatShareAnElement_When_EachTreeIsRendered_Then_TheRowsStandWhereReactPutsThem(
+            Target target, string trees, string expected)
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TheContainer));
+            PortalsGoTo(target);
+
+            // Act
+            foreach (var tree in trees.Split('|')) Render(mounted, tree);
+
+            // Assert
+            Assert.That(RowsShown(), Is.EqualTo(expected));
+        }
+    }
+}

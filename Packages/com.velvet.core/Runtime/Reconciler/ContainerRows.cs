@@ -190,6 +190,19 @@ namespace Velvet
             }
         }
 
+        // ShownRows, each with whether it holds a slot here.
+        internal void ShownRows(List<(VisualElement Row, bool HoldsASlot)> into)
+        {
+            for (var b = 0; b < BlockCount; b++)
+            {
+                var block = BlockAt(b);
+                for (var i = 0; i < block.Length; i++)
+                {
+                    if (IsShown(block.Kinds[i])) into.Add((block.Elements[i], block.Kinds[i] == RowKind.Rendered));
+                }
+            }
+        }
+
         private static bool IsShown(RowKind kind) => kind is RowKind.Rendered or RowKind.Outside;
 
         internal VisualElement? FirstElement => _total == 0 ? null : BlockAt(0).Elements[0];

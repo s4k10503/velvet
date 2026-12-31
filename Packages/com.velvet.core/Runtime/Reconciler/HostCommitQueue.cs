@@ -32,36 +32,22 @@ namespace Velvet
         internal void InsertAtSlot(VisualElement parent, int slot, VisualElement child)
         {
             using var queued = ChildListWrites.QueueWrite();
-            CarryPlaceholdersOn(parent, slot);
             ChildListWrites.InsertAtSlot(parent, slot, child);
         }
 
-        // React's Portal has no element where it is written, so a row put ahead of one goes ahead of the row behind it, or
-        // to the end. Rows of a Portal into this very container, or other code's, can stand between, and the placeholders at the slot go
-        // past them first, so that the row put ahead of them does too.
-        private void CarryPlaceholdersOn(VisualElement parent, int slot)
+        // Where the walk placed the rows of a container: which new or moved unit each stands in. The units of a walk are
+        // chained from the last it opened, so the outermost is written last.
+        internal void NoteUnits(List<(VisualElement? element, bool isExisting)> newElements, PlacementUnit? lastUnit)
         {
-            if (!ChildListWrites.HoldsRowsOfOthers(parent)) return;
-            var behind = slot;
-            while (HoldsAPlaceholder(parent, behind)) behind++;
-            if (behind == slot) return;
-            var last = LogicalChildSlots.ToPhysical(parent, behind - 1);
-            var end = LogicalChildSlots.ToPhysical(parent, behind);
-            if (!ChildListWrites.RowStandsBetween(parent, last, end)) return;
-            var stays = ChildListWrites.RowAt(parent, behind);
-            for (var i = slot; i < behind; i++)
+            if (_ctx.PortalState.Count == 0) return;
+            for (var unit = lastUnit; unit != null; unit = unit.Earlier)
             {
-                var placeholder = ChildListWrites.RowAt(parent, slot)!;
-                var kind = ChildListWrites.RemoveAtForMove(parent, ChildListWrites.PhysicalIndexOf(parent, placeholder));
-                var at = stays != null ? ChildListWrites.PhysicalIndexOf(parent, stays) : LogicalChildSlots.ToPhysical(parent, int.MaxValue);
-                ChildListWrites.Insert(parent, at, placeholder, kind);
+                if (!unit.IsNew && !unit.IsMoved) continue;
+                for (var i = unit.FirstRow; i < unit.FirstRow + unit.Rows; i++)
+                {
+                    if (newElements[i].element is { } row) _ctx.Pass.PlacedIn[row] = unit;
+                }
             }
-        }
-
-        private bool HoldsAPlaceholder(VisualElement parent, int slot)
-        {
-            var row = ChildListWrites.RowAt(parent, slot);
-            return row != null && _ctx.PortalState.ContainsKey(row);
         }
 
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done
@@ -192,7 +178,6 @@ namespace Velvet
 
                 if (nextSibling != null)
                 {
-                    CarryPlaceholdersOn(parent, LogicalChildSlots.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, nextSibling)));
                     ChildListWrites.Insert(parent, ChildListWrites.PhysicalIndexOf(parent, nextSibling), element, kind);
                 }
                 else

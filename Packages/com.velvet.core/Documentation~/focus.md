@@ -80,6 +80,10 @@ Three focus-related element props ride `FiberElementProps` alongside the existin
 `DelegatesFocus` (focusing the element forwards to its first focusable child), and `FocusScope`
 (the settings record behind the scope knobs above).
 
+A pointer press focuses the nearest element that can take focus, from the one pressed upwards, and clears the
+focus when there is none. When that element declares `DelegatesFocus` and the focus is already inside it, the
+focus stays where it is, as in a shadow host with `delegatesFocus`.
+
 `Focusable`, `TabIndex` and `DelegatesFocus` are restored rather than coalesced when a later render
 stops declaring one: dropping the prop hands the element back the value it was constructed with, so a
 `V.Div` that carried `Focusable = true` for one render stops being a Tab stop again, and a control

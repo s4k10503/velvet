@@ -528,7 +528,7 @@ namespace Velvet
                 // placeholders into the next reconcile.
                 _ctx.PendingPortalMounts.Clear();
                 // Not where a pass begins: the settles above record one ahead of the placement that reads the set.
-                _ctx.Pass.Placed.Clear();
+                _ctx.Pass.ForgetPlaced();
                 _ctx.PendingSettles.Clear();
                 _ctx.CleanedElements.Clear();
                 // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,

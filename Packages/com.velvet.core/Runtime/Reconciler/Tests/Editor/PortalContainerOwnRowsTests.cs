@@ -221,7 +221,8 @@ namespace Velvet.Tests
 
         private static Action<string>? s_setWritten;
 
-        // A container whose children are the letters in order, "#" and "%" a Portal each into the container itself.
+        // A container whose children are the letters in order, "#" and "%" a Portal each into the container itself, and "&" one
+        // with no rows.
         [Component]
         private static VNode WrittenRowsRender()
         {
@@ -232,6 +233,7 @@ namespace Velvet.Tests
                 {
                     '#' => V.Portal("self", key: "#", children: new VNode?[] { V.Div(name: "p") }),
                     '%' => V.Portal("self", key: "%", children: new VNode?[] { V.Div(name: "r") }),
+                    '&' => V.Portal("self", key: "&", children: Array.Empty<VNode>()),
                     _ => (VNode?)V.Div(name: row.ToString(), key: row.ToString()),
                 }).ToArray());
         }
@@ -240,6 +242,8 @@ namespace Velvet.Tests
         [TestCase("a#c%d ab#c%d", "a|p|r|b|c|d")]
         [TestCase("a#c%d ad#c%", "a|p|r|d|c")]
         [TestCase("%a#", "p|r|a")]
+        [TestCase("a#& ab#&", "a|p|b")]
+        [TestCase("a#%c a#&c ab#&c", "a|b|c|p")]
         public void Given_PortalsInTheContainerTheyTarget_When_RowsArePutAheadOfThemThere_Then_EachGoesAheadOfTheRowBehindThemOrToTheEnd(
             string renders, string expected)
         {

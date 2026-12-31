@@ -31,7 +31,6 @@ namespace Velvet
         {
             if (_of.TryGetValue(container, out var rendered)) return rendered;
             rendered = _spare.Count > 0 ? _spare.Pop() : new List<VisualElement>();
-            _read.Clear();
             var portal = container as PortalContainer;
             if (portal != null) ChildListWrites.RowsOf(portal, _read);
             else ChildListWrites.PhysicalRange(container, 0, ChildListWrites.ChildCount(container), _read);
@@ -42,6 +41,7 @@ namespace Velvet
                 if (ChildListWrites.ClassifyIn(container, child) == RowKind.Rendered) rendered.Add(child);
             }
             _of[container] = rendered;
+            _read.Clear();
             return rendered;
         }
 
