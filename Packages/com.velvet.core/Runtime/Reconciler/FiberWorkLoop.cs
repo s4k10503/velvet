@@ -1277,7 +1277,8 @@ namespace Velvet
 
         private static bool DiscardsAStalePass(ReconcilerContext context)
         {
-            if (!context.ParkedPassIsStale || !CanRenderAgain(context, superseding: null)) return false;
+            if (!context.ParkedPassIsStale && !context.ParkedPassCanGoFurther) return false;
+            if (!CanRenderAgain(context, superseding: null)) return false;
             DiscardParkedPass(context);
             return true;
         }
@@ -1340,6 +1341,10 @@ namespace Velvet
             if (boundary == null)
             {
                 foreach (var (_, read) in context.WaveSuspends) context.HeldUpdates.WaitFor(read, inTransition);
+                if (context.WaveSuspends.Count == 0 && context.SuspendingRead != null)
+                {
+                    context.HeldUpdates.WaitFor(context.SuspendingRead, inTransition);
+                }
             }
             context.WaveSuspends.Clear();
             DiscardRecordedPass(context, suspended: boundary == null);
@@ -1355,6 +1360,8 @@ namespace Velvet
             {
                 context.HeldUpdates.Hold(owner, FiberUpdatePriority.Normal);
             }
+            // A read can have settled in a slice behind the one that suspended on it.
+            context.HeldUpdates.ReleaseSettled();
         }
 
         private static void DiscardRecordedPass(ReconcilerContext context, bool suspended)

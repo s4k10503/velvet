@@ -30,7 +30,7 @@ namespace Velvet
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
             ctx.Pass.Journal.Hold(ctx.NextCaughtErrorSequence);
-            if (!ctx.ResumePass()) ctx.WaveSuspends.Clear();
+            ctx.ResumePass();
         }
 
         // Applies the pass the wave's renders recorded into, commits the hook state they staged, routes what the

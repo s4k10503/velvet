@@ -43,7 +43,7 @@ namespace Velvet.Tests
         {
             "PendingHostPlaceholders", "PendingPortalMounts", "TreeRestyleSeeds", "PendingSettles",
             "PendingZLayerResorts", "ParkedDiffParents", "ParkedRowChecks", "DeferredInlineLayoutEffectFibers",
-            "_suspensePrimaries", "RetriesOwed", "ParkedRenders", "PendingCaughtErrorReports",
+            "_suspensePrimaries", "RetriesOwed", "WaveSuspends", "ParkedRenders", "PendingCaughtErrorReports",
             "BoundariesOwedCaptures", "PendingPassiveEffectFibers", "PendingPassiveEffectFiberSet",
             "PassiveEffectFibersHeldByParkedPass", "OutletScopes", "OpenOldInstances", "_boundaryReproduced",
             "_boundaryRetirable", "_boundaryReRendered", "_suspensePrimariesReproduced", "PendingDrainLayoutEffects",

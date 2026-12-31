@@ -1011,7 +1011,14 @@ namespace Velvet
         internal static bool GoesOnInAPassGivenUp(ReconcilerContext context)
         {
             if (!context.WaveCanBeGivenUp || context.GivenUpWaveStops || !context.EveryOpenPrimaryDeclines) return false;
-            if (context.SuspendDiscardsWave) return true;
+            if (context.SuspendingReader is not { } reader || context.SuspendingRead is not { } read) return false;
+            if (!context.SuspendDiscardsWave && !GivesTheWaveUp(context)) return false;
+            context.WaveSuspends.Add((reader, read));
+            return true;
+        }
+
+        private static bool GivesTheWaveUp(ReconcilerContext context)
+        {
             if ((context.Pass.Journal.Owner ?? FiberWorkLoop.TransitionDrainFiber) is not { } owner) return false;
             var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
             var declines = context.SuspensePrimaryDepth > 0;

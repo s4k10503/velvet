@@ -2578,8 +2578,13 @@ namespace Velvet
         // Whether the wave such a suspend stopped rendered a transition.
         internal bool SuspendedInTransition { get; set; }
 
-        // What suspended in the wave, each a read whose settling can take the wave further.
+        // What a wave given up has gone on past, each a read whose settling can take its updates further.
         internal readonly List<(ComponentFiber Reader, IFiberAsyncResource Read)> WaveSuspends = new();
+
+        // React renders from the root again where a read settles that the render in progress suspended on.
+        internal bool ParkedPassCanGoFurther
+            => PassSuspended && SuspendDiscardsWave
+                && WaveSuspends.Exists(static suspend => suspend.Read.Status != FiberAsyncResourceStatus.Pending);
 
         // Set where an error ends a wave already given up, so that nothing on the way to its owner takes the signal.
         internal bool GivenUpWaveStops { get; set; }
