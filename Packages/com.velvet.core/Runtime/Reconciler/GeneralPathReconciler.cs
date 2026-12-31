@@ -2312,17 +2312,9 @@ namespace Velvet
                     // carries a commit: only ReconcileGeneral starts one.
                     SetOffscreen(walk.Commit!, f, suspended, hiddenUnder: null, suspended ? boundaryFiber : null);
                     AddOffscreenChange(walk.Commit!, f, suspended);
-                    if (!suspended && FiberEffects.HoldsACleanup(f.PendingEffects)) RecordTurnOfRevealed(f);
                 }
                 if (suspended) walk.OffscreenPrimaries.Add(f);
             }
-        }
-
-        // One the reveal does not render has no turn of its own in the walk.
-        private static void RecordTurnOfRevealed(ComponentFiber fiber)
-        {
-            if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(() => FiberEffects.ReachTurnIfHeld(fiber));
-            else FiberEffects.ReachTurnIfHeld(fiber);
         }
 
         private static void AddOffscreenChange(GeneralCommitState commit, ComponentFiber fiber, bool hidden)

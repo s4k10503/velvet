@@ -403,11 +403,6 @@ namespace Velvet
 
         internal static void ReachTurn(ComponentFiber fiber) => fiber.MutationTurn = ++s_turnsReached;
 
-        internal static void ReachTurnIfHeld(ComponentFiber fiber)
-        {
-            if (fiber.MutationTurn == 0) ReachTurn(fiber);
-        }
-
         // A fiber's turn end (ChildListWrites.RecordTurnEnd), where React's mutation phase reaches a function component
         // it updates or places: what the cleanup pass runs of the fiber, which then finds it run, at commit depth as
         // there. It passes over a fiber that pass would not take (TakeBatch), one the wave is deleting among them. A
@@ -953,7 +948,6 @@ namespace Velvet
                 fiber.EffectFlushScheduled = false;
                 if (!HoldsACleanup(fiber.PendingEffects)) continue;
                 context.PassiveCleanupsHeldWhileHidden.Add(fiber);
-                fiber.MutationTurn = 0;
                 NoteHeldPassiveWork(context);
             }
             ordered.RemoveRange(kept, ordered.Count - kept);
