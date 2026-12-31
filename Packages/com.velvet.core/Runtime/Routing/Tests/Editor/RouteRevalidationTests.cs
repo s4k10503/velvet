@@ -46,30 +46,25 @@ namespace Velvet.Tests
                 }),
             }));
 
-        [Test]
-        public void Given_LayoutsWhosePathnameIsUnchanged_When_NavigatingBetweenChildren_Then_OnlyTheChildsLoaderRuns()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/users/1", "/users/2", "1,1,2",
+            TestName = "Given_LayoutsWhosePathnameIsUnchanged_When_NavigatingBetweenChildren_Then_OnlyTheChildsLoaderRuns")]
+        [TestCase("/users", "/users/1", "1,1,1", TestName = "Given_KeptLayouts_When_TheChainGrowsBelowThem_Then_OnlyTheNewRoutesLoaderRuns")]
+        [TestCase("/users/1", "/users/1", "2,2,2", TestName = "Given_TheCurrentUrl_When_NavigatedToAgain_Then_EveryLoaderRuns")]
+        [TestCase("/users/1", "/Users/2", "1,2,2",
+            TestName = "Given_APathnameDifferingOnlyInCase_When_Navigating_Then_TheLayoutItSpellsDifferentlyRunsAgain")]
+        [TestCase("/users/1", "/users/1?tab=posts", "2,2,2", TestName = "Given_ASearchChange_When_Navigating_Then_EveryLoaderRuns")]
+        public void Given_NestedLoaders_When_Navigating_Then_OnlyTheLoadersItRevalidatesRun(
+            string start, string target, string calls)
         {
             // Arrange
-            var router = UsersRouter("/users/1");
+            var router = UsersRouter(start);
 
             // Act
-            router.NavigateSync("/users/2");
+            router.NavigateSync(target);
 
             // Assert
-            Assert.That(Calls, Is.EqualTo("1,1,2"));
-        }
-
-        [Test]
-        public void Given_KeptLayouts_When_TheChainGrowsBelowThem_Then_OnlyTheNewRoutesLoaderRuns()
-        {
-            // Arrange
-            var router = UsersRouter("/users");
-
-            // Act
-            router.NavigateSync("/users/1");
-
-            // Assert
-            Assert.That(Calls, Is.EqualTo("1,1,1"));
+            Assert.That(Calls, Is.EqualTo(calls));
         }
 
         [Test]
@@ -84,47 +79,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Calls, Is.EqualTo("1,1,3"));
-        }
-
-        // GREEN_ON_BASE(characterization): the base runs every loader on every navigation.
-        [Test]
-        public void Given_TheCurrentUrl_When_NavigatedToAgain_Then_EveryLoaderRuns()
-        {
-            // Arrange
-            var router = UsersRouter("/users/1");
-
-            // Act
-            router.NavigateSync("/users/1");
-
-            // Assert
-            Assert.That(Calls, Is.EqualTo("2,2,2"));
-        }
-
-        [Test]
-        public void Given_APathnameDifferingOnlyInCase_When_Navigating_Then_TheLayoutItSpellsDifferentlyRunsAgain()
-        {
-            // Arrange
-            var router = UsersRouter("/users/1");
-
-            // Act
-            router.NavigateSync("/Users/2");
-
-            // Assert
-            Assert.That(Calls, Is.EqualTo("1,2,2"));
-        }
-
-        // GREEN_ON_BASE(characterization): the base runs every loader on every navigation.
-        [Test]
-        public void Given_ASearchChange_When_Navigating_Then_EveryLoaderRuns()
-        {
-            // Arrange
-            var router = UsersRouter("/users/1");
-
-            // Act
-            router.NavigateSync("/users/1?tab=posts");
-
-            // Assert
-            Assert.That(Calls, Is.EqualTo("2,2,2"));
         }
 
         [Test]

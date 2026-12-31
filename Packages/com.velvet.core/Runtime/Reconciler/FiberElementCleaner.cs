@@ -696,7 +696,7 @@ namespace Velvet
             // restore straight back into the detaching subtree. RestoreFocus itself must still run
             // BEFORE the scope's content physically leaves the tree (UI Toolkit clears the focused element
             // the moment it detaches — the same ordering RescueFocusFromWorldSpaceHost exists for).
-            if (focusScopeBinding.Settings.RestoreFocus && FiberFocusNavigator.IsFocusedWithinScope(scope))
+            if (focusScopeBinding.Settings.RestoreFocus && FiberFocusNavigator.OwnsTheFocus(scope, focusScopeBinding, _ctx))
             {
                 var restore = focusScopeBinding.RestoreTarget;
                 if (restore != null && restore.panel != null && restore.canGrabFocus)
@@ -715,27 +715,27 @@ namespace Velvet
         // mid-flush are safe — they schedule a follow-up render.)
         private void CleanupDndResources(VisualElement element)
         {
-            if (_ctx.DndScopeBindings.ContainsKey(element))
+            if (_ctx.Host.DragAndDrop.DndScopeBindings.ContainsKey(element))
             {
                 DndScopeDriver.Detach(element, _ctx);
-                _ctx.DndScopeBindings.Remove(element);
+                _ctx.Host.DragAndDrop.DndScopeBindings.Remove(element);
             }
-            if (_ctx.DraggableBindings.TryGetValue(element, out var draggableBinding))
+            if (_ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(element, out var draggableBinding))
             {
                 DndDraggableDriver.Detach(element, draggableBinding, _ctx);
-                _ctx.DraggableBindings.Remove(element);
+                _ctx.Host.DragAndDrop.DraggableBindings.Remove(element);
             }
-            if (_ctx.DroppableBindings.ContainsKey(element))
+            if (_ctx.Host.DragAndDrop.DroppableBindings.ContainsKey(element))
             {
                 DndDroppableDriver.Detach(element, _ctx);
-                _ctx.DroppableBindings.Remove(element);
+                _ctx.Host.DragAndDrop.DroppableBindings.Remove(element);
             }
-            if (_ctx.DragOverlayBindings.ContainsKey(element))
+            if (_ctx.Host.DragAndDrop.DragOverlayBindings.ContainsKey(element))
             {
                 DndOverlayDriver.Detach(element, _ctx);
-                _ctx.DragOverlayBindings.Remove(element);
+                _ctx.Host.DragAndDrop.DragOverlayBindings.Remove(element);
             }
-            _ctx.NoDragElements.Remove(element);
+            _ctx.Host.DragAndDrop.NoDragElements.Remove(element);
             _ctx.ActiveDrag?.ForgetPressChainElement(element);
         }
 
