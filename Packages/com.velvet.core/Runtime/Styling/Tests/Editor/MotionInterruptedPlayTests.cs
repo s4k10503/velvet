@@ -391,8 +391,9 @@ namespace Velvet.Tests
             Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base changes the class then too. Drop the LandAtStart call
-        // from the two delayed starts and this reddens: the class never lands.
+        // GREEN_ON_BASE(characterization): the base shows the child at the slot too, by taking the whole resting pose off,
+        // the exit naming its visibility or not. Drop the LandAtStart call from the two delayed starts and this reddens: the
+        // class never lands.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         public void Given_AChildAtRest_When_AStaggeredDrivenExitsSlotPasses_Then_ItsUnanimatedClassesHaveChanged(

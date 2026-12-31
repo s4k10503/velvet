@@ -85,7 +85,8 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it names where the enter had brought them until its stagger and delay have passed, and exits
-  from there on its own timing, one it leaves where the enter was taking it included; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
+  from there on its own timing, one it leaves where the enter was taking it included, which for a filter or a backdrop
+  only a `Tween` exit does; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
   the enter's own timing, a paint layer and a skew among it. Where the enter was still waiting for its slot, what a
   driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
   holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
