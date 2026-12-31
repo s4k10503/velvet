@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies that <see cref="LogicalChildSlots.Count"/>, <see cref="LogicalChildSlots.ToLogical"/>,
+    /// Specifies that <see cref="LogicalChildSlots.Count"/>, <see cref="ChildListWrites.ToLogical"/>,
     /// <see cref="LogicalChildSlots.ToPhysical"/>, <see cref="LogicalChildSlots.TryGetPhysical"/> and the read of a
     /// container's old rows (<see cref="OldSlotOccupants"/>) make a number of contentContainer calls on their
     /// container that does not grow with the number of children: each is answered from the container's row model
@@ -72,13 +72,13 @@ namespace Velvet.Tests
             Assert.That(growth, Is.LessThan(1.5));
         }
 
-        // GREEN_ON_BASE(characterization): the base already reads ToLogical from the row model, which an earlier change moved
-        // there. Scanning the live child list again for ToLogical turns it red.
+        // GREEN_ON_BASE(characterization): the base reads ToLogical from the row model as well. Scanning the live child list
+        // for it turns this red.
         [Test]
         public void Given_ALabelListInOneContainer_When_ALogicalIndexIsAskedAtEightTimesTheLength_Then_TheContainerReadsGrowLessThanOneAndAHalfTimes()
         {
             // Arrange
-            Func<CountingBox, Reconciler, int> toLogical = (box, _) => LogicalChildSlots.ToLogical(box, box.hierarchy.childCount / 2);
+            Func<CountingBox, Reconciler, int> toLogical = (box, _) => ChildListWrites.ToLogical(box, box.hierarchy.childCount / 2);
 
             // Act
             var growth = GrowthFromTo(250, 2000, toLogical);

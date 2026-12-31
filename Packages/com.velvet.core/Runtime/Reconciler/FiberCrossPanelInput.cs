@@ -318,7 +318,7 @@ namespace Velvet
             var slot = ctx.ZLayerMembers.TryGetValue(element, out var member) ? member.Placeholder : element;
             var parent = ChildListWrites.ParentOf(slot);
             if (parent == null) return null;
-            return ctx.PortalHoldingRow(slot, parent) ?? (ReferenceEquals(slot, element) ? null : slot);
+            return ctx.PortalHoldingRow(slot) ?? (ReferenceEquals(slot, element) ? null : slot);
         }
 
         // A portal's child answers to the placeholder standing at the portal's call site, whatever element it
@@ -329,7 +329,7 @@ namespace Velvet
             var slot = ctx.ZLayerMembers.TryGetValue(element, out var member) ? member.Placeholder : element;
             var parent = ChildListWrites.ParentOf(slot);
             if (parent == null) return null;
-            var placeholder = ctx.PortalHoldingRow(slot, parent);
+            var placeholder = ctx.PortalHoldingRow(slot);
             return placeholder != null ? LogicalParent(placeholder, ctx) : parent;
         }
     }

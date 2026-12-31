@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -329,7 +330,30 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TwoPortalsToOneTarget_When_FirstPortalGrows_Then_SecondPortalSlotShiftsRight()
+        public void Given_APortalInsideAnotherToTheSameTarget_When_ARowIsAddedAheadOfIt_Then_TheRowGoesToTheEndOfTheTarget()
+        {
+            // Arrange
+            var target = new VisualElement();
+            FiberPortalRegistry.Register("shared", target);
+            VNode[] Outer(params string[] rows) => new VNode[]
+            {
+                V.Portal("shared", key: "outer", children: rows
+                    .Select(row => (VNode)V.Div(key: row, name: row))
+                    .Append(V.Portal("shared", key: "inner", children: new VNode[] { V.Div(name: "i") })).ToArray()),
+            };
+            var oldChildren = Outer("a");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), oldChildren);
+
+            // Act
+            _reconciler.Reconcile(_root, oldChildren, Outer("a", "b"));
+
+            // Assert
+            Assert.That(string.Join("|", target.Children().Where(row => !string.IsNullOrEmpty(row.name)).Select(row => row.name)),
+                Is.EqualTo("a|i|b"));
+        }
+
+        [Test]
+        public void Given_TwoPortalsToOneTarget_When_FirstPortalGrows_Then_ItsNewRowsGoToTheEndOfTheTarget()
         {
             // Arrange
             var target = new VisualElement();
@@ -371,8 +395,7 @@ namespace Velvet.Tests
                 ((Label)target.ElementAt(3)).text,
                 ((Label)target.ElementAt(4)).text,
             };
-            Assert.That(texts, Is.EqualTo(new[] { "P1-A", "P1-B", "P1-C", "P2-A", "P2-B" }),
-                "Growing the first Portal shifts the second Portal's slot right so its children follow the grown range");
+            Assert.That(texts, Is.EqualTo(new[] { "P1-A", "P2-A", "P2-B", "P1-B", "P1-C" }));
         }
 
         [Test]
@@ -438,6 +461,8 @@ namespace Velvet.Tests
 
         #region Nested Portals to the same target
 
+        // GREEN_ON_BASE(characterization): the base has the two labels in this order too, with the inner Portal's hidden
+        // placeholder between them. Placing no row of a nested Portal reddens it.
         [Test]
         public void Given_OuterPortalContainsInnerPortalSameTarget_When_Mounted_Then_BothContentsCoexistInTarget()
         {
@@ -457,10 +482,7 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), children);
 
             // Assert
-            Assert.That(
-                (target.childCount, ((Label)target.ElementAt(0)).text, ((Label)target.ElementAt(2)).text),
-                Is.EqualTo((3, "A", "B")),
-                "Outer contributes A + inner's placeholder, inner mounts deferred at the outer slot end, so the inner B lands at the tail");
+            Assert.That(target.Children().OfType<Label>().Select(label => label.text), Is.EqualTo(new[] { "A", "B" }));
         }
 
         [Test]

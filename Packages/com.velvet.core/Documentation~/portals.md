@@ -58,15 +58,13 @@ component's own tree, mounts a fresh instance on the far side and runs the depar
 [react-migration.md, what a position is](react-migration.md#what-a-position-is) states what a position
 is; a portal's boundary is one, and it holds even where the two sides share a container.
 
-**A container Velvet renders can hold children of its own beside a portal's**, in either form. The
-portal's children follow the container's own, and when a render of the tree that declares the portal
-changes how many of those there are — the element's own children, or a component among them rendering
-again — the portal's range moves with them, so the next patch still lands on the portal's children. A
-child other code appends behind the portal's children stays behind them, and a row put ahead of them, by other
-code or by another mounted tree rendering the container, does not move the portal's next patch onto it, since
-the portal finds its range by the rows it holds. A portal declared among the children of the container it
-targets is supported too. A portal nested inside another portal on the
-same target is supported: a portal's own patch shifts the ranges that follow it.
+**A container Velvet renders can hold children of its own beside a portal's**, in either form, and so can
+other portals and other code. A child a render adds goes to the end of the container, or, where a sibling
+that stays follows it, ahead of that sibling, whether the portal or the container itself declares it. So a
+child the container gains behind its last one stands behind the portal's children, as in React. A child
+other code appended stays behind the ones a render adds, to the container or to a portal. A portal declared
+among the children of the container it targets, and one nested inside another portal on the same target,
+follow the same rule.
 
 ## The shared boundary semantics
 

@@ -341,8 +341,7 @@ namespace Velvet.Tests
             return V.Div(name: "list", children: children.ToArray());
         }
 
-        // "abc" -> "cba" leaves a single-element longest increasing subsequence, so the focused
-        // middle item is NOT an anchor and the walk physically moves it (RemoveAt + Insert).
+        // "abc" -> "cba" leaves only "c" where it is, so the walk physically moves the focused "b" (RemoveAt + Insert).
 
         [Test]
         public void Given_AFocusedKeyedItem_When_AReorderMovesIt_Then_ItKeepsPanelFocus()

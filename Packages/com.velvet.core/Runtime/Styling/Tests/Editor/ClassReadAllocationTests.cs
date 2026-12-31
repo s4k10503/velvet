@@ -500,6 +500,20 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AnElementWithNoMarginUtility_When_AskedWhetherItSetsItsMargin_Then_NothingIsAllocated()
+        {
+            // Arrange
+            var element = new VisualElement();
+            element.AddToClassList("flex");
+
+            // Act
+            var blocks = WarmBlocks(() => StyleArbitraryValueResolver.DeclaresOwn(element, HeldSlot.MarginRight));
+
+            // Assert
+            Assert.That(blocks, Is.Zero);
+        }
+
+        [Test]
         public void Given_ABangBehindAVariant_When_StrippedAgain_Then_NothingIsAllocated()
         {
             // Act

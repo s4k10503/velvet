@@ -19,11 +19,11 @@ namespace Velvet
     /// The replacement is a single rule: every slot index the reconciler computes or stores is LOGICAL, and
     /// it is converted exactly once, at the point the DOM is touched. <see cref="ToPhysical"/> is that
     /// conversion for a read, a removal or an insert; <see cref="Count"/> is the logical bound that replaces
-    /// the old physical one; <see cref="ToLogical"/> is the inverse, for the few places that start from a
+    /// the old physical one; <see cref="ChildListWrites.ToLogical"/> is the inverse, for the few places that start from a
     /// physical index.
     /// </para>
     /// <para>
-    /// <see cref="Count"/>, <see cref="ToLogical"/>, <see cref="ToPhysical"/> and <see cref="TryGetPhysical"/> read
+    /// <see cref="Count"/>, <see cref="ToPhysical"/> and <see cref="TryGetPhysical"/> read
     /// the container's <c>ContainerRows</c> through <c>ChildListWrites</c>, which builds that model from the child list
     /// once and keeps it beside every write, so a call costs a few block counts and one block rather than the child
     /// list.
@@ -98,12 +98,5 @@ namespace Velvet
         internal static bool IsHostedAfterItsRow(VisualElement child)
             => (child.ClassListContains(RingOverlay.MarkerClass) && !child.ClassListContains(RingOverlay.OutlineMarkerClass))
                || child.ClassListContains(FaceBorderOverlay.MarkerClass);
-
-        /// <summary>
-        /// The logical slot a physical child index occupies — the number of rendered children before it.
-        /// For an invisible child this is the slot it sits in front of.
-        /// </summary>
-        internal static int ToLogical(VisualElement container, int physical)
-            => container == null || physical <= 0 ? 0 : ChildListWrites.ToLogical(container, physical);
     }
 }

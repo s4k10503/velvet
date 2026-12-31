@@ -113,7 +113,7 @@ namespace Velvet
                     RenderAndReconcile(fiber);
                     // As a flush refreshes its region (FiberWorkLoop.CommitFlushedFiber). Sub-work renders into what
                     // encloses it, whose own end refreshes.
-                    if (opensWave) FiberWave.RefreshHasVariants(context, fiber.MountPoint);
+                    if (opensWave) FiberWave.RefreshHasVariants(context, fiber.MountHost);
                 }
                 finally
                 {
@@ -307,7 +307,7 @@ namespace Velvet
             if (parentCtx == null)
             {
                 SharedRowContainers.NotePlacer(fiber.Reconciler.Context, mountPoint.Element());
-                fiber.Reconciler.Context.BatchScheduler.SetAnchor(mountPoint.Element());
+                fiber.Reconciler.Context.BatchScheduler.SetAnchor(mountPoint);
                 if (onCaughtError != null) fiber.Reconciler.Context.OnCaughtError = onCaughtError;
                 if (onUncaughtError != null) fiber.Reconciler.Context.OnUncaughtError = onUncaughtError;
                 if (motionClock != null) fiber.Reconciler.Context.StyleAnimationScheduler.MountOn(motionClock);
@@ -1125,7 +1125,7 @@ namespace Velvet
             {
                 if (fiber.MountPoint.IsNone) return;
                 var host = HostSchedulers.For(fiber);
-                host.Schedule(fiber.MountPoint.ElementOrNull(), () => host.Run(fiber.MountPoint.ElementOrNull(), fiber, NotifyAsyncResourceCompleted));
+                host.Schedule(fiber.MountHost, () => host.Run(fiber.MountHost, fiber, NotifyAsyncResourceCompleted));
                 return;
             }
             // A fiber a Suspense keeps offscreen records which one. Any other is searched from its parent, as React
