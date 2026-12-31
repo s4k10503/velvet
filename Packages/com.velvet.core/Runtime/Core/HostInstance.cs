@@ -6,19 +6,19 @@ namespace Velvet
     // The core compares and keeps one, and leaves what is inside to the host. Default is none.
     internal readonly struct HostInstance : IEquatable<HostInstance>
     {
-        internal HostInstance(object? value) => Value = value;
+        internal readonly object? Value;
 
-        internal object? Value { get; }
+        internal HostInstance(object? value) => Value = value;
 
         internal bool IsNone => Value == null;
 
         internal HostInstance Or(HostInstance other) => IsNone ? other : this;
 
-        public static bool operator ==(HostInstance left, HostInstance right) => ReferenceEquals(left.Value, right.Value);
+        public static bool operator ==(HostInstance left, HostInstance right) => left.Value == right.Value;
 
-        public static bool operator !=(HostInstance left, HostInstance right) => !ReferenceEquals(left.Value, right.Value);
+        public static bool operator !=(HostInstance left, HostInstance right) => left.Value != right.Value;
 
-        public bool Equals(HostInstance other) => ReferenceEquals(Value, other.Value);
+        public bool Equals(HostInstance other) => Value == other.Value;
 
         public override bool Equals(object? other) => other is HostInstance instance && Equals(instance);
 

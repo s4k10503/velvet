@@ -832,7 +832,7 @@ namespace Velvet
             HostInstance container, List<(HostInstance element, bool isExisting)> rows,
             List<(ComponentFiber Fiber, int FirstRow, int Rows)>? placements)
         {
-            var rowOf = new Dictionary<HostInstance, int>();
+            var rowOf = new Dictionary<HostInstance, int>(rows.Count);
             for (var i = 0; i < rows.Count; i++)
             {
                 if (!rows[i].element.IsNone) rowOf[rows[i].element] = i;
