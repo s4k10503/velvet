@@ -1169,9 +1169,9 @@ inline `display: none` ahead of the fallback, as React hides them: the outermost
 are hidden, the children of a Portal among them included, and each gets back the inline `display` it had
 when the boundary reveals them. Their elements are kept rather than created again, and the components in
 them keep their state. A query over the tree finds those hidden elements too. The commit that shows the
-fallback takes down their layout effects, imperative handles and element refs, as React 18 does, and blurs
-a focused element inside them; the commit that reveals them sets the effects, handles and refs up
-again. Their passive effects stay connected throughout, as React's do. A render of them that suspends, the one that
+fallback takes down their layout effects, imperative handles and element refs, as React 18 does; the commit that
+reveals them sets the effects, handles and refs up again. A focused element inside them blurs at the panel's next
+layout pass, unless they are revealed before it, as a browser lets go of the focus of an element it no longer displays. Their passive effects stay connected throughout, as React's do. A render of them that suspends, the one that
 brings the fallback up or a later one while it shows, is an attempt, as React's attempt at a primary that suspends again
 is: the bodies run and nothing is committed. The hidden children stay as they were last shown; what the attempt changed,
 removed or mounted among them, and an error a boundary among them caught in it, waits for the render that reveals them.

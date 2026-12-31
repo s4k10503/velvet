@@ -1382,8 +1382,13 @@ namespace Velvet.Tests
                 "A domain reload starts with no client watched, no poll running, no failure logged and no override");
         }
 
-        [Test]
-        public void Given_AWatchedClientAndLoggedFailures_When_TheStaticsAreResetForADomainReload_Then_ThePollStartsOverClean_SignalsStaticVisibleFailureLogged()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("s_visibleFailureLogged",
+            TestName = "Given_AWatchedClientAndLoggedFailures_When_TheStaticsAreResetForADomainReload_Then_ThePollStartsOverClean_SignalsStaticVisibleFailureLogged")]
+        [TestCase("s_onlineFailureLogged",
+            TestName = "Given_AWatchedClientAndLoggedFailures_When_TheStaticsAreResetForADomainReload_Then_ThePollStartsOverClean_SignalsStaticOnlineFailureLogged")]
+        public void Given_AWatchedClientAndLoggedFailures_When_TheStaticsAreResetForADomainReload_Then_NoFailureIsMarkedLogged(
+            string field)
         {
             // Arrange
             LogAssert.ignoreFailingMessages = true;
@@ -1397,26 +1402,7 @@ namespace Velvet.Tests
                 .Invoke(null, null);
 
             // Assert
-            Assert.That(GetSignalsStatic("s_visibleFailureLogged"), Is.EqualTo((object)false),
-                "A domain reload starts with no client watched, no poll running, no failure logged and no override");
-        }
-
-        [Test]
-        public void Given_AWatchedClientAndLoggedFailures_When_TheStaticsAreResetForADomainReload_Then_ThePollStartsOverClean_SignalsStaticOnlineFailureLogged()
-        {
-            // Arrange
-            LogAssert.ignoreFailingMessages = true;
-            NetworkSignals.IsVisible = () => throw new InvalidOperationException("visibility-failed");
-            NetworkSignals.IsOnline = () => throw new InvalidOperationException("online-failed");
-            using var mounted = Mount();
-
-            // Act
-            typeof(QueryClientSignals)
-                .GetMethod("ResetStatics", BindingFlags.NonPublic | BindingFlags.Static)!
-                .Invoke(null, null);
-
-            // Assert
-            Assert.That(GetSignalsStatic("s_onlineFailureLogged"), Is.EqualTo((object)false),
+            Assert.That(GetSignalsStatic(field), Is.EqualTo((object)false),
                 "A domain reload starts with no client watched, no poll running, no failure logged and no override");
         }
 

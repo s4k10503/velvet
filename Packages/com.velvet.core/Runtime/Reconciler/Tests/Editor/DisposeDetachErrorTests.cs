@@ -511,18 +511,23 @@ namespace Velvet.Tests
             Assert.That(second.panel, Is.SameAs(_host.Panel));
         }
 
-        [Test]
-        public void Given_AClipPathWrappedElementThatThrowsAsItDetaches_When_TheHandleIsDisposed_Then_ItsCallbackRunsOnceAndTheRootReportsIt()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("clip-path-[circle(50%)]", "detach:X:wrapped",
+            TestName = "Given_AClipPathWrappedElementThatThrowsAsItDetaches_When_TheHandleIsDisposed_Then_ItsCallbackRunsOnceAndTheRootReportsIt")]
+        [TestCase("absolute z-10 clip-path-[circle(50%)]", "detach:X:z:wrapped",
+            TestName = "Given_AClipPathWrappedZPlacedElementInTheMountTargetThatThrowsAsItDetaches_When_TheHandleIsDisposed_Then_ItsCallbackRunsOnceAndTheRootReportsIt")]
+        public void Given_AClipPathWrappedElementThatThrowsAsItDetaches_When_TheHandleIsDisposed_Then_ItsCallbackRunsOnceUnderItsWrappers(
+            string classes, string expected)
         {
             // Arrange
-            var mounted = V.Mount(_mountPoint, V.Custom<DetachThrower>(className: "clip-path-[circle(50%)]", name: "X", key: "x"),
+            var mounted = V.Mount(_mountPoint, V.Custom<DetachThrower>(className: classes, name: "X", key: "x"),
                 new MountOptions { OnUncaughtError = (error, _) => _reports.Add(error.Message) });
 
             // Act
             RecordingWhatItThrows(mounted.Dispose, _reports.Add);
 
             // Assert
-            Assert.That(string.Join(" / ", _reports), Is.EqualTo("detach:X:wrapped"));
+            Assert.That(string.Join(" / ", _reports), Is.EqualTo(expected));
         }
 
         [Test]
@@ -538,21 +543,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(" / ", _reports), Is.EqualTo("detach:X"));
-        }
-
-        [Test]
-        public void Given_AClipPathWrappedZPlacedElementInTheMountTargetThatThrowsAsItDetaches_When_TheHandleIsDisposed_Then_ItsCallbackRunsOnceAndTheRootReportsIt()
-        {
-            // Arrange
-            var mounted = V.Mount(_mountPoint,
-                V.Custom<DetachThrower>(className: "absolute z-10 clip-path-[circle(50%)]", name: "X", key: "x"),
-                new MountOptions { OnUncaughtError = (error, _) => _reports.Add(error.Message) });
-
-            // Act
-            RecordingWhatItThrows(mounted.Dispose, _reports.Add);
-
-            // Assert
-            Assert.That(string.Join(" / ", _reports), Is.EqualTo("detach:X:z:wrapped"));
         }
 
         [Test]
