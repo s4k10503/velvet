@@ -98,7 +98,8 @@ assume either has happened — a first-run failure there is worse than either nu
 ## Engine members read by name
 
 Some engine members Velvet depends on have no public API, so it reaches them by name: what a panel's
-focus controller still holds of an element leaving it, an element's focus pseudo-state and composite-root
+focus controller still holds of an element leaving it, that controller's focus ring and its count of pending
+focus changes, which decide whether a press on a `DelegatesFocus` element moves the focus ([focus.md](focus.md)), an element's focus pseudo-state and composite-root
 flag, UI Toolkit's internal property-change event, a text input's record of an open IME composition, the
 font asset an element's text is drawn in, whose metrics the font-relative units read
 ([styling-arbitrary-lengths.md](styling-arbitrary-lengths.md)), the `@import`s of a stylesheet, the rules of a stylesheet that declare a scale, a rotate or a transform origin and their

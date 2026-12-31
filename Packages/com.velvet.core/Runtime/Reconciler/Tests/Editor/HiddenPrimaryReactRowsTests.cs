@@ -154,8 +154,8 @@ namespace Velvet.Tests
             s_set.Clear();
             s_mode = mode;
             var root = new VisualElement();
-            using var starter = V.Mount(new VisualElement(), V.Component(Starter));
-            using var mounted = V.Mount(root, V.Component(TheSuspense));
+            using var mounted = V.Mount(root,
+                V.Fragment(children: new VNode?[] { V.Component(Starter), V.Component(TheSuspense) }));
             var shown = new List<string> { Show(mounted, root) };
             foreach (var together in events.Split('>').Concat(s_settles))
             {
@@ -353,97 +353,90 @@ i|a=p Tb=q>v=heavy>a=none Tv=heavy2|_,_/_/_>->=>=>=>=>=>=>=>heavy2,heavy2/_/q
 i|a=p Tb=q>Tv=ready3>a=none Tv=heavy2|_,_/_/_>->=>=>=>=>=>=>=>heavy2,heavy2/_/q
 i|a=p Tb=q>Tv=heavy>a=none Tb=ready2|_,_/_/_>->=>heavy,ready0/_/ready2>=>heavy,heavy/_/ready2>=>=>=>=";
 
-        private const string WithActions = @"i|act>a=p>!p>end|_,_/_/_>=>->_,_/p/_>=>=>=>=>=>=>=
+        private const string WithActions = @"i|act>a=p v=heavy Tb=ready1>!p>end|_,_/_/_>=>->heavy,ready0/p/_>heavy,ready0/p/ready1>=>heavy,heavy/p/ready1>=>=>=>=
+i|act>a=p>!p>end|_,_/_/_>=>->_,_/p/_>=>=>=>=>=>=>=
 i|a=p Tb=ready1>act>v=heavy>a=none>end|_,_/_/_>->=>=>heavy,ready0/_/ready1>=>=>heavy,heavy/_/ready1>=>=>=>=
 i|a=p Tb=q>Tv=ready3>act>Ta=none>end|_,_/_/_>->=>=>=>=>=>=>ready3,ready3/_/q>=>=>=
-h|act>a=p Tb=ready1>Tv=ready3>a=none Tb=q2>end|_,_/_/_>=>->=>=>=>=>=>=>=>ready3,ready3/_/q2>=
+h|act>a=p Tb=ready1>Tv=ready3>a=none Tb=q2>end|_,_/_/_>=>->=>_,_/_/_>=>=>=>=>=>ready3,ready3/_/q2>=
 h|a=p>act>Tb=ready1>Ta=none>end|_,_/_/_>->=>=>=>_,_/_/ready1>=>=>=>=>=>=
 h|a=p v=ready2>v=heavy>act>!p>end|_,_/_/_>->=>=>=>=>=>heavy,heavy/p/_>=>=>=>=
-i|act>a=p v=ready2>Tb=ready1>a=none Tb=ready2>end|_,_/_/_>=>->=>=>ready2,ready2/_/ready2>=>=>=>=>=>=
-i|act>a=p v=heavy>Tb=q>a=none v=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>=
-i|act>a=p Tv=ready2>host>a=none v=ready3>end|_,_/_/_>=>->=>=>ready3,ready3/_/_>=>=>=>=>=>=
+i|act>a=p v=ready2>Tb=ready1>a=none Tb=ready2>end|_,_/_/_>=>->=>ready2,ready2/_/_>ready2,ready2/_/ready2>=>=>=>=>=>=
+i|act>a=p Tv=ready2>host>a=none v=ready3>end|_,_/_/_>=>->=>ready3,ready3/_/_>=>=>=>=>=>=>=
 h|a=p Tb=q>act>a=none Tb=ready2>end|_,_/_/_>->=>=>_,_/_/ready2>=>=>=>=>=>=
 h|a=p v=heavy>act>host>host>end|_,_/_/_>->=>=>=>=>=>heavy,heavy/p/_>=>=>=>=
-h|a=p Tv=ready2>act>Tb=q>a=none Tv=heavy2>end|_,_/_/_>->=>=>=>=>=>=>=>=>=>=
-i|act>a=p Ta=ready9>v=heavy>host>end|_,_/_/_>=>->=>=>=>=>heavy,heavy/ready9/_>=>=>=>=
+i|act>a=p Ta=ready9>v=heavy>host>end|_,_/_/_>=>->=>=>heavy,ready0/ready9/_>=>heavy,heavy/ready9/_>=>=>=>=
 h|a=p Ta=ready9>act>Tv=ready3>a=none v=heavy2>end|_,_/_/_>_,_/ready9/_>=>=>heavy2,_/_/_>=>=>=>=>=>=>heavy2,heavy2/_/_
 i|a=p>Tb=q>act>a=none Tb=q2>end|_,_/_/_>->=>=>=>=>=>=>=>=>_,_/_/q2>=
 i|a=p Tb=ready1>Tb=ready1>act>a=none Tv=heavy2>end|_,_/_/_>->=>=>_,_/_/ready1>=>=>=>=>=>=>heavy2,heavy2/_/ready1
 i|a=p Ta=ready9>host>act>!p Tb=ready2>end|_,_/_/_>_,_/ready9/_>=>=>=>_,_/ready9/ready2>=>=>=>=>=>=
-i|act>a=p Tb=q>v=heavy>!p v=ready3>end|_,_/_/_>=>->=>=>=>=>=>ready3,ready3/p/q>=>=>=
-i|a=p v=ready2>act>!p Tv=heavy2>end|_,_/_/_>->=>=>=>=>=>=>=>=>heavy2,heavy2/p/_
+i|act>a=p Tb=q>v=heavy>!p v=ready3>end|_,_/_/_>=>->=>ready3,ready3/p/_>=>=>=>ready3,ready3/p/q>=>=>=
+i|a=p v=ready2>act>!p Tv=heavy2>end|_,_/_/_>->=>ready2,ready2/p/_>=>=>=>=>=>=>heavy2,heavy2/p/_
 i|a=p v=heavy>v=heavy>act>!q a=none>end|_,_/_/_>->=>=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>=
-h|a=p Tv=ready2>v=heavy>act>!p Tv=heavy2>end|_,_/_/_>->=>=>=>=>=>=>=>=>=>heavy2,heavy2/p/_
-h|act>a=p>v=heavy>!p Tb=ready2>end|_,_/_/_>=>->=>=>=>=>heavy,heavy/p/ready2>=>=>=>=
-h|act>a=p>Tv=ready3>a=none>end|_,_/_/_>=>->=>=>ready3,ready3/_/_>=>=>=>=>=>=
+h|a=p Tv=ready2>v=heavy>act>!p Tv=heavy2>end|_,_/_/_>->=>=>=>heavy2,ready0/p/_>=>=>=>=>=>heavy2,heavy2/p/_
+h|act>a=p>Tv=ready3>a=none>end|_,_/_/_>=>->=>_,_/_/_>ready3,ready3/_/_>=>=>=>=>=>=
 h|act>a=p>host>!q a=none>end|_,_/_/_>=>->=>_,_/_/_>=>=>=>=>=>=>=
 h|a=p Tb=ready1>act>a=none v=ready3>end|_,_/_/_>->=>ready3,ready3/_/ready1>=>=>=>=>=>=>=
-h|a=p Tb=ready1>act>Tb=q>!p v=ready3>end|_,_/_/_>->=>=>=>=>=>=>ready3,ready3/p/q>=>=>=
+h|a=p Tb=ready1>act>Tb=q>!p v=ready3>end|_,_/_/_>->=>=>ready3,ready3/p/ready1>=>=>=>ready3,ready3/p/q>=>=>=
 i|act>a=p Tb=ready1>host>Ta=none>end|_,_/_/_>=>->=>=>_,_/_/ready1>=>=>=>=>=>=
-i|act>a=p Tb=q>Tb=ready1>!p Tv=heavy2>end|_,_/_/_>=>->=>=>heavy2,ready0/p/ready1>=>=>=>=>=>heavy2,heavy2/p/ready1
-i|act>a=p Tb=q>host>a=none Tv=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>heavy2,heavy2/_/q
+i|act>a=p Tb=q>Tb=ready1>!p Tv=heavy2>end|_,_/_/_>=>->=>_,_/p/_>=>=>=>=>=>=>heavy2,heavy2/p/ready1
+i|act>a=p Tb=q>host>a=none Tv=heavy2>end|_,_/_/_>=>->=>_,_/_/_>=>=>=>=>=>=>heavy2,heavy2/_/q
 i|a=p Tb=q>act>Tb=q>!p>end|_,_/_/_>->=>=>=>=>=>=>_,_/p/q>=>=>=
-i|a=p v=ready2>act>Tv=ready3>!p Tb=ready2>end|_,_/_/_>->=>=>=>ready3,ready3/p/ready2>=>=>=>=>=>=
-i|a=p v=ready2>act>Tb=q>!q a=none>end|_,_/_/_>->=>=>=>=>=>=>ready2,ready2/_/q>=>=>=
+i|a=p v=ready2>act>Tv=ready3>!p Tb=ready2>end|_,_/_/_>->=>=>ready2,ready2/p/_>ready3,ready3/p/ready2>=>=>=>=>=>=
 i|a=p v=ready2>act>host>a=none Tb=q2>end|_,_/_/_>->=>=>ready2,ready2/_/_>=>=>=>=>=>ready2,ready2/_/q2>=
 i|a=p v=heavy>Tv=ready3>act>a=none Tb=ready2>end|_,_/_/_>->=>=>ready3,ready3/_/_>ready3,ready3/_/ready2>=>=>=>=>=>=
 i|a=p v=heavy>Tb=ready1>act>a=none>end|_,_/_/_>->=>=>heavy,ready0/_/ready1>=>=>heavy,heavy/_/ready1>=>=>=>=
 i|a=p Tv=ready2>Tv=ready3>act>host>end|_,_/_/_>->=>=>=>=>ready3,ready3/p/_>=>=>=>=>=
 i|a=p Tv=ready2>Tb=ready1>act>a=none v=heavy2>end|_,_/_/_>->=>=>heavy2,ready0/_/ready1>=>=>=>=>=>=>heavy2,heavy2/_/ready1
 i|a=p Ta=ready9>Tb=ready1>act>a=none v=ready3>end|_,_/_/_>_,_/ready9/_>_,_/ready9/ready1>=>ready3,ready3/_/ready1>=>=>=>=>=>=>=
-i|act>a=p v=heavy>Ta=none>end|_,_/_/_>=>->heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>=
-i|act>a=p Tv=ready2>a=none>end|_,_/_/_>=>->=>ready2,ready2/_/_>=>=>=>=>=>=
+i|act>a=p v=heavy>Ta=none>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>heavy,heavy/_/_>=>=>=>=
+i|act>a=p Tv=ready2>a=none>end|_,_/_/_>=>->_,_/_/_>ready2,ready2/_/_>=>=>=>=>=>=
 i|act>a=p Ta=ready9>a=none Tb=q2>end|_,_/_/_>=>->_,_/_/_>=>=>=>=>=>_,_/_/q2>=
-i|act>a=p Ta=ready9>Tb=q>a=none>end|_,_/_/_>=>->=>=>=>=>=>_,_/_/q>=>=>=
+i|act>a=p Ta=ready9>Tb=q>a=none>end|_,_/_/_>=>->=>_,_/_/_>=>=>=>_,_/_/q>=>=>=
 i|a=p>Tv=ready3>act>!p v=ready3>end|_,_/_/_>->=>=>ready3,ready3/p/_>=>=>=>=>=>=>=
 i|act>a=p>a=none v=heavy2>end|_,_/_/_>=>->heavy2,ready0/_/_>=>=>=>=>=>=>heavy2,heavy2/_/_
 i|act>a=p>a=none Tv=heavy2>end|_,_/_/_>=>->_,_/_/_>=>=>=>=>=>=>heavy2,heavy2/_/_
 i|act>a=p>host>end|_,_/_/_>=>->=>=>_,_/p/_>=>=>=>=>=
 i|act>a=p>v=heavy>a=none v=ready3>end|_,_/_/_>=>->=>ready3,ready3/_/_>=>=>=>=>=>=>=
-i|act>a=p>Tv=ready3>!p Tv=heavy2>end|_,_/_/_>=>->=>=>heavy2,ready0/p/_>=>=>=>=>=>heavy2,heavy2/p/_
-i|act>a=p>Tb=q>a=none Tb=ready2>end|_,_/_/_>=>->=>=>_,_/_/ready2>=>=>=>=>=>=
-i|act>a=p Tb=ready1>!p Tb=ready2>end|_,_/_/_>=>->=>_,_/p/ready2>=>=>=>=>=>=
-i|act>a=p Tb=ready1>!q a=none>end|_,_/_/_>=>->=>_,_/_/ready1>=>=>=>=>=>=
-i|act>a=p Tb=ready1>v=heavy>a=none Tb=ready2>end|_,_/_/_>=>->=>=>=>=>heavy,heavy/_/ready2>=>=>=>=
-i|act>a=p Tb=ready1>v=heavy>a=none v=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>heavy2,heavy2/_/ready1
-i|act>a=p Tb=ready1>Tv=ready3>!p>end|_,_/_/_>=>->=>=>ready3,ready3/p/ready1>=>=>=>=>=>=
+i|act>a=p>Tv=ready3>!p Tv=heavy2>end|_,_/_/_>=>->=>_,_/p/_>=>=>=>=>=>=>heavy2,heavy2/p/_
+i|act>a=p>Tb=q>a=none Tb=ready2>end|_,_/_/_>=>->=>_,_/_/_>_,_/_/ready2>=>=>=>=>=>=
+i|act>a=p Tb=ready1>!p Tb=ready2>end|_,_/_/_>=>->_,_/p/_>_,_/p/ready2>=>=>=>=>=>=
+i|act>a=p Tb=ready1>!q a=none>end|_,_/_/_>=>->_,_/_/_>_,_/_/ready1>=>=>=>=>=>=
+i|act>a=p Tb=ready1>v=heavy>a=none Tb=ready2>end|_,_/_/_>=>->=>heavy,ready0/_/_>heavy,ready0/_/ready2>=>heavy,heavy/_/ready2>=>=>=>=
+i|act>a=p Tb=ready1>v=heavy>a=none v=heavy2>end|_,_/_/_>=>->=>heavy2,ready0/_/_>heavy2,ready0/_/ready1>=>=>=>=>=>heavy2,heavy2/_/ready1
+i|act>a=p Tb=ready1>Tv=ready3>!p>end|_,_/_/_>=>->=>_,_/p/_>ready3,ready3/p/ready1>=>=>=>=>=>=
 i|act>a=p Tb=ready1>Tb=ready1>host>end|_,_/_/_>=>->=>=>=>_,_/p/ready1>=>=>=>=>=
-i|act>a=p Tb=ready1>Tb=q>!p Tv=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>heavy2,heavy2/p/q
-i|act>a=p Tb=q>v=heavy>a=none Tb=q2>end|_,_/_/_>=>->=>=>=>=>=>=>=>heavy,heavy/_/q2>=
-i|act>a=p Tb=q>Tv=ready3>a=none v=ready3>end|_,_/_/_>=>->=>=>=>=>=>ready3,ready3/_/q>=>=>=
-i|act>a=p Tb=q>Tv=ready3>!q a=none>end|_,_/_/_>=>->=>=>=>=>=>ready3,ready3/_/q>=>=>=
-i|act>a=p Tb=q>Tb=ready1>!p Tb=ready2>end|_,_/_/_>=>->=>=>_,_/p/ready2>=>=>=>=>=>=
+i|act>a=p Tb=ready1>Tb=q>!p Tv=heavy2>end|_,_/_/_>=>->=>_,_/p/_>=>=>=>=>=>=>heavy2,heavy2/p/q
+i|act>a=p Tb=q>v=heavy>a=none Tb=q2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>heavy,heavy/_/q2>=
+i|act>a=p Tb=q>Tv=ready3>a=none v=ready3>end|_,_/_/_>=>->=>ready3,ready3/_/_>=>=>=>ready3,ready3/_/q>=>=>=
+i|act>a=p Tb=q>Tv=ready3>!q a=none>end|_,_/_/_>=>->=>_,_/_/_>=>=>=>ready3,ready3/_/q>=>=>=
+i|act>a=p Tb=q>Tb=ready1>!p Tb=ready2>end|_,_/_/_>=>->=>_,_/p/_>_,_/p/ready2>=>=>=>=>=>=
 i|act>a=p Tb=q>Tb=q>host>end|_,_/_/_>=>->=>=>=>=>=>_,_/p/q>=>=>=
-i|act>a=p Tb=q>host>a=none>end|_,_/_/_>=>->=>=>=>=>=>_,_/_/q>=>=>=
-i|act>a=p Tb=q>host>a=none v=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>=
+i|act>a=p Tb=q>host>a=none>end|_,_/_/_>=>->=>_,_/_/_>=>=>=>_,_/_/q>=>=>=
+i|act>a=p Tb=q>host>a=none v=heavy2>end|_,_/_/_>=>->=>heavy2,ready0/_/_>=>=>=>heavy2,ready0/_/q>=>=>heavy2,heavy2/_/q
 i|act>a=p v=ready2>!p v=ready3>end|_,_/_/_>=>->ready3,ready3/p/_>=>=>=>=>=>=>=
-i|act>a=p v=ready2>v=heavy>Ta=none>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>=
-i|act>a=p v=ready2>Tv=ready3>a=none Tv=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>heavy2,heavy2/_/_
-i|act>a=p v=ready2>Tb=q>a=none v=ready3>end|_,_/_/_>=>->=>=>=>=>=>ready3,ready3/_/q>=>=>=
-i|act>a=p v=heavy>Tb=ready1>!p>end|_,_/_/_>=>->=>=>=>=>heavy,heavy/p/ready1>=>=>=>=
-i|act>a=p v=heavy>Tb=ready1>a=none Tb=q2>end|_,_/_/_>=>->=>=>=>=>=>=>=>heavy,heavy/_/q2>=
-i|act>a=p v=heavy>Tb=ready1>!p v=ready3>end|_,_/_/_>=>->=>=>ready3,ready3/p/ready1>=>=>=>=>=>=
-i|act>a=p v=heavy>Tb=q>!p Tb=ready2>end|_,_/_/_>=>->=>=>=>=>heavy,heavy/p/ready2>=>=>=>=
-i|act>a=p v=heavy>host>!p Tv=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>heavy2,heavy2/p/_
-i|act>a=p Tv=ready2>Tb=ready1>!q a=none>end|_,_/_/_>=>->=>=>ready2,ready2/_/ready1>=>=>=>=>=>=
+i|act>a=p v=ready2>v=heavy>Ta=none>end|_,_/_/_>=>->=>=>heavy,ready0/_/_>=>heavy,heavy/_/_>=>=>=>=
+i|act>a=p v=ready2>Tv=ready3>a=none Tv=heavy2>end|_,_/_/_>=>->=>ready2,ready2/_/_>=>=>=>=>=>=>heavy2,heavy2/_/_
+i|act>a=p v=heavy>Tb=ready1>a=none Tb=q2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>heavy,heavy/_/q2>=
+i|act>a=p v=heavy>host>!p Tv=heavy2>end|_,_/_/_>=>->=>=>heavy2,ready0/p/_>=>=>=>=>=>heavy2,heavy2/p/_
+i|act>a=p Tv=ready2>Tb=ready1>!q a=none>end|_,_/_/_>=>->=>_,_/_/_>ready2,ready2/_/ready1>=>=>=>=>=>=
 i|act>a=p Tv=ready2>Tb=q>Ta=none>end|_,_/_/_>=>->=>=>=>=>=>ready2,ready2/_/q>=>=>=
-i|act>a=p Tv=ready2>host>!p>end|_,_/_/_>=>->=>=>ready2,ready2/p/_>=>=>=>=>=>=
-i|act>a=p Tv=ready2>host>a=none Tb=ready2>end|_,_/_/_>=>->=>=>ready2,ready2/_/ready2>=>=>=>=>=>=
-i|act>a=p Tv=ready2>host>!p v=ready3>end|_,_/_/_>=>->=>=>ready3,ready3/p/_>=>=>=>=>=>=
-i|act>a=p Tb=ready1>v=heavy>a=none Tv=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>heavy2,heavy2/_/ready1
+i|act>a=p Tv=ready2>host>!p>end|_,_/_/_>=>->=>_,_/p/_>ready2,ready2/p/_>=>=>=>=>=>=
+i|act>a=p Tv=ready2>host>a=none Tb=ready2>end|_,_/_/_>=>->=>_,_/_/_>ready2,ready2/_/ready2>=>=>=>=>=>=
+i|act>a=p Tv=ready2>host>!p v=ready3>end|_,_/_/_>=>->=>ready3,ready3/p/_>=>=>=>=>=>=>=
+i|act>a=p Tb=ready1>v=heavy>a=none Tv=heavy2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>heavy2,heavy2/_/ready1
 i|act>a=p v=ready2>a=none>end|_,_/_/_>=>->ready2,ready2/_/_>=>=>=>=>=>=>=
 i|act>a=p v=ready2>a=none v=heavy2>end|_,_/_/_>=>->heavy2,ready0/_/_>=>=>=>=>=>=>heavy2,heavy2/_/_
 i|act>a=p v=ready2>host>end|_,_/_/_>=>->=>=>ready2,ready2/p/_>=>=>=>=>=
 i|act>a=p v=heavy>a=none v=ready3>end|_,_/_/_>=>->ready3,ready3/_/_>=>=>=>=>=>=>=
-i|act>a=p v=heavy>Tv=ready3>a=none Tv=heavy2>end|_,_/_/_>=>->=>=>=>=>=>=>=>=>heavy2,heavy2/_/_
-i|act>a=p Tv=ready2>a=none Tb=q2>end|_,_/_/_>=>->=>=>=>=>=>=>ready2,ready2/_/q2>=
-i|act>a=p Tv=ready2>!p Tb=ready2>end|_,_/_/_>=>->=>ready2,ready2/p/ready2>=>=>=>=>=>=
-i|act>a=p Ta=ready9>!p>end|_,_/_/_>=>->=>_,_/ready9/_>=>=>=>=>=>=
-i|act>a=p Ta=ready9>Ta=none>end|_,_/_/_>=>->_,_/_/_>=>=>=>=>=>=>=
+i|act>a=p v=heavy>Tv=ready3>a=none Tv=heavy2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>heavy2,heavy2/_/_
+i|act>a=p Tv=ready2>a=none Tb=q2>end|_,_/_/_>=>->_,_/_/_>=>=>=>=>=>ready2,ready2/_/q2>=
+i|act>a=p Tv=ready2>!p Tb=ready2>end|_,_/_/_>=>->_,_/p/_>ready2,ready2/p/ready2>=>=>=>=>=>=
+i|act>a=p Ta=ready9>!p>end|_,_/_/_>=>->_,_/p/_>_,_/ready9/_>=>=>=>=>=>=
+i|act>a=p Ta=ready9>Ta=none>end|_,_/_/_>=>->=>_,_/_/_>=>=>=>=>=>=
 i|act>a=p Ta=ready9>a=none Tb=ready2>end|_,_/_/_>=>->_,_/_/_>_,_/_/ready2>=>=>=>=>=>=
 i|act>a=p Ta=ready9>a=none Tv=heavy2>end|_,_/_/_>=>->_,_/_/_>=>=>=>=>=>=>heavy2,heavy2/_/_
-i|act>a=p Ta=ready9>!p v=ready3>end|_,_/_/_>=>->=>ready3,ready3/ready9/_>=>=>=>=>=>=
-i|act>a=p Ta=ready9>!p Tv=heavy2>end|_,_/_/_>=>->=>heavy2,ready0/ready9/_>=>=>=>=>=>heavy2,heavy2/ready9/_
+i|act>a=p Ta=ready9>!p v=ready3>end|_,_/_/_>=>->ready3,ready3/p/_>ready3,ready3/ready9/_>=>=>=>=>=>=
+i|act>a=p Ta=ready9>!p Tv=heavy2>end|_,_/_/_>=>->_,_/p/_>=>=>=>=>=>=>heavy2,heavy2/ready9/_
 i|act>a=p Ta=ready9>!q a=none>end|_,_/_/_>=>->_,_/_/_>=>=>=>=>=>=>=";
     }
 }

@@ -1190,9 +1190,7 @@ instead, and shows the children if nothing in them suspends any longer. A
 tree it hides, and their refs wait for the reveal too. An update of a component among the hidden children, from its
 state, a store or a context, is an attempt as well, in the update's own lane, and shows the children where nothing in
 them suspends any longer. Each attempt also renders the transitions' updates an earlier one rendered before it suspended,
-and leaves the ones made since to their own transition. One made to a hidden component while an async action is in flight
-keeps the children hidden until the last of the actions ends, where an attempt renders it and it changes the state that
-component holds. A `V.Anchored` element among the hidden children stays hidden while it tracks its target. A boundary that has not
+and leaves the ones made since to their own transition. A `V.Anchored` element among the hidden children stays hidden while it tracks its target. A boundary that has not
 shown its children yet discards what each attempt built, as React does: its components mount again in the next one,
 with the state they start from, and run no effect and create no imperative handle until the one that shows them. What
 their `Hooks.Use` calls had started is kept for that next attempt rather than started again, and released with the

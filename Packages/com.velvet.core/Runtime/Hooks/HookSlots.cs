@@ -809,7 +809,6 @@ namespace Velvet
             var newBaseState = state;
             var leavesHeld = renderLane == FiberUpdatePriority.Transition && fiber.HoldsAnUrgentUpdate;
             List<HookUpdate<TState, TAction>>? newBaseQueue = null;
-            var awaitsActions = false;
             foreach (var update in _baseQueue)
             {
                 // A replayed update is in the state already, whatever its lane.
@@ -827,11 +826,9 @@ namespace Velvet
                     continue;
                 }
                 newBaseQueue?.Add(update.Rebased());
-                awaitsActions |= FiberWorkLoop.WasMadeDuringTheActions(update.Order);
                 state = update.HasEagerState ? update.EagerState : Reducer(state, update.Action);
             }
             if (newBaseQueue == null) newBaseState = state;
-            if (awaitsActions && !ObjectIs.AreEqual(Value, state)) FiberWorkLoop.SuspendOnTheActions(fiber);
 
             _nextValue = state;
             _nextBaseState = newBaseState;
