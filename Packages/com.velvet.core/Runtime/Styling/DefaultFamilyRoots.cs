@@ -21,7 +21,7 @@ namespace Velvet
     // (Overwritten); the value written here is taken back only while it is still the one written here.
     //
     // What decides all of this is read again at each hold, each release and each change to the registry, and, while a
-    // default family resolves, at each update of the element's panel after the stamp of its chain moves.
+    // default family resolves, at each run of the element's poll (PanelTicker) that finds the stamp of its chain moved.
     internal static class DefaultFamilyRoots
     {
         private sealed class Root
@@ -38,9 +38,10 @@ namespace Velvet
             // What the last write here put on the element, or null for a write taking it back.
             public FontAsset? Written;
 
-            // Scheduled only while a default family resolves and the element is held. Weak for the reason Element is,
-            // since the item holds the element.
-            public WeakReference<IVisualElementScheduledItem>? Follow;
+            // Whether the element is followed from panel to panel, which it is only while a default family resolves and it
+            // is held, and the poll on the panel it is on (PanelTicker).
+            public bool Followed;
+            public PanelTicker.Poll? Poll;
             public int Stamp;
             public readonly Action Tick;
 
@@ -57,6 +58,16 @@ namespace Velvet
                     }
                 };
             }
+
+            // Stopped first, since an element held while its ancestor is attaching is on the panel already, and is still
+            // to be told of it.
+            public void StartPoll(IPanel panel)
+            {
+                StopPoll();
+                Poll = PanelTicker.Start(panel, Tick, 0, onChange: true);
+            }
+
+            public void StopPoll() => Poll?.Stop();
         }
 
         private static readonly ConditionalWeakTable<VisualElement, Root> s_roots = new();
@@ -126,6 +137,25 @@ namespace Velvet
             }
         }
 
+        private static readonly HashSet<IPanel?> s_panelsHeldOn = new();
+
+        // Every element a tree renders into is held here, so a panel with none held has nothing left for BorderPreflight
+        // to watch stylesheets for. Every watched panel is asked about rather than the disposed tree's, which its target
+        // may have left before the disposal and which is not the only one its portals reach.
+        internal static void StopSheetWatchesWithoutRoots()
+        {
+            foreach (var root in s_held)
+            {
+                if (!root.Released && root.Element.TryGetTarget(out var element))
+                {
+                    s_panelsHeldOn.Add(element.panel);
+                }
+            }
+            BorderPreflight.StopWatchingSheetsExceptOn(s_panelsHeldOn);
+            // Emptied so that no panel is kept alive from here.
+            s_panelsHeldOn.Clear();
+        }
+
         private static FontAsset? DefaultAsset()
             => VelvetFonts.Resolve(null, VelvetFontWeight.Normal, italic: false).Asset;
 
@@ -190,24 +220,38 @@ namespace Velvet
             Write(element, root, asset == null || InsideAnother(element) || AuthorFont(element) ? null : asset);
             if (asset == null)
             {
-                root.Follow = Unfollow(root.Follow);
+                Unfollow(element, root);
                 return;
             }
 
-            // MUTANT_SURVIVES(equivalent, line removed): with no stamp kept, each update decides again and writes what
-            // the last decision wrote; keeping it is what lets an update that moved nothing allocate nothing.
+            // MUTANT_SURVIVES(equivalent, line removed): with no stamp kept, each run decides again and writes what
+            // the last decision wrote; keeping it is what lets a run that finds nothing moved allocate nothing.
             root.Stamp = ChainStamp(element);
-            root.Follow ??=
-                new WeakReference<IVisualElementScheduledItem>(element.schedule.Execute(root.Tick).Every(0));
+            Follow(element, root);
         }
 
-        private static WeakReference<IVisualElementScheduledItem>? Unfollow(
-            WeakReference<IVisualElementScheduledItem>? follow)
-        {
-            if (follow == null) return null;
+        private static readonly EventCallback<AttachToPanelEvent, Root> s_onAttached =
+            static (evt, root) => root.StartPoll(evt.destinationPanel);
 
-            if (follow.TryGetTarget(out var item)) item.Pause();
-            return null;
+        private static readonly EventCallback<DetachFromPanelEvent, Root> s_onDetached =
+            static (_, root) => root.StopPoll();
+
+        private static void Follow(VisualElement element, Root root)
+        {
+            if (root.Followed) return;
+
+            root.Followed = true;
+            element.RegisterCallback(s_onAttached, root);
+            element.RegisterCallback(s_onDetached, root);
+            if (element.panel != null) root.StartPoll(element.panel);
+        }
+
+        private static void Unfollow(VisualElement element, Root root)
+        {
+            root.Followed = false;
+            element.UnregisterCallback(s_onAttached);
+            element.UnregisterCallback(s_onDetached);
+            root.StopPoll();
         }
 
         private static void Write(VisualElement element, Root root, FontAsset? asset)
@@ -270,7 +314,7 @@ namespace Velvet
         }
 
         // What the decision reads off the chain from element up: each element, its name, classes, stylesheets and
-        // matched rules, which a pseudo-state moves, and its inline font. Read on every update of the panel, so nothing
+        // matched rules, which a pseudo-state moves, and its inline font. Read at every run of the poll, so nothing
         // here allocates once each element of the chain and each of its stylesheets has been read before, where
         // StyleCascade.RulesHash reads through its compiled accessor.
         private static int ChainStamp(VisualElement element)

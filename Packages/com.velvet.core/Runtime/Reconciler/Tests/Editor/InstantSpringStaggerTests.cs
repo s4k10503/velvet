@@ -9,7 +9,7 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Pins a spring with a zero duration — instant, as Framer Motion makes a transition of no duration — waiting
+    /// Pins a play with a zero duration — instant, as Framer Motion makes a transition of no duration — waiting
     /// out the stagger the reconciler hands its play, as Framer's instant animation waits out its delay: a label
     /// change a coordinator staggers, and an exit an <see cref="V.AnimatePresence"/> staggers.
     /// </summary>
@@ -33,7 +33,9 @@ namespace Velvet.Tests
             protected override void ResetCore() => SetState(_ => new KeysState("ab"));
         }
 
-        private static readonly StyleTransitionConfig s_instant = new() { Type = TransitionType.Spring, DurationSec = 0f };
+        private static StyleTransitionConfig s_instant;
+
+        private static StyleTransitionConfig Instant(TransitionType type) => new() { Type = type, DurationSec = 0f };
 
         private static readonly StyleTransitionConfig s_bezier = new() { Type = TransitionType.Bezier, DurationSec = 0.3f };
 
@@ -45,27 +47,27 @@ namespace Velvet.Tests
         };
 
         // A child moves to hidden on a bezier and back to visible on an instant spring.
-        private static readonly Dictionary<string, MotionVariant> s_child = new()
+        private static Dictionary<string, MotionVariant> s_child => new()
         {
             ["hidden"] = new MotionVariant("translate-x-[0px]", s_bezier),
             ["visible"] = new MotionVariant("translate-x-[100px]", s_instant),
         };
 
-        private static readonly Dictionary<string, MotionVariant> s_exiting = new()
+        private static Dictionary<string, MotionVariant> s_exiting => new()
         {
             ["shown"] = "opacity-100",
             ["gone"] = new MotionVariant("opacity-0", s_instant),
         };
 
         // Only the to-side names a translate, so the play starts from the value the element shows.
-        private static readonly Dictionary<string, MotionVariant> s_toSideOnly = new()
+        private static Dictionary<string, MotionVariant> s_toSideOnly => new()
         {
             ["hidden"] = "opacity-100",
             ["visible"] = new MotionVariant("opacity-100 translate-x-[100px]", s_instant),
         };
 
         // The from-side names a rotate the to-side leaves unnamed.
-        private static readonly Dictionary<string, MotionVariant> s_dropsARotate = new()
+        private static Dictionary<string, MotionVariant> s_dropsARotate => new()
         {
             ["hidden"] = "translate-x-[0px] rotate-[10deg]",
             ["visible"] = new MotionVariant("translate-x-[100px]", s_instant),
@@ -85,6 +87,7 @@ namespace Velvet.Tests
             _sim.ResetTimePerSimulatedFrameToDefault();
             s_labels = null;
             s_keys = null;
+            s_instant = Instant(TransitionType.Spring);
             s_children = s_child;
         }
 
@@ -180,12 +183,15 @@ namespace Velvet.Tests
             Assert.That(TranslateX(Root.Q<VisualElement>("c1")), Is.EqualTo(100f).Within(1e-3f));
         }
 
-        [TestCase(1, 0f)]
-        [TestCase(21, 100f)]
-        public void Given_AStaggeredChildWhoseTargetPoseAloneNamesATranslate_When_ItsLabelChangesToAnInstantSpring_Then_ItHoldsItsValueThroughItsStaggerThenLands(
-            int ticks, float expected)
+        [TestCase(1, 0f, TransitionType.Spring)]
+        [TestCase(21, 100f, TransitionType.Spring)]
+        [TestCase(1, 0f, TransitionType.Tween)]
+        [TestCase(1, 0f, TransitionType.Bezier)]
+        public void Given_AStaggeredChildWhoseTargetPoseAloneNamesATranslate_When_ItsLabelChangesToAnInstantPose_Then_ItHoldsItsValueThroughItsStaggerThenLands(
+            int ticks, float expected, TransitionType type)
         {
             // Arrange — at rest on hidden, which names no translate.
+            s_instant = Instant(type);
             s_children = s_toSideOnly;
             s_labels = new LabelStore("hidden");
             using var mounted = V.Mount(Root, V.Component(Coordinator, key: "root"));
@@ -224,14 +230,17 @@ namespace Velvet.Tests
                 Is.EqualTo(string.Empty));
         }
 
-        [TestCase(6, "a", false)]
-        [TestCase(6, "b", true)]
-        [TestCase(20, "a", false)]
-        [TestCase(20, "b", false)]
-        public void Given_APresenceStaggeringTwoInstantSpringExits_When_BothAreRemoved_Then_AChildIsHeldOnlyThroughItsOwnSlot(
-            int ticks, string key, bool held)
+        [TestCase(6, "a", false, TransitionType.Spring)]
+        [TestCase(6, "b", true, TransitionType.Spring)]
+        [TestCase(20, "a", false, TransitionType.Spring)]
+        [TestCase(20, "b", false, TransitionType.Spring)]
+        [TestCase(6, "b", true, TransitionType.Tween)]
+        [TestCase(6, "b", true, TransitionType.Bezier)]
+        public void Given_APresenceStaggeringTwoInstantExits_When_BothAreRemoved_Then_AChildIsHeldOnlyThroughItsOwnSlot(
+            int ticks, string key, bool held, TransitionType type)
         {
             // Arrange
+            s_instant = Instant(type);
             s_keys = new KeysStore();
             using var mounted = V.Mount(Root, V.Component(Presence, key: "root"));
             Ticks(1);
