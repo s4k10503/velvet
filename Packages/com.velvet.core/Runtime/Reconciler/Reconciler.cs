@@ -143,7 +143,7 @@ namespace Velvet
                     () =>
                     {
                         _ctx.BeginStoreSnapshotWave();
-                        FiberWave.Open(_ctx);
+                        FiberWave.Open(_ctx, owner: null);
                     },
                     () =>
                     {
@@ -529,6 +529,7 @@ namespace Velvet
                 _ctx.PendingPortalMounts.Clear();
                 _ctx.PendingSettles.Clear();
                 _ctx.CleanedElements.Clear();
+                _ctx.CarriedReads.DisposeDropped();
                 // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,
                 // and each placeholder is queued once, where FiberNodeFactory creates it, so an entry outliving
                 // the queue cleared above is never read again; what keeping it costs is holding the element.
@@ -826,7 +827,7 @@ namespace Velvet
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A VirtualList range ran with no entry on the stack.");
             if (_ctx.SharedReconcileDepth > 0) return false;
-            FiberWave.Open(_ctx);
+            FiberWave.Open(_ctx, host);
             ChildListWrites.BeginRecording(_ctx.Pass);
             _ctx.Pass.BeginSegment(host);
             _ctx.SharedReconcileDepth++;
@@ -834,12 +835,14 @@ namespace Velvet
             return true;
         }
 
-        void IReconcilerBridge.EndRangeForController(VisualElement container)
+        bool IReconcilerBridge.EndRangeForController(VisualElement container)
         {
             _ctx.SharedReconcileDepth--;
             _ctx.RangeBracketDepth = 0;
             PointerEventsScope.NoteReconciledInto(_ctx, container);
+            var givenUp = _ctx.SuspendDiscardsWave;
             FiberWave.End(_ctx);
+            return givenUp;
         }
 
         void IReconcilerBridge.CommitRangeForController() => FiberWave.Commit(_ctx);

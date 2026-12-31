@@ -43,7 +43,7 @@ namespace Velvet.Tests
         {
             "PendingHostPlaceholders", "PendingPortalMounts", "TreeRestyleSeeds", "PendingSettles",
             "PendingZLayerResorts", "ParkedDiffParents", "ParkedRowChecks", "DeferredInlineLayoutEffectFibers",
-            "_suspensePrimaries", "RetriesOwed", "ParkedRenders", "PendingCaughtErrorReports",
+            "_suspensePrimaries", "RetriesOwed", "WaveSuspends", "ParkedRenders", "PendingCaughtErrorReports",
             "BoundariesOwedCaptures", "PendingPassiveEffectFibers", "PendingPassiveEffectFiberSet",
             "PassiveEffectFibersHeldByParkedPass", "OutletScopes", "OpenOldInstances", "_boundaryReproduced",
             "_boundaryRetirable", "_boundaryReRendered", "_suspensePrimariesReproduced", "PendingDrainLayoutEffects",
@@ -74,7 +74,7 @@ namespace Velvet.Tests
             "_scrollRequestVersion",
         };
 
-        // GREEN_ON_BASE(characterization): the base has no field of the name this branch adds, which excuses nothing there.
+        // GREEN_ON_BASE(characterization): the base has no WaveSuspends, so naming it excuses nothing there.
         // A List field added to ReconcilerContext under a name in none of the lists reddens it.
         [Test]
         public void Given_TheContextsCollections_When_EachIsAskedForItsWayBack_Then_NoneIsWithoutOne()
@@ -100,7 +100,7 @@ namespace Velvet.Tests
                 + "ElementSideTable, or name it above with why it needs neither");
         }
 
-        // GREEN_ON_BASE(characterization): the base's presence state has the same fields.
+        // GREEN_ON_BASE(characterization): this branch adds a name to a list this case does not read.
         // Adding a mutable field to ReconcilerContext.PresenceBoundaryState reddens it.
         [Test]
         public void Given_TheStateOfAPresence_When_ItsFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()
@@ -118,7 +118,7 @@ namespace Velvet.Tests
             }), "a field added here joins PresenceBoundaryState.Checkpoint, and then this list");
         }
 
-        // GREEN_ON_BASE(characterization): the base's list controller has the same fields.
+        // GREEN_ON_BASE(characterization): the name this branch adds is in a list this case does not read.
         // Adding a mutable field to FiberVirtualListController reddens it.
         [Test]
         public void Given_AVirtualListsController_When_ItsMutableFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()

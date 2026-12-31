@@ -410,7 +410,6 @@ namespace Velvet
         // goes where a pass owner's does, and the host's next render renders the range again.
         private void PlaceRangeOfItsOwn(int newFirst, int newLast)
         {
-            var suspended = false;
             try
             {
                 KeepForDiscard();
@@ -418,14 +417,12 @@ namespace Velvet
             }
             catch (FiberSuspendSignal) when (_hostFiber != null)
             {
-                suspended = true;
                 FiberRenderer.SuspendPassOwner(_hostFiber, transitionPass: false);
             }
             finally
             {
-                _reconciler.EndRangeForController(_visibleContainer);
                 // The host's cached output would hand the list back as it is.
-                if (suspended) _hostFiber!.InvalidateMemoCache();
+                if (_reconciler.EndRangeForController(_visibleContainer)) _hostFiber?.InvalidateMemoCache();
                 _reconciler.RefreshHasVariantsForController(_visibleContainer);
             }
         }
