@@ -996,12 +996,9 @@ namespace Velvet
         private void CollectFibersInSubtree(VisualElement element, ref List<ComponentFiber>? into)
         {
             CollectTenants(element, ref into);
-            if (_ctx.PortalState.HasPortalOn(element))
+            for (var portal = _ctx.PortalState.FirstOn(element); portal != null; portal = portal.NextOnTarget)
             {
-                foreach (var portal in _ctx.PortalState.Values)
-                {
-                    if (ReferenceEquals(portal.Target, element)) CollectTenants(portal.Container!, ref into);
-                }
+                CollectTenants(portal, ref into);
             }
             if (_wrapperIndex.TryGetValue(element, out var wrapped) && ReferenceEquals(wrapped.MountPoint, element))
             {

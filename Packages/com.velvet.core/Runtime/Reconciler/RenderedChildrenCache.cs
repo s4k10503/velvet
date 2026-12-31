@@ -33,7 +33,7 @@ namespace Velvet
             rendered = _spare.Count > 0 ? _spare.Pop() : new List<VisualElement>();
             _read.Clear();
             var portal = container as PortalContainer;
-            if (portal != null) _read.AddRange(ChildListWrites.RowsOf(portal));
+            if (portal != null) ChildListWrites.RowsOf(portal, _read);
             else ChildListWrites.PhysicalRange(container, 0, ChildListWrites.ChildCount(container), _read);
             for (var i = 0; i < _read.Count; i++)
             {
