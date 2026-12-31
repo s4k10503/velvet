@@ -1262,7 +1262,7 @@ namespace Velvet
             var (shown, other) = PoseShown(element, pending);
             string[] shownBefore;
             bool Moved(string cls) => !StyleThemeClass.SameAcross(new[] { cls }, new[] { cls }, before, now);
-            string[] Changed(string[] classes, string[] over)
+            string[] Rewritten(string[] classes, string[] over)
                 => Array.FindAll(classes, cls => Array.IndexOf(over, cls) < 0 || Moved(cls));
             // The element's own and those it rests at show what they mean now with the pose.
             var resting = Array.FindAll(RestingClassesOf(element).ToArray(), Moved);
@@ -1270,9 +1270,9 @@ namespace Velvet
             using (StyleThemeTokens.Under(before, Context, element))
             {
                 shownBefore = PoseShown(element, pending).Shown;
-                changes = StyleTransitionHold.Moved.WrittenBy(element, resting.Concat(Changed(shownBefore, shown)));
+                changes = StyleTransitionHold.Moved.WrittenBy(element, resting.Concat(Rewritten(shownBefore, shown)));
             }
-            changes = changes.Union(StyleTransitionHold.Moved.WrittenBy(element, resting.Concat(Changed(shown, shownBefore))));
+            changes = changes.Union(StyleTransitionHold.Moved.WrittenBy(element, resting.Concat(Rewritten(shown, shownBefore))));
             var variant = pending.RestingClasses != null;
             using var batch = new StyleSwapBatch(element, Context);
             ShowAtOnce(element, pending, changes);
@@ -1280,7 +1280,7 @@ namespace Velvet
             {
                 if (!on)
                 {
-                    StyleAnimationClassUtils.RemoveClasses(element, Changed(shownBefore, shown), ctx: Context);
+                    StyleAnimationClassUtils.RemoveClasses(element, Rewritten(shownBefore, shown), ctx: Context);
                     return;
                 }
                 rewrite();
@@ -1288,7 +1288,7 @@ namespace Velvet
                 {
                     TakeOff(element, Array.FindAll(other, cls => Array.IndexOf(shown, cls) < 0 && Moved(cls)), shown);
                 }
-                StyleAnimationClassUtils.AddClasses(element, Changed(shown, shownBefore),
+                StyleAnimationClassUtils.AddClasses(element, Rewritten(shown, shownBefore),
                     StyleLayerPriority.PlayOf(_pendingExits.ContainsKey(element)), Context, realiseInline: !variant);
             });
             pending.HeldValues?.Write(element);

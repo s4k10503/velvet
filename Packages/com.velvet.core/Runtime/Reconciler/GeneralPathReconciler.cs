@@ -4565,12 +4565,6 @@ namespace Velvet
         internal static StyleTransitionConfig? ResolveEnterTransition(MotionNode? motion)
             => TryResolveVariantInitial(motion, out _, out _, out var transition) ? transition : motion?.Transition;
 
-        // CountAnimatedExits reads this, as DispatchPresenceExits does, so it agrees with the config
-        // StartPresenceExit then plays. Disagreeing, measured on a Motion whose own transition is None beside a
-        // timed exit pose, collapses a reversed stagger to forward order.
-        internal static StyleTransitionConfig? ResolveExitTransition(MotionNode? motion)
-            => TryResolveExitVariant(motion, out _, out _, out var transition) ? transition : motion?.Transition;
-
         private static bool ExitPlays(MotionNode? motion, bool held)
             => TryResolveExitVariant(motion, out _, out _, out var pose)
                 ? pose?.PlaysExit(toAPose: true, held) == true
@@ -4607,7 +4601,7 @@ namespace Velvet
 
         // Builds the exit transition for an `exit` variant: the element animates from its resting
         // variants[Animate] (ExitFromClass) to variants[Exit] (ExitToClass), on the timing
-        // ResolveExitTransition resolves, before unmount. Returns null (caller falls back to the classic
+        // MotionNode.PoseTransition gives that pose, before unmount. Returns null (caller falls back to the classic
         // transition) unless the Motion sets its own Exit + Animate + Variants, the exit label names a pose,
         // and a transition resolves for it. The caller supplies the element the swap targets — the Motion's
         // own, so a wrapped Motion's exit variant animates the same element its resting variant classes
