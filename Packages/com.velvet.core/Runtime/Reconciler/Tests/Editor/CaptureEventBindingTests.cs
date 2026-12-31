@@ -367,30 +367,22 @@ namespace Velvet.Tests
             return inner.Q<VisualElement>("L");
         }
 
-        [Test]
-        public void Given_APortalRenderingIntoAnotherPortalsContent_When_APointerDownReachesItsContent_Then_CaptureRunsDownTheLogicalChain()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(true, false, "A>,C1>,B>,C2>,L>",
+            TestName = "Given_APortalRenderingIntoAnotherPortalsContent_When_APointerDownReachesItsContent_Then_CaptureRunsDownTheLogicalChain")]
+        [TestCase(false, true, "L<,C2<,B<,C1<,A<",
+            TestName = "Given_APortalRenderingIntoAnotherPortalsContent_When_APointerDownReachesItsContent_Then_BubbleRunsUpTheLogicalChain")]
+        public void Given_APortalRenderingIntoAnotherPortalsContent_When_APointerDownReachesItsContent_Then_EachPhaseRunsTheLogicalChain(
+            bool capture, bool bubble, string expected)
         {
             // Arrange
-            var target = MountNestedPortals(capture: true, bubble: false, out _);
+            var target = MountNestedPortals(capture: capture, bubble: bubble, out _);
 
             // Act
             Dispatch(target);
 
             // Assert
-            Assert.That(string.Join(",", s_log), Is.EqualTo("A>,C1>,B>,C2>,L>"));
-        }
-
-        [Test]
-        public void Given_APortalRenderingIntoAnotherPortalsContent_When_APointerDownReachesItsContent_Then_BubbleRunsUpTheLogicalChain()
-        {
-            // Arrange
-            var target = MountNestedPortals(capture: false, bubble: true, out _);
-
-            // Act
-            Dispatch(target);
-
-            // Assert
-            Assert.That(string.Join(",", s_log), Is.EqualTo("L<,C2<,B<,C1<,A<"));
+            Assert.That(string.Join(",", s_log), Is.EqualTo(expected));
         }
 
         // Two portals declared side by side under Q: the first renders into the registered target, and the
@@ -423,30 +415,22 @@ namespace Velvet.Tests
             return inner.Q<VisualElement>("L");
         }
 
-        [Test]
-        public void Given_APortalRenderingIntoASiblingPortalsContent_When_APointerDownReachesItsContent_Then_CaptureRunsItsLogicalChainOnce()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(true, false, "Q>,B>,C2>,L>",
+            TestName = "Given_APortalRenderingIntoASiblingPortalsContent_When_APointerDownReachesItsContent_Then_CaptureRunsItsLogicalChainOnce")]
+        [TestCase(false, true, "L<,C2<,B<,Q<",
+            TestName = "Given_APortalRenderingIntoASiblingPortalsContent_When_APointerDownReachesItsContent_Then_BubbleRunsItsLogicalChainOnce")]
+        public void Given_APortalRenderingIntoASiblingPortalsContent_When_APointerDownReachesItsContent_Then_EachPhaseRunsItsLogicalChainOnce(
+            bool capture, bool bubble, string expected)
         {
             // Arrange
-            var target = MountPortalIntoASiblingPortalsContent(capture: true, bubble: false);
+            var target = MountPortalIntoASiblingPortalsContent(capture: capture, bubble: bubble);
 
             // Act
             Dispatch(target);
 
             // Assert
-            Assert.That(string.Join(",", s_log), Is.EqualTo("Q>,B>,C2>,L>"));
-        }
-
-        [Test]
-        public void Given_APortalRenderingIntoASiblingPortalsContent_When_APointerDownReachesItsContent_Then_BubbleRunsItsLogicalChainOnce()
-        {
-            // Arrange
-            var target = MountPortalIntoASiblingPortalsContent(capture: false, bubble: true);
-
-            // Act
-            Dispatch(target);
-
-            // Assert
-            Assert.That(string.Join(",", s_log), Is.EqualTo("L<,C2<,B<,Q<"));
+            Assert.That(string.Join(",", s_log), Is.EqualTo(expected));
         }
 
         [Component]

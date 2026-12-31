@@ -343,32 +343,21 @@ namespace Velvet.Tests
             Assert.That(LabelTexts(), Is.EqualTo("A0>B2,B0>A2"));
         }
 
-        [Test]
-        public void Given_RepeatedComponents_When_AnUnrelatedSiblingIsInsertedAheadOfThem_Then_EachKeepsItsHookState()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(1, "C,A0>A1,B0>B1", TestName = "Given_RepeatedComponents_When_AnUnrelatedSiblingIsInsertedAheadOfThem_Then_EachKeepsItsHookState")]
+        [TestCase(2, "A0>B2,B0>A2", TestName = "Given_RepeatedComponents_When_TheyChangePlaces_Then_EachInstanceStaysInItsOccurrence")]
+        public void Given_RepeatedComponents_When_TheirSiblingsShift_Then_EachInstanceStaysInItsOccurrence(
+            int phase, string expected)
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(ShiftingInlineHost, key: "host"));
 
             // Act
-            s_setPhase(1);
+            s_setPhase(phase);
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(LabelTexts(), Is.EqualTo("C,A0>A1,B0>B1"));
-        }
-
-        [Test]
-        public void Given_RepeatedComponents_When_TheyChangePlaces_Then_EachInstanceStaysInItsOccurrence()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(ShiftingInlineHost, key: "host"));
-
-            // Act
-            s_setPhase(2);
-            mounted.FlushStateForTest();
-
-            // Assert
-            Assert.That(LabelTexts(), Is.EqualTo("A0>B2,B0>A2"));
+            Assert.That(LabelTexts(), Is.EqualTo(expected));
         }
 
         // GREEN_ON_BASE(characterization): the base reports the repeat across a catching boundary too; this pins
