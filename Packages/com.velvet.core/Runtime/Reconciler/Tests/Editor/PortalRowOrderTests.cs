@@ -17,6 +17,8 @@ namespace Velvet.Tests
         internal enum Target { TheContainer, AnotherElement }
 
         private static StateUpdater<string> s_setTree;
+        private static StateUpdater<int> s_setAbove;
+        private static string s_treeSetInRender = "";
         private static VisualElement? s_target;
 
         private VisualElement _root = null!;
@@ -29,7 +31,8 @@ namespace Velvet.Tests
         }
 
         // "r1" is an element, "p1" a Portal, "f1" a Fragment, "c1" a component and "s1" a Suspense, each keyed by that name
-        // and with its children in brackets. "x1" is a component that suspends for good.
+        // and with its children in brackets. "x1" is a component that suspends for good,
+        // and "z1" one whose render sets the tree to s_treeSetInRender.
         private static VNode[] Parse(string tree, ref int at)
         {
             var nodes = new List<VNode>();
@@ -57,6 +60,7 @@ namespace Velvet.Tests
                     'f' => V.Fragment(key: key, children: children),
                     's' => V.Suspense(fallback: V.Fragment(children: System.Array.Empty<VNode>()), children: children, key: key),
                     'x' => V.Component(Suspends, key: key),
+                    'z' => V.Component(SetsTheTree, key: key),
                     _ => V.Component(RendersItsChildren, children, key: key),
                 });
             }
@@ -71,6 +75,21 @@ namespace Velvet.Tests
         {
             Hooks.Use<int>(static _ => new VelvetTaskCompletionSource<int>().Task, 0);
             return V.Div();
+        }
+
+        [Component]
+        private static VNode SetsTheTree()
+        {
+            s_setTree.Invoke(s_treeSetInRender);
+            return V.Fragment(children: System.Array.Empty<VNode>());
+        }
+
+        [Component]
+        private static VNode AboveTheContainer()
+        {
+            var (_, setAbove) = Hooks.UseState(0);
+            s_setAbove = setAbove;
+            return V.Component(TheContainer);
         }
 
         [Component]
@@ -114,6 +133,9 @@ namespace Velvet.Tests
         [TestCase(Target.TheContainer,
             "r0 s1[p2[r3]] p4[r5] p6 | r0 s1[p2[r3 r7]] p4[r5] p6 | r0 s1[p2[r7 r3] x8] p4[r5] p6[r9] | r0 s1[p2[r7 r3] x8] p4[r8 r5] p6[r9]",
             "r0 r3 r8 r5 r7 r9")]
+        [TestCase(Target.TheContainer,
+            "r0 s1[s2[p3[r4]]] p5[r6] p7 | r0 s1[s2[p3[r4 r8]]] p5[r6] p7 | r0 s1[s2[p3[r8 r4]] x9] p5[r6] p7[r10] | r0 s1[s2[p3[r8 r4]] x9] p5[r11 r6] p7[r10]",
+            "r0 r4 r11 r6 r8 r10")]
         public void Given_PortalsThatShareAnElement_When_EachTreeIsRendered_Then_TheRowsStandWhereReactPutsThem(
             Target target, string trees, string expected)
         {
@@ -126,6 +148,25 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(RowsShown(), Is.EqualTo(expected));
+        }
+
+        [TestCase("s0[p5[f1[r1 r4 p2[r3]] f6]]", "s0[p5[f6 f1[r1 r4 p2[r3]]] z8 x9]", "s0[p5[f1[r4 r1 p2[r3 r10]] f6]]")]
+        [TestCase("s0[s7[p5[f1[r1 r4 p2[r3]] f6]]]", "s0[s7[p5[f6 f1[r1 r4 p2[r3]]]] z8 x9]", "s0[s7[p5[f1[r4 r1 p2[r3 r10]] f6]]]")]
+        public void Given_ASuspenseGivenUpAfterMovingAPortalsFragment_When_TheSameFlushRendersItAgainInItsOldPlace_Then_TheRowsStandWhereReactPutsThem(
+            string tree, string givenUp, string again)
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AboveTheContainer));
+            PortalsGoTo(Target.TheContainer);
+            Render(mounted, tree);
+            s_treeSetInRender = again;
+
+            // Act
+            s_setAbove.Invoke(1);
+            Render(mounted, givenUp);
+
+            // Assert
+            Assert.That(RowsShown(), Is.EqualTo("r3 r4 r1 r10"));
         }
     }
 }
