@@ -1336,7 +1336,6 @@ namespace Velvet.Tests
         [TestCase("omitted scale")]
         [TestCase("omitted inline scale")]
         [TestCase("omitted filter")]
-        [TestCase("repeated scale")]
         [TestCase("omitted scale beside an application's class")]
         [TestCase("omitted padding")]
         [TestCase("omitted margin")]
@@ -1385,21 +1384,22 @@ namespace Velvet.Tests
                 Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
         }
 
-        // GREEN_ON_BASE(characterization): the base puts the whole resting pose back as the wait begins. Drop the
-        // AddClasses of `kept` from ShowExitStart and this reddens: the scale heads for 1.
-        [Test]
-        public void Given_AStaggeredChildNotYetEntering_When_ItsExitRepeatsItsRestingScale_Then_ItGoesToThatScale()
+        // As in motion.dev, where a value the exit names starts on the exit's own timing.
+        [TestCase(0, 0f)]
+        [TestCase(500, 0.5f)]
+        public void Given_AStaggeredChildEntering_When_ItsExitRepeatsItsRestingScale_Then_TheScaleHoldsUntilItsSlot(
+            int enteredMs, float reached)
         {
             // Arrange
-            var element = SecondStaggeredChild("repeated scale", enteredMs: 0);
+            var element = SecondStaggeredChild("repeated scale", enteredMs);
 
             // Act
             Show(false);
             Frame(FrameMs);
-            Frame(400);
+            Frame(300);
 
             // Assert
-            Assert.That(Unchanged(element, "repeated scale"), Is.EqualTo(0.408f).Within(0.02f));
+            Assert.That(Unchanged(element, "repeated scale"), Is.EqualTo(reached).Within(0.02f));
         }
 
         // left: how much of the value is left a quarter second past the slot, a transition back to where the enter began

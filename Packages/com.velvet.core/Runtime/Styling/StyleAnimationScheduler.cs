@@ -1095,8 +1095,9 @@ namespace Velvet
             // What a class of the theme's writes is known only in the theme's scope.
             using (StyleThemeTokens.Use(Context, play.Element))
             {
-                moved = StyleTransitionHold.Moved.Between(play.Element, play.FromClasses, play.ToClasses,
-                    RestingClassesOf(play.Element), restarts: true);
+                moved = StyleTransitionHold.Moved.Replacing(play.Element, play.FromClasses, play.ToClasses,
+                    RestingClassesOf(play.Element),
+                    PinOf(play.Element) != null ? PresencePopLayoutPin.Longhands : StyleLonghandSet.Empty);
             }
             moved.Take(MotionShownToEnd.TakenAway(play.Element, play.ToClasses));
             // An axis whose end no driver reads goes with the whole value, on whatever moves that.

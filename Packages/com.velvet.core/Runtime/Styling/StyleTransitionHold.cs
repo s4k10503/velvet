@@ -64,10 +64,18 @@ namespace Velvet
                 public readonly bool IsUnset;
             }
 
-            // The values a swap of from for to changes. resting: every class the element rests with. restarts: what to gives
-            // the value it had counts too, as a play in place of an unfinished one takes it over.
-            internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting,
-                bool restarts = false)
+            // The values a swap of from for to changes. resting: every class the element rests with.
+            internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting)
+                => Swapped(element, from, to, resting, restarted: null);
+
+            // Between, with what to gives the value it had, as a play in place of an unfinished one takes it over, besides
+            // what a pin holds.
+            internal static Moved Replacing(VisualElement element, string[] from, string[] to, IEnumerable<string> resting,
+                StyleLonghandSet pinned)
+                => Swapped(element, from, to, resting, restarted: Except(null, pinned));
+
+            private static Moved Swapped(VisualElement element, string[] from, string[] to, IEnumerable<string> resting,
+                StyleLonghandSet? restarted)
             {
                 var plain = element.GetType() == typeof(VisualElement) || element is SkewPick.VisualElement;
                 var (before, after) = (Read(element, from, plain), Read(element, to, plain));
@@ -76,7 +84,8 @@ namespace Velvet
                 // A class whose writes are unknown may change what no other class of the two poses writes.
                 var unknown = Differ(before, after, under, static cls => cls._anything);
                 bool Changes(System.Func<Moved, bool> writes)
-                    => (restarts && after.Exists(cls => writes(cls.Writes))) || Swaps(writes);
+                    => (restarted != null && after.Exists(cls => writes(cls.Writes))) || Swaps(writes);
+                bool Restarts(StyleLonghand longhand) => restarted?.Contains(longhand) == true;
                 bool Swaps(System.Func<Moved, bool> writes)
                     => before.Exists(cls => writes(cls.Writes)) || after.Exists(cls => writes(cls.Writes))
                         ? Differ(before, after, under, writes)
@@ -93,17 +102,18 @@ namespace Velvet
                 {
                     var longhand = (StyleLonghand)i;
                     if (MotionAtOnce.Longhands.Contains(longhand)) continue;
-                    if (Changes(cls => cls._longhands.Contains(longhand)))
+                    var swaps = Swaps(cls => cls._longhands.Contains(longhand));
+                    if (swaps || (Restarts(longhand) && after.Exists(cls => cls.Writes._longhands.Contains(longhand))))
                     {
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
-                        if (!Swaps(cls => cls._longhands.Contains(longhand))) moved.Renewed = moved.Renewed.Union(StyleLonghandSet.Of(longhand));
+                        if (!swaps) moved.Renewed = moved.Renewed.Union(StyleLonghandSet.Of(longhand));
                     }
                 }
                 // Whether the swap changes the longhand where what writes its other axis alone is left out.
                 bool Slides(StyleLonghand longhand, ArbitraryProperty other)
                 {
                     List<Token> Leaving(List<Token> tokens) => tokens.FindAll(cls => cls.Axis != other);
-                    if (restarts && Leaving(after).Exists(cls => cls.Writes._longhands.Contains(longhand))) return true;
+                    if (Restarts(longhand) && Leaving(after).Exists(cls => cls.Writes._longhands.Contains(longhand))) return true;
                     return Differ(Leaving(before), Leaving(after), Leaving(under), cls => cls._longhands.Contains(longhand));
                 }
                 ArbitraryProperty? Lone(StyleLonghand longhand, ArbitraryProperty x, ArbitraryProperty y)
