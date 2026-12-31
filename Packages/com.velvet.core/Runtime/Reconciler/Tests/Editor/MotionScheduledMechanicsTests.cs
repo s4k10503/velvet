@@ -2359,6 +2359,24 @@ namespace Velvet.Tests
             Assert.That(element.style.translate.keyword, Is.EqualTo(StyleKeyword.Null));
         }
 
+        [TestCase(TransitionType.Tween)]
+        [TestCase(TransitionType.Bezier)]
+        public void Given_ALayoutIdMotionWithAZeroDurationTransitionAndADelay_When_ItMoves_Then_ItLandsAsTheDelayEnds(
+            TransitionType type)
+        {
+            // Arrange — pinned at the old box on the frame the layout settles.
+            var element = MoveOn(new StyleTransitionConfig { Type = type, DurationSec = 0f, DelaySec = 0.2f });
+            for (var i = 0; i < 5; i++) Tick();
+            var pinned = TranslateX(element) < -150f;
+
+            // Act
+            for (var i = 0; i < 20; i++) Tick();
+
+            // Assert
+            Assert.That(pinned ? element.style.translate.keyword.ToString() : "never pinned",
+                Is.EqualTo(nameof(StyleKeyword.Null)));
+        }
+
         [Test]
         public void Given_ALayoutIdMotionWithATweenTransition_When_ItsDurationHasPassed_Then_TheTweenHasEnded()
         {
