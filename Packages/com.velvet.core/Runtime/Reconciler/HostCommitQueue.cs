@@ -45,7 +45,7 @@ namespace Velvet
                 if (!unit.IsNew && !unit.IsMoved) continue;
                 for (var i = unit.FirstRow; i < unit.FirstRow + unit.Rows; i++)
                 {
-                    if (newElements[i].element is { } row) _ctx.Pass.PlacedIn[row] = unit;
+                    if (newElements[i].element is { } row) _ctx.Pass.PlaceIn(row, unit);
                 }
             }
         }

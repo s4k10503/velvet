@@ -68,6 +68,21 @@ namespace Velvet
         internal readonly HashSet<VisualElement> Placed = new();
         internal readonly Dictionary<VisualElement, PlacementUnit> PlacedIn = new();
 
+        // False where the pass had put it there already.
+        internal bool Place(VisualElement row)
+        {
+            if (!Placed.Add(row)) return false;
+            Span?.KeepPlaced(row);
+            return true;
+        }
+
+        internal void PlaceIn(VisualElement row, PlacementUnit unit)
+        {
+            PlacedIn.TryGetValue(row, out var before);
+            Span?.KeepUnit(row, before);
+            PlacedIn[row] = unit;
+        }
+
         internal void ForgetPlaced()
         {
             Placed.Clear();
