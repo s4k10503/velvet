@@ -104,6 +104,7 @@ namespace Velvet
                     binding.FacePaint?.Invoke(mgc, w, h);
                     binding.DividerPaint?.Invoke(mgc, w, h);
                 }
+                PaintedBakes.Settle(overlay);
             };
             binding.OnGeometry = _ => Place(element, binding);
             element.RegisterCallback(binding.OnGeometry);
@@ -148,6 +149,22 @@ namespace Velvet
                 SyncElementState(binding.Element, binding);
                 binding.Overlay.MarkDirtyRepaint();
             }
+        }
+
+        // Repaints the overlay of element, where it has one, for a change to what the overlay shows: the panel's poll
+        // may have run already in the scheduler pass that makes it, and would show it a frame after the element does.
+        public static void Repaint(VisualElement element)
+        {
+            if (s_byElement.TryGetValue(element, out var binding))
+            {
+                binding.Overlay.MarkDirtyRepaint();
+            }
+        }
+
+        public static void RepaintWith(VisualElement element)
+        {
+            element.MarkDirtyRepaint();
+            Repaint(element);
         }
 
         // Whether element clips its content, and, where that disagrees with whether it holds layer, queues settle once
