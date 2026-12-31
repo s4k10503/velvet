@@ -2879,6 +2879,32 @@ namespace Velvet
 
         #endregion
 
+        #region Activity
+
+        /// <summary>
+        /// Shows its children or keeps them hidden: React's <c>&lt;Activity&gt;</c>. It adds no element of its own.
+        /// </summary>
+        /// <param name="mode">Whether the children are shown.</param>
+        /// <param name="children">Child VNodes shown or hidden together.</param>
+        /// <param name="key">Key used to disambiguate siblings at the same position.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> names no member of
+        /// <see cref="ActivityMode"/>.</exception>
+        /// <returns>The created <see cref="ComponentNode"/>.</returns>
+        public static ComponentNode Activity(ActivityMode mode, VNode?[]? children = null, string? key = null)
+        {
+            if (mode is not (ActivityMode.Visible or ActivityMode.Hidden))
+            {
+                throw new ArgumentOutOfRangeException(nameof(mode), mode,
+                    "V.Activity takes a member of ActivityMode as its mode.");
+            }
+            return Component(
+                global::Velvet.Activity.Render,
+                new global::Velvet.Activity.Props(mode, children ?? EmptyChildren),
+                key);
+        }
+
+        #endregion
+
         #region Virtualized list
 
         /// <summary>Creates a vertical virtualized list.</summary>
