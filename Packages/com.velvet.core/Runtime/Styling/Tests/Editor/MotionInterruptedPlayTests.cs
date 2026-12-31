@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.Editor;
@@ -390,15 +391,16 @@ namespace Velvet.Tests
             Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base changes the class then too. Drop the LandAtStart call
-        // from the two delayed starts and this reddens: the class never lands.
+        // GREEN_ON_BASE(characterization): the base shows the child at the slot too, by taking the whole resting pose off,
+        // the exit naming its visibility or not. Drop the LandAtStart call from the two delayed starts and this reddens: the
+        // class never lands.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         public void Given_AChildAtRest_When_AStaggeredDrivenExitsSlotPasses_Then_ItsUnanimatedClassesHaveChanged(
             TransitionType type)
         {
             // Arrange
-            s_poses = Poses("opacity-0", "opacity-100 invisible", "opacity-0", Exit(type));
+            s_poses = Poses("opacity-0", "opacity-100 invisible", "opacity-0 visible", Exit(type));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(2000);
@@ -879,20 +881,21 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base has no swap for the layer to take as one change. Drop the SettledToNone
-        // call from BackdropFilterLayer.EndSwap and this reddens: the layer stays beside the exiting child.
+        // call from BackdropFilterLayer.EndSwap and this reddens: the layer stays beside the child.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
-        public void Given_AnEnterMovingABackdropPartWay_When_ADrivenExitWithoutOneStarts_Then_TheLayerIsGone(
+        public void Given_AnEnterMovingABackdropPartWay_When_ADrivenLabelChangeWithoutOneStarts_Then_TheLayerIsGone(
             TransitionType type)
         {
             // Arrange
-            s_poses = Poses("opacity-0 backdrop-brightness-100", "opacity-100 backdrop-brightness-0", "opacity-0", Exit(type));
+            s_poses = Poses("opacity-0 backdrop-brightness-100", "opacity-100 backdrop-brightness-0", "");
+            s_poses["third"] = new MotionVariant("opacity-0", Exit(type));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
             PassSlot(500);
             var element = Second;
-            Remove();
+            SetLabel("third");
 
             // Act
             PassSlot(100);
@@ -1167,13 +1170,16 @@ namespace Velvet.Tests
                 Is.EqualTo(PartWay(reached) + 0.308f).Within(0.02f));
         }
 
+        // GREEN_ON_BASE(characterization): the base holds it too. Have StyleTransitionHold.Moved.Between read no class
+        // under the two poses and this reddens: a scale of one counts as none, so the change moves nothing.
         [Test]
-        public void Given_AnApplicationsClassOnTheChild_When_AnExitUncoversTheValueItWrites_Then_ThatValueIsHeld()
+        public void Given_AnApplicationsClassOnTheChild_When_ALabelChangeUncoversTheValueItWrites_Then_ThatValueIsHeld()
         {
             // Arrange
             AttachSheet(".app-small { scale: 0.25 0.25; }");
             s_className = "app-small";
-            s_poses = Poses("opacity-0 scale-50", "opacity-100 scale-100", "opacity-0", Exit(TransitionType.Tween));
+            s_poses = Poses("opacity-0 scale-50", "opacity-100 scale-100", "");
+            s_poses["third"] = new MotionVariant("opacity-0", Exit(TransitionType.Tween, delaySec: 0.5f));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -1182,7 +1188,7 @@ namespace Velvet.Tests
             var reached = (element.resolvedStyle.scale.value.x - 0.5f) / 0.5f;
 
             // Act
-            Remove();
+            SetLabel("third");
             Frame(300);
 
             // Assert — NaN where the enter was not part way.
@@ -2157,8 +2163,10 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Absolute));
         }
 
+        // GREEN_ON_BASE(characterization): the base takes it off too. Have SetAtOnce take nothing off and this reddens.
         [Test]
-        public void Given_APoseWithoutTheKeywordOfTheLast_When_ThePlayToItWaits_Then_TheKeywordIsGone([Values] Play play,
+        public void Given_APoseWithoutTheKeywordOfTheLast_When_ThePlayToItWaits_Then_TheKeywordIsGone(
+            [Values(Play.Enter, Play.LabelChange)] Play play,
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Act
@@ -2942,6 +2950,261 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(before + " then " + Second.resolvedStyle.width, Is.EqualTo("20 then 120"));
+        }
+
+        // The child, ms into an exit from a pose of rest to one that names gone and its opacity.
+        private VisualElement Leaving(TransitionType type, string rest, string gone, long ms)
+        {
+            AttachSheet(".app-wide { width: 80px; min-height: 30px; background-color: #ff0000; }");
+            (s_staggerSec, s_poses) = (0f, Poses("", "opacity-100 " + rest, "opacity-0 " + gone, Exit(type)));
+            MountAtRest(Toggler);
+            var element = Second;
+            Remove();
+            Frame(ms);
+            return element;
+        }
+
+        private static string Shown(VisualElement element, string value)
+        {
+            var style = element.resolvedStyle;
+            return element.panel == null ? "unmounted" : value switch
+            {
+                "width" => style.width.ToString("0.#"),
+                "colour" => UnityEngine.ColorUtility.ToHtmlStringRGBA(style.backgroundColor),
+                "position" => style.position.ToString(),
+                "x" => style.translate.x.ToString("0.#"),
+                "scale y" => style.scale.value.y.ToString("0.##"),
+                "padding" => style.paddingRight + " " + style.paddingTop,
+                "minimum" => style.minHeight.value.ToString("0.#"),
+                "picking" => element.pickingMode.ToString(),
+                "blur" => string.Join(",", style.filter.Select(function => function.type.ToString())),
+                _ => throw new ArgumentOutOfRangeException(value),
+            };
+        }
+
+        [Test]
+        public void Given_ARestingPoseWithAValueTheExitPoseOmits_When_TheExitRuns_Then_TheValueStays(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("w-[80px]||width|80", "w-20||width|80", "app-wide||width|80", "bg-[#ff0000]||colour|FF0000FF",
+                "absolute||position|Absolute", "translate-x-[40px]|translate-y-[40px]|x|40", "scale-50|scale-x-0|scale y|0.5",
+                "p-4|pl-0|padding|16 16", "p-[16px]|pl-0|padding|16 16", "blur-sm||blur|Blur",
+                "app-wide|w-0|minimum|30", "app-wide|w-0|colour|FF0000FF", "app-wide|bg-[#0000ff]|width|80", "app-wide|bg-primary|width|80",
+                "!p-4|pl-0|padding|16 16", "pointer-events-none|ring-2|picking|Ignore")] string omitted)
+        {
+            // Arrange
+            var parts = omitted.Split('|');
+
+            // Act
+            var element = Leaving(type, parts[0], parts[1], 500);
+
+            // Assert
+            Assert.That(Shown(element, parts[2]), Is.EqualTo(parts[3]));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have StyleTransitionHold.Moved.GivingWay
+        // answer no class and this reddens: the width stays.
+        [Test]
+        public void Given_ARestingPoseWithAValueTheExitPoseNames_When_TheExitRuns_Then_TheValueLeaves(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("w-[80px]|w-0", "w-20|w-0", "w-20|w-[0px]", "app-wide|w-0", "w-[80px] w-20|w-0")] string named)
+        {
+            // Arrange
+            var parts = named.Split('|');
+
+            // Act
+            var element = Leaving(type, parts[0], parts[1], 950);
+
+            // Assert
+            Assert.That(element.resolvedStyle.width, Is.LessThan(20f));
+        }
+
+        [Test]
+        public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("app-wide|w-0|width", "app-wide|bg-white|green", "app-wide|bg-primary|red", "!p-4|pl-0|left")] string named)
+        {
+            // Arrange
+            var parts = named.Split('|');
+
+            // Act
+            var element = Leaving(type, parts[0], parts[1], 500);
+
+            // Assert — the part of its way it has left.
+            Assert.That(element.panel == null ? float.NaN : parts[2] switch
+            {
+                "width" => element.resolvedStyle.width / 80f,
+                "red" => element.resolvedStyle.backgroundColor.r,
+                "green" => 1f - element.resolvedStyle.backgroundColor.g,
+                _ => element.resolvedStyle.paddingLeft / 16f,
+            }, Is.LessThan(0.75f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have
+        // StyleTransitionHold.Moved.Outranking answer exit as it is and this reddens: the resting token goes on outranking
+        // the exit's.
+        [Test]
+        public void Given_ARestingPoseWithAnImportantGateToken_When_TheExitNamesItsFamily_Then_TheExitsApplies()
+        {
+            // Act
+            var element = Leaving(TransitionType.Tween, "!pointer-events-none", "pointer-events-auto", 500);
+
+            // Assert
+            Assert.That(Shown(element, "picking"), Is.EqualTo("Position"));
+        }
+
+        // As in motion.dev, where an exit that animates nothing is over as it starts.
+        [Test]
+        public void Given_AnExitPoseThatNamesNothing_When_TheChildIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("", "opacity-100 w-[80px]", "", Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        // As in motion.dev, which animates no value already where its target is.
+        [Test]
+        public void Given_AnExitPoseTheChildRestsAt_When_TheChildIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("opacity-100", "opacity-100 translate-x-[16px]")] string gone)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 translate-x-4", gone, Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        // As above, beside a value the exit leaves alone that is important.
+        [Test]
+        public void Given_AnImportantValueTheExitPoseOmits_When_AChildRestingAtTheRestIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("opacity-100", "opacity-100 p-4")] string gone)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 !p-4", gone, Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        public enum Undriven { Blur, BlurByAnEntry, Backdrop, LetterSpacing }
+
+        // The part of its way to the pose both the enter and the exit name.
+        private float WayOf(VisualElement element, Undriven value)
+            => value switch
+            {
+                Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A,
+                Undriven.LetterSpacing => element.resolvedStyle.letterSpacing / 10f,
+                _ => Blur(element) / 8f,
+            };
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitNamesWhereItTakesAValueNoDriverReads_Then_TheValueGoesThereInTheExitsTime(
+            [Values] Undriven value)
+        {
+            // Arrange
+            AttachSheet(".app-tracked { letter-spacing: 10px; }");
+            var (before, after) = value switch
+            {
+                Undriven.Backdrop => ("backdrop-brightness-100", "backdrop-brightness-0"),
+                Undriven.LetterSpacing => ("", "app-tracked"),
+                _ => ("blur-[0px]", "blur-[8px]"),
+            };
+            s_transition = value == Undriven.BlurByAnEntry
+                ? new StyleTransitionConfig
+                {
+                    DurationSec = 1f, Easing = EasingMode.Linear,
+                    PropertyOverrides = new[] { new StylePropertyTransition("filter", durationSec: 1f, easing: EasingMode.Linear) },
+                }
+                : s_linearSecond;
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + after, s_transition));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+            var element = Second;
+            var reached = PartWay(WayOf(element, value));
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((WayOf(element, value) - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitNamesWhereTheEnterTakesAValue_Then_TheValueGoesThereInTheExitsTime(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType enter,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            (s_staggerSec, s_transition) = (0f, Exit(enter));
+            s_poses = Poses("opacity-0", "opacity-100", "opacity-100 scale-50", Exit(exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+            var element = Second;
+            var reached = PartWay(element.resolvedStyle.opacity);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((element.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnExitThatOmitsAValue_When_TheChildIsReAddedMidWay_Then_TheValueHasStayed(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("w-[80px]", "w-20", "app-wide")] string rest)
+        {
+            // Arrange
+            var element = Leaving(type, rest, "", 500);
+            var leaving = Shown(element, "width");
+
+            // Act
+            ReAdd();
+
+            // Assert
+            Assert.That(leaving + " then " + Shown(element, "width"), Is.EqualTo("80 then 80"));
+        }
+
+        [Test]
+        public void Given_AnExitThatOmitsAValue_When_TheChildLeavesAPopLayout_Then_TheValueStays(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("bg-[#ff0000]", "bg-red-500")] string rest)
+        {
+            // Arrange
+            s_mode = AnimatePresenceMode.PopLayout;
+
+            // Act
+            var element = Leaving(type, rest, "", 500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(1f));
         }
 
         private static IDisposable DarkScope()

@@ -821,6 +821,49 @@ namespace Velvet
             }
 
             /// <summary>
+            /// Has the held transition of the property start over from the value it is held at, on the duration, delay and
+            /// curve the element's transitions now give the property; one they do not name stays held.
+            /// </summary>
+            public void Restart(StylePropertyName property)
+            {
+                Reading(() =>
+                {
+                    var now = Now(_element);
+                    if (double.IsNaN(now)) return;
+                    if (s_propertyId?.GetValue(property) is not { } id) return;
+                    if (!_records.TryGetValue(id, out var record)) return;
+                    if (!record.Entry.TryLocate(out var running, out var index)) return;
+                    if (!StyleFilterTransitionDriver.TryFindTransition(_element, property.ToString(), null,
+                        out var durationMs, out var delayMs, out var easing))
+                    {
+                        return;
+                    }
+                    var set = record.Entry.Set;
+                    var timings = (Array)set.Timings.GetValue(running)!;
+                    var timing = timings.GetValue(index)!;
+                    if ((double)set.StartTime.GetValue(timing)! != record.Pinned)
+                    {
+                        return;
+                    }
+                    var function = StyleEaseCurve.CurveFor(_element, easing, property.ToString());
+                    Func<float, float> curve = function is { } given ? given.Evaluate : t => UssEasing.Evaluate(easing, t);
+                    set.Curve.SetValue(timing, curve);
+                    set.Shortening.SetValue(timing, 1f);
+                    set.Duration.SetValue(timing, Math.Max(0, durationMs) / 1000f);
+                    set.Delay?.SetValue(timing, delayMs / 1000f);
+                    set.StartTime.SetValue(timing, now + delayMs / 1000.0);
+                    timings.SetValue(timing, index);
+                    // No later change is the reversal of a run that has not been to the end it now has.
+                    var styles = (Array)set.Styles.GetValue(running)!;
+                    var style = styles.GetValue(index)!;
+                    set.ReversingStart.SetValue(style, set.End.GetValue(style));
+                    styles.SetValue(style, index);
+                    _records.Remove(id);
+                    if (Interpolates(property) || StyleFontTransition.Handles(property)) Take(_element, property);
+                });
+            }
+
+            /// <summary>
             /// Has each transition still held run on from where it was, and returns the seconds the last of them has
             /// left.
             /// </summary>

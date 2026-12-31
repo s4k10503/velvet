@@ -126,6 +126,8 @@ namespace Velvet
         // What the walks that reach the list capture around it, for the rows' renders.
         internal DetachedHost? DetachedHost { get; }
 
+        internal VirtualListNode Node => _node;
+
         public void Update(VirtualListNode newNode)
         {
             if (_isDisposed)
