@@ -155,7 +155,6 @@ namespace Velvet.Tests
         [TestCase("_fibers")]
         [TestCase("_startingAt")]
         [TestCase("_endingIn")]
-        [TestCase("_endingInPortal")]
         [TestCase("_placed")]
         [TestCase("_rendered._of")]
         public void Given_ADeletionOfAComponentHoldingAPortal_When_ItHasEnded_Then_NoPooledWalkKeepsWhatItHeld(string field)
@@ -250,7 +249,6 @@ namespace Velvet.Tests
         }
 
         [TestCase("_rootsInOrder")]
-        [TestCase("_portalRowsRead")]
         public void Given_ADeletionOfAComponentHoldingAPortal_When_ItHasEnded_Then_NoPooledWalkKeepsWhatItsWalkOverTheRootsHeld(string field)
         {
             // Arrange

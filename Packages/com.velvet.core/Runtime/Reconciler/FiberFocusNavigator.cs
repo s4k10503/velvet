@@ -1214,7 +1214,7 @@ namespace Velvet
             }
             foreach (var ctx in s_attachedContexts)
             {
-                if (ctx.PortalHoldingRow(current, parent) is { } placeholder)
+                if (ctx.PortalHoldingRow(current) is { } placeholder)
                 {
                     return placeholder;
                 }

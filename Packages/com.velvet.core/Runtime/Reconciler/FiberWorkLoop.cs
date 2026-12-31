@@ -750,7 +750,7 @@ namespace Velvet
         {
             // MUTANT_SURVIVES(equivalent, equality): the only caller is the branch of ScheduleFlush that a fiber with no Reconciler takes, and the FlushState scheduled below returns at FlushFiber's IsMounted check for it (Mount runs only on a fiber just created, so it is never mounted again), so scheduling it or not changes nothing; Schedule also does nothing where MountPoint is none.
             if (fiber.MountPoint.IsNone) return;
-            HostSchedulers.For(fiber).Schedule(fiber.MountPoint, () => FlushState(fiber));
+            HostSchedulers.For(fiber).Schedule(fiber.MountHost, () => FlushState(fiber));
         }
 
         // Flushes the dirty state and runs RenderAndReconcile + the layout-effect commit.
@@ -1027,7 +1027,7 @@ namespace Velvet
             // re-rendering an enclosing has- element; re-derive the registered has- elements now that the
             // DOM mutations are committed so a has- ancestor that did not itself reconcile is not left stale.
             // Scoped to this flush's region (the fiber's MountPoint subtree) — see RefreshHasVariants.
-            FiberWave.RefreshHasVariants(fiber.Reconciler?.Context, fiber.MountPoint);
+            FiberWave.RefreshHasVariants(fiber.Reconciler?.Context, fiber.MountHost);
         }
 
         // Renders the flushed fiber and, where its pass completed, settles the transition it landed and renders what
@@ -1092,7 +1092,7 @@ namespace Velvet
         // the root fiber resolve to the same VE-root; a detached host resolves to a different one.
         private static bool IsHostDetachedFromRoot(ComponentFiber fiber)
         {
-            var host = fiber.MountPoint;
+            var host = fiber.MountHost;
             if (host.IsNone) return false;
 
             // Walk to the nearest MOUNT ROOT: the app root (Parent == null) or a detached-mount top (a Portal's
@@ -1104,7 +1104,7 @@ namespace Velvet
             {
                 mountRoot = mountRoot.Parent;
             }
-            var rootHost = mountRoot.MountPoint;
+            var rootHost = mountRoot.MountHost;
             if (rootHost.IsNone) return false;
 
             return VeRoot(host.Element()) != VeRoot(rootHost.Element());
@@ -1186,7 +1186,7 @@ namespace Velvet
                         // time-sliced flush that toggled a descendant's class / controlled value reflects on a
                         // has- ancestor that did not itself reconcile. Scoped to this flush's region (the fiber's
                         // MountPoint subtree) — see RefreshHasVariants.
-                        FiberWave.RefreshHasVariants(resumeContext, fiber.MountPoint);
+                        FiberWave.RefreshHasVariants(resumeContext, fiber.MountHost);
                     }
                 }
                 finally
@@ -1509,7 +1509,6 @@ namespace Velvet
                     // would otherwise leak its own +-1 into this fiber's delta exactly like
                     // FiberCommitWork.ReconcileOwnRows's own measurement — see
                     // LogicalMountPointChildCount.
-                    resumeContext.HostCommit.CatchUpWithTarget(fiber);
                     var slice = new FiberCommitWork.RowCountWindow(fiber);
                     fiber.Reconciler.ContinueReconcileWork(ResumeBudget(fiber));
                     resumeContext.HostCommit.CloseRows(fiber, slice);
