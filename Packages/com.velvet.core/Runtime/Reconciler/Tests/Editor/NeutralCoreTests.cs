@@ -58,14 +58,13 @@ namespace Velvet.Tests
             var read = CoreTypes().Select(SourceName).ToHashSet();
 
             // Act
-            var sources = CoreLayeringTests.Sources("Core").ToList();
-            var unread = sources.SelectMany(path => CoreLayeringTests.TypesDeclaredBy(path)
+            var unread = CoreLayeringTests.Sources("Core").SelectMany(path => CoreLayeringTests.TypesDeclaredBy(path)
                 .DefaultIfEmpty("no type")
                 .Where(name => !read.Contains(name))
                 .Select(name => $"{Path.GetFileName(path)}: {name}"));
 
             // Assert
-            Assert.That(sources.Count == 0 ? "no sources" : string.Join("\n", unread), Is.Empty);
+            Assert.That(string.Join("\n", CoreLayeringTests.Unsourced("Core").Concat(unread)), Is.Empty);
         }
 
         [Test]
@@ -77,7 +76,7 @@ namespace Velvet.Tests
                 .Select(named => $"{type.FullName} names {named.FullName}"));
 
             // Assert
-            Assert.That(string.Join("\n", offenders.Distinct()), Is.Empty);
+            Assert.That(string.Join("\n", CoreLayeringTests.Unsourced("Core").Concat(offenders.Distinct())), Is.Empty);
         }
 
         // VisualElement is let through because ComponentFiber still holds one.
@@ -95,7 +94,7 @@ namespace Velvet.Tests
                 .Select(named => $"{type.FullName} names {named.FullName}"));
 
             // Assert
-            Assert.That(string.Join("\n", offenders.Distinct()), Is.Empty);
+            Assert.That(string.Join("\n", CoreLayeringTests.Unsourced("Core").Concat(offenders.Distinct())), Is.Empty);
         }
 
         // What the compiler leaves no trace of in the assembly: a nameof, a constant, a using, a branch not compiled.
@@ -108,7 +107,7 @@ namespace Velvet.Tests
                 .Select(Path.GetFileName);
 
             // Assert
-            Assert.That(string.Join("\n", offenders), Is.Empty);
+            Assert.That(string.Join("\n", CoreLayeringTests.Unsourced("Core").Concat(offenders)), Is.Empty);
         }
 
         private IEnumerable<TypeDefinition> CoreTypes()

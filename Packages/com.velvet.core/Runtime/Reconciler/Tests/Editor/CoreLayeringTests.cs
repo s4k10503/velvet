@@ -45,10 +45,18 @@ namespace Velvet.Tests
             return blanked.ToString();
         }
 
-        internal static IEnumerable<string> Sources(string folder) =>
-            Directory.EnumerateFiles(Path.Combine(Runtime, folder), "*.cs", SearchOption.AllDirectories)
+        internal static IEnumerable<string> Sources(string folder)
+        {
+            var directory = Path.Combine(Runtime, folder);
+            if (!Directory.Exists(directory)) return Enumerable.Empty<string>();
+            return Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
                 .Where(path => !path.Replace('\\', '/').Contains("/Tests/", StringComparison.Ordinal))
                 .OrderBy(path => path, StringComparer.Ordinal);
+        }
+
+        // Part of what a case asserts on, since every scan of an empty folder is clean.
+        internal static IEnumerable<string> Unsourced(string folder) =>
+            Sources(folder).Any() ? Enumerable.Empty<string>() : new[] { $"no source under Runtime/{folder}" };
 
         // Namespace-level types only: a name one type nests inside another is no seam, and reads as a common
         // word (State, Props, Visit) wherever the reconciler spells it.
@@ -96,10 +104,11 @@ namespace Velvet.Tests
 
             // Act — an empty Routing would scan every file clean, so its absence is reported in the same text.
             var empty = routing.Count > 20 ? Enumerable.Empty<string>() : new[] { "Routing declares too few types" };
+            var unsourced = Unsourced("Reconciler").Concat(Unsourced("Core"));
             var offenders = core.SelectMany(path => Spelling(path, routing));
 
             // Assert
-            Assert.That(string.Join("\n", empty.Concat(offenders)), Is.Empty,
+            Assert.That(string.Join("\n", empty.Concat(unsourced).Concat(offenders)), Is.Empty,
                 "Routing registers with the core through a seam the core declares; the core names no Routing type");
         }
 
