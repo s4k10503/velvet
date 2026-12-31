@@ -123,12 +123,21 @@ namespace Velvet
                 || TryParsePresetLength(core, out style);
         }
 
-        // The bracket or `/100` spelling of a stylesheet class, for the same value; null where it has none.
-        internal static string InlineSpelling(string className)
+        // The bracket or `/100` spelling of a stylesheet class, for the same value; null where it has none. A theme colour
+        // has the one element resolves it to, none off a panel.
+        internal static string InlineSpelling(VisualElement element, string className)
         {
             var core = StyleArbitraryValueResolver.StripImportant(className, out var important);
-            var spelled = InlineCore(core);
+            var spelled = InlineCore(core) ?? InlineThemeColor(element, core);
             return important && spelled != null ? "!" + spelled : spelled;
+        }
+
+        private static string InlineThemeColor(VisualElement element, string core)
+        {
+            if (element?.panel == null || !s_themeColors.ContainsKey(core)) return null;
+            return TryParseThemeColor(core, MotionSlotContext.ReadImportant(element, null, null), out var style)
+                ? core.Substring(0, core.IndexOf('-') + 1) + "[#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(style.Color) + "]"
+                : null;
         }
 
         private static string InlineCore(string core)

@@ -2987,7 +2987,7 @@ namespace Velvet.Tests
             [Values("w-[80px]||width|80", "w-20||width|80", "app-wide||width|80", "bg-[#ff0000]||colour|FF0000FF",
                 "absolute||position|Absolute", "translate-x-[40px]|translate-y-[40px]|x|40", "scale-50|scale-x-0|scale y|0.5",
                 "p-4|pl-0|padding|16 16", "p-[16px]|pl-0|padding|16 16", "blur-sm||blur|Blur",
-                "app-wide|w-0|minimum|30", "app-wide|w-0|colour|FF0000FF", "app-wide|bg-[#0000ff]|width|80",
+                "app-wide|w-0|minimum|30", "app-wide|w-0|colour|FF0000FF", "app-wide|bg-[#0000ff]|width|80", "app-wide|bg-primary|width|80",
                 "!p-4|pl-0|padding|16 16", "pointer-events-none|ring-2|picking|Ignore")] string omitted)
         {
             // Arrange
@@ -3020,7 +3020,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
-            [Values("app-wide|w-0|width", "app-wide|bg-white|green", "!p-4|pl-0|left")] string named)
+            [Values("app-wide|w-0|width", "app-wide|bg-white|green", "app-wide|bg-primary|red", "!p-4|pl-0|left")] string named)
         {
             // Arrange
             var parts = named.Split('|');
@@ -3032,6 +3032,7 @@ namespace Velvet.Tests
             Assert.That(element.panel == null ? float.NaN : parts[2] switch
             {
                 "width" => element.resolvedStyle.width / 80f,
+                "red" => element.resolvedStyle.backgroundColor.r,
                 "green" => 1f - element.resolvedStyle.backgroundColor.g,
                 _ => element.resolvedStyle.paddingLeft / 16f,
             }, Is.LessThan(0.75f));
@@ -3083,6 +3084,71 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Second, Is.Null);
+        }
+
+        // As above, beside a value the exit leaves alone that is important.
+        [Test]
+        public void Given_AnImportantValueTheExitPoseOmits_When_AChildRestingAtTheRestIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("opacity-100", "opacity-100 p-4")] string gone)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 !p-4", gone, Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        public enum Undriven { Blur, BlurByAnEntry, Backdrop, LetterSpacing }
+
+        // The part of its way to the pose both the enter and the exit name.
+        private float WayOf(VisualElement element, Undriven value)
+            => value switch
+            {
+                Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A,
+                Undriven.LetterSpacing => element.resolvedStyle.letterSpacing / 10f,
+                _ => Blur(element) / 8f,
+            };
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitNamesWhereItTakesAValueNoDriverReads_Then_TheValueGoesThereInTheExitsTime(
+            [Values] Undriven value)
+        {
+            // Arrange
+            AttachSheet(".app-tracked { letter-spacing: 10px; }");
+            var (before, after) = value switch
+            {
+                Undriven.Backdrop => ("backdrop-brightness-100", "backdrop-brightness-0"),
+                Undriven.LetterSpacing => ("", "app-tracked"),
+                _ => ("blur-[0px]", "blur-[8px]"),
+            };
+            s_transition = value == Undriven.BlurByAnEntry
+                ? new StyleTransitionConfig
+                {
+                    DurationSec = 1f, Easing = EasingMode.Linear,
+                    PropertyOverrides = new[] { new StylePropertyTransition("filter", durationSec: 1f, easing: EasingMode.Linear) },
+                }
+                : s_linearSecond;
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + after, s_transition));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+            var element = Second;
+            var reached = PartWay(WayOf(element, value));
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((WayOf(element, value) - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
         }
 
         [Test]

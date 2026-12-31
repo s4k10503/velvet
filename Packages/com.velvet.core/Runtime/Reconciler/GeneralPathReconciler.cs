@@ -4603,7 +4603,7 @@ namespace Velvet
         private bool StandsAtExit(StyleTransitionConfig transition, VisualElement element)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
-            return StyleTransitionHold.Moved.Same(transition.ExitFromClasses, transition.ExitToClasses)
+            return StyleTransitionHold.Moved.Same(element, transition.ExitFromClasses, transition.ExitToClasses)
                 && _ctx.StyleAnimationScheduler.IsAtRest(element);
         }
 

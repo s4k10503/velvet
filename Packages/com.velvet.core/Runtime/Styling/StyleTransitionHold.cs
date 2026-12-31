@@ -11,6 +11,8 @@ namespace Velvet
     /// </summary>
     internal sealed class StyleTransitionHold
     {
+        private static readonly StylePropertyName s_filter = new("filter");
+
         private readonly VisualElement _element;
         private readonly Moved _moved;
         private readonly ReconcilerContext? _context;
@@ -43,6 +45,11 @@ namespace Velvet
             // Those of Longhands both poses give one value, which a style pass finds nothing to start a transition for.
             internal StyleLonghandSet Renewed { get; private set; }
 
+            // The same of the filter and the backdrop, which no driver is handed.
+            private bool RenewsFilter { get; set; }
+
+            internal bool RenewsBackdrop { get; private set; }
+
             // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
             // the element has with no class writing it.
             private readonly struct Token
@@ -52,7 +59,7 @@ namespace Velvet
                     Class = cls;
                     Writes = By(element, cls);
                     Axis = Writes.Axes.Translate ?? Writes.Axes.Scale;
-                    Value = FiberNodePatcher.ValueKey(cls);
+                    Value = KeyOf(element, cls);
                     IsUnset = Moved.IsUnset(cls, plain);
                 }
 
@@ -98,6 +105,8 @@ namespace Velvet
                     Filter = Changes(static cls => cls.Filter),
                     Backdrop = Changes(static cls => cls.Backdrop),
                 };
+                moved.RenewsFilter = moved.Filter && !Swaps(static cls => cls.Filter);
+                moved.RenewsBackdrop = moved.Backdrop && !Swaps(static cls => cls.Backdrop);
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                 {
                     var longhand = (StyleLonghand)i;
@@ -129,13 +138,17 @@ namespace Velvet
             }
 
             // Whether the two name the same values.
-            internal static bool Same(string[] from, string[] to)
+            internal static bool Same(VisualElement element, string[] from, string[] to)
             {
                 var (before, after) = (new HashSet<string>(), new HashSet<string>());
-                foreach (var cls in MotionPresetClasses.Expand(from)) before.Add(FiberNodePatcher.ValueKey(cls));
-                foreach (var cls in MotionPresetClasses.Expand(to)) after.Add(FiberNodePatcher.ValueKey(cls));
+                foreach (var cls in MotionPresetClasses.Expand(from)) before.Add(KeyOf(element, cls));
+                foreach (var cls in MotionPresetClasses.Expand(to)) after.Add(KeyOf(element, cls));
                 return before.SetEquals(after);
             }
+
+            // One key for a stylesheet class and the inline spelling Outranking gives it.
+            private static string KeyOf(VisualElement element, string cls)
+                => FiberNodePatcher.ValueKey(MotionPropertyClassParser.InlineSpelling(element, cls) ?? cls);
 
             // Skips a class under a variant prefix, such as hover:scale-105, and one a play sets as it starts.
             private static List<Token> Read(VisualElement element, IEnumerable<string> classes, bool plain)
@@ -252,19 +265,20 @@ namespace Velvet
                 => System.Array.FindAll(resting, cls => System.Array.IndexOf(exit, cls) >= 0 || GivesWay(element, cls, exit));
 
             // exit, each class spelled so that what it writes shows over the classes of resting beside it: important and
-            // inline where one of those is important, a class of the sheets with no inline spelling staying as it is for want
+            // inline where one of those it meets is important, a class of the sheets with no inline spelling staying as it is for want
             // of an important rule; and inline over an application's, which can write more than the exit names.
             internal static string[] Outranking(VisualElement? element, string[] resting, string[] exit)
             {
-                var important = System.Array.Exists(resting, IsImportant);
+                var ranked = System.Array.FindAll(resting, IsImportant);
                 var sheets = System.Array.FindAll(resting, IsKnownToSheetsAlone);
-                if (!important && sheets.Length == 0) return exit;
+                if (ranked.Length + sheets.Length == 0) return exit;
                 return System.Array.ConvertAll(exit, cls =>
                 {
                     if (IsKnownToSheetsAlone(cls)) return cls;
                     var written = By(element, cls);
+                    var important = System.Array.Exists(ranked, own => written.Meets(By(element, own)));
                     var inline = important || System.Array.Exists(sheets, own => !written.Shared(By(element, own)).IsEmpty)
-                        ? MotionPropertyClassParser.InlineSpelling(cls) : null;
+                        ? MotionPropertyClassParser.InlineSpelling(element, cls) : null;
                     var ranks = important && !IsImportant(cls)
                         && (inline != null || StyleVariantPayload.IsImportanceAware(Payload(cls)));
                     return (ranks ? "!" : "") + (inline ?? cls);
@@ -296,6 +310,9 @@ namespace Velvet
                 }
                 return !taken.IsEmpty && taken == own._longhands && !own._anything && !own.Filter;
             }
+
+            private bool Meets(Moved other)
+                => MeetsBeyondLonghands(other) || (_paint && other._paint) || !Shared(other).IsEmpty;
 
             private bool MeetsBeyondLonghands(Moved other)
                 => (_anything && other._anything) || (Filter && other.Filter) || (Backdrop && other.Backdrop);
@@ -384,7 +401,8 @@ namespace Velvet
                 => new()
                 {
                     _element = _element, _anything = _anything, _paint = _paint, _longhands = Except(_longhands, longhands),
-                    Filter = Filter, Backdrop = Backdrop,
+                    Filter = Filter, Backdrop = Backdrop, Renewed = Except(Renewed, longhands),
+                    RenewsFilter = RenewsFilter, RenewsBackdrop = RenewsBackdrop,
                 };
 
             // Every other longhand; not the filter, whose tween a detach leaves running.
@@ -462,17 +480,21 @@ namespace Velvet
                 }
             }
 
-            internal IEnumerable<StylePropertyName> Properties()
+            internal IEnumerable<StylePropertyName> Properties() => Named(_longhands, Filter);
+
+            internal IEnumerable<StylePropertyName> RenewedProperties() => Named(Renewed, RenewsFilter);
+
+            private static List<StylePropertyName> Named(StyleLonghandSet longhands, bool filter)
             {
                 var names = new List<StylePropertyName>();
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                 {
-                    if (_longhands.Contains((StyleLonghand)i))
+                    if (longhands.Contains((StyleLonghand)i))
                     {
                         names.Add(new StylePropertyName(StyleUtilityProperties.UssName((StyleLonghand)i)));
                     }
                 }
-                if (Filter) names.Add(new StylePropertyName("filter"));
+                if (filter) names.Add(s_filter);
                 return names;
             }
         }
@@ -578,12 +600,26 @@ namespace Velvet
             => _context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(Hold, null, null));
 
         // The play's swap has run: what it moves goes on from the value held, and what it left where it was heading runs
-        // on to there, once a style pass has told the two apart.
+        // on to there, once a style pass has told the two apart: on the play's own timing where the play names it.
         internal void EndAtSwap(VisualElement? host)
         {
             Stop();
             if (host == null) Resume();
-            else host.schedule.Execute(() => Resume());
+            else host.schedule.Execute(() =>
+            {
+                Restart();
+                Resume();
+            });
+        }
+
+        private void Restart()
+        {
+            foreach (var property in _moved.RenewedProperties())
+            {
+                _transitions.Restart(property);
+                if (property == s_filter) StyleFilterTransitionDriver.Restart(_element);
+            }
+            if (_moved.RenewsBackdrop) Layer?.Restart();
         }
 
         // The play was cancelled: everything runs on to where it was heading. Returns the milliseconds that takes.
