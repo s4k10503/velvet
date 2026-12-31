@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -15,12 +16,14 @@ namespace Velvet.Tests
     internal sealed class OtherCodeRowTests
     {
         private static StateUpdater<string> s_set;
+        private static VisualElement s_container;
         private static readonly Dictionary<string, StateUpdater<int>> s_grow = new();
 
         [SetUp]
         public void SetUp()
         {
             s_set = default;
+            s_container = null;
             s_grow.Clear();
             FiberStrictMode.Enabled = false;
         }
@@ -101,6 +104,34 @@ namespace Velvet.Tests
             Assert.That(Names(container), Is.EqualTo("m|a|b"));
         }
 
+        // "p" is a Portal onto the container itself, and any other letter a child.
+        [Component]
+        private static VNode PortalOntoItsOwnContainer()
+        {
+            var (letters, set) = Hooks.UseState("");
+            s_set = set;
+            return V.Div(name: "container", children: letters.Select<char, VNode>(letter => letter == 'p'
+                ? V.Portal(s_container, key: "p", children: Array.Empty<VNode>())
+                : V.Div(name: letter.ToString(), key: letter.ToString())).ToArray());
+        }
+
+        [Test]
+        public void Given_AChildOtherCodeAppendedBesideAnEmptyPortalOntoTheContainer_When_TheContainerGainsAChild_Then_ItGoesToTheEnd()
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, V.Component(PortalOntoItsOwnContainer));
+            var container = s_container = root.Q("container");
+            Render(mounted, "p");
+            container.Add(new VisualElement { name = "m" });
+
+            // Act
+            Render(mounted, "ap");
+
+            // Assert
+            Assert.That(container.Children().Select(child => child.name).Where(name => name is "a" or "m"), Is.EqualTo(new[] { "m", "a" }));
+        }
+
         [Component]
         private static VNode Growing(string name)
         {
@@ -109,6 +140,7 @@ namespace Velvet.Tests
             return V.Fragment(Enumerable.Range(0, count).Select(i => V.Div(name: name + i, key: i.ToString())).ToArray());
         }
 
+        // GREEN_ON_BASE(characterization): the base reads where a Portal's row stands, not its distance from the first one.
         [Test]
         public void Given_AChildOtherCodePutBetweenTheRowsOfAPortal_When_TheComponentsOnEitherSideGrowInTurn_Then_EachRowStandsWithItsOwn()
         {
