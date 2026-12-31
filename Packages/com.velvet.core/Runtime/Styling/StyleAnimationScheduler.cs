@@ -2293,7 +2293,8 @@ namespace Velvet
             StyleCustomProperties.ReresolveInline(element);
             var own = resting();
             var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, own);
-            (styled.ForExit, styled.RestingSkew, styled.ShownSkew) = (slots.ForExit, slots.RestingSkew, slots.ShownSkew);
+            (styled.ForExit, styled.RestingSkew, styled.OwnSkew, styled.ShownSkew)
+                = (slots.ForExit, slots.RestingSkew, slots.OwnSkew, slots.ShownSkew);
             return Plan(element, fromClasses, toClasses, styled, paint, MotionShownToEnd.Under(element, fromClasses.Concat(own).ToArray()));
         }
 
@@ -3581,7 +3582,7 @@ namespace Velvet
         {
             var slots = ReadSlotContext(element, fromClasses, toClasses)
                 ?? MotionSlotContext.ReadImportant(element, fromClasses, toClasses, Context);
-            slots.RestingSkew = RestingSkew(element);
+            (slots.RestingSkew, slots.OwnSkew) = (RestingSkew(element), OwnSkew(element));
             return slots;
         }
 
@@ -3593,6 +3594,13 @@ namespace Velvet
                 return resting;
             }
             return SkewOn(element);
+        }
+
+        private (float X, float Y) OwnSkew(VisualElement element)
+        {
+            if (Context?.MotionNodes.GetValueOrDefault(element) is not { } motion) return RestingSkew(element);
+            var (x, y) = StyleSkewClass.WrittenAngles(motion.ClassNames);
+            return (x ?? 0f, y ?? 0f);
         }
 
         private static (float X, float Y) SkewOn(VisualElement element)
@@ -3622,7 +3630,7 @@ namespace Velvet
             var slots = context ?? MotionSlotContext.ReadImportant(play.Element, fromClasses, toClasses, Context);
             slots.ForExit = play.IsExit;
             slots.FromRest = play.ReplacesEnter;
-            slots.RestingSkew = RestingSkew(play.Element);
+            (slots.RestingSkew, slots.OwnSkew) = (RestingSkew(play.Element), OwnSkew(play.Element));
             slots.ShownSkew = play.ShownSkew;
             return (context, slots);
         }

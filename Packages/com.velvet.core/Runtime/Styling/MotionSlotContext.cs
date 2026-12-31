@@ -476,6 +476,9 @@ namespace Velvet
         // The skew angles the element rests at, which a play's skew channels run toward or away from.
         public (float X, float Y) RestingSkew { get; set; }
 
+        // The skew angles the element's own classes give it, which one of a pose gives way to as the pose goes.
+        public (float X, float Y) OwnSkew { get; set; }
+
         // The skew angles the element shows, for a play that goes on from what is shown; null for any other.
         public (float X, float Y)? ShownSkew { get; set; }
 
