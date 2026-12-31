@@ -251,7 +251,7 @@ namespace Velvet
         // applies is dropped, so it cannot reach a pooled element.
         internal void WriteAtCommit(HostInstance element, System.Action write)
         {
-            if (!ChildListWrites.IsRecording || element.Element().hierarchy.parent == null)
+            if (!ChildListWrites.IsRecording || LiveRows.ParentOf(element.Element()) == null)
             {
                 write();
                 return;

@@ -367,7 +367,7 @@ namespace Velvet
             for (var i = 0; i < pending.Count;)
             {
                 var (placeholder, relocated) = pending[i];
-                if (relocated != null && relocated.Place <= place && placeholder.Element().hierarchy.parent is { } parent and not PortalStaging
+                if (relocated != null && relocated.Place <= place && LiveRows.ParentOf(placeholder.Element()) is { } parent and not PortalStaging
                     && ReferenceEquals(ChildListWrites.ParentOf(placeholder.Element()), parent))
                 {
                     pending.RemoveAt(i);
@@ -687,7 +687,7 @@ namespace Velvet
             if (PendingKeyedState?.NewElements is not { } rows) return;
             foreach (var (element, isExisting) in rows)
             {
-                if (!isExisting && !element.IsNone && element.Element().hierarchy.parent == null) into.Add(element);
+                if (!isExisting && !element.IsNone && LiveRows.ParentOf(element.Element()) == null) into.Add(element);
             }
         }
 

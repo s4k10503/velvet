@@ -40,7 +40,7 @@ namespace Velvet
 
         // The child count of a container: the live list's, or the model's where a write is recorded and not yet applied.
         private static int CountOf(VisualElement content)
-            => s_rows.TryGetValue(content, out var rows) && rows.Pending > 0 ? rows.TotalCount : content.hierarchy.childCount;
+            => s_rows.TryGetValue(content, out var rows) && rows.Pending > 0 ? rows.TotalCount : LiveRows.Count(content);
 
         // The model of a container that has one, as it stands: a read that never builds or checks. Private until a
         // caller needs one that does not build; the tests reach it by reflection (RowModelAccess).
@@ -52,7 +52,7 @@ namespace Velvet
         private static ContainerRows? SyncedIfAny(VisualElement content, int readAt)
         {
             var known = s_rows.TryGetValue(content, out var rows) ? rows : null;
-            var count = known is { Pending: > 0 } ? known.TotalCount : content.hierarchy.childCount;
+            var count = known is { Pending: > 0 } ? known.TotalCount : LiveRows.Count(content);
             return count == 0 ? null : Synced(content, readAt, known);
         }
 
@@ -78,25 +78,25 @@ namespace Velvet
         // The cheap probes: stale mark, count, first and last child, and the child at readAt.
         private static bool Agrees(ContainerRows rows, VisualElement container, int readAt)
         {
-            var count = container.hierarchy.childCount;
+            var count = LiveRows.Count(container);
             if (rows.Stale || rows.TotalCount != count) return false;
             if (count == 0) return true;
-            if (!ReferenceEquals(rows.FirstElement, container.hierarchy[0])
-                || !ReferenceEquals(rows.LastElement, container.hierarchy[count - 1]))
+            if (!ReferenceEquals(rows.FirstElement, LiveRows.At(container, 0))
+                || !ReferenceEquals(rows.LastElement, LiveRows.At(container, count - 1)))
             {
                 return false;
             }
             // MUTANT_SURVIVES(equivalent, boundary): at readAt 0 the comparison is the first-child one made above, so skipping it changes no answer.
-            return readAt < 0 || readAt >= count || ReferenceEquals(rows.ElementAt(readAt), container.hierarchy[readAt]);
+            return readAt < 0 || readAt >= count || ReferenceEquals(rows.ElementAt(readAt), LiveRows.At(container, readAt));
         }
 
         private static void Fill(ContainerRows rows, VisualElement container)
         {
-            var count = container.hierarchy.childCount;
+            var count = LiveRows.Count(container);
             rows.Reserve(count);
             for (var i = 0; i < count; i++)
             {
-                var child = container.hierarchy[i];
+                var child = LiveRows.At(container, i);
                 rows.Insert(i, child, Classify(child));
             }
         }
@@ -110,7 +110,7 @@ namespace Velvet
                 if (!ReferenceEquals(write.Element, element)) continue;
                 if (reordered
                         ? write.From == null && write.Into == null
-                        : ReferenceEquals(element.hierarchy.parent, removed ? write.From : write.Into))
+                        : ReferenceEquals(LiveRows.ParentOf(element), removed ? write.From : write.Into))
                 {
                     return true;
                 }
@@ -126,11 +126,11 @@ namespace Velvet
             if (s_open > 0)
             {
                 NoteDuringOp(element);
-                NoteDuringOp(element.hierarchy.parent);
+                NoteDuringOp(LiveRows.ParentOf(element));
                 return;
             }
             if (s_rows.TryGetValue(element, out var own)) own.Stale = true;
-            var parent = element.hierarchy.parent;
+            var parent = LiveRows.ParentOf(element);
             if (parent != null && s_rows.TryGetValue(parent, out var rows)) rows.Stale = true;
         }
 
@@ -236,7 +236,7 @@ namespace Velvet
 
         private static bool AgreesAt(ContainerRows rows, VisualElement content, int physical)
             => s_open > 0 || rows.Pending > 0 || physical >= CountOf(content)
-                || ReferenceEquals(rows.ElementAt(physical), content.hierarchy[physical]);
+                || ReferenceEquals(rows.ElementAt(physical), LiveRows.At(content, physical));
 
         private static ContainerRows Rebuilt(ContainerRows rows, VisualElement content)
         {
@@ -300,7 +300,7 @@ namespace Velvet
         internal static void DropSubtree(VisualElement root)
         {
             Drop(root);
-            foreach (var child in root.hierarchy.Children()) DropSubtree(child);
+            foreach (var child in LiveRows.Of(root)) DropSubtree(child);
         }
 
         internal static void Insert(VisualElement parent, int index, VisualElement child, RowKind? kind = null)
@@ -333,12 +333,12 @@ namespace Velvet
                 });
                 return;
             }
-            var left = child.hierarchy.parent;
+            var left = LiveRows.ParentOf(child);
             // MUTANT_SURVIVES(equivalent, arithmetic): readAt reaches only the probe in Agrees, and past the last child that probe repeats the last-child comparison made before it.
-            var rows = Enter(container, Math.Min(index, container.hierarchy.childCount - 1), new(child, left, container));
+            var rows = Enter(container, Math.Min(index, LiveRows.Count(container) - 1), new(child, left, container));
             try
             {
-                if (index >= 0 && index <= container.hierarchy.childCount)
+                if (index >= 0 && index <= LiveRows.Count(container))
                 {
                     if (left != null && s_rows.TryGetValue(left, out var leftRows))
                     {
@@ -375,7 +375,7 @@ namespace Velvet
             var rows = Enter(container, -1, new(child, container));
             try
             {
-                if (ReferenceEquals(child.hierarchy.parent, container)) rows.Remove(child);
+                if (ReferenceEquals(LiveRows.ParentOf(child), container)) rows.Remove(child);
                 parent.Remove(child);
             }
             catch (Exception exception)
@@ -432,7 +432,7 @@ namespace Velvet
             var rows = Enter(parent, -1, new(child, parent));
             try
             {
-                if (ReferenceEquals(child.hierarchy.parent, parent)) rows.Remove(child);
+                if (ReferenceEquals(LiveRows.ParentOf(child), parent)) rows.Remove(child);
                 parent.hierarchy.Remove(child);
             }
             catch (Exception exception)
@@ -459,7 +459,7 @@ namespace Velvet
                 RecordRemoveAt(holding, container, parent, index);
                 return;
             }
-            var child = index >= 0 && index < container.hierarchy.childCount ? container.hierarchy[index] : null;
+            var child = index >= 0 && index < LiveRows.Count(container) ? LiveRows.At(container, index) : null;
             var rows = Enter(container, index, child != null ? new(child, container) : default);
             try
             {
@@ -489,7 +489,7 @@ namespace Velvet
                 RecordRemoveChild(holding, child);
                 return;
             }
-            var parent = child.hierarchy.parent;
+            var parent = LiveRows.ParentOf(child);
             if (parent == null)
             {
                 // MUTANT_SURVIVES(equivalent, line removed): this branch runs only where child.hierarchy.parent is null, and RemoveFromHierarchy does nothing without one.
@@ -521,7 +521,7 @@ namespace Velvet
                 RecordClear(recording, container, parent);
                 return;
             }
-            if (container.hierarchy.childCount == 0)
+            if (LiveRows.Count(container) == 0)
             {
                 parent.Clear();
                 return;
@@ -532,9 +532,9 @@ namespace Velvet
             {
                 rows.Clear();
                 // A child at a time, in order, so one whose removal throws leaves the ones after it to be removed.
-                for (var left = container.hierarchy.childCount; left > 0; left--)
+                for (var left = LiveRows.Count(container); left > 0; left--)
                 {
-                    var child = container.hierarchy[0];
+                    var child = LiveRows.At(container, 0);
                     s_writing[s_writing.Count - 1] = new(child, container);
                     try
                     {
@@ -543,7 +543,7 @@ namespace Velvet
                     catch (Exception exception)
                     {
                         // A throw ahead of the child leaving the list leaves it where the next round would take it again.
-                        if (ReferenceEquals(child.hierarchy.parent, container)) throw;
+                        if (ReferenceEquals(LiveRows.ParentOf(child), container)) throw;
                         if (!FileRemovalFailure(child, exception))
                         {
                             first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
@@ -661,17 +661,17 @@ namespace Velvet
         // What element.hierarchy.childCount and element.hierarchy[index] answer where nothing is recorded, and what the
         // model holds where a write is: a read of a descendant that builds no model.
         internal static int HierarchyCount(VisualElement? element)
-            => element == null ? 0 : s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.TotalCount : element.hierarchy.childCount;
+            => element == null ? 0 : s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.TotalCount : LiveRows.Count(element);
 
         internal static VisualElement HierarchyChild(VisualElement element, int index)
-            => s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.ElementAt(index) : element.hierarchy[index];
+            => s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.ElementAt(index) : LiveRows.At(element, index);
 
         internal static VisualElement? ParentOf(VisualElement element)
         {
             if (element is PortalStaging staging) return staging.Placeholder;
             var pass = s_current;
-            if (pass == null) return element.hierarchy.parent;
-            return pass.PendingParent.TryGetValue(element, out var parent) ? parent : element.hierarchy.parent;
+            if (pass == null) return LiveRows.ParentOf(element);
+            return pass.PendingParent.TryGetValue(element, out var parent) ? parent : LiveRows.ParentOf(element);
         }
 
         // The child at the physical index of the container's model, which is the live list where nothing is recorded.
@@ -725,7 +725,7 @@ namespace Velvet
             for (var i = from; i < pass.Ops.Count; i++)
             {
                 var op = pass.Ops[i];
-                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) into.Add(op.Child.AsInstance());
+                if (op.Kind == ReconcilePass.OpKind.Insert && LiveRows.ParentOf(op.Child) == null) into.Add(op.Child.AsInstance());
             }
         }
 
@@ -754,7 +754,7 @@ namespace Velvet
                 if (left != null)
                 {
                     var leftRows = ReferenceEquals(left, container) ? rows
-                        : left.hierarchy.childCount > 0 || s_rows.TryGetValue(left, out _) ? Synced(left, -1) : null;
+                        : LiveRows.Count(left) > 0 || s_rows.TryGetValue(left, out _) ? Synced(left, -1) : null;
                     if (leftRows != null && leftRows.Contains(child))
                     {
                         KeepRows(pass, left);
@@ -976,7 +976,7 @@ namespace Velvet
         private static bool Holds(ReconcilePass pass, VisualElement? container, VisualElement? child)
             => (container != null && pass.PendingContainers.ContainsKey(container))
                 || (child != null && (pass.PendingParent.ContainsKey(child)
-                    || (child.hierarchy.parent is { } live && pass.PendingContainers.ContainsKey(live))));
+                    || (LiveRows.ParentOf(child) is { } live && pass.PendingContainers.ContainsKey(live))));
 
         private static ReconcilePass? ApplyingPass(VisualElement? container, VisualElement? child)
             => s_current is { Applying: true } pass && (!pass.TearingDown || Holds(pass, container, child)) ? pass : null;
@@ -1128,11 +1128,11 @@ namespace Velvet
             var created = new HashSet<HostInstance>();
             foreach (var op in pass.Ops)
             {
-                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) created.Add(op.Child.AsInstance());
+                if (op.Kind == ReconcilePass.OpKind.Insert && LiveRows.ParentOf(op.Child) == null) created.Add(op.Child.AsInstance());
             }
             foreach (var element in pass.Unfinished)
             {
-                if (element.hierarchy.parent == null) created.Add(element.AsInstance());
+                if (LiveRows.ParentOf(element) == null) created.Add(element.AsInstance());
             }
             var written = new List<VisualElement>(pass.PendingContainers.Keys);
             try
@@ -1156,7 +1156,7 @@ namespace Velvet
             if (removed != null)
             {
                 NoteRemovalThrew(removed);
-                if (op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) pass.Shifted.Add(op.Container);
+                if (op.Container != null && ReferenceEquals(LiveRows.ParentOf(removed), op.Container)) pass.Shifted.Add(op.Container);
             }
             var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
             var owned = removed != null || op.Kind == ReconcilePass.OpKind.Presence;
@@ -1279,7 +1279,7 @@ namespace Velvet
         // Whether the removal of element, or of an element above it, threw.
         internal static bool RemovalThrewAbove(VisualElement element)
         {
-            for (VisualElement? at = element; at != null; at = at.hierarchy.parent)
+            for (VisualElement? at = element; at != null; at = LiveRows.ParentOf(at))
             {
                 if (RemovalThrew(at)) return true;
             }
@@ -1495,7 +1495,7 @@ namespace Velvet
             if (insert && pass.PlacedAhead.Contains(op.Container)) index = AnchorsFor(pass, op.Container).IndexFor(op.Child);
             s_open++;
             s_flight.Add(op.Container);
-            s_writing.Add(new(op.Child, op.Child.hierarchy.parent, insert ? op.Container : null));
+            s_writing.Add(new(op.Child, LiveRows.ParentOf(op.Child), insert ? op.Container : null));
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
@@ -1722,7 +1722,7 @@ namespace Velvet
         private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
         {
             if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
-            var live = PlacementAnchors.IndexNear(op.Container.hierarchy, op.Index + pass.RemovalSkew, op.Child);
+            var live = PlacementAnchors.IndexNear(op.Container, op.Index + pass.RemovalSkew, op.Child);
             if (live < 0) return op.Index;
             pass.RemovalSkew = live - op.Index;
             return live;
@@ -1740,12 +1740,12 @@ namespace Velvet
         // (RecordSwap), and HierarchySort rebuilds it from the sorted list.
         private static void ApplySwap(VisualElement parent, VisualElement a, VisualElement b)
         {
-            var atA = parent.hierarchy.IndexOf(a);
-            var atB = parent.hierarchy.IndexOf(b);
+            var atA = LiveRows.IndexOf(parent, a);
+            var atB = LiveRows.IndexOf(parent, b);
             if (atA < 0 || atB < 0 || atA == atB) return;
             try
             {
-                for (var i = 0; i < parent.hierarchy.childCount; i++) s_swapRank[parent.hierarchy[i]] = i;
+                for (var i = 0; i < LiveRows.Count(parent); i++) s_swapRank[LiveRows.At(parent, i)] = i;
                 (s_swapRank[a], s_swapRank[b]) = (atB, atA);
                 HierarchySort(parent, s_compareSwap);
             }
@@ -1778,7 +1778,7 @@ namespace Velvet
         // A container with no children keeps no model.
         private static void PruneIfEmpty(VisualElement container)
         {
-            if (container.hierarchy.childCount == 0 && !(s_rows.TryGetValue(container, out var rows) && rows.Pending > 0)) s_rows.Remove(container);
+            if (LiveRows.Count(container) == 0 && !(s_rows.TryGetValue(container, out var rows) && rows.Pending > 0)) s_rows.Remove(container);
         }
 
         // Sorts the live list and takes the order it came out in; the comparison runs in UI Toolkit's own sort, so the
@@ -1844,7 +1844,7 @@ namespace Velvet
             foreach (var container in s_touched)
             {
                 if (!s_rows.TryGetValue(container, out var rows) || rows.Pending > 0) continue;
-                if (rows.Stale || (carried && rows.TotalCount != container.hierarchy.childCount))
+                if (rows.Stale || (carried && rows.TotalCount != LiveRows.Count(container)))
                 {
                     rows.Clear();
                     Fill(rows, container);
@@ -1867,11 +1867,11 @@ namespace Velvet
 
         private static string? Compare(ContainerRows rows, VisualElement container)
         {
-            var count = container.hierarchy.childCount;
+            var count = LiveRows.Count(container);
             if (rows.TotalCount != count) return $"model holds {rows.TotalCount} children, live list {count}";
             var i = rows.FirstDifference(container);
             if (i < 0) return null;
-            var live = container.hierarchy[i];
+            var live = LiveRows.At(container, i);
             return ReferenceEquals(rows.ElementAt(i), live)
                 ? $"index {i} is {rows.KindAt(i)}, classifies as {Classify(live)}"
                 : $"index {i} holds {Describe(rows.ElementAt(i))} in the model and {Describe(live)} live";

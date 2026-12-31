@@ -1112,7 +1112,7 @@ namespace Velvet
 
         private static UnityEngine.UIElements.VisualElement VeRoot(UnityEngine.UIElements.VisualElement ve)
         {
-            while (ve.parent != null) ve = ve.parent;
+            while (LiveRows.ParentOf(ve) != null) ve = LiveRows.ParentOf(ve);
             return ve;
         }
 

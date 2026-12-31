@@ -50,7 +50,7 @@ namespace Velvet
         private static void AddCreators(WeakContextList placers, VisualElement content)
         {
             var stamped = FirstStamped(content);
-            if (stamped?.userData is ComponentFiber { Reconciler: { } creator }
+            if (LiveRows.OwnerOf(stamped) is ComponentFiber { Reconciler: { } creator }
                 && ReferenceEquals(ChildListWrites.ContentOf(stamped), content))
             {
                 placers.Add(creator.Context);
@@ -60,7 +60,7 @@ namespace Velvet
             ChildListWrites.Rows(content.AsInstance(), 0, int.MaxValue, rows);
             foreach (var row in rows)
             {
-                if (row.ElementOrNull()?.userData is ComponentFiber { Reconciler: { } reconciler })
+                if (LiveRows.OwnerOf(row) is ComponentFiber { Reconciler: { } reconciler })
                 {
                     placers.Add(reconciler.Context);
                 }
@@ -71,7 +71,7 @@ namespace Velvet
         {
             for (; element != null; element = ChildListWrites.ParentOf(element))
             {
-                if (element.userData is ComponentFiber) return element;
+                if (LiveRows.OwnerOf(element) != null) return element;
             }
             return null;
         }

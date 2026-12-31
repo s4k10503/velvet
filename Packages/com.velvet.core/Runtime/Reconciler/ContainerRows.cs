@@ -180,7 +180,7 @@ namespace Velvet
                 var block = BlockAt(b);
                 for (var i = 0; i < block.Length; i++, at++)
                 {
-                    var live = container.hierarchy[at];
+                    var live = LiveRows.At(container, at);
                     if (!ReferenceEquals(block.Elements[i], live) || block.Kinds[i] != ChildListWrites.Classify(live)) return at;
                 }
             }

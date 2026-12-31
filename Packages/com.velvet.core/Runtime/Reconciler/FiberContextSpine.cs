@@ -636,7 +636,7 @@ namespace Velvet
         private static HostInstance ElementPuttingChildrenIn(HostInstance container)
         {
             var element = container;
-            for (var above = container.Element().hierarchy.parent; above != null; above = above.hierarchy.parent)
+            for (var above = LiveRows.ParentOf(container.Element()); above != null; above = LiveRows.ParentOf(above))
             {
                 if (above.contentContainer.AsInstance() == container) element = above.AsInstance();
             }

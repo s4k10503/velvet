@@ -357,19 +357,19 @@ namespace Velvet
             {
                 var row = _rows[i];
                 _at[row] = i;
-                if (ReferenceEquals(row.hierarchy.parent, container) && !waiting.Contains(row)) Mark(i, true);
+                if (ReferenceEquals(LiveRows.ParentOf(row), container) && !waiting.Contains(row)) Mark(i, true);
             }
         }
 
         // The live index of the first row in place behind the child in the model, or the end where none is.
         internal int IndexFor(VisualElement child)
         {
-            var end = _container.hierarchy.childCount;
+            var end = LiveRows.Count(_container);
             if (!_at.TryGetValue(child, out var position)) return end;
             var ahead = 0;
             for (var i = position + 1; i > 0; i -= i & -i) ahead += _tree[i];
             if (ahead < _inPlace) return LiveIndexOf(_rows[PlaceOfRank(ahead + 1)], ahead);
-            return _tail.Count == 0 ? end : _container.hierarchy.IndexOf(_tail[0]);
+            return _tail.Count == 0 ? end : LiveRows.IndexOf(_container, _tail[0]);
         }
 
         internal void Appended(VisualElement child) => _tail.Add(child);
@@ -414,22 +414,21 @@ namespace Velvet
         // still to come), so the search starts there, corrected by what the last one was off by, and widens.
         private int LiveIndexOf(VisualElement row, int counted)
         {
-            var live = _container.hierarchy;
-            var index = IndexNear(live, counted + _skew, row);
-            if (index < 0) return live.childCount;
+            var index = IndexNear(_container, counted + _skew, row);
+            if (index < 0) return LiveRows.Count(_container);
             _skew = index - counted;
             return index;
         }
 
         // Below zero for a row that is not among them.
-        internal static int IndexNear(VisualElement.Hierarchy live, int near, VisualElement row)
+        internal static int IndexNear(VisualElement container, int near, VisualElement row)
         {
-            var from = Math.Clamp(near, 0, Math.Max(0, live.childCount - 1));
-            for (var away = 0; away < live.childCount; away++)
+            var from = Math.Clamp(near, 0, Math.Max(0, LiveRows.Count(container) - 1));
+            for (var away = 0; away < LiveRows.Count(container); away++)
             {
                 var index = from + away;
-                if (index >= live.childCount || !ReferenceEquals(live[index], row)) index = from - away;
-                if (index >= 0 && index < live.childCount && ReferenceEquals(live[index], row)) return index;
+                if (index >= LiveRows.Count(container) || !ReferenceEquals(LiveRows.At(container, index), row)) index = from - away;
+                if (index >= 0 && index < LiveRows.Count(container) && ReferenceEquals(LiveRows.At(container, index), row)) return index;
             }
             return -1;
         }
