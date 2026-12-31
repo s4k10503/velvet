@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -39,6 +40,11 @@ namespace Velvet.Tests
         // own where s_portalHeld.
         private static string[] s_suspendingRows;
         private static bool s_portalHeld;
+        private static readonly List<string> s_readsStarted = new();
+        private static TransitionStarter s_start;
+        private static StateUpdater<bool> s_setReads;
+        private static ComponentFiber s_sliced;
+        private static VisualElement s_secondTarget;
 
         [SetUp]
         public void SetUp()
@@ -49,6 +55,8 @@ namespace Velvet.Tests
                 (new VisualElement(), 0, new VelvetTaskCompletionSource<string>(), new[] { "a" }, false);
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
+            s_readsStarted.Clear();
+            s_secondTarget = new VisualElement();
             s_rowsSeenByRow = null;
             s_rowElementsSeenByRow = null;
             s_rowsSeenInRender = null;
@@ -77,6 +85,104 @@ namespace Velvet.Tests
                     : s_portalHeld ? V.Div(name: item, className: "row", children: new VNode[] { SuspendingPortal() })
                     : SuspendingPortal(),
                 overscan: 0);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReadingRow(string item)
+        {
+            var read = Hooks.Use(_ =>
+            {
+                s_readsStarted.Add(item);
+                return s_resource.Task;
+            });
+            return V.Div(name: item, className: "row", children: new VNode[] { V.Label(text: read) });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RowAroundAReader(string item)
+            => V.Div(name: item, className: "row", children: new VNode[] { V.Component(PendingRead) });
+
+        private static VNode ListOfReaders(float itemHeight = 10f) => V.VirtualList(
+            items: s_suspendingRows,
+            keySelector: item => item,
+            itemHeight: itemHeight,
+            renderer: item => item == "plain" ? V.Div(name: item, className: "row")
+                : item == "around" ? V.Component(RowAroundAReader, item, key: item)
+                : V.Component(ReadingRow, item, key: item),
+            overscan: 0,
+            key: "list");
+
+        [Component(Compiler = false)]
+        private static VNode ListOfReadersHost() => ListOfReaders();
+
+        [Component]
+        private static VNode CompiledListOfReadersHost()
+        {
+            var (itemHeight, _) = Hooks.UseState(10f);
+            return ListOfReaders(itemHeight);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReadsForever(bool reads)
+        {
+            Hooks.Use(_ => reads ? new VelvetTaskCompletionSource<int>().Task : VelvetTask.FromResult(0), reads);
+            return V.Label();
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ListOfReadersBesideATransition()
+        {
+            var (reads, setReads) = Hooks.UseState(false);
+            (_, s_start) = Hooks.UseTransition();
+            s_setReads = setReads;
+            return V.Div(children: new VNode[] { ListOfReaders(), V.Component(ReadsForever, reads, key: "reads") });
+        }
+
+        private sealed record StartedRead(string Name, bool Reads);
+
+        [Component(Compiler = false)]
+        private static VNode StartsARead(StartedRead props)
+        {
+            Hooks.Use(_ =>
+            {
+                if (!props.Reads) return VelvetTask.FromResult("");
+                s_readsStarted.Add(props.Name);
+                return s_resource.Task;
+            }, props.Reads);
+            return V.Label();
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RowAroundAStartedRead(bool reads) => V.Div(className: "row", children: new VNode[]
+        {
+            V.Component(StartsARead, new StartedRead("row", reads)),
+        });
+
+        [Component(Compiler = false)]
+        private static VNode ThrowsOnce(bool throws) => throws ? throw new InvalidOperationException("thrown") : V.Label();
+
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode CatchesWhatThrows(bool throws)
+        {
+            Hooks.UseFallback(static _ => V.Label());
+            return V.Component(ThrowsOnce, throws);
+        }
+
+        // Two of the rows are Portals, since a component among them would leave the render in one slice.
+        [Component(Compiler = false)]
+        private static VNode SlicedHostOfAList()
+        {
+            s_sliced = FiberAmbientStack.Current;
+            var (reads, setReads) = Hooks.UseState(false);
+            (_, s_start) = Hooks.UseTransition();
+            s_setReads = setReads;
+            var rows = new VNode[41];
+            for (var i = 0; i < rows.Length; i++) rows[i] = V.Label(text: "row-" + i + reads);
+            rows[20] = V.VirtualList(new[] { "a" }, item => item, itemHeight: 10f,
+                renderer: item => V.Component(RowAroundAStartedRead, reads, key: item), overscan: 0);
+            rows[25] = V.Portal(s_target, new VNode[] { V.Component(CatchesWhatThrows, reads) });
+            rows[30] = V.Portal(s_secondTarget, new VNode[] { V.Component(StartsARead, new StartedRead("behind", reads)) });
+            return V.Fragment(children: rows);
         }
 
         private static VNode SuspendingPortal() => V.Portal(s_target, new VNode[] { V.Component(PendingRead) });
@@ -144,8 +250,13 @@ namespace Velvet.Tests
         // Shows the first row alone, a plain one, as a one-row viewport at the top does.
         private (MountedTree Mounted, FiberVirtualListController Controller) MountShowingThePlainRow(params string[] rows)
         {
+            return MountShowingThePlainRow(V.Component(SuspendingPortalListHost, key: "host"), rows);
+        }
+
+        private (MountedTree Mounted, FiberVirtualListController Controller) MountShowingThePlainRow(VNode host, params string[] rows)
+        {
             s_suspendingRows = rows;
-            var mounted = V.Mount(_root, V.Component(SuspendingPortalListHost, key: "host"));
+            var mounted = V.Mount(_root, host);
             var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 10f);
             return (mounted, controller);
@@ -227,6 +338,89 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(RowNames, Is.EqualTo("b,c"));
+            mounted.Dispose();
+        }
+
+        // GREEN_ON_BASE(characterization): the base stops the range at the row; naming the reader as the owner in FiberRenderer.GivesTheWaveUp reddens it.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Given_AScrollThatBroughtInARowWhoseChildReads_When_TheReadSettles_Then_TheRangeItAskedForIsShown(bool compiled)
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, controller) = MountShowingThePlainRow(compiled
+                ? V.Component(CompiledListOfReadersHost, key: "host")
+                : V.Component(ListOfReadersHost, key: "host"), "plain", "around");
+            ScrollerAt(controller, value: 10f, viewportHeight: 200f);
+            controller.UpdateVisibleRange(scrollY: 10f, viewportHeight: 200f);
+
+            // Act
+            s_resource.TrySetResult("read");
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(RowNames, Is.EqualTo("around"));
+            mounted.Dispose();
+        }
+
+        [Test]
+        public void Given_RowsThatRead_When_AScrollBringsThemIntoTheRange_Then_TheReadOfEachStarts()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, controller) = MountShowingThePlainRow(V.Component(ListOfReadersHost, key: "host"), "plain", "a", "b");
+
+            // Act
+            controller.UpdateVisibleRange(scrollY: 10f, viewportHeight: 200f);
+
+            // Assert
+            Assert.That(string.Join(",", s_readsStarted), Is.EqualTo("a,b"));
+            mounted.Dispose();
+        }
+
+        [Test]
+        public void Given_ARowWhoseChildReadsInALaterSlice_When_ABoundaryBehindTheListCatches_Then_TheReadBehindBothStarts()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(SlicedHostOfAList, key: "host"));
+            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            ScrollerAt(controller, value: 0f, viewportHeight: 10f);
+            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 10f);
+            s_start.Invoke(() => s_setReads.Invoke(true));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_sliced.FlushStateWithTinyBudgetForTest();
+            for (var slices = 0; slices < 100 && s_sliced.HasPendingReconcileWorkForTest(); slices++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_sliced);
+            }
+
+            // Assert
+            Assert.That(string.Join(",", s_readsStarted), Is.EqualTo("row,behind"));
+        }
+
+        [Test]
+        public void Given_AListWhoseOwnersTransitionWaitsForARead_When_ARowAScrollBroughtInSettles_Then_TheRangeIsShown()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, controller) = MountShowingThePlainRow(
+                V.Component(ListOfReadersBesideATransition, key: "host"), "plain", "a");
+            s_start.Invoke(() => s_setReads.Invoke(true));
+            mounted.FlushStateForTest();
+            mounted.FlushStateForTest();
+            ScrollerAt(controller, value: 10f, viewportHeight: 200f);
+            controller.UpdateVisibleRange(scrollY: 10f, viewportHeight: 200f);
+
+            // Act
+            s_resource.TrySetResult("read");
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(RowNames, Is.EqualTo("a"));
             mounted.Dispose();
         }
 

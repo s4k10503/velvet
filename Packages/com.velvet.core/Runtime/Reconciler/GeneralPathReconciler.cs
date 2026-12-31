@@ -1459,7 +1459,7 @@ namespace Velvet
                     if (suspended != null) walk.NewFibers.Add(suspended);
                     // A Suspense keeping its committed primary needs every leaf of it committed to hide them, so the
                     // walk goes on, and this component's rows are the output it last committed.
-                    if (suspended == null || !_ctx.HoldSuspendInPrimary()) throw;
+                    if (suspended == null || !_ctx.GoesOnPastASuspend()) throw;
                     fiber = suspended;
                 }
                 walk.NewFibers.Add(fiber);
@@ -2003,6 +2003,7 @@ namespace Velvet
             var primary = new OpenPrimary(_ctx, walk, boundaryFiber, committed, fibersBefore)
             {
                 Waited = recorded ?? default,
+                Declines = declines,
             };
             var began = _ctx.CountSuspenseWork();
             var attemptedAt = 0;
@@ -2101,6 +2102,7 @@ namespace Velvet
             internal readonly ReconcilerContext.CommittedPrimary? Committed;
             internal readonly HashSet<ComponentFiber> FibersBefore;
             internal ReconcilerContext.SuspenseFallbackRecord Waited { get; init; }
+            internal bool Declines { get; init; }
             internal readonly int Rows, Reports, Ops, RetriesOwed, DeferredRendersAsked;
 
             internal OpenPrimary(ReconcilerContext ctx, InlineWalk walk, ComponentFiber? boundary,
@@ -2108,6 +2110,7 @@ namespace Velvet
             {
                 (Walk, Boundary, Committed, FibersBefore) = (walk, boundary, committed, fibersBefore);
                 Waited = default;
+                Declines = false;
                 Rows = RowsOf(walk);
                 Reports = ctx.PendingCaughtErrorReports.Count;
                 Ops = ChildListWrites.OpsRecorded;
@@ -2124,8 +2127,9 @@ namespace Velvet
             => commit != null && boundary != null && ChildListWrites.Undoable;
 
         private bool AnyStillPending(in OpenPrimary primary)
-            => AnyPrimaryChildStillPending(primary.Walk, primary.FibersBefore)
-                || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
+            => !(primary.Declines && _ctx.SuspendDiscardsWave)
+                && (AnyPrimaryChildStillPending(primary.Walk, primary.FibersBefore)
+                    || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk)));
 
         private void HideCommittedPrimary(
             InlineWalk walk, ReconcilerContext.CommittedPrimary committed, int from, ComponentFiber? boundaryFiber)
@@ -2367,7 +2371,7 @@ namespace Velvet
             in OpenPrimary primary, VNode?[]? children, bool retains, bool givesUp, WalkPosition primaryPosition,
             out bool stopped)
         {
-            _ctx.OpenSuspensePrimary(retains, givesUp, _ctx.FiberStack.Current);
+            _ctx.OpenSuspensePrimary(retains, givesUp, primary.Declines, _ctx.FiberStack.Current);
             var enclosingLanes = FiberWorkLoop.HiddenLanes;
             FiberWorkLoop.HiddenLanes = primary.Committed is { Hidden: true } ? LanesOfAnAttempt(in primary) : enclosingLanes.Joined(primary.Waited.Lanes);
             stopped = false;
@@ -2377,7 +2381,7 @@ namespace Velvet
                 // The Offscreen a Suspense keeps its primary in mounts with the Suspense.
                 ExpandInlineRecursive(primary.Walk, children ?? Array.Empty<VNode>(), primaryPosition, mounts: false);
             }
-            catch (FiberSuspendSignal)
+            catch (FiberSuspendSignal) when (!_ctx.GivenUpWaveStops)
             {
                 stopped = true;
                 _ctx.MarkSuspensePrimarySuspended();

@@ -11,8 +11,8 @@ namespace Velvet
     //
     // One table per property DOMAIN rather than one per manipulator: gap and grid both write a child's
     // margins, so a child moving between a gap container and a grid one has to be one owner's or the other's
-    // and a per-manipulator table would let each still answer "mine". The tables live on ReconcilerContext
-    // and are enrolled in its pure element side-tables, so a claim's teardown is the plain Remove.
+    // and a per-manipulator table would let each still answer "mine". The tables are enrolled in
+    // ReconcilerContext's pure element side-tables, so a claim's teardown is the plain Remove.
     // A container whose writes on a child depend on the child's own classes — a space margin or divider gives
     // way to one, a display:none child takes no gap slot — and so re-applies when one of them changes.
     internal interface IChildClassWatcher

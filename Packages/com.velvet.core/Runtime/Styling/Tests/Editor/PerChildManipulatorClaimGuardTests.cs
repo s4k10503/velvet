@@ -6,6 +6,7 @@ using System.Reflection;
 using Mono.Cecil;
 using NUnit.Framework;
 using UnityEngine.UIElements;
+using Velvet.TestUtilities;
 
 namespace Velvet.Tests
 {
@@ -48,10 +49,6 @@ namespace Velvet.Tests
         private const string ReleaseMethodName = "TryRelease";
         private const string BoxOwnersTableName = "ChildBoxOwners";
 
-        private static PropertyInfo[] ContextProperties()
-            => typeof(ReconcilerContext).GetProperties(
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-
         private static bool KeyedByElement(Type type, out Type value)
         {
             value = typeof(void);
@@ -66,8 +63,8 @@ namespace Velvet.Tests
 
         /// <summary>The manipulators a container's own class list gets attached, keyed by that container.</summary>
         private static IReadOnlyList<Type> ContextTrackedManipulators()
-            => ContextProperties()
-                .Select(property => KeyedByElement(property.PropertyType, out var value) ? value : null)
+            => new ReconcilerContext().StatePropertiesForTest()
+                .Select(state => KeyedByElement(state.Property.PropertyType, out var value) ? value : null)
                 .Where(value => value != null
                     && typeof(Manipulator).IsAssignableFrom(value)
                     && value.Assembly == typeof(V).Assembly)
@@ -101,8 +98,8 @@ namespace Velvet.Tests
         }
 
         private static bool Claimed(ReconcilerContext ctx, VisualElement child)
-            => ((IDictionary)typeof(ReconcilerContext).GetProperty(BoxOwnersTableName)!.GetValue(ctx)!)
-                .Contains(child);
+            => ctx.StatePropertiesForTest().Where(state => state.Property.Name == BoxOwnersTableName)
+                .Any(state => ((IDictionary)state.Property.GetValue(state.Owner)!).Contains(child));
 
         private static bool AsksTheClaim(ModuleDefinition module, Type type)
         {
@@ -116,8 +113,8 @@ namespace Velvet.Tests
                         && reference.Name == ReleaseMethodName);
         }
 
-        // GREEN_ON_BASE(characterization): the base already passes this; the branch changed only the
-        // helper that builds a gap manipulator, so that it builds one whatever flags the constructor takes.
+        // GREEN_ON_BASE(refactor): the manipulators ask the same claims there. A divide manipulator that turns its
+        // values off without StyleChildOwnership.TryRelease reddens it.
         [Test]
         public void Given_EveryContextTrackedManipulatorHoldingChildren_When_ItsBodiesAreRead_Then_EachAsksTheClaimBeforeTurningAValueOff()
         {
@@ -139,7 +136,7 @@ namespace Velvet.Tests
             Assert.That((subjects.Count >= 4, string.Join("\n", silent)), Is.EqualTo((true, string.Empty)),
                 "these track children by reference and reset a value on one that has left, with nothing "
                 + "asking whether the value is still theirs; route every turn-off through "
-                + OwnershipTypeName + " against a claim table on ReconcilerContext");
+                + OwnershipTypeName + " against a claim table the element sweep clears");
         }
 
         // GREEN_ON_BASE(characterization): the base already passes this; the branch changed only the
@@ -168,8 +165,8 @@ namespace Velvet.Tests
             Assert.That((claimed, Claimed(ctx, child)), Is.EqualTo((true, false)));
         }
 
-        // GREEN_ON_BASE(refactor): the case asks the sweep what it takes rather than reading the list of tables it
-        // swept, which the branch replaced.
+        // GREEN_ON_BASE(refactor): the base holds the same claim tables, all of them on its context. Leaving one out of
+        // StylingState.Enroll reddens it.
         [Test]
         public void Given_EveryPerChildClaimTable_When_AClaimedElementIsTornDown_Then_NoneStillHoldsIt()
         {
@@ -177,20 +174,20 @@ namespace Velvet.Tests
             // holds every element it ever claimed and answers "mine" for a recycled one forever.
             var ctx = new ReconcilerContext();
             var element = new VisualElement();
-            var tables = ContextProperties()
-                .Where(property => property.PropertyType.IsGenericType
-                    && property.PropertyType.GetGenericArguments().Last() == typeof(Manipulator))
+            var tables = ctx.StatePropertiesForTest()
+                .Where(state => state.Property.PropertyType.IsGenericType
+                    && state.Property.PropertyType.GetGenericArguments().Last() == typeof(Manipulator))
                 .ToList();
-            foreach (var property in tables)
+            foreach (var (owner, property) in tables)
             {
-                ((IDictionary)property.GetValue(ctx)!)[element] = null;
+                ((IDictionary)property.GetValue(owner)!)[element] = null;
             }
 
             // Act
             ctx.ClearElementSideTables(element);
             var loose = tables
-                .Where(property => ((IDictionary)property.GetValue(ctx)!).Contains(element))
-                .Select(property => property.Name)
+                .Where(state => ((IDictionary)state.Property.GetValue(state.Owner)!).Contains(element))
+                .Select(state => state.Property.Name)
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList();
 

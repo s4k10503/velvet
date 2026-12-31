@@ -405,9 +405,6 @@ namespace Velvet
         // The panels this context renders onto, followed for the changes its own passes do not make.
         public RelationalTreeWatch RelationalTreeWatch { get; }
 
-        // The RelationalSourceSets hooking each relational source element (see RelationalSourceSet).
-        public Dictionary<VisualElement, List<RelationalSourceSet>> RelationalVariantSources { get; } = new();
-
         // The position an expanded walk committed each element with children at, for FiberContextSpine to tell which of
         // two places holding one component key it is in. An element a walk that expands nothing places is found by its
         // node instead (ElementNodes).
@@ -486,24 +483,23 @@ namespace Velvet
 
         // text-transform / text-decoration / whitespace-pre-line / leading-* (uppercase / underline / … / the
         // pre-line collapse / line-height). UI Toolkit has no property for any of them, so they are realised
-        // in the string the leaf shows (StyleTextEffectResolver). TextEffects holds each element's OWN
+        // in the string the leaf shows (StyleTextEffectResolver). StylingState.TextEffects holds each element's OWN
         // parsed effect (the cascade source, now four axes — Leading rides the same table, see LeadingUnit);
         // TextRawText holds the text the app gave, captured at the text-set seams so the effect re-applies
-        // idempotently. TextWhitespaceOwned is a THIRD table, set-shaped (a Dictionary with a trivial bool
+        // idempotently. TextWhitespaceOwned is set-shaped (a Dictionary with a trivial bool
         // value): presence means this element's CURRENT inline style.whiteSpace was written by the resolver
         // itself, so a later resolve that writes nothing clears only what the resolver owns — never a
         // value set directly by other means (e.g. a refCallback, a pattern the framework treats as legitimate
         // — see RefCallbacks below). All of them are pure (teardown = Remove(element)).
-        public ElementSideTable<TextEffect> TextEffects { get; } = new();
         public ElementSideTable<string> TextRawText { get; } = new();
         public ElementSideTable<bool> TextWhitespaceOwned { get; } = new();
 
         // The string a text leaf shows when the resolver has handed the engine one other than the leaf's text
         // (StyleTextEffectResolver.ShowText), with the text it was made from. Absent while the leaf shows its
-        // text. Pure like the three above.
+        // text. Pure too.
         public ElementSideTable<(string Raw, string Shown)> TextRendered { get; } = new();
 
-        // A FOURTH pure table, set-shaped like TextWhitespaceOwned: presence means the reconciler made this
+        // Pure, and set-shaped like TextWhitespaceOwned: presence means the reconciler made this
         // element for a TextNode, so its own reconcile applies no class of its own — ever, not merely not
         // yet. That is what lets the variant re-sync resolve a parent's [&>*]: payload for it from the
         // payload alone: for every other element an absent reconciled array means "its own pass has not run
@@ -512,24 +508,10 @@ namespace Velvet
         // (CaptureRaw) deliberately does not share.
         public ElementSideTable<bool> TextNodeElements { get; } = new();
 
-        // The three per-child claim tables — StyleChildOwnership owns why they exist and why they are split by
-        // property domain rather than by manipulator. Each is enrolled below because its value is a claim
-        // marker: the manipulators' own lifetimes are held by the tables further down, so dropping the entry
-        // is the whole of a claim's teardown.
-        //
-        // The [&>*]: walk's payload. An arbitrary payload does not need the two containers to carry the same
-        // token: an inline layer is keyed by property and priority, so [&>*]:w-[8px] takes [&>*]:w-[12px]'s
-        // layer away.
+        // The claims on the [&>*]: walk's payload, beside the two per-child claim tables of StylingState. An arbitrary
+        // payload does not need the two containers to carry the same token: an inline layer is keyed by property and
+        // priority, so [&>*]:w-[8px] takes [&>*]:w-[12px]'s layer away.
         public ElementSideTable<Manipulator> ChildVariantOwners { get; } = new();
-
-        // The child's own box — the margins StyleGapManipulator writes, and the width plus four margins
-        // StyleGridManipulator writes. Shared by those two because a grid container and a gap container
-        // write the same margin slots on whichever child they hold.
-        public ElementSideTable<Manipulator> ChildBoxOwners { get; } = new();
-
-        // The divider border StyleDivideManipulator writes on a child, along with the dashed-stroke paint
-        // binding that rides on the same edge.
-        public ElementSideTable<Manipulator> ChildDividerOwners { get; } = new();
 
         // The one table for this subsystem that is NOT pure, backing the Decoration axis's Overline value
         // specifically:
@@ -820,11 +802,6 @@ namespace Velvet
         // Each element whose own class list carries pointer-events-none or pointer-events-auto. Not a pure
         // side-table: a scope holds picking off across a subtree, released on cleanup / dispose.
         public Dictionary<VisualElement, PointerEventsScope> PointerEventsScopes { get; } = new();
-        // Elements this context put children into, or may have changed a pointer-events utility under, since the
-        // pointer-events scopes were last walked: the element each top-level pass reconciled into, each Portal
-        // target a mount or patch reconciled into, and the mount target and Portal targets a request outside a pass
-        // names (PointerEventsScope.NoteReconciledInto). Every walk (PointerEventsScope.WalkAll) empties it.
-        public HashSet<VisualElement> PointerEventsAnchors { get; } = new();
         // Above zero from the start of Reconciler.FinishTopLevelPass until the pointer-events walk near its end. In
         // that span SharedReconcileDepth is already back at zero, while the relational retarget can still toggle
         // payloads that request a walk (PointerEventsScope.RequestSyncAll).
@@ -1754,10 +1731,10 @@ namespace Velvet
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
         // rendering it.
-        internal void OpenSuspensePrimary(bool retains, bool givesUp, ComponentFiber? boundary)
+        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary)
         {
             var holds = givesUp && SuspendedPrimaryHere == SuspendedPrimary.RendersOn;
-            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, boundary, SuspenseFallbackOwner));
+            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner));
             SuspenseFallbackOwner = null;
         }
 
@@ -1831,6 +1808,10 @@ namespace Velvet
             _holdChangesAtThePark = FiberWorkLoop.TransitionHoldChanges;
         }
 
+        // Whose pass is rendering, named by what opens it. In a resumed slice or a VirtualList range, the outermost component
+        // render under way is one below it.
+        internal ComponentFiber? PassOwner { get; set; }
+
         // Set where a suspend stops a wave, which then applies nothing (FiberWave.End).
         internal bool SuspendDiscardsWave { get; set; }
 
@@ -1840,6 +1821,25 @@ namespace Velvet
 
         // Whether the wave such a suspend stopped rendered a transition.
         internal bool SuspendedInTransition { get; set; }
+
+        // What a wave given up has gone on past, each a read whose settling can take its updates further.
+        internal readonly List<(ComponentFiber Reader, IFiberAsyncResource Read)> WaveSuspends = new();
+
+        // React renders from the root again where a read settles that the render in progress suspended on.
+        internal bool ParkedPassCanGoFurther
+            => PassSuspended && SuspendDiscardsWave
+                && WaveSuspends.Exists(static suspend => suspend.Read.Status != FiberAsyncResourceStatus.Pending);
+
+        // Set where an error ends a wave already given up, so that nothing on the way to its owner takes the signal.
+        internal bool GivenUpWaveStops { get; set; }
+
+        internal void ForgetTheGiveUp()
+        {
+            SuspendDiscardsWave = false;
+            GivenUpWaveStops = false;
+            SuspendedPass = null;
+            WaveSuspends.Clear();
+        }
 
         internal bool WaveCanBeGivenUp => WaveOpen && WaveRecords;
 
@@ -1871,6 +1871,12 @@ namespace Velvet
             return true;
         }
 
+        // Whether a suspend raised here lets the walk go on: into the rest of the primary that holds it, or into the rest
+        // of a pass that commits nothing, as React renders the siblings of what suspended for the reads they start.
+        internal bool GoesOnPastASuspend() => HoldSuspendInPrimary() || FiberRenderer.GoesOnInAPassGivenUp(this);
+
+        internal bool EveryOpenPrimaryDeclines => _suspensePrimaries.TrueForAll(static frame => frame.Declines);
+
         internal void MarkSuspensePrimarySuspended()
         {
             _suspensePrimaries[^1].Suspended = true;
@@ -1880,16 +1886,18 @@ namespace Velvet
         private sealed class SuspensePrimaryFrame
         {
             internal SuspensePrimaryFrame(
-                bool retains, bool holds, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
+                bool retains, bool holds, bool declines, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
             {
                 Retains = retains;
                 Holds = holds;
+                Declines = declines;
                 Boundary = boundary;
                 EnclosingFallbackOwner = enclosingFallbackOwner;
             }
 
             internal bool Retains { get; }
             internal bool Holds { get; }
+            internal bool Declines { get; }
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
@@ -3822,14 +3830,12 @@ namespace Velvet
             _pureElementSideTables.Enroll(LayoutIdRestored);
             _pureElementSideTables.Enroll(SkewTransformed);
             _pureElementSideTables.Enroll(SkewDriven);
-            _pureElementSideTables.Enroll(TextEffects);
+            Host.Styling.Enroll(_pureElementSideTables);
             _pureElementSideTables.Enroll(TextRawText);
             _pureElementSideTables.Enroll(TextWhitespaceOwned);
             _pureElementSideTables.Enroll(TextRendered);
             _pureElementSideTables.Enroll(TextNodeElements);
             _pureElementSideTables.Enroll(ChildVariantOwners);
-            _pureElementSideTables.Enroll(ChildBoxOwners);
-            _pureElementSideTables.Enroll(ChildDividerOwners);
             _pureElementSideTables.Enroll(VariantGateClasses);
             _pureElementSideTables.Enroll(FontScope.Families);
             _pureElementSideTables.Enroll(ZLayerHosts);
