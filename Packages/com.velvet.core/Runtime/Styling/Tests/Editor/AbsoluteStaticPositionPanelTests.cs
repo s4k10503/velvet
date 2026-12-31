@@ -37,114 +37,35 @@ namespace Velvet.Tests
             return new[] { layout.x, layout.y };
         }
 
-        // GREEN_ON_BASE(characterization): the engine places the child as css-flexbox's sole flex item, not after its sibling.
-        [Test]
-        public void Given_AColumnFlexParentWithAPrecedingSibling_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("relative flex flex-col", "", 0f, 0f,
+            TestName = "Given_AColumnFlexParentWithAPrecedingSibling_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart")]
+        [TestCase("relative flex", "", 0f, 0f,
+            TestName = "Given_ARowFlexParentWithAPrecedingSibling_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart")]
+        [TestCase("relative flex flex-col p-[10px]", "", 10f, 10f,
+            TestName = "Given_APaddedColumnFlexParent_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart")]
+        [TestCase("relative flex p-[10px]", "", 10f, 10f,
+            TestName = "Given_APaddedRowFlexParent_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart")]
+        [TestCase("relative flex flex-col justify-center", "", 0f, 45f,
+            TestName = "Given_AColumnFlexParentJustifyingCenter_When_AnAbsoluteChildHasNoInsets_Then_ItIsCenteredAlongTheColumn")]
+        [TestCase("relative flex flex-col justify-end", "", 0f, 90f,
+            TestName = "Given_AColumnFlexParentJustifyingEnd_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheColumnsEnd")]
+        [TestCase("relative flex flex-col items-center", "", 45f, 0f,
+            TestName = "Given_AColumnFlexParentAligningItemsCenter_When_AnAbsoluteChildHasNoInsets_Then_ItIsCenteredAcrossTheColumn")]
+        [TestCase("relative flex flex-col p-[10px]", "top-[5px]", 10f, 5f,
+            TestName = "Given_APaddedColumnFlexParent_When_AnAbsoluteChildSetsOnlyTop_Then_ItTakesTheStaticPositionHorizontally")]
+        [TestCase("relative flex p-[10px]", "left-[5px]", 5f, 10f,
+            TestName = "Given_APaddedRowFlexParent_When_AnAbsoluteChildSetsOnlyLeft_Then_ItTakesTheStaticPositionVertically")]
+        [TestCase("relative flex flex-col p-[10px]", "top-auto left-auto", 10f, 10f,
+            TestName = "Given_APaddedColumnFlexParent_When_AnAbsoluteChildSetsTopAutoAndLeftAuto_Then_ItSitsAtTheStaticPosition")]
+        public void Given_AFlexParentWithAPrecedingSibling_When_AnAbsoluteChildLeavesAnAxisUnset_Then_ItTakesTheStaticPositionThere(
+            string parentClasses, string childClasses, float left, float top)
         {
             // Act
-            var position = LayOutChild("relative flex flex-col", "");
+            var position = LayOutChild(parentClasses, childClasses);
 
             // Assert
-            Assert.That(position, Is.EqualTo(new[] { 0f, 0f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): the engine places the child as css-flexbox's sole flex item, not after its sibling.
-        [Test]
-        public void Given_ARowFlexParentWithAPrecedingSibling_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart()
-        {
-            // Act
-            var position = LayOutChild("relative flex", "");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 0f, 0f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): css-flexbox's static-position rectangle is the content box, so padding offsets the child on both axes.
-        [Test]
-        public void Given_APaddedColumnFlexParent_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart()
-        {
-            // Act
-            var position = LayOutChild("relative flex flex-col p-[10px]", "");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 10f, 10f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): css-flexbox's static-position rectangle is the content box, so padding offsets the child on both axes.
-        [Test]
-        public void Given_APaddedRowFlexParent_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheContentStart()
-        {
-            // Act
-            var position = LayOutChild("relative flex p-[10px]", "");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 10f, 10f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): the main-axis static position follows justify-content, as for a sole flex item.
-        [Test]
-        public void Given_AColumnFlexParentJustifyingCenter_When_AnAbsoluteChildHasNoInsets_Then_ItIsCenteredAlongTheColumn()
-        {
-            // Act
-            var position = LayOutChild("relative flex flex-col justify-center", "");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 0f, 45f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): the main-axis static position follows justify-content, as for a sole flex item.
-        [Test]
-        public void Given_AColumnFlexParentJustifyingEnd_When_AnAbsoluteChildHasNoInsets_Then_ItSitsAtTheColumnsEnd()
-        {
-            // Act
-            var position = LayOutChild("relative flex flex-col justify-end", "");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 0f, 90f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): the cross-axis static position follows align-items.
-        [Test]
-        public void Given_AColumnFlexParentAligningItemsCenter_When_AnAbsoluteChildHasNoInsets_Then_ItIsCenteredAcrossTheColumn()
-        {
-            // Act
-            var position = LayOutChild("relative flex flex-col items-center", "");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 45f, 0f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): an inset on one axis leaves the other axis at its static position.
-        [Test]
-        public void Given_APaddedColumnFlexParent_When_AnAbsoluteChildSetsOnlyTop_Then_ItTakesTheStaticPositionHorizontally()
-        {
-            // Act
-            var position = LayOutChild("relative flex flex-col p-[10px]", "top-[5px]");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 10f, 5f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): an inset on one axis leaves the other axis at its static position.
-        [Test]
-        public void Given_APaddedRowFlexParent_When_AnAbsoluteChildSetsOnlyLeft_Then_ItTakesTheStaticPositionVertically()
-        {
-            // Act
-            var position = LayOutChild("relative flex p-[10px]", "left-[5px]");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 5f, 10f }).Within(Tolerance));
-        }
-
-        // GREEN_ON_BASE(characterization): top-auto and left-auto reset to the unset offset, which is the static position.
-        [Test]
-        public void Given_APaddedColumnFlexParent_When_AnAbsoluteChildSetsTopAutoAndLeftAuto_Then_ItSitsAtTheStaticPosition()
-        {
-            // Act
-            var position = LayOutChild("relative flex flex-col p-[10px]", "top-auto left-auto");
-
-            // Assert
-            Assert.That(position, Is.EqualTo(new[] { 10f, 10f }).Within(Tolerance));
+            Assert.That(position, Is.EqualTo(new[] { left, top }).Within(Tolerance));
         }
     }
 }

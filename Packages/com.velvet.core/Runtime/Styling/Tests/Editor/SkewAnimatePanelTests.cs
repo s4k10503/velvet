@@ -23,32 +23,23 @@ namespace Velvet.Tests
             return (element, binding);
         }
 
-        [Test]
-        public void Given_ASkewedSpin_When_AQuarterThroughItsLoop_Then_TheSlotsCarryTheTurnAndTheSkew()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("w-[40px] h-[40px] skew-x-12 animate-spin", 90f,
+            TestName = "Given_ASkewedSpin_When_AQuarterThroughItsLoop_Then_TheSlotsCarryTheTurnAndTheSkew")]
+        [TestCase("w-[40px] h-[40px] skew-x-12 rotate-45 animate-spin", 135f,
+            TestName = "Given_ASkewedSpinBesideARotateClass_When_AQuarterThroughItsLoop_Then_TheTurnAddsToTheRotate")]
+        public void Given_ASkewedSpin_When_AQuarterThroughItsLoop_Then_TheSlotsCarryTheTurnFromItsRotationAndTheSkew(
+            string classes, float degrees)
         {
             // Arrange
-            var (element, binding) = Mount("w-[40px] h-[40px] skew-x-12 animate-spin");
+            var (element, binding) = Mount(classes);
 
             // Act
             StyleAnimateDriver.ApplyFrame(element, binding, 0.25f);
 
             // Assert
             Assert.That(SkewCompositeMath.Drawn(element),
-                Is.EqualTo(SkewCompositeMath.Composite(90f, 1f, 1f, 12f, 0f)).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_ASkewedSpinBesideARotateClass_When_AQuarterThroughItsLoop_Then_TheTurnAddsToTheRotate()
-        {
-            // Arrange
-            var (element, binding) = Mount("w-[40px] h-[40px] skew-x-12 rotate-45 animate-spin");
-
-            // Act
-            StyleAnimateDriver.ApplyFrame(element, binding, 0.25f);
-
-            // Assert
-            Assert.That(SkewCompositeMath.Drawn(element),
-                Is.EqualTo(SkewCompositeMath.Composite(135f, 1f, 1f, 12f, 0f)).Within(1e-3f));
+                Is.EqualTo(SkewCompositeMath.Composite(degrees, 1f, 1f, 12f, 0f)).Within(1e-3f));
         }
 
         [Test]

@@ -190,17 +190,20 @@ namespace Velvet.Tests
             Assert.That((beforeEnd, atEnd), Is.EqualTo((false, true)));
         }
 
-        [Test]
-        public void Given_AnOddReverseRepeat_When_ItsLastPassEnds_Then_ItEndsOnTheFromValue()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(1f, 2.5f, 0f, TestName = "Given_AnOddReverseRepeat_When_ItsLastPassEnds_Then_ItEndsOnTheFromValue")]
+        [TestCase(2f, 3.5f, 1f, TestName = "Given_AnEvenReverseRepeat_When_ItsLastPassEnds_Then_ItEndsOnTheToValue")]
+        public void Given_AReverseRepeat_When_ItsLastPassEnds_Then_ItEndsOnTheValueThatPassRunsTo(
+            float count, float seconds, float expected)
         {
             // Arrange
-            var repeat = new MotionRepeat(1f, TransitionRepeatType.Reverse, 0f);
+            var repeat = new MotionRepeat(count, TransitionRepeatType.Reverse, 0f);
 
             // Act
-            var result = Play(repeat, 2.5f);
+            var result = Play(repeat, seconds);
 
             // Assert
-            Assert.That(result, Is.EqualTo((true, 0f)));
+            Assert.That(result, Is.EqualTo((true, expected)));
         }
 
         [Test]
@@ -224,19 +227,6 @@ namespace Velvet.Tests
 
             // Act
             var result = Play(repeat, 2.5f);
-
-            // Assert
-            Assert.That(result, Is.EqualTo((true, 1f)));
-        }
-
-        [Test]
-        public void Given_AnEvenReverseRepeat_When_ItsLastPassEnds_Then_ItEndsOnTheToValue()
-        {
-            // Arrange
-            var repeat = new MotionRepeat(2f, TransitionRepeatType.Reverse, 0f);
-
-            // Act
-            var result = Play(repeat, 3.5f);
 
             // Assert
             Assert.That(result, Is.EqualTo((true, 1f)));

@@ -89,29 +89,20 @@ namespace Velvet.Tests
             Assert.That(fraction, Is.EqualTo(expected).Within(0.02f));
         }
 
-        [Test]
-        public void Given_ATransitionUtilityWhoseRulesResolveEaseInOut_When_AWidthTransitionRunsAQuarterSecond_Then_ItIsWhereTailwindsDefaultCurveStandsThere()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0.2f, "ease-in-out-test", "transition-colors",
+            TestName = "Given_ATransitionUtilityWhoseRulesResolveEaseInOut_When_AWidthTransitionRunsAQuarterSecond_Then_ItIsWhereTailwindsDefaultCurveStandsThere")]
+        [TestCase(1f, "ease-in-test", "hover:ease-in",
+            TestName = "Given_AVariantEaseInClassWhoseRuleHasApplied_When_AWidthTransitionRunsAQuarterSecond_Then_ItIsWhereTailwindsEaseInStandsThere")]
+        public void Given_AnElementWhoseRuleHasApplied_When_AWidthTransitionRunsAQuarterSecond_Then_ItIsWhereTailwindsCurveStandsThere(
+            float x2, string hostClass, string notedClass)
         {
             // Arrange
-            var expected = StyleEaseCurve.Evaluate(new BezierCurve(0.4f, 0f, 0.2f, 1f), 0.25f);
+            var expected = StyleEaseCurve.Evaluate(new BezierCurve(0.4f, 0f, x2, 1f), 0.25f);
 
             // Act
-            var fraction = QuarterSecondByRule("ease-in-out-test",
-                element => StyleEaseCurve.NoteClasses(element, new[] { "transition-colors" }));
-
-            // Assert
-            Assert.That(fraction, Is.EqualTo(expected).Within(0.02f));
-        }
-
-        [Test]
-        public void Given_AVariantEaseInClassWhoseRuleHasApplied_When_AWidthTransitionRunsAQuarterSecond_Then_ItIsWhereTailwindsEaseInStandsThere()
-        {
-            // Arrange
-            var expected = StyleEaseCurve.Evaluate(new BezierCurve(0.4f, 0f, 1f, 1f), 0.25f);
-
-            // Act
-            var fraction = QuarterSecondByRule("ease-in-test",
-                element => StyleEaseCurve.NoteClasses(element, new[] { "hover:ease-in" }));
+            var fraction = QuarterSecondByRule(hostClass,
+                element => StyleEaseCurve.NoteClasses(element, new[] { notedClass }));
 
             // Assert
             Assert.That(fraction, Is.EqualTo(expected).Within(0.02f));

@@ -1704,12 +1704,12 @@ namespace Velvet
             if (body == null) throw new ArgumentNullException(nameof(body));
             if (areEqual == null) throw new ArgumentNullException(nameof(areEqual));
             Func<VNode> wrapped = () => body(props);
-            // Adapt the typed predicate to the object-based comparison the registry uses. Same-reference
-            // and null cases short-circuit before the cast so areEqual only sees real TProps instances.
+            // Adapt the typed predicate to the object-based comparison the registry uses. Null cases are answered
+            // before the cast so areEqual only sees real TProps instances. The same instance twice is still put to it, as
+            // React asks its comparison about every element built anew.
             Func<object?, object?, bool> adapted = (prev, next) =>
             {
-                if (ReferenceEquals(prev, next)) return true;
-                if (prev is null || next is null) return false;
+                if (prev is null || next is null) return ReferenceEquals(prev, next);
                 return areEqual((TProps)prev, (TProps)next);
             };
             // V.Memo carries an explicit comparator, so it is memoized by construction (forceMemoize); the

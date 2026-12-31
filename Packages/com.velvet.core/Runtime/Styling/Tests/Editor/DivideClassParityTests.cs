@@ -1120,30 +1120,20 @@ namespace Velvet.Tests
             Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.DivideDashBindings[child]), Is.EqualTo(Color.red));
         }
 
-        [Test]
-        public void Given_ADashTransitionInsideItsDelay_When_Eased_Then_ItHasNotStarted()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0.2f, 0.1, 0f, TestName = "Given_ADashTransitionInsideItsDelay_When_Eased_Then_ItHasNotStarted")]
+        [TestCase(0.25f, 0.75, 0.5f, TestName = "Given_ALinearDashTransitionHalfwayThrough_When_Eased_Then_ItIsHalfway")]
+        public void Given_ALinearDashTransition_When_Eased_Then_ItRunsOnceItsDelayHasPassed(
+            float delaySec, double elapsed, float expected)
         {
             // Arrange
-            var binding = new DivideDashChildBinding { DelaySec = 0.2f, DurationSec = 1f, Easing = EasingMode.Linear };
+            var binding = new DivideDashChildBinding { DelaySec = delaySec, DurationSec = 1f, Easing = EasingMode.Linear };
 
             // Act
-            var eased = DivideDashPainter.Eased(binding, 0.1, out _);
+            var eased = DivideDashPainter.Eased(binding, elapsed, out _);
 
             // Assert
-            Assert.That(eased, Is.EqualTo(0f));
-        }
-
-        [Test]
-        public void Given_ALinearDashTransitionHalfwayThrough_When_Eased_Then_ItIsHalfway()
-        {
-            // Arrange
-            var binding = new DivideDashChildBinding { DelaySec = 0.25f, DurationSec = 1f, Easing = EasingMode.Linear };
-
-            // Act
-            var eased = DivideDashPainter.Eased(binding, 0.75, out _);
-
-            // Assert
-            Assert.That(eased, Is.EqualTo(0.5f));
+            Assert.That(eased, Is.EqualTo(expected));
         }
 
         [Test]
