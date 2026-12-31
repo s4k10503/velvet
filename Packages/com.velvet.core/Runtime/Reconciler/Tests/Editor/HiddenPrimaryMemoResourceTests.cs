@@ -84,9 +84,9 @@ namespace Velvet.Tests
         private static VNode ListOfReaders(params string[] keys)
             => V.Div(children: new VNode[]
             {
-                V.VirtualList(keys, key => key, 20f, key => V.Suspense(fallback: V.Div(), children: new VNode[]
+                V.VirtualList(keys, key => key, 20f, key => V.Div(children: new VNode[]
                 {
-                    V.Component(Reader, key),
+                    V.Suspense(fallback: V.Div(), children: new VNode[] { V.Component(Reader, key) }),
                 })),
             });
 
