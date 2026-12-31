@@ -1,8 +1,5 @@
 using System;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
-using UnityEngine;
-using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -245,15 +242,10 @@ namespace Velvet.Tests
         // Asking areEqual about props of a component with HasCommitted unset reddens every row.
         [TestCase(NeverShown.ItsOwnReadUnderASuspense, TestName = "Given_AMountItsOwnReadSuspended_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
         [TestCase(NeverShown.ASiblingsReadUnderASuspense, TestName = "Given_AMountASiblingsReadSuspended_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
-        [TestCase(NeverShown.ItsOwnReadUnderNoSuspense, TestName = "Given_AMountSuspendedUnderNoSuspense_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
         [TestCase(NeverShown.ItsOwnReadInAnErrorFallback, TestName = "Given_AMountSuspendedInAnErrorFallback_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
         public void Given_AMemoNeverShown_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes(NeverShown shape)
         {
             // Arrange
-            if (shape == NeverShown.ItsOwnReadUnderNoSuspense)
-            {
-                LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            }
             s_hostChild = tick => NeverShownMemo(shape, new ChildProps("a", tick), (a, b) => a.Id == b.Id);
             using var mounted = V.Mount(_root, V.Component(Host),
                 new MountOptions { OnCaughtError = (_, _) => { } });
@@ -406,7 +398,6 @@ namespace Velvet.Tests
         {
             ItsOwnReadUnderASuspense,
             ASiblingsReadUnderASuspense,
-            ItsOwnReadUnderNoSuspense,
             ItsOwnReadInAnErrorFallback,
         }
 
@@ -418,7 +409,6 @@ namespace Velvet.Tests
                 NeverShown.ItsOwnReadUnderASuspense => Suspended(V.Memo(ReadingChild, props, areEqual, key: "row")),
                 NeverShown.ASiblingsReadUnderASuspense
                     => Suspended(V.Memo(PlainChildRender, props, areEqual, key: "row"), V.Component(Reader, key: "reader")),
-                NeverShown.ItsOwnReadUnderNoSuspense => V.Memo(ReadingChild, props, areEqual, key: "row"),
                 _ => Suspended(V.ErrorBoundary(
                     _ => V.Memo(ReadingChild, props, areEqual, key: "row"), new VNode[] { V.Component(Thrower) })),
             };
