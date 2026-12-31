@@ -221,6 +221,39 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ARevealedContainedScopeThatRegainedTheFocusAndLostItToANewerOne_When_TheNewerOneIsGoneAndFocusLandsOutside_Then_ItStaysThere()
+        {
+            // Arrange
+            s_modalShown = true;
+            Mount(() => new VNode[]
+            {
+                V.Button(name: "outside"),
+                Suspending(Contained(false, "member")),
+                s_modalShown
+                    ? FocusScopeElement.Div(key: "newer", contain: true, children: new VNode[] { V.Button(name: "newer") })
+                    : null,
+            });
+            Focus("member");
+            SuspendUntilTheBlur();
+            var before = Focused;
+            Reveal();
+            Focus("member");
+            before += " " + Focused;
+            Focus("newer");
+            before += " " + Focused;
+            s_modalShown = false;
+            RenderHost();
+            EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
+            before += " " + Focused;
+
+            // Act
+            _window.rootVisualElement.Q("outside").Focus();
+
+            // Assert
+            Assert.That(before == "nothing member newer nothing" ? Focused : "was " + before, Is.EqualTo("outside"));
+        }
+
+        [Test]
         public void Given_AShownContainedScopeWhoseOnlyMemberASuspenseHidAndRevealed_When_FocusLandsOutside_Then_TheMemberTakesItBack()
         {
             // Arrange
