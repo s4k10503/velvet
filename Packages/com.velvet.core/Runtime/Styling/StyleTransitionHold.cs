@@ -210,10 +210,20 @@ namespace Velvet
                 return false;
             }
 
+            internal void Take(StyleLonghandSet longhands) => _longhands = _longhands.Union(longhands);
+
             // The longhands cls writes, null where it writes more than longhands.
             internal static StyleLonghandSet? LonghandsAlone(VisualElement element, string cls)
                 => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
                     ? writes._longhands : null;
+
+            internal static StyleLonghandSet WrittenBy(VisualElement element, IEnumerable<string> classes)
+            {
+                var written = new Moved();
+                foreach (var cls in classes) written.Add(By(element, cls));
+                return written.Longhands;
+            }
+            internal static bool IsKnownToSheetsAlone(string cls) => !string.IsNullOrEmpty(cls) && By(null, cls)._anything;
 
             private static Moved By(VisualElement? element, string cls)
             {
@@ -389,6 +399,20 @@ namespace Velvet
                 }
                 carried.Resume();
             }, null, null));
+        }
+
+        // The longhands of the transitions the interrupted play had running.
+        internal StyleLonghandSet Interrupted()
+        {
+            var held = StyleLonghandSet.Empty;
+            for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+            {
+                if (_transitions.HoldsFromTheStart(new StylePropertyName(StyleUtilityProperties.UssName((StyleLonghand)i))))
+                {
+                    held = held.Union(StyleLonghandSet.Of((StyleLonghand)i));
+                }
+            }
+            return held;
         }
 
         private void Hold()

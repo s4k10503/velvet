@@ -377,6 +377,9 @@ namespace Velvet
         // The parents whose stylesheets have been looked at for radius rules, so that the siblings of one do not look again.
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, object> s_chainsRead = new();
 
+        // Has the stylesheets above the children of parent looked at again, once BorderPreflight stops watching them.
+        internal static void ForgetSheetsRead(VisualElement parent) => s_chainsRead.Remove(parent);
+
         // Looks, once for each parent, at the stylesheets above an element for rules that declare a radius, which
         // RadiusWatchSheets gives their own property. A sheet an ancestor takes later is looked at when its stylesheets
         // change (BorderPreflight's tick over the panel's ancestors).
