@@ -843,6 +843,24 @@ namespace Velvet
             }
         }
 
+        // Patches what a wrapper-mounted fiber last rendered, in the walk under way, without rendering it again.
+        internal static void WalkCommittedOutput(ComponentFiber fiber)
+        {
+            if (fiber.PreviousTree is not { } tree) return;
+            var pushedOnto = PushFiber(fiber);
+            var contexts = fiber.Reconciler!.Context.ComponentContextStack;
+            var enclosingFrame = contexts.EnterFrame(null);
+            try
+            {
+                FiberCommitWork.ReconcileOwnRows(fiber, tree, tree, frameBudgetMs: 0);
+            }
+            finally
+            {
+                contexts.ExitFrame(enclosingFrame);
+                PopFiber(pushedOnto);
+            }
+        }
+
         // Pushes this fiber onto the Reconciler-side FiberStack. When a new Component is created during
         // Reconcile, ComponentRegistry uses FiberStack.Current as the parent to AppendChild.
         // Returns the stack pushed onto, or null when there was none; PopFiber takes it back. The stack is

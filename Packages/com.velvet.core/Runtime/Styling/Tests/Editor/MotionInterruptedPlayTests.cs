@@ -3679,6 +3679,7 @@ namespace Velvet.Tests
             ByUseMemo,
             ByUseMemoInsideADiv,
             ByAMemoizedComponent,
+            ByAListRow,
         }
 
         private static readonly StyleTransitionConfig s_twoSeconds = new() { DurationSec = 2f, Easing = EasingMode.Linear };
@@ -3737,6 +3738,15 @@ namespace Velvet.Tests
         private static VNode HoldingACard() => Holding(Card);
 
         [Component(Compiler = false)]
+        private static VNode HoldingAList() => Holding(ListOfACard);
+
+        private static readonly VNode s_listOfACard = V.VirtualList(new[] { "card" }, item => item, itemHeight: 50f,
+            renderer: item => V.Component(Card, key: item), overscan: 0);
+
+        [Component(Compiler = false)]
+        private static VNode ListOfACard() => s_listOfACard;
+
+        [Component(Compiler = false)]
         private static VNode HoldingACompiledCard() => Holding(CompiledCard);
 
         private static VNode Holding(Func<VNode> card)
@@ -3758,8 +3768,19 @@ namespace Velvet.Tests
                 Kept.ByUseMemo => UsingMemo,
                 Kept.ByUseMemoInsideADiv => UsingMemoInsideADiv,
                 Kept.ByAMemoizedComponent => HoldingACard,
+                Kept.ByAListRow => HoldingAList,
                 _ => throw new ArgumentOutOfRangeException(nameof(kept)),
             });
+            if (kept == Kept.ByAListRow)
+            {
+                // The range a layout of the list's own would have it render.
+                foreach (var list in _mounted.Root.Reconciler.Context.VirtualListControllers.Values)
+                {
+                    list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+                }
+                Frame(2000);
+                Frame(2000);
+            }
             Remove();
             Frame(500);
             return PartWay(Second.resolvedStyle.opacity);
@@ -3795,6 +3816,133 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(float.IsNaN(reached) ? "not part way" : underWay + " then " + s_entered, Is.EqualTo("0 then 1"));
+        }
+
+        // An outer Motion of two children in slots 0.4 s apart: a presence whose key has poses for the label it takes from
+        // there, and b. The key's exit is that of the Motion in it.
+        [Component(Compiler = false)]
+        private static VNode PresenceAheadOfASibling()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            var (label, setLabel) = Hooks.UseState("visible");
+            (s_setShown, s_setLabel) = (setShown, setLabel);
+            var poses = new Dictionary<string, MotionVariant> { ["visible"] = "opacity-100", ["third"] = "opacity-0" };
+            return V.Motion(animate: label,
+                transition: new StyleTransitionConfig { DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f },
+                children: new VNode[]
+                {
+                    V.AnimatePresence(children: shown
+                        ? new VNode[]
+                        {
+                            V.Motion(key: "key", variants: poses, transition: s_linearSecond, children: new VNode[]
+                            {
+                                V.Motion(name: "inner", variants: s_keptPoses, animate: "visible", exit: "gone",
+                                    transition: s_linearSecond),
+                            }),
+                        }
+                        : Array.Empty<VNode>()),
+                    V.Motion(name: "b", variants: poses, transition: s_linearSecond),
+                });
+        }
+
+        [Test]
+        public void Given_AKeyHalfWayOutBesideAVariantChild_When_ItIsReAddedAsTheLabelChanges_Then_TheChildStartsInTheNextSlot()
+        {
+            // Arrange
+            MountAtRest(PresenceAheadOfASibling);
+            Remove();
+            Frame(500);
+            var reached = PartWay(_window.rootVisualElement.Q("inner").resolvedStyle.opacity);
+
+            // Act
+            Commit(() =>
+            {
+                s_setShown.Invoke(true);
+                s_setLabel.Invoke("third");
+            });
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(400);
+            Frame(400);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That(float.IsNaN(reached) ? float.NaN : Second.resolvedStyle.opacity, Is.EqualTo(0.6f).Within(0.05f));
+        }
+
+        // A family whose second child is there only from the render that re-adds it, its first the same node in each.
+        [Component(Compiler = false)]
+        private static VNode GrowingFamily()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            var (grown, setGrown) = Hooks.UseState(false);
+            (s_setShown, s_setGrown) = (setShown, setGrown);
+            var kept = Hooks.UseMemo(() => GrowingChild("a"), Array.Empty<object>());
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "family", name: "family", initial: "gone", animate: "visible", exit: "gone",
+                            transition: s_family,
+                            variants: new Dictionary<string, MotionVariant>
+                            {
+                                ["visible"] = "opacity-100", ["gone"] = new MotionVariant("opacity-50", s_linearSecond),
+                            },
+                            children: grown ? new[] { kept, GrowingChild("b") } : new[] { kept }),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        private static StateUpdater<bool> s_setGrown;
+        private static StyleTransitionConfig s_family;
+
+        private static VNode GrowingChild(string name)
+            => V.Motion(key: name, name: name, transition: s_linearSecond, variants: new Dictionary<string, MotionVariant>
+            {
+                ["visible"] = "opacity-100", ["gone"] = new MotionVariant("opacity-0", s_linearSecond),
+            });
+
+        // The family back with its second child, ms after it: null where its first was not part way out.
+        private VisualElement BackAndGrown(TransitionWhen when, int ms)
+        {
+            s_family = new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f, When = when,
+            };
+            MountAtRest(GrowingFamily);
+            Remove();
+            Frame(500);
+            var reached = PartWay(_window.rootVisualElement.Q("a").resolvedStyle.opacity);
+            Commit(() =>
+            {
+                s_setShown.Invoke(true);
+                s_setGrown.Invoke(true);
+            });
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            for (var at = 0; at < ms; at += 100) Frame(100);
+            return float.IsNaN(reached) ? null : _window.rootVisualElement;
+        }
+
+        [Test]
+        public void Given_AFamilyHalfWayOut_When_ItIsReAddedWithASecondChild_Then_ThatChildStartsInTheSecondSlot()
+        {
+            // Arrange & Act
+            var shown = BackAndGrown(TransitionWhen.Together, 900);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That(shown?.Q("b").resolvedStyle.opacity ?? float.NaN, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AFamilyThatPlaysAfterItsChildrenHalfWayOut_When_ItIsReAddedWithASecondChild_Then_ItWaitsForThatChild()
+        {
+            // Arrange & Act — ahead of the 1.4 s the second child ends at, past the second the first does.
+            var shown = BackAndGrown(TransitionWhen.AfterChildren, 1300);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That(shown?.Q("family").resolvedStyle.opacity ?? float.NaN, Is.EqualTo(0.75f).Within(0.02f));
         }
 
         // A key whose own exit is over in a tenth of a second and its child's in two.

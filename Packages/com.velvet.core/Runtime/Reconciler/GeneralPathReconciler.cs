@@ -3282,41 +3282,28 @@ namespace Velvet
 
         private bool HoldsAMotionUnder(VisualElement element, List<VisualElement> roots)
         {
-            if (WalkedAs(element, roots) is not { } walked) return false;
-            if (_ctx.MotionNodes.ContainsKey(walked)) return true;
-            foreach (var child in WalkedBelow(walked))
+            if (_ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) element = real;
+            var owner = _ctx.PresenceChildRoots.GetValueOrDefault(element).Roots;
+            if (owner != null && !ReferenceEquals(owner, roots)) return false;
+            if (_ctx.PortalState.TryGetValue(element, out var portal)) return HoldsAMotionInPortal(portal, roots);
+            if (_ctx.MotionNodes.ContainsKey(element)) return true;
+            for (var i = 0; i < ChildListWrites.HierarchyCount(element); i++)
             {
-                if (HoldsAMotionUnder(child, roots)) return true;
+                var child = ChildListWrites.HierarchyChild(element, i);
+                if (!FiberZLayerCoordinator.IsRelocatedReal(child) && HoldsAMotionUnder(child, roots)) return true;
             }
             return false;
         }
 
-        // The element a walk under a key's roots reads in element's place, null where it is another presence child's.
-        private VisualElement? WalkedAs(VisualElement element, List<VisualElement> roots)
+        private bool HoldsAMotionInPortal(PortalSlotInfo portal, List<VisualElement> roots)
         {
-            if (_ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) element = real;
-            var owner = _ctx.PresenceChildRoots.GetValueOrDefault(element).Roots;
-            return owner != null && !ReferenceEquals(owner, roots) ? null : element;
-        }
-
-        // What such a walk goes on to from walked, a Portal's own rows among it.
-        private IEnumerable<VisualElement> WalkedBelow(VisualElement walked)
-        {
-            if (_ctx.PortalState.TryGetValue(walked, out var portal))
+            var target = portal.Target!;
+            for (var slot = portal.SlotStart; slot < portal.SlotStart + portal.SlotLength; slot++)
             {
-                // A portal with no target holds an empty range, so the loop never reads the target.
-                for (var slot = portal.SlotStart; slot < portal.SlotStart + portal.SlotLength; slot++)
-                {
-                    if (ChildListWrites.RowAt(portal.Target!, slot) is { } row) yield return row;
-                }
-                yield break;
+                var row = ChildListWrites.RowAt(target, slot);
+                if (row != null && HoldsAMotionUnder(row, roots)) return true;
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(walked); i++)
-            {
-                // A relocated element is reached through its placeholder, which the walk follows already.
-                var child = ChildListWrites.HierarchyChild(walked, i);
-                if (!FiberZLayerCoordinator.IsRelocatedReal(child)) yield return child;
-            }
+            return false;
         }
 
         // Records what a removal of this walk is about to take from the presence's state, so a walk whose removals
@@ -4002,7 +3989,6 @@ namespace Velvet
                 {
                     state.ExitAnchors.Remove(key!);
                 }
-                PlanUnpatchedReturns(state, key, motion, motionElement, site.Returns);
                 // A cancelled exit's reversal returns the same element to rest; a new one enters.
                 var returning = new PresenceReturn(wasExiting && !anchorEmission.Created)
                 {
@@ -4220,56 +4206,6 @@ namespace Velvet
         {
             if (returns?.Of(element) is not { } play) return;
             _patcher.PlayReturn(element, play, _ctx.EnterCompletion(_ctx.MotionNodes[element], boundary));
-        }
-
-        // Plans the returns of key's Motions its emission has not patched, as it leaves a memoized one, and with them those
-        // it has, whose slots they share.
-        private void PlanUnpatchedReturns(ReconcilerContext.PresenceBoundaryState state, string key, MotionNode? anchor,
-            VisualElement? anchorElement, ReconcilerContext.PresenceReturnPlays? returns)
-        {
-            if (returns == null || !state.ChildRoots.TryGetValue(key, out var roots) || !state.ExitWaits.TryGetValue(key, out var wait)
-                || !(LacksAReturn(anchorElement) || wait.Descendants.Exists(exit => LacksAReturn(exit.Element))))
-            {
-                return;
-            }
-            bool LacksAReturn(VisualElement? element)
-                => element != null && _ctx.MotionNodes.TryGetValue(element, out var node) && node.Variants != null
-                    && returns.Of(element) == null;
-            var (previousAnchor, previousReturns, previousEnclosing) =
-                (_ctx.PresenceAnchorMotion, _ctx.PresenceReturns, _ctx.EnclosingPresenceChild);
-            (_ctx.PresenceAnchorMotion, _ctx.PresenceReturns, _ctx.EnclosingPresenceChild) =
-                (anchor, returns, new ReconcilerContext.PresenceChildContext(state, key, IsPresent: true));
-            try
-            {
-                var stack = _ctx.ComponentContextStack;
-                foreach (var root in roots)
-                {
-                    PlanReturnsUnder(root, roots, stack.Get(MotionContext.Orchestration), stack.Get(MotionContext.Playback));
-                }
-            }
-            finally
-            {
-                (_ctx.PresenceAnchorMotion, _ctx.PresenceReturns, _ctx.EnclosingPresenceChild) =
-                    (previousAnchor, previousReturns, previousEnclosing);
-            }
-        }
-
-        private void PlanReturnsUnder(VisualElement element, List<VisualElement> roots, MotionOrchestrationFrame? frame,
-            MotionPlayback? playback)
-        {
-            if (WalkedAs(element, roots) is not { } walked) return;
-            if (!_ctx.MotionNodes.TryGetValue(walked, out var node))
-            {
-                foreach (var child in WalkedBelow(walked)) PlanReturnsUnder(child, roots, frame, playback);
-                return;
-            }
-            var claimed = MotionVariantResolver.IsVariantChild(node) && frame != null ? frame.ClaimNextChildDelaySec() : default;
-            playback = MotionVariantResolver.PlaybackForChildren(node, playback);
-            var planned = _ctx.PresenceReturns!.Of(walked) is { } patched
-                ? _patcher.WithSlot(patched.Motion, walked, node, frame, claimed)
-                : _patcher.PlanUnpatchedReturn(walked, node, frame, claimed, playback);
-            foreach (var child in WalkedBelow(walked)) PlanReturnsUnder(child, roots, planned.ChildOrchestration, playback);
-            _patcher.ReportMotionPlayEnd(walked, planned, node);
         }
 
         // Everything the presence keeps per key besides its committed entry.

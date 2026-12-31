@@ -524,7 +524,7 @@ namespace Velvet
             {
                 // The play-end report stays in the walk, since it reads what the children's patches reported
                 // during theirs; the second half's writes are recorded behind the children's ops.
-                ReportMotionPlayEnd(patch.Self, patch.Motion, newNode);
+                ReportMotionPlayEnd(patch, newNode);
                 _appliers.ApplyClipWrapperOnPatch(motion, patch.Motion.AppliedNew);
                 ReconcileLayoutIdCorrection(motion, newNode, patch.Motion.AppliedNew);
                 var occupant = OuterOfPatched(patch.Slot, patch.Element, motion);
@@ -1059,38 +1059,6 @@ namespace Velvet
                     && child.State.ExitWaits.TryGetValue(child.Key, out var own) ? own.CompletedAnchorExit
                 : null;
 
-        // The patch of a Motion of the re-added child that its emission left as it was, a memoized one's: its return, if
-        // any, and the frame its children claim their slots from.
-        internal MotionSelfPatch PlanUnpatchedReturn(VisualElement element, MotionNode node, MotionOrchestrationFrame? ambient,
-            OrchestrationStart claimed, MotionPlayback? playback)
-        {
-            using var themeScope = StyleThemeTokens.Use(_ctx, element);
-            var resting = RestingClassSet(element, node.ClassNames);
-            var childLabel = _ctx.MotionChildLabel.GetValueOrDefault(element);
-            MotionVariantResolver.ResolveAppliedAt(node, childLabel ?? node.Initial, out _, out var transition);
-            var from = ReturnsFrom(element, node, resting.VariantClasses, resting.VariantClasses);
-            return WithSlot(new MotionSelfPatch
-            {
-                AppliedNew = resting.Merged, OldVariantClasses = resting.VariantClasses, NewVariantClasses = resting.VariantClasses,
-                Playback = playback, ChildLabel = childLabel,
-                ReturnsFrom = from, ReturnTransition = transition ?? StyleTransitionConfig.None,
-                Returns = _ctx.PresenceReturns,
-            }, element, node, ambient, claimed);
-        }
-
-        // motion in the slot it has among its siblings, with the frame its own children claim theirs from.
-        internal MotionSelfPatch WithSlot(MotionSelfPatch motion, VisualElement element, MotionNode node,
-            MotionOrchestrationFrame? ambient, OrchestrationStart claimed)
-        {
-            (motion.Ambient, motion.ExtraDelay) = (ambient, claimed);
-            motion.ChildOrchestration = motion.ChildLabel == null ? null
-                : ResolveChildOrchestration(node, motion.ReturnTransition, ReplaysLabel(node, motion.ReturnsFrom, ambient),
-                    ambient, claimed, motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses, element,
-                    _ctx.StyleAnimationScheduler);
-            if (motion.ReturnsFrom == null) motion.ReturnTransition = null;
-            return motion;
-        }
-
         // Whether a Motion of a child re-added mid-exit starts its children again, as motion.dev plays the whole animate
         // label for a variant tree the exit label leaves.
         private bool ReplaysLabel(MotionNode node, string[]? returnsFrom, MotionOrchestrationFrame? ambient)
@@ -1130,15 +1098,16 @@ namespace Velvet
         // An AfterChildren Motion starts its swap when the plays below it have ended, which the children's
         // patches have reported by now. The report reads those walk-time reports, so it runs in the walk even
         // where the second half's writes are recorded; it returns the delay the recorded play starts with.
-        internal OrchestrationStart ReportMotionPlayEnd(VisualElement element, in MotionSelfPatch motion, MotionNode newNode)
+        private OrchestrationStart ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
         {
+            var motion = patch.Motion;
             var start = MotionOrchestrationWait.PlayStart(motion.ChildOrchestration, motion.ExtraDelay);
-            ReportPlayEnd(element, newNode, motion.Ambient, motion.ChildOrchestration,
+            ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration,
                 motion.PlayedTransition ?? motion.ReturnTransition, start.Sec,
                 motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses);
             if (motion.ReturnsFrom != null)
             {
-                motion.Returns!.Add(element,
+                motion.Returns!.Add(patch.Self,
                     new ReturnPlay { Motion = motion, BaseClasses = newNode.ClassNames, Start = start });
             }
             return start;
@@ -1147,7 +1116,7 @@ namespace Velvet
         private void PatchMotionPost(in SelfPatch patch, MotionNode oldNode, MotionNode newNode)
         {
             PatchBaseElementPost(patch.Self, oldNode, newNode);
-            var start = ReportMotionPlayEnd(patch.Self, patch.Motion, newNode);
+            var start = ReportMotionPlayEnd(patch, newNode);
             PatchMotionPostWrites(patch, oldNode, newNode, start, wrapperPlaced: false);
         }
 
@@ -2835,7 +2804,19 @@ namespace Velvet
             // enclosing Providers are live on the ComponentContextStack. UseContext reads that live
             // cursor, so no snapshot is captured here; an isolated re-render reconstructs the enclosing
             // Providers via FiberContextSpine.
-            componentNode.Mount(_ctx.ComponentRegistry, wrapper);
+            var returns = _ctx.PresenceReturns != null;
+            var rendersBefore = returns ? MountedOn(wrapper)?.RenderCount : null;
+            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper);
+            if (returns && rendersBefore == fiber.RenderCount) FiberRenderer.WalkCommittedOutput(fiber);
+        }
+
+        private ComponentFiber? MountedOn(VisualElement wrapper)
+        {
+            for (var fiber = _ctx.FiberStack.Current?.Child; fiber != null; fiber = fiber.Sibling)
+            {
+                if (!fiber.IsInlineMounted && ReferenceEquals(fiber.MountPoint, wrapper)) return fiber;
+            }
+            return null;
         }
 
         #endregion
