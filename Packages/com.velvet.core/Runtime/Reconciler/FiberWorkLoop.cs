@@ -1107,13 +1107,14 @@ namespace Velvet
             var rootHost = mountRoot.MountPoint;
             if (rootHost.IsNone) return false;
 
-            return VeRoot(host.Element()) != VeRoot(rootHost.Element());
+            var reads = fiber.Reconciler!.Context.HostConfig;
+            return RootOf(reads, host) != RootOf(reads, rootHost);
         }
 
-        private static UnityEngine.UIElements.VisualElement VeRoot(UnityEngine.UIElements.VisualElement ve)
+        private static HostInstance RootOf(HostConfig host, HostInstance instance)
         {
-            while (LiveRows.ParentOf(ve) != null) ve = LiveRows.ParentOf(ve);
-            return ve;
+            for (var above = instance; !above.IsNone; above = host.ParentOf(above)) instance = above;
+            return instance;
         }
 
         // Resumes the suspended state of time-sliced reconciliation in the next frame.

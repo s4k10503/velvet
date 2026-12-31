@@ -555,8 +555,7 @@ namespace Velvet
                     "FiberRenderer: Do not invoke UseState setters etc. from within Render().");
             }
 
-            // Read before the pass so a stylesheet attached since the last one declares its tokens to this one.
-            using var themeScope = StyleThemeTokens.Pass(fiber.Reconciler?.Context);
+            using var bracket = new RenderBracket(fiber.Reconciler?.Context.HostConfig);
             // Hooks.cs (the function-component path) resolves the fiber from FiberAmbientStack.Current and uses
             // Fiber.IsRendering to determine the Render() context, so set it here.
             fiber.IsRendering = true;

@@ -3031,7 +3031,7 @@ namespace Velvet
         private void RemoveRefCallback(HostInstance element, ComponentFiber? owner)
         {
             if (!RefCallbacks.ContainsKey(element)) return;
-            if (!ChildListWrites.IsRecording || LiveRows.ParentOf(element.Element()) == null)
+            if (!ChildListWrites.IsRecording || HostConfig.ParentOf(element).IsNone)
             {
                 DetachRefCallback(element);
                 return;
@@ -3315,7 +3315,7 @@ namespace Velvet
         {
             RefCallbacks[element] = (callback, null, owner);
             // A callback that reads its element's box here reads it laid out, as in React's layout phase.
-            FiberLayoutReflow.LayOutFor(this, element.Element(), owner);
+            LayoutReads.Prepare(this, element, owner);
             System.Action? cleanup = null;
             try
             {
@@ -4460,7 +4460,10 @@ namespace Velvet
         // than ending a pass of its own, and the has- regions of the flushes the wave rendered.
         internal bool WaveOpen;
         internal bool WaveRecords;
-        internal readonly List<VisualElement?> WaveHasVariantRegions = new();
+        internal readonly List<HostInstance> WaveHasVariantRegions = new();
+
+        // Written by the Reconciler that owns this context, as it is built.
+        internal HostConfig HostConfig { get; set; } = null!;
 
         // The Reconciler that owns this context, which ends a wave's pass (FiberWave.End).
         internal Reconciler? Root { get; set; }

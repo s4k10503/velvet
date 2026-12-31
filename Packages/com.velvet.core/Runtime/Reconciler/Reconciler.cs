@@ -120,7 +120,11 @@ namespace Velvet
             _ownsContext = ownsContext;
             // The root builds its parts now rather than at first use: constructing them is what assigns the
             // context's PaintLeases, ClipPathReResolve and VariantGatedReSync.
-            if (ownsContext) BuildParts();
+            if (ownsContext)
+            {
+                BuildParts();
+                _ctx.HostConfig = new UIToolkitHost(_ctx, NodePatcher, ElementCleaner);
+            }
             // The root Reconciler owns the bridge so internal elements (FiberVirtualListController etc.)
             // can re-enter the reconciler via _ctx.ReconcilerBridge. Inherited contexts already have a
             // bridge assigned; skipping the set avoids the fail-fast double-call check.
@@ -163,7 +167,7 @@ namespace Velvet
                         finally
                         {
                             _ctx.EndStoreSnapshotWave();
-                            if (!_ctx.PassSuspended) MotionLayoutIdDriver.EndRender(_ctx);
+                            if (!_ctx.PassSuspended) _ctx.HostConfig.At(HostStep.RenderCommitted);
                         }
                     });
             }
@@ -435,7 +439,9 @@ namespace Velvet
         private void FinishPass(VisualElement? reconciledInto)
         {
             var wave = _ctx.Pass.Segments.Count > 0 ? _ctx.Pass : null;
-            _ctx.PointerEventsWalkHeld++;
+            var host = _ctx.HostConfig;
+            var into = reconciledInto.AsInstance();
+            host.At(HostStep.BeforeWrites);
             _ctx.ParkedRenders.Clear();
             // The flag stops sibling work inside the walk that just ended, and what runs below is commit work.
             _ctx.IsAborted = false;
@@ -463,7 +469,7 @@ namespace Velvet
                     ChildListWrites.BeginRecording(_ctx.Pass);
                     try
                     {
-                        FiberZLayerCoordinator.SettlePatched(_ctx);
+                        host.At(HostStep.WritesApplied);
                     }
                     catch (Exception exception)
                     {
@@ -482,12 +488,7 @@ namespace Velvet
                 try
                 {
                     ChildPass.PlacePortalMounts(wave);
-                    // After the Portals' children joined their targets, whose matches they can change.
-                    foreach (var seed in _ctx.TreeRestyleSeeds)
-                    {
-                        NodePatcher.ApplyStructuralVariants(seed);
-                    }
-                    FiberNodePatcher.RefreshHasVariantsAbove(_ctx.TreeRestyleSeeds);
+                    host.At(HostStep.PortalsPlaced);
                 }
                 finally
                 {
@@ -502,18 +503,16 @@ namespace Velvet
                     {
                         try
                         {
-                            ElementCleaner.ReleaseRetiredZLayerReals();
+                            host.At(HostStep.PlacementEnded);
                             // After the apply above: a recorded teardown that reached a wrapper-mounted
                             // fiber's disposal during it deferred the disposal to here, where the
                             // reconcile its unmount runs can begin a pass of its own.
                             DrainDeferredDisposalsInCommit();
-                            FiberZLayerCoordinator.DrainTeardowns(_ctx);
-                            FiberZLayerCoordinator.ResortLayers(_ctx);
+                            host.At(HostStep.DisposalsDone);
                         }
                         finally
                         {
-                            // Behind the z-* release, which removes a relocated element a host's root still holds.
-                            ElementCleaner.ReleaseRetiredWorldSpaceHosts();
+                            host.At(HostStep.DisposalsEnded);
                         }
                     }
                 }
@@ -540,29 +539,13 @@ namespace Velvet
                 _ctx.DeclaringResolveMisses.Clear();
                 // Inside a wave the wave's commit does
                 // this instead: its passes are one render.
-                if (!_ctx.DeferDrainLayoutEffects) MotionLayoutIdDriver.EndRender(_ctx);
-                // After the placement of the Portals' children, which stand in their targets only then.
-                StyleRelationalVariantManipulator.RetargetAll(_ctx);
-                // For the same reason: a Portal's target can sit inside a scope. Every walk
-                // requested since the pass started was held for this one.
-                _ctx.PointerEventsWalkHeld--;
-                PointerEventsScope.OnPassEnd(_ctx, reconciledInto);
+                if (!_ctx.DeferDrainLayoutEffects) host.At(HostStep.RenderCommitted);
+                host.At(HostStep.PassEnding, into);
                 // Scoped to one top-level pass because that is the span holding both readings it
                 // compares, and placed after every walk of the pass so each wrapper one rendered is marked before
                 // the marks are read.
                 _ctx.RetireBoundaryStatesNotReRendered();
-                // A ring overlay is hosted beside the element it rings, so it can only be placed once that
-                // element is in its final parent. At create time it is not — the factory builds the element
-                // and the caller inserts it afterwards, and a z-* element is relocated again by the portal
-                // drain just above. Draining here, at the top-level boundary, is the first point where every
-                // element created in this pass has its final parent.
-                RingOverlay.DrainPendingPlacements(_ctx);
-                BackdropFilterLayer.DrainPendingPlacements(_ctx);
-                // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
-                _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
-                _ctx.SyncPortalRowFamilies();
-                // After the placement above, which puts Portals' children onto other panels.
-                _ctx.RelationalTreeWatch.SyncPanels(reconciledInto);
+                host.At(HostStep.PassEnded, into);
                 // Last, so a ref setup sees the element where the pass finally put it and every cleanup
                 // this pass owed has already run. Attaching where the walk creates the element instead would put an arriving
                 // element's setup ahead of a departing element's cleanup, because the general path

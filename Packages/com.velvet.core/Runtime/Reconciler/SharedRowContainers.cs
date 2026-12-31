@@ -24,7 +24,7 @@ namespace Velvet
             var content = ChildListWrites.ContentOf(container);
             var placers = s_placers.GetOrCreateValue(content);
             placers.Add(ctx);
-            AddCreators(placers, content);
+            AddCreators(ctx.HostConfig, placers, content);
             if (placers.Count < 2)
             {
                 return;
@@ -47,10 +47,10 @@ namespace Velvet
         // what it creates (VisualElement.userData), the first one at or above content. Where the owner holds none, as
         // where the application wrote a value of its own over it, the contexts are the ones whose fibers content's rows
         // hold; the contexts placing rows into the elements above content are not taken.
-        private static void AddCreators(WeakContextList placers, VisualElement content)
+        private static void AddCreators(HostConfig host, WeakContextList placers, VisualElement content)
         {
-            var stamped = FirstStamped(content);
-            if (LiveRows.OwnerOf(stamped) is ComponentFiber { Reconciler: { } creator }
+            var stamped = FirstStamped(host, content);
+            if (stamped != null && host.OwnerOf(stamped.AsInstance()) is ComponentFiber { Reconciler: { } creator }
                 && ReferenceEquals(ChildListWrites.ContentOf(stamped), content))
             {
                 placers.Add(creator.Context);
@@ -60,18 +60,18 @@ namespace Velvet
             ChildListWrites.Rows(content.AsInstance(), 0, int.MaxValue, rows);
             foreach (var row in rows)
             {
-                if (LiveRows.OwnerOf(row) is ComponentFiber { Reconciler: { } reconciler })
+                if (host.OwnerOf(row) is ComponentFiber { Reconciler: { } reconciler })
                 {
                     placers.Add(reconciler.Context);
                 }
             }
         }
 
-        private static VisualElement? FirstStamped(VisualElement? element)
+        private static VisualElement? FirstStamped(HostConfig host, VisualElement? element)
         {
             for (; element != null; element = ChildListWrites.ParentOf(element))
             {
-                if (LiveRows.OwnerOf(element) != null) return element;
+                if (host.OwnerOf(element.AsInstance()) != null) return element;
             }
             return null;
         }

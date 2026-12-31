@@ -22,15 +22,21 @@ namespace Velvet
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IPanel, PanelLayout?> s_panels =
             new();
 
-        // Lays out the panels a read by the fiber's layout effects or handles can reach.
-        internal static void LayOutFor(ReconcilerContext ctx, ComponentFiber fiber)
-            // MUTANT_SURVIVES(unreachable): the flag is read only in LayOut's catch, which no panel the suite mounts reaches.
-            => LayOut(ctx, fiber.MountPoint.ElementOrNull()?.panel, fiber, ownerIsLifecycle: true);
-
-        // Lays out the panels a callback ref attached to element, rendered by owner, can read.
-        internal static void LayOutFor(ReconcilerContext ctx, VisualElement element, ComponentFiber? owner)
-            // MUTANT_SURVIVES(unreachable): the flag is read only in LayOut's catch, which no panel the suite mounts reaches.
-            => LayOut(ctx, element.panel, owner, ownerIsLifecycle: false);
+        // Lays out the panels a layout effect, a handle or a callback ref on element can read. A measure callback's exception
+        // leaves as the callback threw it.
+        internal static void LayOutFor(ReconcilerContext ctx, VisualElement? element)
+        {
+            try
+            {
+                EnsureLaidOut(element?.panel);
+                LayOutContextPanels(ctx);
+            }
+            catch (TargetInvocationException exception)
+            {
+                // MUTANT_SURVIVES(unreachable): no panel the suite mounts on holds a measure callback that throws.
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception.InnerException!).Throw();
+            }
+        }
 
         // Applies the styles of element's panel, and lays it out, as a ref callback attached to element would read it, and
         // says whether it did: false where element is on no panel, the panel's engine members are not shaped as this class
@@ -66,42 +72,6 @@ namespace Velvet
             if (panel != null && s_panels.TryGetValue(panel, out var layout))
             {
                 layout?.Accept();
-            }
-        }
-
-        internal static bool ReadsLayout(ComponentFiber fiber)
-        {
-            if (fiber.PendingLayoutEffects is { Count: > 0 }) return true;
-            var slots = fiber.ImperativeHandleSlots;
-            if (slots == null) return false;
-            for (var i = 0; i < slots.Count; i++)
-            {
-                if (slots[i].NextFactory != null && slots[i].NextNeedsRecompute) return true;
-            }
-            return false;
-        }
-
-        // A computation that throws, from a measure callback inside it, fails the commit's owner. The owner of a
-        // layout effect or handle is the fiber itself, whose error starts above it as an effect's does
-        // (ComponentBoundarySearch.PropagateException); a ref's owner is the component that rendered the element,
-        // which ReconcilerContext.ContainUserCallbackFailure gives a failing callback.
-        private static void LayOut(ReconcilerContext ctx, IPanel? panel, ComponentFiber? owner, bool ownerIsLifecycle)
-        {
-            try
-            {
-                EnsureLaidOut(panel);
-                LayOutContextPanels(ctx);
-            }
-            catch (TargetInvocationException exception)
-            {
-                if (ownerIsLifecycle)
-                {
-                    // MUTANT_SURVIVES(unreachable): no panel the suite mounts on holds a measure callback that throws.
-                    ComponentBoundarySearch.PropagateException(owner, exception.InnerException!);
-                    return;
-                }
-                // MUTANT_SURVIVES(unreachable): no panel the suite mounts on holds a measure callback that throws.
-                ReconcilerContext.ContainUserCallbackFailure(owner, exception.InnerException!);
             }
         }
 

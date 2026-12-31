@@ -132,7 +132,8 @@ namespace Velvet
             for (var i = 0; i < _poolReturns; i++) _ctx.PendingPoolReturns.Enqueue(returns[i]);
             for (var i = _unfinished; i < _pass.Unfinished.Count; i++)
             {
-                if (LiveRows.ParentOf(_pass.Unfinished[i]) == null) created.Add(_pass.Unfinished[i].AsInstance());
+                var unfinished = _pass.Unfinished[i].AsInstance();
+                if (_ctx.HostConfig.ParentOf(unfinished).IsNone) created.Add(unfinished);
             }
         }
 

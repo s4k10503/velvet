@@ -91,7 +91,7 @@ namespace Velvet
             }
             finally
             {
-                if (!ctx.PassSuspended) MotionLayoutIdDriver.EndRender(ctx);
+                if (!ctx.PassSuspended) ctx.HostConfig.At(HostStep.RenderCommitted);
             }
         }
 
@@ -105,10 +105,9 @@ namespace Velvet
             }
             try
             {
-                // Ahead of the layout effects, which read the tree the wave committed.
                 try
                 {
-                    PointerEventsScope.OnDrainEnd(ctx);
+                    ctx.HostConfig.At(HostStep.LayoutEffectsNext);
                 }
                 finally
                 {
@@ -118,7 +117,7 @@ namespace Velvet
             finally
             {
                 RequestOwedRetries(ctx);
-                ctx.ActiveDrag?.JoinOverlaysAfterCommit();
+                ctx.HostConfig.At(HostStep.LayoutEffectsDone);
             }
         }
 
@@ -134,10 +133,10 @@ namespace Velvet
         {
             if (ctx is { WaveOpen: true } or { PassSuspended: true })
             {
-                ctx.WaveHasVariantRegions.Add(region.ElementOrNull());
+                ctx.WaveHasVariantRegions.Add(region);
                 return;
             }
-            FiberNodePatcher.RefreshHasVariants(ctx, region.ElementOrNull());
+            ctx?.HostConfig.At(HostStep.FlushApplied, region);
         }
 
         private static void RefreshHasVariantRegions(ReconcilerContext ctx)
@@ -145,7 +144,7 @@ namespace Velvet
             var regions = ctx.WaveHasVariantRegions;
             try
             {
-                for (var i = 0; i < regions.Count; i++) FiberNodePatcher.RefreshHasVariants(ctx, regions[i]);
+                for (var i = 0; i < regions.Count; i++) ctx.HostConfig.At(HostStep.FlushApplied, regions[i]);
             }
             finally
             {
