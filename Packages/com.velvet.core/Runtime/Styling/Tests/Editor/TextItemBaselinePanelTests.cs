@@ -446,11 +446,14 @@ namespace Velvet.Tests
             Assert.That(label.style.minHeight.keyword, Is.EqualTo(StyleKeyword.Null));
         }
 
-        [Test]
-        public void Given_ALabelWithAnAutoBracketMinHeight_When_ResolvedInAColumn_Then_ItsMinHeightIsItsWrappedHeight()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("min-h-[auto]", TestName = "Given_ALabelWithAnAutoBracketMinHeight_When_ResolvedInAColumn_Then_ItsMinHeightIsItsWrappedHeight")]
+        [TestCase("min-h-auto", TestName = "Given_ALabelWithAnAutoMinHeightClass_When_ResolvedInAColumn_Then_ItsMinHeightIsItsWrappedHeight")]
+        public void Given_ALabelWithAnAutoMinHeight_When_ResolvedInAColumn_Then_ItsMinHeightIsItsWrappedHeight(
+            string className)
         {
             // Arrange / Act
-            var label = MountLabel("flex flex-col h-[10px] w-[60px]", "min-h-[auto]", ManyShortWords);
+            var label = MountLabel("flex flex-col h-[10px] w-[60px]", className, ManyShortWords);
             var width = label.resolvedStyle.width - HorizontalFrame(label);
             var oneLine = MeasuredHeight(label, "aa", width);
             // The generator's line count, each line a line box of the preflight's 1.5 times the font size.
@@ -508,22 +511,6 @@ namespace Velvet.Tests
             Assert.That(
                 (flooredBefore, label.style.minWidth.value.value == WidestWordMinimum(label, LongWord)),
                 Is.EqualTo((true, true)));
-        }
-
-        [Test]
-        public void Given_ALabelWithAnAutoMinHeightClass_When_ResolvedInAColumn_Then_ItsMinHeightIsItsWrappedHeight()
-        {
-            // Arrange / Act
-            var label = MountLabel("flex flex-col h-[10px] w-[60px]", "min-h-auto", ManyShortWords);
-            var width = label.resolvedStyle.width - HorizontalFrame(label);
-            var oneLine = MeasuredHeight(label, "aa", width);
-            // The generator's line count, each line a line box of the preflight's 1.5 times the font size.
-            var lines = 1 + Mathf.RoundToInt((MeasuredHeight(label, ManyShortWords, width) - oneLine)
-                / (MeasuredHeight(label, "aa\naa", width) - oneLine));
-
-            // Assert
-            Assert.That(label.style.minHeight.value.value,
-                Is.EqualTo(Mathf.Ceil(lines * 1.5f * label.resolvedStyle.fontSize) + VerticalFrame(label)));
         }
 
         // Tailwind orders min-w-0 before min-w-[auto] and min-w-auto, whatever order the classes are written in.

@@ -472,12 +472,17 @@ namespace Velvet.Tests
             Assert.That(tag.resolvedStyle.borderBottomColor, Is.EqualTo(expected));
         }
 
-        [Test]
-        public void Given_ADividedChildWithoutADivideColour_When_Resolved_Then_TheDividerIsInItsTextColour()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("text-red-500", "flex flex-row divide-x-2 text-red-500",
+            TestName = "Given_ADividedChildWithoutADivideColour_When_Resolved_Then_TheDividerIsInItsTextColour")]
+        [TestCase("text-blue-500", "flex flex-row divide-x-2 divide-blue-500 text-red-500",
+            TestName = "Given_ADividedChildWithADivideColour_When_Resolved_Then_TheDivideColourHoldsTheDivider")]
+        public void Given_ADividedChild_When_Resolved_Then_TheDividerIsInTheDivideColourOrElseItsTextColour(
+            string colourClass, string rowClasses)
         {
             // Arrange
-            var expected = TextColourOf("text-red-500");
-            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "row", className: "flex flex-row divide-x-2 text-red-500",
+            var expected = TextColourOf(colourClass);
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "row", className: rowClasses,
                 children: new VNode[]
                 {
                     V.Label(name: "first", text: "A"),
@@ -509,26 +514,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(second.resolvedStyle.borderRightColor, Is.EqualTo(Color.clear));
-        }
-
-        [Test]
-        public void Given_ADividedChildWithADivideColour_When_Resolved_Then_TheDivideColourHoldsTheDivider()
-        {
-            // Arrange
-            var expected = TextColourOf("text-blue-500");
-            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "row",
-                className: "flex flex-row divide-x-2 divide-blue-500 text-red-500", children: new VNode[]
-                {
-                    V.Label(name: "first", text: "A"),
-                    V.Label(name: "second", text: "B"),
-                }));
-            Settled("row");
-
-            // Act
-            var first = Settled("first");
-
-            // Assert
-            Assert.That(first.resolvedStyle.borderRightColor, Is.EqualTo(expected));
         }
 
         [Test]
@@ -572,12 +557,16 @@ namespace Velvet.Tests
             Assert.That((int)states.GetValue(owner), Is.EqualTo(before));
         }
 
-        [Test]
-        public void Given_ABorderedElementWithAShadow_When_Resolved_Then_TheFaceTakesTheTextColour()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("w-[40px] h-[40px] border shadow-md text-red-500",
+            TestName = "Given_ABorderedElementWithAShadow_When_Resolved_Then_TheFaceTakesTheTextColour")]
+        [TestCase("w-[40px] h-[40px] border border-dashed text-red-500",
+            TestName = "Given_ADashedBorderedElement_When_Resolved_Then_TheFaceTakesTheTextColour")]
+        public void Given_ABorderedElementWhoseFacePaints_When_Resolved_Then_TheFaceTakesTheTextColour(string classes)
         {
             // Arrange
             var expected = TextColourOf("text-red-500");
-            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "tag", className: "w-[40px] h-[40px] border shadow-md text-red-500"));
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "tag", className: classes));
 
             // Act
             var tag = Settled("tag");
@@ -626,21 +615,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ADashedBorderedElement_When_Resolved_Then_TheFaceTakesTheTextColour()
-        {
-            // Arrange
-            var expected = TextColourOf("text-red-500");
-            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "tag", className: "w-[40px] h-[40px] border border-dashed text-red-500"));
-
-            // Act
-            var tag = Settled("tag");
-            SilhouetteFaceStash.TryReadFace(tag, DivideEdge.Left, out var face, out _);
-
-            // Assert
-            Assert.That(face, Is.EqualTo(expected));
-        }
-
-        [Test]
         public void Given_ADashedDividerWithoutADivideColour_When_Resolved_Then_TheDashesPaintTheTextColour()
         {
             // Arrange
@@ -674,14 +648,17 @@ namespace Velvet.Tests
             Assert.That(isWidth, Is.True);
         }
 
-        [Test]
-        public void Given_ALogicalBorderWidth_When_Resolved_Then_ItsBorderIsTheTextColour()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("border-s-4 text-red-500", TestName = "Given_ALogicalBorderWidth_When_Resolved_Then_ItsBorderIsTheTextColour")]
+        [TestCase("border transition-colors duration-1000 text-red-500",
+            TestName = "Given_ABorderedLabelWithAColourTransition_When_Mounted_Then_ItsLastSideIsAtOnceTheTextColour")]
+        public void Given_ABorderWithoutAColour_When_Mounted_Then_ItIsTheTextColour(string classes)
         {
             // Arrange
             var expected = TextColourOf("text-red-500");
 
             // Act
-            var tag = MountLabel("border-s-4 text-red-500");
+            var tag = MountLabel(classes);
 
             // Assert
             Assert.That(tag.resolvedStyle.borderLeftColor, Is.EqualTo(expected));
@@ -872,19 +849,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(written));
-        }
-
-        [Test]
-        public void Given_ABorderedLabelWithAColourTransition_When_Mounted_Then_ItsLastSideIsAtOnceTheTextColour()
-        {
-            // Arrange
-            var expected = TextColourOf("text-red-500");
-
-            // Act
-            var tag = MountLabel("border transition-colors duration-1000 text-red-500");
-
-            // Assert
-            Assert.That(tag.resolvedStyle.borderLeftColor, Is.EqualTo(expected));
         }
 
         [Test]

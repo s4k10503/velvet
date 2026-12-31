@@ -160,11 +160,14 @@ namespace Velvet.Tests
             Assert.That(leaf.resolvedStyle.backgroundColor, Is.EqualTo(Neutral900));
         }
 
-        [Test]
-        public void Given_ADarkNeutralVariantInForce_When_TheThemeTurnsLight_Then_TheBaseColourReturns()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("bg-white dark:bg-neutral-900", TestName = "Given_ADarkNeutralVariantInForce_When_TheThemeTurnsLight_Then_TheBaseColourReturns")]
+        [TestCase("bg-[#fff] dark:bg-neutral-900",
+            TestName = "Given_AClassVariantOverAnArbitraryBase_When_TheVariantTurnsOff_Then_TheInlineBaseReturns")]
+        public void Given_ADarkVariantInForce_When_TheThemeTurnsLight_Then_TheBaseColourReturns(string classes)
         {
             // Arrange
-            var leaf = MountAt(WideWidth, "bg-white dark:bg-neutral-900");
+            var leaf = MountAt(WideWidth, classes);
             SetDark(true, leaf);
             var dark = leaf.resolvedStyle.backgroundColor;
 
@@ -459,21 +462,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(leaf.resolvedStyle.backgroundColor, Is.EqualTo(Neutral900));
-        }
-
-        [Test]
-        public void Given_AClassVariantOverAnArbitraryBase_When_TheVariantTurnsOff_Then_TheInlineBaseReturns()
-        {
-            // Arrange
-            var leaf = MountAt(WideWidth, "bg-[#fff] dark:bg-neutral-900");
-            SetDark(true, leaf);
-            var dark = leaf.resolvedStyle.backgroundColor;
-
-            // Act
-            SetDark(false, leaf);
-
-            // Assert
-            Assert.AreEqual((Neutral900, Color.white), (dark, leaf.resolvedStyle.backgroundColor));
         }
 
         [Test]
