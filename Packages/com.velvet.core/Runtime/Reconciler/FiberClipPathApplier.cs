@@ -175,17 +175,18 @@ namespace Velvet
         // Wraps an already-mounted element in place, inserting the wrapper at the element's slot.
         private void WrapClipPathInPlace(VisualElement element, ClipPathSpec? spec, bool correction = false)
         {
-            var parent = ChildListWrites.ParentOf(element);
-            if (parent == null)
+            var lists = ChildListWrites.OfElements;
+            var parent = lists.ParentOf(element.AsInstance());
+            if (parent.IsNone)
             {
                 // Not in the hierarchy (defensive): build the binding but there is no slot to insert into.
                 BuildClipPathWrapper(element, spec, correction);
                 return;
             }
-            var index = ChildListWrites.PhysicalIndexOf(parent, element);
+            var index = lists.PhysicalIndexOf(parent, element.AsInstance());
             using var queued = WrapperInfrastructure.QueueWhereMounted(parent, element);
             var wrapper = BuildClipPathWrapper(element, spec, correction); // removes element from parent
-            ChildListWrites.Insert(parent, index, wrapper);
+            lists.Insert(parent, index, wrapper.AsInstance());
         }
 
         // The wrapper a rotated layoutId Motion inside a stretching one is drawn through, so the counter-scale

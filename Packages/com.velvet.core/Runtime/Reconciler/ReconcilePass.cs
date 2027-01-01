@@ -364,7 +364,7 @@ namespace Velvet
     // without searching the live list.
     internal sealed class PlacementAnchors
     {
-        private readonly HostRows _host;
+        private readonly StagedRows _host;
         private readonly HostInstance _container;
         private readonly HostInstance[] _rows;
         private readonly Dictionary<HostInstance, int> _at;
@@ -377,7 +377,7 @@ namespace Velvet
         // The rows put at the end of the model since it was read.
         private readonly List<HostInstance> _tail = new();
 
-        internal PlacementAnchors(HostRows host, HostInstance container, ContainerRows rows, HashSet<HostInstance> waiting)
+        internal PlacementAnchors(StagedRows host, HostInstance container, ContainerRows rows, HashSet<HostInstance> waiting)
         {
             _host = host;
             _container = container;
@@ -454,7 +454,7 @@ namespace Velvet
         }
 
         // Below zero for a row that is not among them.
-        internal static int IndexNear(HostRows host, HostInstance container, int near, HostInstance row)
+        internal static int IndexNear(StagedRows host, HostInstance container, int near, HostInstance row)
         {
             var from = Math.Clamp(near, 0, Math.Max(0, host.Count(container) - 1));
             for (var away = 0; away < host.Count(container); away++)

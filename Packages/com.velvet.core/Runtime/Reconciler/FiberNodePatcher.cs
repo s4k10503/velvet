@@ -613,7 +613,7 @@ namespace Velvet
         {
             var clipped = _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var clip) && !clip.Correction;
             var wants = !clipped && node.LayoutId != null && MotionLayoutIdDriver.Corrects(appliedClasses)
-                && MotionLayoutIdDriver.HasLayoutIdAncestor(ChildListWrites.ParentOf(element), _ctx);
+                && MotionLayoutIdDriver.HasLayoutIdAncestor(ChildListWrites.Above(element), _ctx);
             if (wants == _appliers.HasLayoutIdCorrection(element))
             {
                 if (wants) ClipPathLayoutBox.SyncClasses(element);
@@ -3275,7 +3275,7 @@ namespace Velvet
             {
                 return;
             }
-            for (var e = element; e != null; e = ChildListWrites.ParentOf(e))
+            for (var e = element; e != null; e = ChildListWrites.Above(e))
             {
                 for (var i = 0; i < s_hasContexts.Count; i++)
                 {
@@ -3312,7 +3312,7 @@ namespace Velvet
             {
                 foreach (var seed in seeds)
                 {
-                    for (var e = seed; e != null && s_seedAncestors.Add(e); e = ChildListWrites.ParentOf(e))
+                    for (var e = seed; e != null && s_seedAncestors.Add(e); e = ChildListWrites.Above(e))
                     {
                         ReevaluateHasAt(e);
                     }
@@ -3338,7 +3338,7 @@ namespace Velvet
             {
                 return;
             }
-            for (var e = root; e != null; e = ChildListWrites.ParentOf(e))
+            for (var e = root; e != null; e = ChildListWrites.Above(e))
             {
                 ReevaluateHasAt(e);
             }
@@ -3631,7 +3631,6 @@ namespace Velvet
             {
                 return;
             }
-            container = ChildListWrites.HostOf(container)!;
             // The rows of an anchor a list holds stand among the list's (ExpandItemMountContainers): matched where the
             // list's last pass put them while the anchor holds as many, else by a pass over the whole list, which places
             // every anchor again. An unplaced anchor is matched over its own rows.

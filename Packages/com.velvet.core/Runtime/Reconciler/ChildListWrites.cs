@@ -25,11 +25,11 @@ namespace Velvet
     // instance and static: one pass records at a time, whatever it renders into.
     internal sealed class ChildListWrites
     {
-        private readonly HostRows _host;
+        private readonly StagedRows _host;
 
-        internal ChildListWrites(HostRows host) => _host = host;
+        internal ChildListWrites(HostRows host) => _host = new StagedRows(host);
 
-        private static ChildListWrites OfElements => LiveRows.Instance.Writes;
+        internal static ChildListWrites OfElements => LiveRows.Instance.Writes;
 
         private static readonly InstanceTable<ContainerRows> s_rows = new();
         private static readonly HashSet<HostInstance> s_touched = new();
@@ -180,7 +180,7 @@ namespace Velvet
 
         // The element on screen that holds a container's rows.
         internal HostInstance HostOf(HostInstance container)
-            => container.Value is PortalContainer { Staged: false } portal ? portal.Destination : container;
+            => PortalContainer.HostOf(container);
 
         private void NamePortal(HostInstance row, PortalContainer? portal)
         {
@@ -2306,7 +2306,7 @@ namespace Velvet
         }
 
         // Has arrange change the order of the live list, and takes the order it comes out in.
-        internal void Rearrange<T>(HostInstance parent, T by, Action<HostRows, HostInstance, T> arrange)
+        internal void Rearrange<T>(HostInstance parent, T by, Action<StagedRows, HostInstance, T> arrange)
         {
             UnityEngine.Debug.Assert(HoldingPass(parent, default) == null,
                 "A live list is rearranged whose container still has recorded writes.");
@@ -2332,9 +2332,6 @@ namespace Velvet
 
         internal static PortalContainer? PortalOf(VisualElement row)
             => OfElements.PortalOf(row.AsInstance());
-
-        internal static VisualElement? HostOf(VisualElement? container)
-            => OfElements.HostOf(container.AsInstance()).ElementOrNull();
 
         internal static void PassPortalSlot(VisualElement from, VisualElement to)
             => OfElements.PassPortalSlot(from.AsInstance(), to.AsInstance());
@@ -2420,8 +2417,16 @@ namespace Velvet
         internal static VisualElement HierarchyChild(VisualElement element, int index)
             => OfElements.HierarchyChild(element.AsInstance(), index).Element();
 
+        // Null too for a row that is staged, which no element holds.
         internal static VisualElement? ParentOf(VisualElement element)
             => OfElements.ParentOf(element.AsInstance()).ElementOrNull();
+
+        // For a walk up: as ParentOf, and for a row that is staged the placeholder of its Portal.
+        internal static VisualElement? Above(VisualElement element)
+        {
+            var parent = OfElements.ParentOf(element.AsInstance());
+            return (parent.Value is PortalContainer staging ? staging.Placeholder : parent).ElementOrNull();
+        }
 
         internal static VisualElement? ElementAtPhysical(VisualElement container, int physical)
             => OfElements.ElementAtPhysical(container.AsInstance(), physical).ElementOrNull();

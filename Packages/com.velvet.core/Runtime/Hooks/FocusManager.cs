@@ -122,7 +122,8 @@ namespace Velvet
         {
             for (var fiber = _fiber; fiber != null; fiber = fiber.Parent)
             {
-                if (fiber.MountPoint.ElementOrNull() is { } mount) return mount is PortalContainer portal ? portal.Placeholder.Element() : mount;
+                var mount = fiber.MountPoint.Value is PortalContainer portal ? portal.Placeholder : fiber.MountPoint;
+                if (mount.ElementOrNull() is { } element) return element;
             }
             return null;
         }

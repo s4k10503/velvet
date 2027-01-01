@@ -860,17 +860,16 @@ namespace Velvet
         // Whether parent, as a reconcile target, is the child container of an element that carries a manipulator.
         internal bool HostsChildVariant(VisualElement? parent)
         {
-            if (ChildVariantManipulators.Count == 0 || ChildListWrites.HostOf(parent) is not { } host)
+            if (ChildVariantManipulators.Count == 0 || parent == null)
             {
                 return false;
             }
-            parent = host;
             if (ChildVariantManipulators.ContainsKey(parent))
             {
                 return true;
             }
-            var owner = ChildListWrites.ParentOf(parent);
-            for (var level = 0; owner != null && level < 4; level++, owner = ChildListWrites.ParentOf(owner))
+            var owner = ChildListWrites.Above(parent);
+            for (var level = 0; owner != null && level < 4; level++, owner = ChildListWrites.Above(owner))
             {
                 if (ChildVariantManipulators.ContainsKey(owner)
                     && ReferenceEquals(FiberNodePatcher.GetChildContainer(owner), parent))
@@ -1392,10 +1391,10 @@ namespace Velvet
         // The ancestor whose contentContainer container is, or null where container is its own.
         private static VisualElement? ContentOwnerOf(VisualElement container)
         {
-            var ancestor = ChildListWrites.ParentOf(container);
+            var ancestor = ChildListWrites.Above(container);
             while (ancestor != null && !ReferenceEquals(ancestor.contentContainer, container))
             {
-                ancestor = ChildListWrites.ParentOf(ancestor);
+                ancestor = ChildListWrites.Above(ancestor);
             }
             return ancestor;
         }

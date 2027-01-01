@@ -750,7 +750,6 @@ namespace Velvet
         // Toolkit applies to the layout list at the same index, so the list goes back to physical order first.
         internal static void NoteChildrenReconciled(ReconcilerContext ctx, VisualElement? parent)
         {
-            parent = ChildListWrites.HostOf(parent);
             if (parent == null)
             {
                 return;

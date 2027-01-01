@@ -387,7 +387,7 @@ namespace Velvet
         // Inside a wave the pass is the wave's and ends where the wave does (FiberWave.End).
         private void FinishTopLevelPass(HostInstance reconciledInto, bool walked)
         {
-            var element = reconciledInto.ElementOrNull();
+            var element = PortalContainer.HostOf(reconciledInto).ElementOrNull();
             TakeAbort();
             if (_ctx.WaveRecords && HasPendingWork) _ctx.Pass.NoteSegmentParked(Owner);
             if (walked && HasPendingWork && !_ctx.ParkedRenders.Contains(this)) _ctx.ParkedRenders.Add(this);
@@ -569,12 +569,12 @@ namespace Velvet
                 // Inside a wave the wave's commit does
                 // this instead: its passes are one render.
                 if (!_ctx.DeferDrainLayoutEffects) host.At(HostStep.RenderCommitted);
-                host.At(HostStep.PassEnding, into);
+                host.At(HostStep.PassEnding, PortalContainer.HostOf(into));
                 // Scoped to one top-level pass because that is the span holding both readings it
                 // compares, and placed after every walk of the pass so each wrapper one rendered is marked before
                 // the marks are read.
                 _ctx.RetireBoundaryStatesNotReRendered();
-                host.At(HostStep.PassEnded, into);
+                host.At(HostStep.PassEnded, PortalContainer.HostOf(into));
                 // Last, so a ref setup sees the element where the pass finally put it and every cleanup
                 // this pass owed has already run. Attaching where the walk creates the element instead would put an arriving
                 // element's setup ahead of a departing element's cleanup, because the general path

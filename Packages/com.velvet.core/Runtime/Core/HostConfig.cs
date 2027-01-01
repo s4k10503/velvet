@@ -23,7 +23,7 @@ namespace Velvet
         // The child lists of the host's kind, one object to every tree on it.
         internal abstract HostRows Rows { get; }
 
-        internal HostInstance ParentOf(HostInstance instance) => Rows.ParentOf(instance);
+        internal HostInstance ParentOf(HostInstance instance) => Rows.Writes.LiveParentOf(instance);
 
         internal ComponentFiber? OwnerOf(HostInstance instance) => Rows.OwnerOf(instance);
 
