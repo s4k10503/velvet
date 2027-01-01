@@ -638,7 +638,7 @@ namespace Velvet
         internal void ReleaseDiscardedCreations(HashSet<HostInstance> created)
         {
             _ctx.ComponentRegistry.DisposeFibersUnder(created);
-            foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element.ElementOrNull());
+            foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element);
         }
 
         void IReconcilerBridge.CompleteParkedPassForController() => FiberWorkLoop.InterruptParkedPass(_ctx, urgent: true);
@@ -755,7 +755,7 @@ namespace Velvet
         }
 
         void IReconcilerBridge.CleanupElementForController(VisualElement row, TurnAnchor? turn)
-            => ElementCleaner.CleanupListRow(SlotOccupantOf(row), turn);
+            => ElementCleaner.CleanupListRow(SlotOccupantOf(row).AsInstance(), turn);
 
         // What holds the row's slot now: its placeholder while FiberZLayerCoordinator relocates it, which the settle of
         // a patch at the end of its pass, the arrangement at the end of a range or pass, and a variant toggled outside
@@ -973,7 +973,7 @@ namespace Velvet
 
         #region IReconcilerHost
 
-        void IReconcilerHost.ReleasePortalRangeForRetarget(VisualElement placeholder)
+        void IReconcilerHost.ReleasePortalRangeForRetarget(HostInstance placeholder)
             => ElementCleaner.ReleasePortalRangeForRetarget(placeholder);
 
 
@@ -1300,7 +1300,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent): a disposed context runs no pass that walks the table, and a second
             // Release of a scope still listed drops nothing.
             _ctx.Host.Styling.PointerEventsScopes.Clear();
-            // Empties every pure side-table in one call, mirroring the per-element ClearElementSideTables
+            // Empties every enrolled side-table in one call, mirroring the per-element ClearElementSideTables
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
             // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and
@@ -1359,7 +1359,7 @@ namespace Velvet
             _ctx.WorldSpaceBindings.Clear();
             // MUTANT_SURVIVES(unreachable, line removed): no fixture leaves a retired host to the sweep.
             // Each one a fixture retires goes in the FinishPass of the pass it was retired in.
-            ElementCleaner.ReleaseRetiredWorldSpaceHosts();
+            PanelPortals.ReleaseRetired(_ctx);
             foreach (var controller in _ctx.VirtualListControllers.Values)
             {
                 controller.Dispose();

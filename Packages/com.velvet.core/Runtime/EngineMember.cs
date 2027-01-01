@@ -56,7 +56,7 @@ namespace Velvet
         internal static readonly EngineMember PendingFocusCount =
             Field(UIElements, FocusControllerType, "m_PendingFocusCount", "System.Int32");
 
-        // FiberElementCleaner.DetachBegan.
+        // ElementTeardown.DetachBegan.
         private const string VisualElementFlagsShape = "enum:UnityEngine.UIElements.VisualElementFlags";
 
         internal static readonly EngineMember ElementFlags = Field(UIElements, VisualElementType, "m_Flags", VisualElementFlagsShape);

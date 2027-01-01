@@ -113,7 +113,7 @@ namespace Velvet
             if (!completed && owner != null) s_threw.Add(owner);
             try
             {
-                FiberElementCleaner.SettleEntryReturns();
+                ElementTeardown.SettleEntryReturns();
             }
             finally
             {

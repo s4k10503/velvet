@@ -8,16 +8,21 @@ using Velvet.TestUtilities.Rendering;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Trees whose components render no element, on a host that knows nothing of UI Toolkit: what the mount takes from that
-    /// host, and what drives the tree on it.
+    /// Trees on a host that knows nothing of UI Toolkit: what the mount and the removal of one take from that host, and what
+    /// drives the tree on it.
     /// </summary>
     [TestFixture]
     internal sealed class TestRendererTests
     {
         private EventLog _log = null!;
+        private TestNode _target = null!;
 
         [SetUp]
-        public void SetUp() => _log = new EventLog();
+        public void SetUp()
+        {
+            _log = new EventLog();
+            _target = TestNode.Container();
+        }
 
         private TestRenderer Create(VNode tree) => TestRenderer.Create(_log.Provide(tree), log: _log);
 
@@ -216,7 +221,6 @@ namespace Velvet.Tests
             Assert.Throws<NotSupportedException>(Act);
         }
 
-        // Not disposed: FiberElementCleaner takes out elements alone, and throws at what this host made.
         private TestRenderer CreateTree()
         {
             var renderer = Create(V.Component(Tree));
@@ -234,7 +238,7 @@ namespace Velvet.Tests
         public void Given_ATreeOfElements_When_ItIsMounted_Then_TheHostHoldsIt()
         {
             // Act
-            var renderer = CreateTree();
+            using var renderer = CreateTree();
 
             // Assert
             Assert.That(renderer.ToString(), Is.EqualTo(string.Join("\n",
@@ -252,7 +256,7 @@ namespace Velvet.Tests
         public void Given_AnElementWithARef_When_ItIsMounted_Then_TheRefIsHandedWhatTheHostMade()
         {
             // Act
-            var renderer = CreateTree();
+            using var renderer = CreateTree();
 
             // Assert
             Assert.That(_log.ToString(), Does.Contain("ref:count:0"));
@@ -262,7 +266,7 @@ namespace Velvet.Tests
         public void Given_AButtonInATree_When_ItsClickIsDispatched_Then_TheTextAloneIsWritten()
         {
             // Arrange
-            var renderer = CreateTree();
+            using var renderer = CreateTree();
             _log.Clear();
 
             // Act
@@ -276,7 +280,7 @@ namespace Velvet.Tests
         public void Given_AKeyedListOnTheHost_When_ARowIsAdded_Then_ItAloneIsMadeAndPlaced()
         {
             // Arrange
-            var renderer = Create(V.Component(Rows));
+            using var renderer = Create(V.Component(Rows));
             renderer.Act();
             _log.Clear();
 
@@ -285,6 +289,77 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(HostWrites(), Is.EqualTo("host:create:r2 host:append:r2"));
+        }
+
+        // Each of these fails where a cast to an element is left on the way of a removal.
+        [Test]
+        public void Given_AKeyedListOnTheHost_When_ARowIsRemoved_Then_ItAloneIsTakenOut()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(Rows));
+            renderer.Act();
+            _log.Clear();
+
+            // Act
+            renderer.Act(() => _log.Setter<int>("rows").Invoke(1));
+
+            // Assert
+            Assert.That(HostWrites(), Is.EqualTo("host:remove:r1"));
+        }
+
+        [Test]
+        public void Given_ATreeOfElements_When_ItIsDisposed_Then_TheHostTearsEachDownOnceAndAParentAheadOfWhatItHolds()
+        {
+            // Arrange
+            var renderer = CreateTree();
+
+            // Act
+            renderer.Dispose();
+
+            // Assert
+            Assert.That(string.Join(" ", renderer.Host.TornDown.Select(static node => node.Label)), Is.EqualTo("root Label add"));
+        }
+
+        [Test]
+        public void Given_AnElementWithARef_When_ItsTreeIsDisposed_Then_TheRefsCleanupRunsAheadOfTheElementsRemoval()
+        {
+            // Arrange
+            var renderer = CreateTree();
+            _log.Clear();
+
+            // Act
+            renderer.Dispose();
+
+            // Assert
+            Assert.That(_log.ToString(), Is.EqualTo("unref host:remove:root"));
+        }
+
+        [Test]
+        public void Given_APortalIntoWhatTheHostMade_When_ItIsMounted_Then_ItsRowsAreThere()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(PortalIntoAContainer, _target));
+
+            // Act
+            renderer.Act();
+
+            // Assert
+            Assert.That(_target.ToString(), Is.EqualTo("<Label name=\"held\">\n  \"held\"\n</Label>"));
+        }
+
+        [Test]
+        public void Given_APortalIntoWhatTheHostMade_When_ItLeaves_Then_ItsRowsAreTakenOut()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(PortalIntoAContainer, _target));
+            renderer.Act();
+            _log.Clear();
+
+            // Act
+            renderer.Act(() => _log.Setter<bool>("shown").Invoke(false));
+
+            // Assert
+            Assert.That(HostWrites(), Is.EqualTo("host:remove:held"));
         }
 
         private sealed class ThrowingHost : TestHost
@@ -317,7 +392,7 @@ namespace Velvet.Tests
             var attach = Hooks.UseCallback<Func<TestNode, Action?>>(node =>
             {
                 log.Add("ref:" + node.Text);
-                return null;
+                return () => log.Add("unref");
             }, log);
             var label = V.Label(text: "count:" + count);
             label.HostRef = attach;
@@ -325,6 +400,16 @@ namespace Velvet.Tests
             {
                 label,
                 V.Button(text: "add", name: "add", onClick: () => setCount.Invoke(previous => previous + 1)),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode PortalIntoAContainer(TestNode target)
+        {
+            var (shown, _) = EventLog.UseState("shown", true);
+            return V.Div(children: new VNode?[]
+            {
+                shown ? new PortalNode { HostTarget = target, Children = new VNode[] { V.Label(text: "held", name: "held") } } : null,
             });
         }
 

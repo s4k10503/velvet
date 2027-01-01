@@ -1112,7 +1112,7 @@ namespace Velvet.Tests
             // Act
             var field = scope.Root[0];
             field.RemoveFromHierarchy();
-            new FiberElementCleaner(context).ReturnRolledBackOrphan(field);
+            new FiberElementCleaner(context).ReturnRolledBackOrphan(field.AsInstance());
 
             // Assert
             Assert.That((held, context.Host.Paint.ShadowBindings.Count, context.StackedVariantManipulators.Count),

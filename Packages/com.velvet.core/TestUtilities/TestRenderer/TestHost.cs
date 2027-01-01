@@ -75,6 +75,11 @@ namespace Velvet.TestUtilities.Rendering
             _rows.Record(hidden ? "hide" : "unhide", changed);
         }
 
+        /// <summary>What was torn down, in order.</summary>
+        internal List<TestNode> TornDown { get; } = new();
+
+        internal override void TearDown(HostInstance instance) => TornDown.Add(Unwrap(instance));
+
         internal override Action? AttachRef(HostInstance instance, Delegate callback)
             => ((Func<TestNode, Action?>)callback)(Unwrap(instance));
 

@@ -9,7 +9,7 @@ namespace Velvet
     // the next consumer.
     // Velvet-managed state (event bindings via FiberEventBindingManager, gesture manipulators, ref cleanups,
     // component registry entries, animation schedules, virtual list controllers, suspense
-    // fallback flags) is released earlier in FiberElementCleaner.CleanupElementResources.
+    // fallback flags) is released earlier in ElementTeardown.TearDown.
     // This helper handles the residual UIToolkit-side state (inline style / userData / focusable / etc.)
     // that would otherwise ghost into the next caller of the pool.
     // Limitations:

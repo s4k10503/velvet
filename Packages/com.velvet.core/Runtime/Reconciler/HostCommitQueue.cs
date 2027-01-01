@@ -59,7 +59,7 @@ namespace Velvet
         {
             if (!_ctx.ChildLists.HoldsOrLost(parent, element)) return;
             using var removing = new ChildListWrites.RemovalOwnerScope(OwnerOfARemoval(owner));
-            _cleaner.RemoveElement(parent.Element(), element.Element(), plan, turn);
+            _cleaner.RemoveElement(parent, element, plan, turn);
         }
 
         // The child-list write of a row FiberElementCleaner has taken down. The element's return to its pool waits for

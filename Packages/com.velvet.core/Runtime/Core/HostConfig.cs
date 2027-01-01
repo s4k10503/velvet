@@ -100,12 +100,56 @@ namespace Velvet
         // the pass's other writes are in, and where that throws too the rows are released.
         internal abstract HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near);
 
+        // In the commit, for an anchor that leaves, once the rows of its Portal are torn down. Their removal can still be
+        // recorded behind this. Not asked for where the Portal only moves to another target.
+        internal virtual void ClosePortal(HostInstance anchor) { }
+
+        // In the commit, once no Portal of the tree has its rows in target, or is about to.
+        internal virtual void ReleaseTarget(HostInstance target) { }
+
+        // In the commit, where rows left container other than in a walk of it, for which CommitChildren is asked.
+        internal virtual void RowsTakenOut(HostInstance container) { }
+
+        // Around the teardown of root, which is about to leave its parent, and of all that leaves with it. Always paired,
+        // and nested where a teardown takes another root down. at stands where root does on its surface, and is root but
+        // for one that is out of its parent already. discarded: nothing outside holds root or what is below it, and the
+        // host is asked to reuse none of it.
+        internal virtual void EnterRemoval(HostInstance root, HostInstance at, bool discarded) { }
+
+        internal virtual void ExitRemoval(HostInstance root) { }
+
+        // In the commit, and for what a given-up render created: once for an instance that goes, ahead of those below it
+        // and behind the detach of its ref. It is where it was, and the core takes it out. The layout cleanups of a deletion
+        // ran ahead of this.
+        internal virtual void TearDown(HostInstance instance) { }
+
+        // The instance kept somewhere else for the slot row holds, which the host no longer keeps, none where row holds
+        // its own. stillPlaced: it stands in a parent's child list, where the core leaves it until no walk holds an index
+        // into that list, and removes it then.
+        internal virtual HostInstance TakeKept(HostInstance row, out bool stillPlaced)
+        {
+            stillPlaced = false;
+            return default;
+        }
+
+        // Ahead of that removal, and false where none is due. removalThrewAbove: the removal of something above it threw.
+        internal virtual bool RemovesKept(HostInstance instance, bool removalThrewAbove) => true;
+
+        // Whether child, met in its parent's child list, is torn down from another place in the walk or is the host's own.
+        internal virtual bool IsCleanedElsewhere(HostInstance child) => false;
+
+        // Whether Release can hand instance out again. unplaced: for one a given-up render created and nobody placed.
+        internal virtual bool Reuses(HostInstance instance, bool unplaced = false) => false;
+
+        // For an instance that is out of its parent and torn down. What it still holds is torn down too.
+        internal virtual void Release(HostInstance instance) { }
+
         // In the commit, for each instance a hide reaches, ahead of its ref's detach and of SetHidden for the instance it is
         // in or is. Its owner is in a hidden V.Activity (HiddenActivities.Hide) or behind a fallback.
         internal virtual void Disappear(HostInstance instance) { }
 
-        // In the commit, behind SetHidden and the refs of every instance a walk showed, which roots holds. One of them can
-        // be below another, and what is below them can still be hidden.
+        // In the commit, behind SetHidden for every instance a walk showed, which roots holds, and ahead of AttachRef for
+        // those whose refs come back. One of them can be below another, and what is below them can still be hidden.
         internal virtual void Reappear(List<HostInstance> roots) { }
 
         // In the commit, behind the layout cleanups and ref detaches below instance for a hide, and ahead of the refs coming

@@ -626,13 +626,15 @@ namespace Velvet
             return seen > 1;
         }
 
-        // The element whose children go into container: the outermost one naming it as its contentContainer.
+        // The element whose children go into container: the outermost one whose rows stand where container's do. container
+        // itself can name a further one (HostConfig.ContainerOf goes one step), so both are followed to their end.
         private static HostInstance ElementPuttingChildrenIn(HostConfig host, HostInstance container)
         {
             var element = container;
+            var rows = host.Rows.ContentOf(container);
             for (var above = host.ParentOf(container); !above.IsNone; above = host.ParentOf(above))
             {
-                if (host.Rows.ContentOf(above) == container) element = above;
+                if (host.Rows.ContentOf(above) == rows) element = above;
             }
             return element;
         }

@@ -431,9 +431,12 @@ namespace Velvet
             var placeholder = staging.Placeholder;
             if (staging.Rows.Count == 0)
             {
-                SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target.Element());
-                PointerEventsScope.NoteReconciledInto(_ctx, target.Element());
-                FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target.Element());
+                if (target.ElementOrNull() is { } element)
+                {
+                    SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, element);
+                    PointerEventsScope.NoteReconciledInto(_ctx, element);
+                    FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, element);
+                }
             }
             var declaring = _ctx.PortalState[placeholder].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
             var rows = new List<HostInstance>();
@@ -450,7 +453,7 @@ namespace Velvet
                 {
                     if (wave != null && declaring != null)
                     {
-                        wave.Fail(declaring, declaring, exception, placeholder.Element(), wave.PlaceNow);
+                        wave.Fail(declaring, declaring, exception, placeholder.ElementOrNull(), wave.PlaceNow);
                     }
                     else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
@@ -470,8 +473,9 @@ namespace Velvet
                 // Per entry, for the same reason Reconciler.ReleaseRefCallbacks is: an escape loses whatever the
                 // pass queued behind this one to the clear that follows.
                 FiberLogger.LogException("Portal", ex);
-                _cleaner.ReleasePortalRangeForRetarget(placeholder.Element());
+                _cleaner.ReleasePortalRangeForRetarget(placeholder);
                 _ctx.PortalState.Remove(placeholder);
+                _ctx.HostConfig.ClosePortal(placeholder);
                 return;
             }
             var target = staging.Destination;
@@ -1743,7 +1747,7 @@ namespace Velvet
         private void ReleaseUnplacedElement(HostInstance element)
         {
             _ctx.ComponentRegistry.DisposeFibersUnder(element);
-            _cleaner.ReturnRolledBackOrphan(element.ElementOrNull());
+            _cleaner.ReturnRolledBackOrphan(element);
         }
 
         private void ReleaseKeyedBuffers(KeyedReconcileState state)

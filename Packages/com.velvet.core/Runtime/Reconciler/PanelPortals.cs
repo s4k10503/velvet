@@ -69,6 +69,39 @@ namespace Velvet
             return host.Content;
         }
 
+        // The host of a WorldSpace goes only once the removals of its root's rows have run (WorldSpaceHostRemovalTests). A
+        // pass that records those removals applies them after this, so while one is open the host waits for ReleaseRetired.
+        // Layer hosts are deliberately NOT torn down here: they are shared per layer and persist until reconciler
+        // disposal.
+        internal void Close(VisualElement placeholder)
+        {
+            if (!_ctx.WorldSpaceBindings.Remove(placeholder, out var record)) return;
+            // Focus, if the host held any, was already rescued (ElementTeardown.RescueFocusFromWorldSpaceHost).
+            if (ChildListWrites.PassIsOpen)
+            {
+                _ctx.RetiredWorldSpaceHosts.Enqueue(record);
+                return;
+            }
+            PanelHostFactory.Destroy(record);
+        }
+
+        // Runs from Reconciler.FinishPass, where the pass's recorded writes have applied, and from the reconciler's
+        // dispose sweep.
+        internal static void ReleaseRetired(ReconcilerContext ctx)
+        {
+            var retired = ctx.RetiredWorldSpaceHosts;
+            while (retired.Count > 0)
+            {
+                PanelHostFactory.Destroy(retired.Dequeue());
+            }
+        }
+
+        // ReconcilerContext.SamePanelPortalBridges owns why a target is let go of at all.
+        internal void ReleaseTarget(VisualElement target)
+        {
+            if (_ctx.SamePanelPortalBridges.Remove(target, out var bridge)) bridge.Release();
+        }
+
         private void Carry(VisualElement placeholder, PanelHostRecord host)
             => VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, host.Content);
 

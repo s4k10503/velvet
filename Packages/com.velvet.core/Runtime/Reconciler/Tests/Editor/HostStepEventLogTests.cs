@@ -43,6 +43,60 @@ namespace Velvet.Tests
 
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
+            internal override HostInstance SlotOwnerOf(HostInstance row) => _inner.SlotOwnerOf(row);
+
+            internal override bool KeepsInstancesElsewhere => _inner.KeepsInstancesElsewhere;
+
+            internal override HostInstance WrappedIn(HostInstance row) => _inner.WrappedIn(row);
+
+            internal override void RowsTakenOut(HostInstance container) => _inner.RowsTakenOut(container);
+
+            internal override void EnterRemoval(HostInstance root, HostInstance at, bool discarded)
+                => _inner.EnterRemoval(root, at, discarded);
+
+            internal override void ExitRemoval(HostInstance root) => _inner.ExitRemoval(root);
+
+            internal override HostInstance TakeKept(HostInstance row, out bool stillPlaced) => _inner.TakeKept(row, out stillPlaced);
+
+            internal override bool RemovesKept(HostInstance instance, bool removalThrewAbove)
+                => _inner.RemovesKept(instance, removalThrewAbove);
+
+            internal override bool IsCleanedElsewhere(HostInstance child) => _inner.IsCleanedElsewhere(child);
+
+            internal override bool Reuses(HostInstance instance, bool unplaced = false) => _inner.Reuses(instance, unplaced);
+
+            // What a removal asks for, by the names of the elements that have one.
+            internal List<string> Removals { get; } = new();
+
+            private void NoteRemoval(string step, HostInstance instance)
+            {
+                if (instance.Value is VisualElement { name: { Length: > 0 } name }) Removals.Add(step + ":" + name);
+            }
+
+            internal override void TearDown(HostInstance instance)
+            {
+                NoteRemoval("TearDown", instance);
+                _inner.TearDown(instance);
+            }
+
+            internal override void Release(HostInstance instance)
+            {
+                NoteRemoval("Release", instance);
+                _inner.Release(instance);
+            }
+
+            internal override void ReleaseTarget(HostInstance target)
+            {
+                NoteRemoval("ReleaseTarget", target);
+                _inner.ReleaseTarget(target);
+            }
+
+            internal override void ClosePortal(HostInstance anchor)
+            {
+                Removals.Add("ClosePortal");
+                _inner.ClosePortal(anchor);
+            }
+
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
 
             internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner)
@@ -175,6 +229,36 @@ namespace Velvet.Tests
             internal override HostRows Rows => _inner.Rows;
 
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
+
+            internal override HostInstance SlotOwnerOf(HostInstance row) => _inner.SlotOwnerOf(row);
+
+            internal override bool KeepsInstancesElsewhere => _inner.KeepsInstancesElsewhere;
+
+            internal override HostInstance WrappedIn(HostInstance row) => _inner.WrappedIn(row);
+
+            internal override void RowsTakenOut(HostInstance container) => _inner.RowsTakenOut(container);
+
+            internal override void EnterRemoval(HostInstance root, HostInstance at, bool discarded)
+                => _inner.EnterRemoval(root, at, discarded);
+
+            internal override void ExitRemoval(HostInstance root) => _inner.ExitRemoval(root);
+
+            internal override HostInstance TakeKept(HostInstance row, out bool stillPlaced) => _inner.TakeKept(row, out stillPlaced);
+
+            internal override bool RemovesKept(HostInstance instance, bool removalThrewAbove)
+                => _inner.RemovesKept(instance, removalThrewAbove);
+
+            internal override bool IsCleanedElsewhere(HostInstance child) => _inner.IsCleanedElsewhere(child);
+
+            internal override bool Reuses(HostInstance instance, bool unplaced = false) => _inner.Reuses(instance, unplaced);
+
+            internal override void TearDown(HostInstance instance) => _inner.TearDown(instance);
+
+            internal override void Release(HostInstance instance) => _inner.Release(instance);
+
+            internal override void ReleaseTarget(HostInstance target) => _inner.ReleaseTarget(target);
+
+            internal override void ClosePortal(HostInstance anchor) => _inner.ClosePortal(anchor);
 
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
 
@@ -606,6 +690,59 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(TopOf(host.Opened[1].Near), Is.SameAs(TopOf(host.Opened[0].Opened)));
+        }
+
+        [Component]
+        private static VNode PortalInARow()
+        {
+            var (leaves, _) = EventLog.UseState("Leaves", false);
+            return V.Div(children: new VNode?[]
+            {
+                leaves ? null : V.Div(name: "row", children: new VNode?[]
+                {
+                    V.Portal("host-removal-target", children: new VNode?[] { V.Label(name: "held", text: "held") }),
+                }),
+            });
+        }
+
+        // What the host is asked for as act runs on a tree whose row holds a Portal into "first".
+        private static string RemovalsOf(Action<EventLog> act)
+        {
+            var log = new EventLog();
+            FiberPortalRegistry.Register("host-removal-target", new VisualElement { name = "first" });
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(PortalInARow)));
+            mounted.DrainForTest();
+            var inner = ContextOf(mounted).HostConfig;
+            var host = new RecordingHost(inner, log);
+            ContextOf(mounted).HostConfig = host;
+            act(log);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            ContextOf(mounted).HostConfig = inner;
+            FiberPortalRegistry.Unregister("host-removal-target");
+            return string.Join(" ", host.Removals);
+        }
+
+        // Leaving out the call of ClosePortal in FiberElementCleaner.CleanupPortal reddens it, or that of ReleaseTarget.
+        [Test]
+        public void Given_APortalInARow_When_TheRowLeaves_Then_TheHostTearsEachDownLetsTheTargetGoAndTakesTheRowsBack()
+        {
+            // Act
+            var removals = RemovalsOf(static log => log.Setter<bool>("Leaves").Invoke(true));
+
+            // Assert
+            Assert.That(removals, Is.EqualTo(
+                "TearDown:held TearDown:row ReleaseTarget:first ClosePortal Release:held Release:row"));
+        }
+
+        // Closing the Portal in FiberElementCleaner.ReleasePortalRangeForRetarget too reddens it.
+        [Test]
+        public void Given_APortalThatMovesToAnotherTarget_When_ItsRowsLeaveTheFirst_Then_TheHostLetsThatGoAndClosesNothing()
+        {
+            // Act
+            var removals = RemovalsOf(static _ => FiberPortalRegistry.Register("host-removal-target", new VisualElement()));
+
+            // Assert
+            Assert.That(removals, Is.EqualTo("TearDown:held ReleaseTarget:first Release:held"));
         }
 
         [Component]
