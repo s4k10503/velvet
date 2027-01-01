@@ -20,15 +20,16 @@ namespace Velvet.Tests
         [Component]
         private static VNode Row(string name) => V.Label(name: name, text: name);
 
+        private static VNode RowOf(string name)
+            => s_ofComponents ? V.Component(Row, name, key: name) : V.Label(name: name, text: name, key: name);
+
         [Component(Compiler = false)]
         private static VNode List()
         {
             s_list = FiberAmbientStack.Current;
             var (order, setOrder) = Hooks.UseState("abcdef");
             s_setOrder = setOrder;
-            return V.Fragment(children: order.Select(static letter => letter.ToString()).Select(static name => s_ofComponents
-                ? (VNode)V.Component(Row, name, key: name)
-                : V.Label(name: name, text: name, key: name)).ToArray());
+            return V.Fragment(children: order.Select(static letter => RowOf(letter.ToString())).ToArray());
         }
 
         private List<string> MountAndListenForDetaches(bool ofComponents)
