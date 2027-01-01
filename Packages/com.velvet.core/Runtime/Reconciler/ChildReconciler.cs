@@ -147,12 +147,19 @@ namespace Velvet
             {
                 _host.Remove(parent, occupants.Occupant(slot.Index), turn: occupants.TurnPlace);
             }
-            var newElement = _factory.CreateElement(newNode);
+            var newElement = CreateRow(parent, newNode);
             // ToPhysical clamps by construction — a slot past the last rendered child resolves to the
             // position after it and the nodes hosted after it — so the caller no longer chooses between two index
             // formulas.
             _host.InsertAtSlot(parent, logicalIndex, newElement.AsInstance());
             return _ctx.IsAborted;
+        }
+
+        private VisualElement CreateRow(HostInstance parent, VNode? node)
+        {
+            var row = _factory.CreateElement(node);
+            if (!_ctx.IsAborted) _general.HideNewRow(parent, row);
+            return row;
         }
 
         // One child's address inside its parent. The range start stays separate from the sibling index
@@ -276,7 +283,7 @@ namespace Velvet
                 // carry one. The general walk takes such a container instead — it holds the owners for the
                 // whole of its own pass and never parks.
                 if (GeneralPathReconciler.NeedsExpansion(newChildren) || oldFibers.Count > 0
-                    || _general.EmitsLeavingChildHoldingPropagatingPresence())
+                    || _general.EmitsLeavingChildHoldingPropagatingPresence() || (frameBudgetMs <= 0 && _general.HidesRowsIn(parent)))
                 {
                     // General path: a single live-context walk commits each emitted leaf
                     // (CreateElement / PatchNode) while its ancestor Providers are still pushed, so
@@ -752,7 +759,7 @@ namespace Velvet
             }
             for (var i = 0; i < newNodes.Length; i++)
             {
-                var element = _factory.CreateElement(newNodes[i]);
+                var element = CreateRow(parent, newNodes[i]);
                 if (_ctx.IsAborted) ReleaseUnplacedElement(element.AsInstance());
                 if (_ctx.IsAborted) return true;
                 _host.InsertAtSlot(parent, slotStart + i, element.AsInstance());
@@ -897,6 +904,7 @@ namespace Velvet
         // (DetachedHost.Capture) is taken only where a walk reaches it.
         private bool SkipsIdentical(VNode? node)
         {
+            if (_ctx.PatchesEveryNode) return false;
             if (!FiberPendingWork.MayHoldFiber(node)) return true;
             if (!NothingOwedBelow() || (_ctx.ContextValueChanged && DetachedHost.HeldIn(node))) return false;
             _ctx.CarriedReads.KeepSkipped(_ctx.FiberStack.Current, node);
@@ -1014,7 +1022,7 @@ namespace Velvet
             {
                 if (_ctx.IsAborted) return true;
 
-                var newElement = _factory.CreateElement(newNodes[i]);
+                var newElement = CreateRow(parent, newNodes[i]);
                 if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
                 if (_ctx.IsAborted) return true;
                 // Insert at the absolute slot to avoid colliding with siblings outside this fiber's
@@ -1183,7 +1191,7 @@ namespace Velvet
             if (linearEnd == oldNodes.Length)
             {
                 for (var i = linearEnd; i < newNodes.Length; i++)
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]).AsInstance());
+                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]).AsInstance());
                 return false;
             }
 
@@ -1277,7 +1285,7 @@ namespace Velvet
                 occupants.EnsureResolved();
                 for (var i = linearEnd; i < newMidEnd; i++)
                 {
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]).AsInstance());
+                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]).AsInstance());
                     if (_ctx.IsAborted) return;
                 }
             }
@@ -1338,7 +1346,7 @@ namespace Velvet
                 for (var i = linearEnd; i < newNodes.Length; i++)
                 {
                     if (_ctx.IsAborted) return;
-                    if (ProcessKeyedNode(i, newNodes[i], in tables)) return;
+                    if (ProcessKeyedNode(parent, i, newNodes[i], in tables)) return;
                 }
 
                 // In tree order. An unkeyed node's key is its full sibling index i, the same value the build
@@ -1567,7 +1575,7 @@ namespace Velvet
             {
                 if (AbortIfCanceled(state)) return true;
 
-                var newElement = _factory.CreateElement(newNodes[i]);
+                var newElement = CreateRow(parent, newNodes[i]);
                 if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
                 if (AbortIfCanceled(state)) return true;
                 _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
@@ -1647,7 +1655,7 @@ namespace Velvet
                 // ProcessKeyedNode checks _ctx.IsAborted internally and returns true mid-node on abort; the
                 // time-sliced loop owns the state.Phase = Done transition (what AbortIfCanceled does for the
                 // loop-boundary checks).
-                if (ProcessKeyedNode(i, newNodes[i], in tables))
+                if (ProcessKeyedNode(parent, i, newNodes[i], in tables))
                 {
                     state.Phase = KeyedReconcilePhase.Done;
                     return true;
@@ -1848,7 +1856,7 @@ namespace Velvet
         // eagerly, appends to a newElements list instead of inserting at a live DOM index, and records what
         // the patch left at the slot — three real differences in shape, not just
         // naming, so forcing this through the same helper would need as many bool flags as it has callers.
-        private bool ProcessKeyedNode(int index, VNode? newNode, in KeyedPassTables tables)
+        private bool ProcessKeyedNode(HostInstance parent, int index, VNode? newNode, in KeyedPassTables tables)
         {
             var newElements = tables.NewElements;
             var key = _keying.ReconcileKey(newNode, index);
@@ -1861,7 +1869,7 @@ namespace Velvet
                     // two logical rows onto one element (the reorder pass then collapses them,
                     // silently dropping a row) or, on a type swap, retroactively remove the element
                     // the first occurrence patched. Mount a fresh element so every declared row commits.
-                    var duplicateElement = _factory.CreateElement(newNode);
+                    var duplicateElement = CreateRow(parent, newNode);
                     newElements.Add((duplicateElement.AsInstance(), false));
                     if (_ctx.IsAborted) return true;
                     UnityEngine.Debug.Assert(ChildListWrites.ParentOf(duplicateElement) == null,
@@ -1885,7 +1893,7 @@ namespace Velvet
                 else
                 {
                     tables.ReplacedKeys.Add(key);
-                    var newElement = _factory.CreateElement(newNode);
+                    var newElement = CreateRow(parent, newNode);
                     newElements.Add((newElement.AsInstance(), false));
                     if (_ctx.IsAborted) return true;
                     UnityEngine.Debug.Assert(ChildListWrites.ParentOf(newElement) == null,
@@ -1894,7 +1902,7 @@ namespace Velvet
             }
             else
             {
-                var newElement = _factory.CreateElement(newNode);
+                var newElement = CreateRow(parent, newNode);
                 newElements.Add((newElement.AsInstance(), false));
                 if (_ctx.IsAborted) return true;
                 UnityEngine.Debug.Assert(ChildListWrites.ParentOf(newElement) == null,

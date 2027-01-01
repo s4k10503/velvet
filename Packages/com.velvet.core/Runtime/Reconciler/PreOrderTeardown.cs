@@ -89,7 +89,7 @@ namespace Velvet
             var mount = fiber.MountPoint;
             if (mount.IsNone) return;
             // Behind the last row, which for a Portal's is where the walk leaves its placeholder.
-            var start = RowAt(mount, fiber.MountSlotStart);
+            var start = ChildListWrites.RowAt(mount.Element(), fiber.MountSlotStart).AsInstance();
             if (start.IsNone)
             {
                 AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : mount, fiber);
@@ -102,15 +102,6 @@ namespace Velvet
 
         // Whether fiber is the first placed at start.
         protected bool PlaceAt(HostInstance start, ComponentFiber fiber) => AddInTreeOrder(_startingAt, start, fiber);
-
-        // By slot for a walk that plans its take-downs, which a removal outside a deletion's plan makes for each element it
-        // takes down (DeletionCommit.TakeDownLeaving).
-        private HostInstance RowAt(HostInstance container, int slot)
-        {
-            if (PlansTakeDowns) return ChildListWrites.RowAt(container.Element(), slot).AsInstance();
-            var rendered = _rendered.Of(container);
-            return slot >= 0 && slot < rendered.Count ? rendered[slot] : default;
-        }
 
         private struct Placed
         {

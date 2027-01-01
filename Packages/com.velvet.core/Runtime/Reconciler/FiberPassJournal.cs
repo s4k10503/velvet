@@ -45,6 +45,8 @@ namespace Velvet
         internal ComponentFiber? OffscreenUnder { get; init; }
         internal ComponentFiber? SuspenseFallbackOf { get; init; }
         internal bool LayoutEffectsHidden { get; init; }
+        internal bool ActivityHidden { get; init; }
+        internal bool PassiveEffectsHidden { get; init; }
         internal bool IsShowingFallback { get; init; }
         internal bool FallbackReplacedPreviousTree { get; init; }
         internal VNode?[]? ReconcilingTree { get; init; }
@@ -60,6 +62,8 @@ namespace Velvet
             OffscreenUnder = fiber.OffscreenUnder,
             SuspenseFallbackOf = fiber.SuspenseFallbackOf,
             LayoutEffectsHidden = fiber.LayoutEffectsHidden,
+            ActivityHidden = fiber.ActivityHidden,
+            PassiveEffectsHidden = fiber.PassiveEffectsHidden,
             IsShowingFallback = fiber.IsShowingFallback,
             FallbackReplacedPreviousTree = fiber.FallbackReplacedPreviousTree,
             ReconcilingTree = fiber.ReconcilingTree,
@@ -76,6 +80,8 @@ namespace Velvet
             fiber.OffscreenUnder = OffscreenUnder;
             fiber.SuspenseFallbackOf = SuspenseFallbackOf;
             fiber.LayoutEffectsHidden = LayoutEffectsHidden;
+            fiber.ActivityHidden = ActivityHidden;
+            fiber.PassiveEffectsHidden = PassiveEffectsHidden;
             fiber.IsShowingFallback = IsShowingFallback;
             fiber.FallbackReplacedPreviousTree = FallbackReplacedPreviousTree;
             fiber.ReconcilingTree = ReconcilingTree;
@@ -250,6 +256,9 @@ namespace Velvet
             return _holding.Contains(fiber);
         }
 
+        // Whether the pass holds a render of the fiber.
+        internal bool HoldsARender(ComponentFiber fiber) => _hooks.Exists(render => ReferenceEquals(render.Fiber, fiber));
+
         // The Transition or DeferredValue lane whose work a render of the fiber that waits here took up, null where none did.
         internal FiberUpdatePriority? BackgroundLaneOf(ComponentFiber fiber)
         {
@@ -301,7 +310,8 @@ namespace Velvet
         internal void RecordRender(ComponentFiber fiber)
         {
             if (!Records) return;
-            if (_writes.AddRender(fiber, FiberLaneSet.Of(FiberWorkLoop.RenderLane)) && !RenderedAheadOfTheSpan(fiber)) fiber.KeepRender();
+            var lane = FiberWorkLoop.IsRenderingTransitionLane ? FiberWorkLoop.RenderLane : FiberUpdatePriority.Normal;
+            if (_writes.AddRender(fiber, FiberLaneSet.Of(lane)) && !RenderedAheadOfTheSpan(fiber)) fiber.KeepRender();
         }
 
         // A fiber keeps one render, the last commit's, so a span leaves one the pass had already rendered as it is.

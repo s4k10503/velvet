@@ -52,10 +52,12 @@ namespace Velvet
         internal static FiberLaneSet TakeHiddenLanesBelow(ComponentFiber root, HiddenLanes rendered)
         {
             var held = default(FiberLaneSet);
+            // What a hidden V.Activity below root holds is the hidden tier's.
+            var hiddenBy = HiddenActivities.InnermostHiding(root);
             var node = root.PendingWorkBelow ? root.Child : null;
             while (node != null)
             {
-                if (node.IsOffscreen && node.HasCommitted)
+                if (node.IsOffscreen && node.HasCommitted && ReferenceEquals(HiddenActivities.InnermostHiding(node), hiddenBy))
                 {
                     var queued = node.LaneQueue;
                     if (queued.Contains(FiberUpdatePriority.DeferredValue) && !rendered.DeferredWork) held.Add(FiberUpdatePriority.DeferredValue);

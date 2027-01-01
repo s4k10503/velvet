@@ -34,19 +34,28 @@ namespace Velvet
         // slicing. Its priority does not change.
         internal const int TransitionExpirationMs = 5000;
 
+        // Taken by the renders of the hidden tier (HiddenTierQueue), which take up every lane. It is queued on no fiber, so
+        // FiberUpdatePriority leaves it out.
+        internal const FiberUpdatePriority Hidden = (FiberUpdatePriority)4;
+
+        // Whether a render of the lane is one of React's transition lanes.
+        internal static bool IsOfATransition(FiberUpdatePriority lane)
+            => lane is FiberUpdatePriority.Transition or FiberUpdatePriority.DeferredValue;
+
         internal static bool IsExpired(ComponentFiber fiber, FiberUpdatePriority lane)
         {
             var pendingSince = lane switch
             {
                 FiberUpdatePriority.Transition => fiber.Lanes?.TransitionPendingSince,
                 FiberUpdatePriority.DeferredValue => fiber.Lanes?.DeferredPendingSince,
-                FiberUpdatePriority.Urgent or FiberUpdatePriority.Normal => null,
+                FiberUpdatePriority.Urgent or FiberUpdatePriority.Normal or Hidden => null,
                 _ => throw new System.ArgumentOutOfRangeException(nameof(lane), lane, null),
             };
-            return pendingSince is { } since
-                && fiber.Reconciler is { } reconciler
-                && reconciler.Context.HostScheduler.Now - since >= TransitionExpirationMs;
+            return fiber.Reconciler is { } reconciler && HasExpired(reconciler.Context.HostScheduler, pendingSince);
         }
+
+        // since: the host's time the work has been pending from, null for none.
+        internal static bool HasExpired(IHostScheduler host, double? since) => host.Now - since >= TransitionExpirationMs;
 
         // The highest-priority pending lane on the fiber (lowest enum value wins); DeferredValue when the
         // lane queue is empty. Shared by ScheduleRerender's escalation check.
@@ -71,7 +80,7 @@ namespace Velvet
         // only a Transition update waits for a Transition render. A deferred value's render is no transition's and a
         // transition's no deferred value's, as React gives the two lanes of their own.
         internal static bool Renders(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane)
-            => updateLane < FiberUpdatePriority.Transition || renderLane == updateLane;
+            => updateLane < FiberUpdatePriority.Transition || renderLane == updateLane || renderLane == Hidden;
 
         internal static FiberLaneSet RenderedBy(FiberUpdatePriority renderLane)
         {

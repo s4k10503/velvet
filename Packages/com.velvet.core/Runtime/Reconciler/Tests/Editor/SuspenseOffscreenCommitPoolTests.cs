@@ -14,6 +14,7 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class SuspenseOffscreenCommitPoolTests
     {
+        // GREEN_ON_BASE(refactor): the base allocates nothing here either; the case only passes the argument Apply now takes.
         [Test]
         public void Given_AnEmptyPool_When_AWalkWithNothingToHideOrRevealApplies_Then_NothingIsAllocated()
         {
@@ -23,7 +24,7 @@ namespace Velvet.Tests
             var pool = (Stack<SuspenseOffscreenCommit>)typeof(SuspenseOffscreenCommit)
                 .GetField("s_pool", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
             Action emptyThePool = pool.Clear;
-            Action applyNothing = () => SuspenseOffscreenCommit.Apply(context, null, null);
+            Action applyNothing = () => SuspenseOffscreenCommit.Apply(context, null, null, OffscreenEnd.Here);
             Action canary = () => GC.KeepAlive(new object());
             applyNothing();
             canary();

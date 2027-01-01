@@ -117,7 +117,7 @@ namespace Velvet
         // Ambient rather than per-fiber: a flush's render reaches descendant component bodies through the
         // reconcile, and a deferred value one of those holds belongs to this pass just as much.
         // True of the DeferredValue lane too, one of React's transition lanes.
-        internal static bool IsRenderingTransitionLane => RenderLane >= FiberUpdatePriority.Transition;
+        internal static bool IsRenderingTransitionLane => FiberLane.IsOfATransition(RenderLane);
 
         // The fiber whose drain of Transition work the render in progress belongs to, null wherever
         // RenderLane is another lane. A descendant its pass renders commits with it, which is how a
@@ -138,11 +138,31 @@ namespace Velvet
         // HiddenLanes.Transitions is never 0 where a transition has rendered.
         internal static int TransitionUpdates = 1;
 
-        internal static bool TakesUpATransition => RenderLane == FiberUpdatePriority.Transition || HiddenLanes.Transitions > 0;
+        // A render that takes up a transition beside its own lane counts as one of the Transition lane.
+        internal static FiberUpdatePriority LaneTakenUp
+            => RenderLane != FiberLane.Hidden && HiddenLanes.Transitions > 0 ? FiberUpdatePriority.Transition : RenderLane;
 
         // Whether a render at renderLane takes up a state update of updateLane, order being its HookUpdate.Order.
         internal static bool TakesUp(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane, int order)
-            => TakesUp(renderLane, updateLane) || (updateLane == FiberUpdatePriority.Transition && order <= HiddenLanes.Transitions);
+            => TakesUp(renderLane, updateLane)
+                ? updateLane != FiberUpdatePriority.Transition || order > TransitionsLeftBehind
+                : updateLane == FiberUpdatePriority.Transition && order <= HiddenLanes.Transitions;
+
+        // A render of what a V.Activity hides skips the transitions' updates made up to this one (HookUpdate.Order), 0 in
+        // any other render (HiddenTierPass).
+        internal static int TransitionsLeftBehind;
+
+        internal static bool IsLeftBehind(ComponentFiber fiber)
+            => TransitionsLeftBehind > 0
+                && fiber.LaneQueue.Count > 0 && fiber.LaneQueue.Min == FiberUpdatePriority.Transition
+                && fiber.QueuedTransitions().Last <= TransitionsLeftBehind;
+
+        private static bool LeavesATransitionBehind(ComponentFiber fiber)
+        {
+            if (TransitionsLeftBehind == 0) return false;
+            var first = fiber.QueuedTransitions().First;
+            return first > 0 && first <= TransitionsLeftBehind || fiber.HoldsAClearLeftBehind();
+        }
 
         // Whether this attempt at a Suspense's hidden children follows one that rendered the transitions' update numbered
         // order.
@@ -569,7 +589,8 @@ namespace Velvet
             {
                 // Attributed on this branch rather than inside ScheduleRerender, which would also charge
                 // what else asks for the lane, a retry among it, to a transition slot that did not.
-                MarkTransitionWorkQueued(fiber);
+                // The commit of a transition does not wait for what a hidden V.Activity holds.
+                if (!HiddenActivities.Hide(fiber)) MarkTransitionWorkQueued(fiber);
                 RequestRenderOfTransition(fiber);
                 return;
             }
@@ -645,6 +666,10 @@ namespace Velvet
                 return;
             }
             context.HeldUpdates.Release();
+            for (var at = HiddenActivities.InnermostHiding(fiber); at != null; at = HiddenActivities.InnermostHiding(at.Parent))
+            {
+                context.HeldUpdates.ReleaseHidden(at);
+            }
             RetryTheSuspenseHiding(fiber, priority, onSuspend);
         }
 
@@ -722,7 +747,11 @@ namespace Velvet
             var scheduler = fiber.Reconciler?.Context.BatchScheduler;
             if (scheduler == null) return;
 
-            if (FiberLane.SchedulesOnImmediateTier(priority))
+            if (HiddenActivities.Hide(fiber))
+            {
+                scheduler.ScheduleHidden(fiber);
+            }
+            else if (FiberLane.SchedulesOnImmediateTier(priority))
             {
                 scheduler.ScheduleImmediate(fiber);
             }
@@ -871,8 +900,8 @@ namespace Velvet
             // hidden, by the commit that hid it (FiberWave.CommitDeferred), and renders this fiber through its expansion,
             // since IsDirty stays set. A visible fallback-subtree fiber carries no offscreen mark and flushes normally.
             if (SuspenseHiding(fiber) != null) return;
-            if (LeavesItsLanes(fiber)) return;
             var context = fiber.Reconciler?.Context;
+            if (LeavesItToTheHiddenTier(fiber) || LeavesItsLanes(fiber)) return;
 
             // Detached-host guard: an inline-mounted fiber commits its body into a slot RANGE of a MountPoint it
             // shares with sibling fibers (the parent expansion owns the range; PreviousTree is the patch baseline
@@ -910,11 +939,9 @@ namespace Velvet
             var lanesBefore = FiberLanesBefore.Of(fiber);
             if (fiber.LaneQueue.Count > 0)
             {
-                renderLane = fiber.LaneQueue.Min;
-                flushBudget = FiberLane.IsExpired(fiber, renderLane)
-                    ? FiberLane.FrameBudgetMs
-                    : FiberLane.BudgetForLane(renderLane, timeSlicedBudgetMs);
+                (flushBudget, renderLane) = HowToFlush(fiber, timeSlicedBudgetMs);
                 var rendered = FiberLane.RenderedBy(renderLane);
+                if (LeavesATransitionBehind(fiber)) rendered.Remove(FiberUpdatePriority.Transition);
                 // An update of one of the lanes renders the body, whatever a retry asked for in one rendered with it.
                 var updated = fiber.LaneQueue;
                 updated.ExceptWith(fiber.RetryLanes);
@@ -956,6 +983,32 @@ namespace Velvet
             if (!endsEnclosingCommit) FiberEffects.CommitStrandedLayoutWork(context!);
         }
 
+        private static (double BudgetMs, FiberUpdatePriority RenderLane) HowToFlush(ComponentFiber fiber, double timeSlicedBudgetMs)
+        {
+            if (fiber.Reconciler!.Context.BatchScheduler is { RendersHiddenTier: true } scheduler)
+            {
+                return (scheduler.SlicesHiddenTier ? timeSlicedBudgetMs : FiberLane.FrameBudgetMs, FiberLane.Hidden);
+            }
+            var lane = fiber.LaneQueue.Min;
+            return (FiberLane.IsExpired(fiber, lane) ? FiberLane.FrameBudgetMs : FiberLane.BudgetForLane(lane, timeSlicedBudgetMs), lane);
+        }
+
+        // Whether an ancestor's render in this pass took fiber's own work, and UseDeferredValue put off a value in it: that
+        // value is a render behind this one.
+        internal static bool HoldsOnlyWhatThisPassDeferred(ComponentFiber fiber)
+            => fiber.LaneQueue is { Count: > 0, Min: FiberUpdatePriority.DeferredValue }
+                && fiber.Reconciler?.Context.Pass.Journal.HoldsARender(fiber) == true;
+
+        // Work queued in another tier ahead of the commit that hid it, which a transition started outside no longer waits for.
+        private static bool LeavesItToTheHiddenTier(ComponentFiber fiber)
+        {
+            var scheduler = fiber.Reconciler!.Context.BatchScheduler;
+            if (scheduler.RendersHiddenTier || !HiddenActivities.Hide(fiber)) return false;
+            fiber.DischargeEnrolmentsOfTransitionsStartedOutside();
+            scheduler.ScheduleHidden(fiber);
+            return true;
+        }
+
         // A wave a read has given up renders nothing more, as React's render stops there, and what it had yet to render
         // waits with the rest of it. A fiber whose work all waits has nothing to flush, and the transition that work
         // belongs to is still pending.
@@ -979,7 +1032,7 @@ namespace Velvet
                 bool completed;
                 try
                 {
-                    completed = RenderFlushedFiber(fiber, flushBudget, renderLane);
+                    completed = RenderFlushedFiber(fiber, flushBudget, renderLane, lanesBefore);
                 }
                 finally
                 {
@@ -999,7 +1052,7 @@ namespace Velvet
             FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
             fiber.Reconciler?.Context.Pass.Journal.RecordLanes(fiber, lanesBefore);
-            if (!RenderFlushedFiber(fiber, flushBudget, renderLane)) return;
+            if (!RenderFlushedFiber(fiber, flushBudget, renderLane, lanesBefore)) return;
             CommitFlushedFiber(fiber);
         }
 
@@ -1007,7 +1060,7 @@ namespace Velvet
         // partially mutated the DOM, so a UseLayoutEffect reading a UseRef to a not-yet-attached node would observe
         // null. ContinueReconcile's terminal chunk runs these once the work completes, so only a completed pass
         // reaches this.
-        private static void CommitFlushedFiber(ComponentFiber fiber)
+        internal static void CommitFlushedFiber(ComponentFiber fiber)
         {
             // Bottom-up commit — descendant effects run before this fiber's so a
             // parent effect that reads a child imperative handle / measured size observes the
@@ -1023,12 +1076,15 @@ namespace Velvet
         // Renders the flushed fiber and, where its pass completed, settles the transition it landed and renders what
         // that settle owes, all of it ahead of the effect commit. Returns whether the pass completed.
         private static bool RenderFlushedFiber(
-            ComponentFiber fiber, double flushBudget, FiberUpdatePriority renderLane)
+            ComponentFiber fiber, double flushBudget, FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
             var wasTransitionDrainFiber = TransitionDrainFiber;
             var wasRenderLane = RenderLane;
             var wasHiddenLanes = HiddenLanes;
-            HiddenLanes = default;
+            // As in React, the hidden tier renders what a deferred value put off in an earlier pass apart from updates.
+            var deferredAlone = renderLane == FiberLane.Hidden
+                && lanesBefore.Queue is { Count: > 0, Min: FiberUpdatePriority.DeferredValue };
+            HiddenLanes = deferredAlone ? new HiddenLanes(Transitions: 0, DeferredWork: true) : default;
             TransitionDrainFiber = renderLane == FiberUpdatePriority.Transition ? fiber : null;
             RenderLane = renderLane;
             var context = fiber.Reconciler?.Context;
@@ -1145,6 +1201,7 @@ namespace Velvet
             FiberWave.Open(resumeContext, fiber);
             var owed = OpenOwedSettleWindow(out var enclosingOwed);
             var pushedOnto = FiberRenderer.PushFiber(fiber);
+            var hidden = resumeContext.BatchScheduler.ParkedHiddenPass;
             try
             {
                 bool completed;
@@ -1152,7 +1209,7 @@ namespace Velvet
                 {
                     try
                     {
-                        completed = ResumeSlice(fiber, mountPoint, owed);
+                        completed = hidden?.Resume(fiber, mountPoint, owed) ?? ResumeSlice(fiber, mountPoint, owed);
                     }
                     catch (FiberSuspendSignal)
                     {
@@ -1163,7 +1220,7 @@ namespace Velvet
                     {
                         FiberWave.End(resumeContext);
                     }
-                    if (completed)
+                    if (completed && hidden == null)
                     {
                         // The commit is now fully applied — run the insertion / layout / passive effects FlushState
                         // deferred while this reconcile was paused. Runs once, only on the terminal chunk.
@@ -1217,7 +1274,8 @@ namespace Velvet
             bool urgent = false, Reconciler? superseding = null)
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
-            var interrupts = urgent || context.ParkedPassIsStale || (incoming != null && Interrupts(context, incoming));
+            var interrupts = urgent || context.ParkedPassIsStale || context.BatchScheduler.ParkedHiddenPass != null
+                || (incoming != null && Interrupts(context, incoming));
             if (interrupts && CanRenderAgain(context, superseding)) DiscardParkedPass(context);
             else CompleteParkedPass(context);
         }
@@ -1264,6 +1322,11 @@ namespace Velvet
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
             if (DiscardsAStalePass(context)) return;
+            if (context.BatchScheduler.ParkedHiddenPass != null)
+            {
+                DiscardParkedPass(context);
+                return;
+            }
             context.CompletingParkedPass = true;
             try
             {
@@ -1300,7 +1363,16 @@ namespace Velvet
         {
             if (!context.ResumePass()) return;
             context.ForgetTheGiveUp();
-            DiscardRecordedPass(context, suspended: false);
+            var hidden = context.BatchScheduler.ParkedHiddenPass;
+            hidden?.Interrupt();
+            try
+            {
+                DiscardRecordedPass(context, suspended: false);
+            }
+            finally
+            {
+                hidden?.QueueTheRest();
+            }
         }
 
         // React commits nothing of a render that suspends with no boundary to catch it: the screen keeps what it
@@ -1314,11 +1386,7 @@ namespace Velvet
             var lane = context.SuspendedLane;
             if (boundary == null)
             {
-                foreach (var (_, read) in context.WaveSuspends) context.HeldUpdates.WaitFor(read, lane);
-                if (context.WaveSuspends.Count == 0 && context.SuspendingRead != null)
-                {
-                    context.HeldUpdates.WaitFor(context.SuspendingRead, lane);
-                }
+                foreach (var read in context.ReadsStoppedAt()) context.HeldUpdates.WaitFor(read, lane);
             }
             context.WaveSuspends.Clear();
             DiscardRecordedPass(context, suspended: boundary == null);
@@ -1327,7 +1395,7 @@ namespace Velvet
             {
                 if (owner.LaneQueue.Count == 0) Enrol(owner, FiberUpdatePriority.Normal);
                 RequestSuspenseRetry(
-                    boundary, lane >= FiberUpdatePriority.Transition ? SuspendedPrimary.Stops : SuspendedPrimary.StopsThenRendersOn);
+                    boundary, FiberLane.IsOfATransition(lane) ? SuspendedPrimary.Stops : SuspendedPrimary.StopsThenRendersOn);
             }
             // The host of a VirtualList whose range suspended had no update of its own.
             else if (!context.HeldUpdates.HoldsBeside(owner, lane) && owner.LaneQueue.Count == 0)
@@ -1372,7 +1440,7 @@ namespace Velvet
                 }
             }
             var mounted = new List<MountedInPass>(pass.Mounted);
-            context.CarriedReads.Carry(mounted, !suspended || context.SuspendedLane >= FiberUpdatePriority.Transition);
+            context.CarriedReads.Carry(mounted, !suspended || FiberLane.IsOfATransition(context.SuspendedLane));
             pass.TakeBackDownTo(0);
             foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
             context.DeferredInlineLayoutEffectFibers.Clear();
@@ -1434,6 +1502,11 @@ namespace Velvet
                     // One that waits already goes on waiting: enrolled, it would stop at its read again, and give up
                     // the wave that gave this one up.
                     if (!pending.Contains(lane) || context.HeldUpdates.Holds(fiber, lane)) continue;
+                    if (context.ActivityGivenUp is { } activity)
+                    {
+                        context.HeldUpdates.HoldHidden(activity, fiber, lane);
+                        continue;
+                    }
                     if (suspended && HeldUpdates.WaitTogether(lane, context.SuspendedLane))
                     {
                         context.HeldUpdates.Hold(fiber, lane);
@@ -1451,11 +1524,15 @@ namespace Velvet
         }
 
         private static double ResumeBudget(ComponentFiber fiber)
-            => FiberLane.IsExpired(fiber, fiber.PendingReconcileLane) ? FiberLane.FrameBudgetMs : fiber.PendingReconcileBudgetMs;
+        {
+            var scheduler = fiber.Reconciler!.Context.BatchScheduler;
+            var whole = scheduler.RendersHiddenTier ? !scheduler.SlicesHiddenTier : FiberLane.IsExpired(fiber, fiber.PendingReconcileLane);
+            return whole ? FiberLane.FrameBudgetMs : fiber.PendingReconcileBudgetMs;
+        }
 
         // Resumes the parked slice and, where the pass completes, settles the transition it landed and renders what that
         // settle owes, ahead of the effect commit. Returns whether the pass completed.
-        private static bool ResumeSlice(
+        internal static bool ResumeSlice(
             ComponentFiber fiber, HostInstance mountPoint, List<ComponentFiber> owed)
         {
             // Resume at the budget the starting lane chose so a Transition slice keeps time-slicing.
