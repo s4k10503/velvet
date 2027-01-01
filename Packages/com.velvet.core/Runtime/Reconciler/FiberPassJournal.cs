@@ -435,7 +435,7 @@ namespace Velvet
                     context = fiber.Reconciler?.Context ?? context;
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, lanes);
                 }
-                // Behind every settle above: what is kept is what an update still to render wants.
+                // Behind every settle above: what is kept is what an update still to be shown wants.
                 foreach (var (fiber, lanes) in _writes.Renders)
                 {
                     fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, lanes);

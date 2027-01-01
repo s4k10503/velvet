@@ -18,33 +18,6 @@ namespace Velvet
             // The reads the updates waiting now stopped at.
             internal readonly List<IFiberAsyncResource> StoppedAt = new();
 
-            // The updates asked for again and not rendered yet, and the reads they had stopped at.
-            private readonly List<(ComponentFiber Fiber, FiberUpdatePriority Lane)> _retried = new();
-            private readonly List<IFiberAsyncResource> _retriedAt = new();
-
-            internal void Retry(ComponentFiber fiber, FiberUpdatePriority lane)
-            {
-                ForgetRendered();
-                _retried.Add((fiber, lane));
-                foreach (var read in StoppedAt)
-                {
-                    if (!_retriedAt.Contains(read)) _retriedAt.Add(read);
-                }
-            }
-
-            internal bool WaitsFor(IFiberAsyncResource read)
-            {
-                ForgetRendered();
-                return (Updates.Count > 0 && StoppedAt.Contains(read)) || _retriedAt.Contains(read);
-            }
-
-            private void ForgetRendered()
-            {
-                _retried.RemoveAll(static retried =>
-                    retried.Fiber.IsDisposed || !retried.Fiber.IsMounted || !retried.Fiber.LaneQueue.Contains(retried.Lane));
-                if (_retried.Count == 0) _retriedAt.Clear();
-            }
-
             // A disposed read never settles.
             internal void DropDisposedReads() => Reads.RemoveAll(static read => read.OnCompleted == null);
         }
@@ -55,6 +28,10 @@ namespace Velvet
         // The updates of each hidden V.Activity whose render suspended. React renders those again for a read it stopped at
         // or an update inside it.
         private readonly Dictionary<ComponentFiber, Waiting> _hidden = new();
+
+        // The reads each update has stopped at. An update held again keeps those it had, and it leaves only with a commit that
+        // shows it, or with its component.
+        private readonly Dictionary<(ComponentFiber Fiber, FiberUpdatePriority Lane), HashSet<IFiberAsyncResource>> _unshown = new();
 
         private Waiting Of(FiberUpdatePriority lane) => lane switch
         {
@@ -70,8 +47,10 @@ namespace Velvet
 
         internal void Hold(ComponentFiber fiber, FiberUpdatePriority lane)
         {
-            var updates = Of(lane).Updates;
-            if (!updates.Contains((fiber, lane))) updates.Add((fiber, lane));
+            var waiting = Of(lane);
+            if (!waiting.Updates.Contains((fiber, lane))) waiting.Updates.Add((fiber, lane));
+            if (!_unshown.TryGetValue((fiber, lane), out var stoppedAt)) _unshown.Add((fiber, lane), stoppedAt = new());
+            stoppedAt.UnionWith(waiting.StoppedAt);
         }
 
         internal void HoldHidden(ComponentFiber activity, ComponentFiber fiber, FiberUpdatePriority lane)
@@ -137,11 +116,28 @@ namespace Velvet
             return false;
         }
 
-        // Whether an update is still to render that stopped at one of the reads.
-        internal bool AwaitAny(IFiberAsyncResource[] reads) => System.Array.Exists(reads, Await);
+        // Whether an update is still to be shown that stopped at one of the reads.
+        internal bool AwaitAny(IFiberAsyncResource[] reads)
+        {
+            foreach (var stoppedAt in _unshown.Values)
+            {
+                if (stoppedAt.Overlaps(reads)) return true;
+            }
+            return false;
+        }
 
-        private bool Await(IFiberAsyncResource read)
-            => _urgent.WaitsFor(read) || _transition.WaitsFor(read) || _deferred.WaitsFor(read);
+        // Called with the commit of a render of the fiber.
+        private void ForgetShown(ComponentFiber fiber)
+        {
+            if (_unshown.Count == 0) return;
+            var left = fiber.LanesOfScheduledUpdates();
+            left.UnionWith(fiber.LaneQueue);
+            if (fiber.Lanes is { WaitsForActions: true }) left.Add(FiberUpdatePriority.Transition);
+            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.DeferredValue; lane++)
+            {
+                if (!left.Contains(lane) && !Holds(fiber, lane)) _unshown.Remove((fiber, lane));
+            }
+        }
 
         internal bool HoldsATransition => _transition.Updates.Count > 0;
 
@@ -192,18 +188,14 @@ namespace Velvet
 
         private static void Release(Waiting waiting)
         {
-            if (waiting.Updates.Count > 0)
-            {
-                var updates = waiting.Updates.ToArray();
-                waiting.Updates.Clear();
-                foreach (var (fiber, lane) in updates)
-                {
-                    if (fiber.IsDisposed || !fiber.IsMounted) continue;
-                    FiberWorkLoop.Enrol(fiber, lane);
-                    waiting.Retry(fiber, lane);
-                }
-            }
             waiting.StoppedAt.Clear();
+            if (waiting.Updates.Count == 0) return;
+            var updates = waiting.Updates.ToArray();
+            waiting.Updates.Clear();
+            foreach (var (fiber, lane) in updates)
+            {
+                if (!fiber.IsDisposed && fiber.IsMounted) FiberWorkLoop.Enrol(fiber, lane);
+            }
         }
 
         // Called for a render that is kept: what it rendered waits no longer, and what it left for a lane now queued
@@ -217,6 +209,7 @@ namespace Velvet
             // A transition's render took the value itself.
             Settle(_deferred, fiber, transition || deferred);
             foreach (var waiting in _hidden.Values) Settle(waiting, fiber, rendered: true);
+            ForgetShown(fiber);
         }
 
         private static void Settle(Waiting waiting, ComponentFiber fiber, bool rendered)
@@ -228,7 +221,6 @@ namespace Velvet
                 if (ReferenceEquals(held, fiber) && (rendered || fiber.LaneQueue.Contains(lane)))
                 {
                     waiting.Updates.RemoveAt(i);
-                    if (fiber.LaneQueue.Contains(lane)) waiting.Retry(fiber, lane);
                 }
             }
             if (waiting.Updates.Count == 0) waiting.StoppedAt.Clear();
@@ -239,6 +231,7 @@ namespace Velvet
             Forget(_urgent.Updates, fiber);
             Forget(_transition.Updates, fiber);
             Forget(_deferred.Updates, fiber);
+            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.DeferredValue; lane++) _unshown.Remove((fiber, lane));
             _hidden.Remove(fiber);
             foreach (var waiting in _hidden.Values) Forget(waiting.Updates, fiber);
         }

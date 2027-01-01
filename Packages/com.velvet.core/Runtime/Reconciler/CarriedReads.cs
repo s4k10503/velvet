@@ -319,7 +319,7 @@ namespace Velvet
                 var mount = mounts[i];
                 if (mount.CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
                 if (mount.InTransition && (background.Count == 0 || !mount.LetGo(background))) continue;
-                // What is still to render that stopped at the read mounts the place again.
+                // What is still to be shown that stopped at the read mounts the place again.
                 if (IsAwaited(mount))
                 {
                     mount.InTransition = false;

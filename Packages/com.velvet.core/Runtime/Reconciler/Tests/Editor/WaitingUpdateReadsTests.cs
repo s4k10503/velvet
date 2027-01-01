@@ -23,6 +23,8 @@ namespace Velvet.Tests
         private static StateUpdater<string> s_setTabs;
         private static StateUpdater<string> s_setBefore;
         private static StateUpdater<string> s_setBeside;
+        private static readonly Dictionary<string, StateUpdater<string>> s_setOwn = new();
+        private static readonly Dictionary<string, StateUpdater<string>> s_setMounted = new();
         private static TransitionStarter s_start;
         private static Func<string, VNode> s_tabs = null!;
 
@@ -48,9 +50,7 @@ namespace Velvet.Tests
             Hooks.Use(token =>
             {
                 s_started.Add((key, token));
-                if (key.StartsWith("ready", StringComparison.Ordinal)) return VelvetTask.FromResult(0);
-                if (!s_reads.TryGetValue(key, out var read)) s_reads[key] = read = new VelvetTaskCompletionSource<int>();
-                return read.Task;
+                return Read(key);
             }, key);
             return V.Label(text: key);
         }
@@ -79,6 +79,51 @@ namespace Velvet.Tests
             return V.Div(children: new VNode[] { V.Label(text: beside), s_tabs(before == "" ? tabs : before) });
         }
 
+        // As App, for a component that bails out below it.
+        [Component]
+        private static VNode CompiledApp()
+        {
+            var (tabs, setTabs) = Hooks.UseState("ready-a");
+            s_setTabs = setTabs;
+            s_start = Hooks.UseTransition().Item2;
+            return V.Div(children: new[] { s_tabs(tabs) });
+        }
+
+        // Reads a key of its own ahead of the component it mounts for another.
+        [Component(Compiler = false)]
+        private static VNode Gate(string name)
+        {
+            var (own, setOwn) = Hooks.UseState("ready-own");
+            var (mounted, setMounted) = Hooks.UseState("");
+            (s_setOwn[name], s_setMounted[name]) = (setOwn, setMounted);
+            Hooks.Use(_ => Read(own), own);
+            return V.Div(children: new VNode?[] { mounted == "" ? null : V.Component(Panel, mounted, key: mounted) });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Beside()
+        {
+            var (beside, setBeside) = Hooks.UseState("");
+            s_setBeside = setBeside;
+            s_start = Hooks.UseTransition().Item2;
+            return V.Label(text: beside);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode TwoGates() => V.Div(children: new VNode[]
+        {
+            V.Component(Gate, "first", key: "first"),
+            V.Component(Gate, "second", key: "second"),
+            V.Component(Beside),
+        });
+
+        private static VelvetTask<int> Read(string key)
+        {
+            if (key.StartsWith("ready", StringComparison.Ordinal)) return VelvetTask.FromResult(0);
+            if (!s_reads.TryGetValue(key, out var read)) s_reads[key] = read = new VelvetTaskCompletionSource<int>();
+            return read.Task;
+        }
+
         private static string Show(MountedTree mounted, VisualElement root)
         {
             for (var i = 0; i < DrainsPerEvent; i++)
@@ -92,7 +137,6 @@ namespace Velvet.Tests
         private static int StartsOf(string key) => s_started.Count(read => read.Key == key);
 
         // GREEN_ON_BASE(characterization): the base gives the read up in the transition's commit.
-        // Having CarriedReads.DropUnwaited return at once reddens both cases.
         [TestCase(false, TestName = "Given_AnUpdateThatWaitsForARead_When_ATransitionReplacesItBelowACompiledComponent_Then_TheReadIsCancelled")]
         [TestCase(true, TestName = "Given_AnUpdateThatWaitsForARead_When_ATransitionReplacesItBelowAMemoizedComponent_Then_TheReadIsCancelled")]
         public void TheReadIsCancelled(bool memoized)
@@ -100,7 +144,7 @@ namespace Velvet.Tests
             // Arrange
             s_tabs = memoized ? static tabs => V.Component(MemoizedTabs, tabs) : static tabs => V.Component(CompiledTabs, tabs);
             var root = new VisualElement();
-            using var mounted = V.Mount(root, V.Component(App));
+            using var mounted = V.Mount(root, V.Component(CompiledApp));
             Show(mounted, root);
             s_setTabs.Invoke("y");
             Show(mounted, root);
@@ -157,6 +201,57 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(shown == "beside y z" ? StartsOf("y") : -1, Is.EqualTo(1), shown + ", started: " + StartsOf("y"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base gives up no mount of a component the transition did not render.
+        [TestCase(false, TestName = "Given_AnUpdateBehindOneThatStoppedAtAnotherRead_When_ATransitionCommitsBeside_Then_ItsReadIsStartedOnce")]
+        [TestCase(true, TestName = "Given_AnUpdateThatStoppedAtAReadOfItsOwnSince_When_ATransitionCommitsBeside_Then_TheReadBelowIsStartedOnce")]
+        public void TheEarlierReadIsStartedOnce(bool atItsOwn)
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, V.Component(TwoGates));
+            Show(mounted, root);
+            s_setMounted["second"].Invoke("z");
+            Show(mounted, root);
+            s_setOwn[atItsOwn ? "second" : "first"].Invoke("y");
+            Show(mounted, root);
+
+            // Act
+            s_start.Invoke(static () => s_setBeside.Invoke("beside"));
+            Show(mounted, root);
+            s_reads["y"].TrySetResult(1);
+            s_reads["z"].TrySetResult(1);
+            var shown = Show(mounted, root);
+
+            // Assert
+            Assert.That(shown == "z beside" ? StartsOf("z") : -1, Is.EqualTo(1), shown + ", started: " + StartsOf("z"));
+        }
+
+        [Test]
+        public void Given_ATransitionThatWaitsForAReadAndThenForAnAction_When_AnUpdateThatStoppedAtItTooIsTakenBack_Then_TheReadIsStartedOnce()
+        {
+            // Arrange
+            var action = new VelvetTaskCompletionSource<int>();
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, V.Component(App));
+            Show(mounted, root);
+            s_start.Invoke(static () => s_setTabs.Invoke("y"));
+            Show(mounted, root);
+            s_start.Invoke(async () => await action.Task);
+            Show(mounted, root);
+            s_setBefore.Invoke("y");
+            mounted.DrainForTest();
+
+            // Act
+            s_setBefore.Invoke("");
+            Show(mounted, root);
+            action.TrySetResult(1);
+            s_reads["y"].TrySetResult(1);
+            var shown = Show(mounted, root);
+
+            // Assert
+            Assert.That(shown == "y" ? StartsOf("y") : -1, Is.EqualTo(1), shown + ", started: " + StartsOf("y"));
         }
     }
 }
