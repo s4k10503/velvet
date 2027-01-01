@@ -33,7 +33,7 @@ namespace Velvet
 
         internal static VisualElement OuterOf(ReconcilerContext ctx, VisualElement element)
         {
-            var parent = ChildListWrites.ParentOf(element);
+            var parent = ElementLists.ParentOf(element);
             return parent != null
                 && ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(parent, out var inner)
                 && ReferenceEquals(inner, element)
@@ -63,31 +63,31 @@ namespace Velvet
         // contract asks.
         internal static void RemoveWrapperRestoreInner(VisualElement element, VisualElement wrapper)
         {
-            var lists = ChildListWrites.OfElements;
+            var lists = ElementLists.Lists;
             var parent = lists.ParentOf(wrapper.AsInstance());
             if (parent.IsNone)
             {
-                ChildListWrites.RemoveFromHierarchy(element);
+                ElementLists.RemoveFromHierarchy(element);
                 return;
             }
             var index = lists.PhysicalIndexOf(parent, wrapper.AsInstance());
             using var queued = QueueWhereMounted(parent, wrapper);
             if (ChildListWrites.IsRecordingViaQueue)
             {
-                ChildListWrites.RemoveChild(wrapper, element);
+                ElementLists.RemoveChild(wrapper, element);
                 lists.RemoveChild(parent, wrapper.AsInstance());
             }
             else
             {
-                ChildListWrites.RemoveFromHierarchy(element);
-                ChildListWrites.RemoveFromHierarchy(wrapper);
+                ElementLists.RemoveFromHierarchy(element);
+                ElementLists.RemoveFromHierarchy(wrapper);
             }
             lists.Insert(parent, index, element.AsInstance());
         }
 
         // A wrapper goes around an element of the tree on screen, or off it, with the pass's writes.
         internal static ChildListWrites.QueueWriteScope QueueWhereMounted(HostInstance parent, VisualElement child)
-            => ChildListWrites.IsHeld(child) && !ChildListWrites.IsCreatedByThePass(parent)
+            => ElementLists.IsHeld(child) && !ChildListWrites.IsCreatedByThePass(parent)
                 ? ChildListWrites.QueueWrite()
                 : default;
 
@@ -132,7 +132,7 @@ namespace Velvet
                 return true;
             }
             if (!StyleInputBoxSurface.IsBox(element)
-                || !ctx.Host.VariantGates.VariantGateClasses.TryGetValue(ChildListWrites.ParentOf(element), out var control)
+                || !ctx.Host.VariantGates.VariantGateClasses.TryGetValue(ElementLists.ParentOf(element), out var control)
                 || control.Reconciled == null)
             {
                 return false;

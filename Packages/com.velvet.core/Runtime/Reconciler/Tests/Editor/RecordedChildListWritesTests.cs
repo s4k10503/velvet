@@ -43,13 +43,13 @@ namespace Velvet.Tests
         private static VisualElement Holding(params VisualElement[] children)
         {
             var container = new VisualElement();
-            foreach (var child in children) ChildListWrites.Add(container, child);
+            foreach (var child in children) ElementLists.Add(container, child);
             return container;
         }
 
         private static void RecordedInsert(VisualElement container, int index, VisualElement child)
         {
-            using (ChildListWrites.QueueWrite()) ChildListWrites.Insert(container, index, child);
+            using (ChildListWrites.QueueWrite()) ElementLists.Insert(container, index, child);
         }
 
         private static void RecordedRemoveAt(VisualElement container, int index)
@@ -70,7 +70,7 @@ namespace Velvet.Tests
             RecordedInsert(container, 1, inserted);
 
             // Act
-            ChildListWrites.Remove(container, kept);
+            ElementLists.Remove(container, kept);
             ChildListWrites.EndRecording(_pass);
 
             // Assert
@@ -90,7 +90,7 @@ namespace Velvet.Tests
             RecordedInsert(container, 1, inserted);
 
             // Act
-            ChildListWrites.HierarchyRemove(container, kept);
+            ElementLists.HierarchyRemove(container, kept);
             ChildListWrites.EndRecording(_pass);
 
             // Assert
@@ -108,7 +108,7 @@ namespace Velvet.Tests
             RecordedInsert(container, 0, new VisualElement());
 
             // Act
-            ChildListWrites.Clear(container);
+            ElementLists.Clear(container);
             ChildListWrites.EndRecording(_pass);
 
             // Assert
@@ -130,7 +130,7 @@ namespace Velvet.Tests
             RecordedInsert(destination, 1, moved);
 
             // Assert
-            Assert.That(ChildListWrites.ChildCount(source), Is.EqualTo(0));
+            Assert.That(ElementLists.ChildCount(source), Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base takes a recorded move's child out of the model of the container it leaves.
@@ -180,7 +180,7 @@ namespace Velvet.Tests
             RecordedRemoveAt(container, 0);
 
             // Assert
-            Assert.That(ChildListWrites.ParentOf(child), Is.Null);
+            Assert.That(ElementLists.ParentOf(child), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base leaves a child whose recorded insert names an index past the end with
@@ -195,7 +195,7 @@ namespace Velvet.Tests
             RecordedInsert(container, 5, child);
 
             // Act
-            var parent = ChildListWrites.ParentOf(child);
+            var parent = ElementLists.ParentOf(child);
             try { ChildListWrites.EndRecording(_pass); }
             catch (ArgumentOutOfRangeException) { }
 

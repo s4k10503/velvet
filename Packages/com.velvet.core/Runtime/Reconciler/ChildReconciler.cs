@@ -431,9 +431,9 @@ namespace Velvet
             var placeholder = staging.Placeholder;
             if (staging.Rows.Count == 0)
             {
+                if (!target.IsNone) SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target);
                 if (target.ElementOrNull() is { } element)
                 {
-                    SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, element);
                     PointerEventsScope.NoteReconciledInto(_ctx, element);
                     FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, element);
                 }
@@ -453,7 +453,7 @@ namespace Velvet
                 {
                     if (wave != null && declaring != null)
                     {
-                        wave.Fail(declaring, declaring, exception, placeholder.ElementOrNull(), wave.PlaceNow);
+                        wave.Fail(declaring, declaring, exception, placeholder, wave.PlaceNow);
                     }
                     else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
@@ -510,8 +510,8 @@ namespace Velvet
             }
             catch (Exception exception)
             {
-                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal.AsInstance()), owner, exception, node.Real,
-                    node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
+                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal.AsInstance()), owner, exception,
+                    node.Real.AsInstance(), node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
             }
         }
 

@@ -54,7 +54,7 @@ namespace Velvet
             ElementInteractions.Unfollow(_input, this);
             // MUTANT_SURVIVES(equivalent): _drawing is cleared below, so a GeometryChangedEvent reaching this overlay later finds no drawing to place.
             _input.UnregisterCallback<GeometryChangedEvent>(OnInputGeometryChanged);
-            if (_drawing != null) ChildListWrites.RemoveFromHierarchy(_drawing);
+            if (_drawing != null) ElementLists.RemoveFromHierarchy(_drawing);
             // MUTANT_SURVIVES(equivalent): with the poll paused and every callback unregistered, nothing reads the drawing again.
             _drawing = null;
         }
@@ -159,7 +159,7 @@ namespace Velvet
             var parent = _input.hierarchy.parent;
             if (parent != null && drawing.hierarchy.parent != parent)
             {
-                ChildListWrites.HierarchyInsert(parent, parent.hierarchy.IndexOf(_input) + 1, drawing);
+                ElementLists.HierarchyInsert(parent, parent.hierarchy.IndexOf(_input) + 1, drawing);
                 foreach (var cls in _input.GetClasses())
                 {
                     if (cls != StyleTextInputColors.InputTextClass)

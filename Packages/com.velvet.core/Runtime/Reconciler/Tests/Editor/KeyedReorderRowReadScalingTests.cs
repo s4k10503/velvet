@@ -41,7 +41,7 @@ namespace Velvet.Tests
             var anchors = new HashSet<int>();
             for (var i = 0; i < Moved - 1; i++) anchors.Add(i);
             var placement = new ChildElementPlacement(new ReconcilerBufferPool(), _reconciler.Context.HostCommit);
-            ChildListWrites.PhysicalIndexOf(parent, children[0]);
+            ElementLists.PhysicalIndexOf(parent, children[0]);
             var lookups = RowModelAccess.CountLookups(parent);
 
             placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, anchors, slotStart: first);

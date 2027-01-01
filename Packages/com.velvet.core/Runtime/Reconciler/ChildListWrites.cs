@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -28,8 +27,6 @@ namespace Velvet
         private readonly StagedRows _host;
 
         internal ChildListWrites(HostRows host) => _host = new StagedRows(host);
-
-        internal static ChildListWrites OfElements => LiveRows.Instance.Writes;
 
         private static readonly InstanceTable<ContainerRows> s_rows = new();
         private static readonly HashSet<HostInstance> s_touched = new();
@@ -1013,6 +1010,15 @@ namespace Velvet
             s_current = pass;
         }
 
+        // For a walk up: as ParentOf, and for a row that is staged the placeholder of its Portal.
+        internal HostInstance Above(HostInstance instance)
+        {
+            var parent = ParentOf(instance);
+            return parent.Value is PortalContainer staging ? staging.Placeholder : parent;
+        }
+
+        internal bool IsAttached(HostInstance instance) => _host.IsAttached(instance);
+
         internal static bool IsCreatedByThePass(HostInstance element)
             => !element.IsNone && s_current != null && s_current.Recording && s_current.Created.Contains(element);
 
@@ -1673,7 +1679,7 @@ namespace Velvet
                 if (pass.Owners.TryGetValue(added, out var rendered))
                 {
                     pass.Fail(ComponentBoundarySearch.PlacementSearchStart(rendered.Owner, rendered.Portal), rendered.Owner,
-                        exception, added.Value as VisualElement, rendered.Place);
+                        exception, added, rendered.Place);
                     return true;
                 }
             }
@@ -1692,7 +1698,7 @@ namespace Velvet
             {
                 return pass.UnmountingFiber != null && CommitErrors.Capture(pass.UnmountingFiber, null, exception);
             }
-            pass.Fail(root, root, exception, element.Value as VisualElement, pass.PlaceNow);
+            pass.Fail(root, root, exception, element, pass.PlaceNow);
             return true;
         }
 
@@ -2523,117 +2529,6 @@ namespace Velvet
                 Exit(parent);
             }
         }
-
-        // ---- UI Toolkit's own calls ----
-        //
-        // For code that works on elements: each is the call of the same name on the lists of UI Toolkit.
-
-        internal static PortalContainer? PortalOf(VisualElement row)
-            => OfElements.PortalOf(row.AsInstance());
-
-        internal static void PassPortalSlot(VisualElement from, VisualElement to)
-            => OfElements.PassPortalSlot(from.AsInstance(), to.AsInstance());
-
-        internal static bool IsOwnWrite(VisualElement element, bool removed, bool reordered)
-            => OfElements.IsOwnWrite(element.AsInstance(), removed, reordered);
-
-        internal static void NoteHierarchyChange(VisualElement element)
-            => OfElements.NoteHierarchyChange(element.AsInstance());
-
-        internal static VisualElement ContentOf(VisualElement parent)
-            => OfElements.ContentOf(parent.AsInstance()).Element();
-
-        internal static int RenderedCount(VisualElement container)
-            => OfElements.RenderedCount(container.AsInstance());
-
-        internal static int PhysicalIndexOf(VisualElement container, VisualElement element)
-            => OfElements.PhysicalIndexOf(container.AsInstance(), element.AsInstance());
-
-        internal static int HierarchyIndexOf(VisualElement container, VisualElement element)
-            => OfElements.HierarchyIndexOf(container.AsInstance(), element.AsInstance());
-
-        internal static void Rows(VisualElement container, int slotStart, int end, List<HostInstance> into)
-            => OfElements.Rows(container.AsInstance(), slotStart, end, into);
-
-        internal static void ShownRows(VisualElement container, List<HostInstance> into)
-            => OfElements.ShownRows(container.AsInstance(), into);
-
-        internal static int ShownCount(VisualElement container)
-            => OfElements.ShownCount(container.AsInstance());
-
-        internal static VisualElement? LastShownRow(VisualElement container)
-            => OfElements.LastShownRow(container.AsInstance()).ElementOrNull();
-
-        internal static int ShownIndexOf(VisualElement container, VisualElement row)
-            => OfElements.ShownIndexOf(container.AsInstance(), row.AsInstance());
-
-        internal static void Reclassify(VisualElement element)
-            => OfElements.Reclassify(element.AsInstance());
-
-        internal static void DropSubtree(VisualElement root)
-            => OfElements.DropSubtree(root.AsInstance());
-
-        internal static void Insert(VisualElement parent, int index, VisualElement child, RowKind? kind = null)
-            => OfElements.Insert(parent.AsInstance(), index, child.AsInstance(), kind);
-
-        internal static void Add(VisualElement parent, VisualElement child)
-            => OfElements.Add(parent.AsInstance(), child.AsInstance());
-
-        internal static void HierarchyInsert(VisualElement parent, int index, VisualElement child)
-            => OfElements.HierarchyInsert(parent.AsInstance(), index, child.AsInstance());
-
-        internal static void HierarchyAdd(VisualElement parent, VisualElement child)
-            => OfElements.HierarchyAdd(parent.AsInstance(), child.AsInstance());
-
-        internal static void Remove(VisualElement parent, VisualElement child)
-            => OfElements.Remove(parent.AsInstance(), child.AsInstance());
-
-        internal static void RemoveChild(VisualElement parent, VisualElement child)
-            => OfElements.RemoveChild(parent.AsInstance(), child.AsInstance());
-
-        internal static void HierarchyRemove(VisualElement parent, VisualElement child)
-            => OfElements.HierarchyRemove(parent.AsInstance(), child.AsInstance());
-
-        internal static void RemoveAt(VisualElement parent, int index)
-            => OfElements.RemoveAt(parent.AsInstance(), index);
-
-        internal static void RemoveFromHierarchy(VisualElement child)
-            => OfElements.RemoveFromHierarchy(child.AsInstance());
-
-        internal static void Clear(VisualElement parent)
-            => OfElements.Clear(parent.AsInstance());
-
-        internal static int ChildCount(VisualElement container)
-            => OfElements.ChildCount(container.AsInstance());
-
-        internal static int HierarchyCount(VisualElement? element)
-            => OfElements.HierarchyCount(element.AsInstance());
-
-        internal static VisualElement HierarchyChild(VisualElement element, int index)
-            => OfElements.HierarchyChild(element.AsInstance(), index).Element();
-
-        // Null too for a row that is staged, which no element holds.
-        internal static VisualElement? ParentOf(VisualElement element)
-            => OfElements.ParentOf(element.AsInstance()).ElementOrNull();
-
-        // Whether a list holds element now, whatever the pass has recorded, one that stages a Portal's rows among them.
-        internal static bool IsHeld(VisualElement element) => !OfElements.LiveParentOf(element.AsInstance()).IsNone;
-
-        // For a walk up: as ParentOf, and for a row that is staged the placeholder of its Portal.
-        internal static VisualElement? Above(VisualElement element)
-        {
-            var parent = OfElements.ParentOf(element.AsInstance());
-            return (parent.Value is PortalContainer staging ? staging.Placeholder : parent).ElementOrNull();
-        }
-
-        internal static VisualElement? ElementAtPhysical(VisualElement container, int physical)
-            => OfElements.ElementAtPhysical(container.AsInstance(), physical).ElementOrNull();
-
-        internal static bool RecordSwap(VisualElement parent, VisualElement a, VisualElement b)
-            => OfElements.RecordSwap(parent.AsInstance(), a.AsInstance(), b.AsInstance());
-
-        internal static bool IsTakenOut(VisualElement element)
-            => OfElements.IsTakenOut(element.AsInstance());
 
         [Conditional("UNITY_ASSERTIONS")]
         private static void Touch(HostInstance container) => s_touched.Add(container);

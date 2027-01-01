@@ -237,10 +237,10 @@ namespace Velvet
                 return null;
             }
 
-            var up = ChildListWrites.Above(element);
+            var up = ElementLists.Above(element);
             while (up != null && !Families.ContainsKey(up))
             {
-                up = ChildListWrites.Above(up);
+                up = ElementLists.Above(up);
             }
 
             return up;
@@ -268,10 +268,10 @@ namespace Velvet
         // written inline above the element is current whatever sits between; the top ancestor where none does.
         private static VisualElement? InheritSource(VisualElement element)
         {
-            var source = ChildListWrites.Above(element);
+            var source = ElementLists.Above(element);
             while (source != null && Inherits(source))
             {
-                var up = ChildListWrites.Above(source);
+                var up = ElementLists.Above(source);
                 if (up == null)
                 {
                     break;
@@ -302,7 +302,7 @@ namespace Velvet
         // fails when the read stops at the parent.
         private static UnityEngine.Object? InheritedPeek(VisualElement element)
         {
-            var parent = ChildListWrites.Above(element);
+            var parent = ElementLists.Above(element);
             var source = InheritSource(element);
             if (parent == null || source == null)
             {
@@ -316,7 +316,7 @@ namespace Velvet
                 return far;
             }
 
-            for (var ancestor = parent; ancestor != source; ancestor = ChildListWrites.Above(ancestor)!)
+            for (var ancestor = parent; ancestor != source; ancestor = ElementLists.Above(ancestor)!)
             {
                 if ((BorderPreflight.RuleFonts(ancestor) ?? 0) != 0)
                 {
@@ -329,7 +329,7 @@ namespace Velvet
 
         private static UnityEngine.Object? ParentPeek(VisualElement element)
         {
-            var parent = ChildListWrites.Above(element);
+            var parent = ElementLists.Above(element);
             return parent == null ? null : Peek(parent);
         }
 
@@ -340,7 +340,7 @@ namespace Velvet
                 return LineBoxFont.SourceOf(asset) ?? asset;
             }
 
-            var parent = ChildListWrites.Above(element);
+            var parent = ElementLists.Above(element);
             var font = peek as UnityEngine.Font;
             if (font == null || parent == null)
             {
@@ -354,7 +354,7 @@ namespace Velvet
         // resolved yet, so that the parent's resolved font says nothing about what is written above it.
         private static bool Unresolved(VisualElement element, VisualElement named)
         {
-            for (var ancestor = ChildListWrites.Above(element); ancestor != null; ancestor = ChildListWrites.Above(ancestor))
+            for (var ancestor = ElementLists.Above(element); ancestor != null; ancestor = ElementLists.Above(ancestor))
             {
                 var written = InlineFontLedger.Written(ancestor);
                 if (written != null)
@@ -438,7 +438,7 @@ namespace Velvet
 
         private UnityEngine.Font? AncestorLegacy(VisualElement element, VisualElement? named, bool sheeted)
         {
-            var parent = ChildListWrites.Above(element);
+            var parent = ElementLists.Above(element);
             if (parent == null)
             {
                 return null;
@@ -449,7 +449,7 @@ namespace Velvet
                 return null;
             }
 
-            for (var ancestor = parent; ancestor != null && ancestor != named; ancestor = ChildListWrites.Above(ancestor))
+            for (var ancestor = parent; ancestor != null && ancestor != named; ancestor = ElementLists.Above(ancestor))
             {
                 if (Families.ContainsKey(ancestor) || Inheritors.ContainsKey(ancestor)
                     || InlineFontLedger.AuthorDefinition(ancestor) != null)
@@ -503,7 +503,7 @@ namespace Velvet
             => ParentPeek(element) != entry.Seen || FarPeek(element) != entry.SeenFar;
 
         private static UnityEngine.Object? ParentLegacy(VisualElement element)
-            => ChildListWrites.Above(element)?.resolvedStyle.unityFont;
+            => ElementLists.Above(element)?.resolvedStyle.unityFont;
 
         // The key of the element's matched rules moves with them and with the inherited styles of its parent, so it
         // says only that the font the rules give might have.
@@ -791,7 +791,7 @@ namespace Velvet
         private static void Enqueue(List<(int Depth, VisualElement Element)> buffer, VisualElement element)
         {
             var depth = 0;
-            for (var up = ChildListWrites.Above(element); up != null; up = ChildListWrites.Above(up))
+            for (var up = ElementLists.Above(element); up != null; up = ElementLists.Above(up))
             {
                 depth++;
             }
@@ -834,7 +834,7 @@ namespace Velvet
         private static bool IsPlaced(VisualElement element, VisualElement? mountRoot)
         {
             var top = element;
-            for (var up = ChildListWrites.Above(top); up != null; up = ChildListWrites.Above(top))
+            for (var up = ElementLists.Above(top); up != null; up = ElementLists.Above(top))
             {
                 top = up;
             }

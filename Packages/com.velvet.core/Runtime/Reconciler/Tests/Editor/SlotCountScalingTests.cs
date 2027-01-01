@@ -62,7 +62,7 @@ namespace Velvet.Tests
         public void Given_ALabelListInOneContainer_When_ItsCountIsAskedAtEightTimesTheLength_Then_TheContainerReadsGrowLessThanOneAndAHalfTimes()
         {
             // Arrange
-            Func<CountingBox, Reconciler, int> count = (box, _) => ChildListWrites.RenderedCount(box);
+            Func<CountingBox, Reconciler, int> count = (box, _) => ElementLists.RenderedCount(box);
 
             // Act
             var growth = GrowthFromTo(250, 2000, count);

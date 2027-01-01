@@ -50,7 +50,7 @@ namespace Velvet.Tests
             child.AddToClassList(SilhouetteBoundsSpacer.MarkerClass);
 
             // Act
-            ChildListWrites.Reclassify(child);
+            ElementLists.Reclassify(child);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent)!.KindAt(1), Is.EqualTo(RowKind.Invisible));

@@ -42,7 +42,7 @@ namespace Velvet.Tests
             }
             var newElements = new List<(HostInstance element, bool isExisting)>();
             foreach (var index in newOrder) newElements.Add((children[index].AsInstance(), true));
-            ChildListWrites.PhysicalIndexOf(parent, children[0]);
+            ElementLists.PhysicalIndexOf(parent, children[0]);
             return (parent, children, newElements);
         }
 

@@ -232,7 +232,7 @@ namespace Velvet.Tests
             var container = new VisualElement();
             for (var i = 0; i < 5; i++)
             {
-                ChildListWrites.Add(container, new VisualElement());
+                ElementLists.Add(container, new VisualElement());
             }
             context.ParkedDiffParents[this] = container.AsInstance();
             ChildListWrites.VerifyPass(context, passParked: true);
@@ -254,8 +254,8 @@ namespace Velvet.Tests
             // Arrange
             var context = _reconciler.Context;
             var container = new VisualElement();
-            ChildListWrites.Add(container, new VisualElement());
-            ChildListWrites.Add(container, new VisualElement());
+            ElementLists.Add(container, new VisualElement());
+            ElementLists.Add(container, new VisualElement());
             container[0].BringToFront();
             context.ParkedDiffParents[this] = container.AsInstance();
             LogAssert.Expect(LogType.Assert, new Regex(Drift));

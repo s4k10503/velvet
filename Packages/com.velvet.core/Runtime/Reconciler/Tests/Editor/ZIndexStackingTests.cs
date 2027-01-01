@@ -1326,7 +1326,7 @@ namespace Velvet.Tests
             queued.AddToClassList("z-10");
             var stacked = new[] { "absolute", "z-10" };
             var placeholder = FiberZLayerCoordinator.OnCreated(ctx, queued, queued, stacked, stacked, anchored: false);
-            ChildListWrites.HierarchyAdd(parent, placeholder);
+            ElementLists.HierarchyAdd(parent, placeholder);
             var unstacked = new[] { "absolute" };
 
             // Act
@@ -1483,7 +1483,7 @@ namespace Velvet.Tests
             var list = root.Q<VisualElement>("list");
             var memberAfter = default(ZLayerMember);
             if (zchild != null) { ctx.ZLayerMembers.TryGetValue(zchild, out memberAfter); }
-            var lastLogicalIndex = RowModelAccess.ToPhysical(list, ChildListWrites.RenderedCount(list) - 1);
+            var lastLogicalIndex = RowModelAccess.ToPhysical(list, ElementLists.RenderedCount(list) - 1);
             var stillRegisteredAtTrackedPosition = memberAfter.Placeholder != null
                 && ReferenceEquals(list.ElementAt(lastLogicalIndex), memberAfter.Placeholder);
             Assert.That((registeredBeforeTheMove, stillRegisteredAtTrackedPosition), Is.EqualTo((true, true)));
@@ -2855,7 +2855,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base adds the box a relocated in-flow element with a flex order lays
-        // out by to its parent. Drop `ChildListWrites.HierarchyAdd(parent, anchor);` and no child of the parent holds it.
+        // out by to its parent. Drop `ElementLists.HierarchyAdd(parent, anchor);` and no child of the parent holds it.
         [Test]
         public void Given_AnInFlowElementWithAZAndAFlexOrder_When_Mounted_Then_ItsLayoutBoxIsAChildOfTheParent()
         {

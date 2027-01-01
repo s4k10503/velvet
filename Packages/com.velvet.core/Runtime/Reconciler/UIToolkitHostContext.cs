@@ -179,8 +179,8 @@ namespace Velvet
             {
                 return true;
             }
-            var owner = ChildListWrites.Above(parent);
-            for (var level = 0; owner != null && level < 4; level++, owner = ChildListWrites.Above(owner))
+            var owner = ElementLists.Above(parent);
+            for (var level = 0; owner != null && level < 4; level++, owner = ElementLists.Above(owner))
             {
                 if (ChildVariantManipulators.ContainsKey(owner)
                     && ReferenceEquals(FiberNodePatcher.GetChildContainer(owner), parent))

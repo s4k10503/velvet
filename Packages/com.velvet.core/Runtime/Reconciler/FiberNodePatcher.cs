@@ -613,7 +613,7 @@ namespace Velvet
         {
             var clipped = _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var clip) && !clip.Correction;
             var wants = !clipped && node.LayoutId != null && MotionLayoutIdDriver.Corrects(appliedClasses)
-                && MotionLayoutIdDriver.HasLayoutIdAncestor(ChildListWrites.Above(element), _ctx);
+                && MotionLayoutIdDriver.HasLayoutIdAncestor(ElementLists.Above(element), _ctx);
             if (wants == _appliers.HasLayoutIdCorrection(element))
             {
                 if (wants) ClipPathLayoutBox.SyncClasses(element);
@@ -2073,7 +2073,7 @@ namespace Velvet
             // enclosing Providers are live on the ComponentContextStack. UseContext reads that live
             // cursor, so no snapshot is captured here; an isolated re-render reconstructs the enclosing
             // Providers via FiberContextSpine.
-            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper, out var reusedAsIs);
+            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper.AsInstance(), out var reusedAsIs);
             if (reusedAsIs && _ctx.PatchesEveryNode) FiberRenderer.WalkCommittedOutput(fiber);
         }
 
@@ -3049,7 +3049,7 @@ namespace Velvet
             // element's own post-children pass re-derives again (idempotent) to catch a later child-set change,
             // and the settled-flush sweep (RefreshHasVariants) covers a deep independent re-render. A childless
             // element has nothing to scan yet.
-            if (ChildListWrites.ChildCount(element) > 0)
+            if (ElementLists.ChildCount(element) > 0)
             {
                 EvaluateHasClass(_ctx, element, rules);
             }
@@ -3109,10 +3109,10 @@ namespace Velvet
 
         private static bool DescendantCarriesClass(VisualElement parent, string cls)
         {
-            var count = ChildListWrites.HierarchyCount(parent);
+            var count = ElementLists.HierarchyCount(parent);
             for (var i = 0; i < count; i++)
             {
-                var child = ChildListWrites.HierarchyChild(parent, i);
+                var child = ElementLists.HierarchyChild(parent, i);
                 if (!FiberZLayerCoordinator.IsReadByHas(child, out var unplaced)) continue;
                 if (SubtreeCarriesClass(child, cls) || (unplaced != null && SubtreeCarriesClass(unplaced, cls)))
                 {
@@ -3276,7 +3276,7 @@ namespace Velvet
             {
                 return;
             }
-            for (var e = element; e != null; e = ChildListWrites.Above(e))
+            for (var e = element; e != null; e = ElementLists.Above(e))
             {
                 for (var i = 0; i < s_hasContexts.Count; i++)
                 {
@@ -3313,7 +3313,7 @@ namespace Velvet
             {
                 foreach (var seed in seeds)
                 {
-                    for (var e = seed; e != null && s_seedAncestors.Add(e); e = ChildListWrites.Above(e))
+                    for (var e = seed; e != null && s_seedAncestors.Add(e); e = ElementLists.Above(e))
                     {
                         ReevaluateHasAt(e);
                     }
@@ -3339,7 +3339,7 @@ namespace Velvet
             {
                 return;
             }
-            for (var e = root; e != null; e = ChildListWrites.Above(e))
+            for (var e = root; e != null; e = ElementLists.Above(e))
             {
                 ReevaluateHasAt(e);
             }
@@ -3601,8 +3601,8 @@ namespace Velvet
             // Exclude the reconciler-invisible children (LogicalChildSlots.IsInvisible) from the sibling count:
             // none is part of the logical child list a first:/last:/nth match sees.
             EvaluateStructural(_ctx, element,
-                ChildListWrites.ShownIndexOf(logicalParent, ChildListWrites.ElementAtPhysical(logicalParent, logicalIndex)!),
-                ChildListWrites.ShownCount(logicalParent), rules);
+                ElementLists.ShownIndexOf(logicalParent, ElementLists.ElementAtPhysical(logicalParent, logicalIndex)!),
+                ElementLists.ShownCount(logicalParent), rules);
         }
 
         // Applies / clears each structural rule's payload for an element at the given sibling position.
@@ -3635,7 +3635,7 @@ namespace Velvet
             // The rows of an anchor a list holds stand among the list's (ExpandItemMountContainers): matched where the
             // list's last pass put them while the anchor holds as many, else by a pass over the whole list, which places
             // every anchor again. An unplaced anchor is matched over its own rows.
-            if (container.userData is ItemMountPlace place && ChildListWrites.ParentOf(container) is { } list)
+            if (container.userData is ItemMountPlace place && ElementLists.ParentOf(container) is { } list)
             {
                 if (_ctx.Host.Styling.StructuralVariants.Count == 0 || ApplyStructuralVariantsInPlace(container, place))
                 {
@@ -3648,7 +3648,7 @@ namespace Velvet
             {
                 return;
             }
-            if (!SharedRowContainers.TryGetPlacers(container, out var placers))
+            if (!SharedRowContainers.TryGetPlacers(_ctx.HostConfig, container.AsInstance(), out var placers))
             {
                 return;
             }
@@ -3671,7 +3671,7 @@ namespace Velvet
             // true return below empty it once read, and a false return goes on into ApplyStructuralVariantsOf, which
             // empties it first.
             _structuralRows.Clear();
-            ChildListWrites.ShownRows(anchor, _structuralRows);
+            ElementLists.ShownRows(anchor, _structuralRows);
             if (place.Placement != ItemMountPlace.Placements || place.Offset < 0 || _structuralRows.Count != place.Count)
             {
                 return false;
@@ -3691,7 +3691,7 @@ namespace Velvet
                 return;
             }
             slotOccupants.Clear();
-            ChildListWrites.ShownRows(container, slotOccupants);
+            ElementLists.ShownRows(container, slotOccupants);
             var rows = ExpandItemMountContainers(slotOccupants, expanded);
             var count = rows.Count;
             var ruled = RuledRows(ctx, rows, 0);
@@ -3758,7 +3758,7 @@ namespace Velvet
                 if (row.Element().userData is ItemMountPlace place)
                 {
                     place.Offset = expanded.Count;
-                    ChildListWrites.ShownRows(row.Element(), expanded);
+                    ElementLists.ShownRows(row.Element(), expanded);
                     place.Count = expanded.Count - place.Offset;
                 }
                 else

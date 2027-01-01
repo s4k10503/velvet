@@ -40,8 +40,8 @@ namespace Velvet.Tests
             => string.Join(",", container.Children().Select(child => child.name));
 
         private static string ModelNamesOf(VisualElement container)
-            => string.Join(",", Enumerable.Range(0, ChildListWrites.ChildCount(container))
-                .Select(index => ChildListWrites.ElementAtPhysical(container, index)!.name));
+            => string.Join(",", Enumerable.Range(0, ElementLists.ChildCount(container))
+                .Select(index => ElementLists.ElementAtPhysical(container, index)!.name));
 
         // The container "left" holds a, b and c, and the pass removes c from it: the removal is recorded, so the model
         // holds a and b while the live list holds all three. The walk then creates a row of "right", whose callback
@@ -70,7 +70,7 @@ namespace Velvet.Tests
         public void Given_AnInsertOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheLiveListStillHoldsTheOldRows()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Insert(left, 0, new VisualElement { name = "extra" });
+            Action<VisualElement> write = left => ElementLists.Insert(left, 0, new VisualElement { name = "extra" });
 
             // Act
             Walk(write);
@@ -84,7 +84,7 @@ namespace Velvet.Tests
         public void Given_AnInsertOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsTheInsertedRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Insert(left, 0, new VisualElement { name = "extra" });
+            Action<VisualElement> write = left => ElementLists.Insert(left, 0, new VisualElement { name = "extra" });
 
             // Act
             Walk(write);
@@ -98,7 +98,7 @@ namespace Velvet.Tests
         public void Given_AnInsertOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsTheInsertedRowAndNotTheRemovedOne()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Insert(left, 0, new VisualElement { name = "extra" });
+            Action<VisualElement> write = left => ElementLists.Insert(left, 0, new VisualElement { name = "extra" });
 
             // Act
             Walk(write);
@@ -113,7 +113,7 @@ namespace Velvet.Tests
         public void Given_ARemoveOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheLiveListStillHoldsTheOldRows()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Remove(left, left[0]);
+            Action<VisualElement> write = left => ElementLists.Remove(left, left[0]);
 
             // Act
             Walk(write);
@@ -127,7 +127,7 @@ namespace Velvet.Tests
         public void Given_ARemoveOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Remove(left, left[0]);
+            Action<VisualElement> write = left => ElementLists.Remove(left, left[0]);
 
             // Act
             Walk(write);
@@ -141,7 +141,7 @@ namespace Velvet.Tests
         public void Given_ARemoveOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Remove(left, left[0]);
+            Action<VisualElement> write = left => ElementLists.Remove(left, left[0]);
 
             // Act
             Walk(write);
@@ -156,7 +156,7 @@ namespace Velvet.Tests
         public void Given_AHierarchyRemoveOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheLiveListStillHoldsTheOldRows()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.HierarchyRemove(left, left[0]);
+            Action<VisualElement> write = left => ElementLists.HierarchyRemove(left, left[0]);
 
             // Act
             Walk(write);
@@ -170,7 +170,7 @@ namespace Velvet.Tests
         public void Given_AHierarchyRemoveOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.HierarchyRemove(left, left[0]);
+            Action<VisualElement> write = left => ElementLists.HierarchyRemove(left, left[0]);
 
             // Act
             Walk(write);
@@ -184,7 +184,7 @@ namespace Velvet.Tests
         public void Given_AHierarchyRemoveOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.HierarchyRemove(left, left[0]);
+            Action<VisualElement> write = left => ElementLists.HierarchyRemove(left, left[0]);
 
             // Act
             Walk(write);
@@ -199,7 +199,7 @@ namespace Velvet.Tests
         public void Given_ARemoveAtOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheLiveListStillHoldsTheOldRows()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.RemoveAt(left, 0);
+            Action<VisualElement> write = left => ElementLists.RemoveAt(left, 0);
 
             // Act
             Walk(write);
@@ -213,7 +213,7 @@ namespace Velvet.Tests
         public void Given_ARemoveAtOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.RemoveAt(left, 0);
+            Action<VisualElement> write = left => ElementLists.RemoveAt(left, 0);
 
             // Act
             Walk(write);
@@ -227,7 +227,7 @@ namespace Velvet.Tests
         public void Given_ARemoveAtOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.RemoveAt(left, 0);
+            Action<VisualElement> write = left => ElementLists.RemoveAt(left, 0);
 
             // Act
             Walk(write);
@@ -242,7 +242,7 @@ namespace Velvet.Tests
         public void Given_ARemoveFromHierarchyOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheLiveListStillHoldsTheOldRows()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.RemoveFromHierarchy(left[0]);
+            Action<VisualElement> write = left => ElementLists.RemoveFromHierarchy(left[0]);
 
             // Act
             Walk(write);
@@ -256,7 +256,7 @@ namespace Velvet.Tests
         public void Given_ARemoveFromHierarchyOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.RemoveFromHierarchy(left[0]);
+            Action<VisualElement> write = left => ElementLists.RemoveFromHierarchy(left[0]);
 
             // Act
             Walk(write);
@@ -270,7 +270,7 @@ namespace Velvet.Tests
         public void Given_ARemoveFromHierarchyOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsOnlyTheRemainingRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.RemoveFromHierarchy(left[0]);
+            Action<VisualElement> write = left => ElementLists.RemoveFromHierarchy(left[0]);
 
             // Act
             Walk(write);
@@ -285,7 +285,7 @@ namespace Velvet.Tests
         public void Given_AClearOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheLiveListStillHoldsTheOldRows()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Clear(left);
+            Action<VisualElement> write = left => ElementLists.Clear(left);
 
             // Act
             Walk(write);
@@ -299,7 +299,7 @@ namespace Velvet.Tests
         public void Given_AClearOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsNoRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Clear(left);
+            Action<VisualElement> write = left => ElementLists.Clear(left);
 
             // Act
             Walk(write);
@@ -313,7 +313,7 @@ namespace Velvet.Tests
         public void Given_AClearOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsNoRow()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Clear(left);
+            Action<VisualElement> write = left => ElementLists.Clear(left);
 
             // Act
             Walk(write);
@@ -328,7 +328,7 @@ namespace Velvet.Tests
         public void Given_AnAddOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheLiveListStillHoldsTheOldRows()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Add(left, new VisualElement { name = "extra" });
+            Action<VisualElement> write = left => ElementLists.Add(left, new VisualElement { name = "extra" });
 
             // Act
             Walk(write);
@@ -341,7 +341,7 @@ namespace Velvet.Tests
         public void Given_AnAddOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsTheAddedRowLast()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.Add(left, new VisualElement { name = "extra" });
+            Action<VisualElement> write = left => ElementLists.Add(left, new VisualElement { name = "extra" });
 
             // Act
             Walk(write);
@@ -354,7 +354,7 @@ namespace Velvet.Tests
         public void Given_AHierarchyAddOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsTheAddedRowLast()
         {
             // Arrange
-            Action<VisualElement> write = left => ChildListWrites.HierarchyAdd(left, new VisualElement { name = "extra" });
+            Action<VisualElement> write = left => ElementLists.HierarchyAdd(left, new VisualElement { name = "extra" });
 
             // Act
             Walk(write);
@@ -372,8 +372,8 @@ namespace Velvet.Tests
             // Arrange
             Action<VisualElement> write = left =>
             {
-                ChildListWrites.Insert(left, 0, new VisualElement { name = "extra" });
-                ChildListWrites.Clear(left);
+                ElementLists.Insert(left, 0, new VisualElement { name = "extra" });
+                ElementLists.Clear(left);
             };
 
             // Act
@@ -399,7 +399,7 @@ namespace Velvet.Tests
             _reconciler.Context.HostCommit.Remove(parent.AsInstance(), first.AsInstance());
 
             // Act
-            TestDelegate removal = () => ChildListWrites.Remove(parent, new VisualElement());
+            TestDelegate removal = () => ElementLists.Remove(parent, new VisualElement());
 
             // Assert
             Assert.That(removal, Throws.TypeOf<ArgumentException>());

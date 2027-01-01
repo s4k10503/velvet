@@ -1,7 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -17,12 +15,12 @@ namespace Velvet
     // in a context that shares none looks nothing up here.
     internal static class SharedRowContainers
     {
-        private static readonly ConditionalWeakTable<VisualElement, WeakContextList> s_placers = new();
+        private static readonly InstanceTable<WeakContextList> s_placers = new();
 
-        internal static void NotePlacer(HostConfig host, ReconcilerContext ctx, VisualElement container)
+        internal static void NotePlacer(HostConfig host, ReconcilerContext ctx, HostInstance container)
         {
-            var content = ChildListWrites.ContentOf(container);
-            var placers = s_placers.GetOrCreateValue(content);
+            var content = host.Rows.Writes.ContentOf(container);
+            if (!s_placers.TryGetValue(content, out var placers)) s_placers.Add(content, placers = new WeakContextList());
             placers.Add(ctx);
             AddCreators(host, placers, content);
             if (placers.Count < 2)
@@ -39,25 +37,26 @@ namespace Velvet
         }
 
         // The contexts placing rows into container, false for one no Portal or root placed rows into.
-        internal static bool TryGetPlacers(VisualElement container, out WeakContextList placers)
-            => s_placers.TryGetValue(ChildListWrites.ContentOf(container), out placers!);
+        internal static bool TryGetPlacers(HostConfig host, HostInstance container, out WeakContextList placers)
+            => s_placers.TryGetValue(host.Rows.Writes.ContentOf(container), out placers);
 
         // The contexts whose walk may reconcile content's rows. Content's owner, content itself or the element whose
         // content container it is (ChildListWrites.ContentOf), names its creator by the fiber FiberNodeFactory leaves on
-        // what it creates (VisualElement.userData), the first one at or above content. Where the owner holds none, as
+        // what it creates (HostRows.OwnerOf), the first one at or above content. Where the owner holds none, as
         // where the application wrote a value of its own over it, the contexts are the ones whose fibers content's rows
         // hold; the contexts placing rows into the elements above content are not taken.
-        private static void AddCreators(HostConfig host, WeakContextList placers, VisualElement content)
+        private static void AddCreators(HostConfig host, WeakContextList placers, HostInstance content)
         {
+            var lists = host.Rows.Writes;
             var stamped = FirstStamped(host, content);
-            if (stamped != null && host.OwnerOf(stamped.AsInstance()) is ComponentFiber { Reconciler: { } creator }
-                && ReferenceEquals(ChildListWrites.ContentOf(stamped), content))
+            if (!stamped.IsNone && host.OwnerOf(stamped) is ComponentFiber { Reconciler: { } creator }
+                && lists.ContentOf(stamped) == content)
             {
                 placers.Add(creator.Context);
                 return;
             }
             var rows = new List<HostInstance>();
-            ChildListWrites.ShownRows(content, rows);
+            lists.ShownRows(content, rows);
             foreach (var row in rows)
             {
                 if (host.OwnerOf(row) is ComponentFiber { Reconciler: { } reconciler })
@@ -67,13 +66,13 @@ namespace Velvet
             }
         }
 
-        private static VisualElement? FirstStamped(HostConfig host, VisualElement? element)
+        private static HostInstance FirstStamped(HostConfig host, HostInstance instance)
         {
-            for (; element != null; element = ChildListWrites.Above(element))
+            for (; !instance.IsNone; instance = host.Rows.Writes.Above(instance))
             {
-                if (host.OwnerOf(element.AsInstance()) != null) return element;
+                if (host.OwnerOf(instance) != null) return instance;
             }
-            return null;
+            return default;
         }
     }
 }

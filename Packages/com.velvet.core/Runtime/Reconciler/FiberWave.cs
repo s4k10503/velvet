@@ -167,8 +167,8 @@ namespace Velvet
             {
                 for (var i = 0; i < failures.Count; i++)
                 {
-                    var (start, owner, error, onPanel, place) = failures[i];
-                    if (onPanel is { panel: null }) continue;
+                    var (start, owner, error, attached, place) = failures[i];
+                    if (!attached.IsNone && !pass.Lists.IsAttached(attached)) continue;
                     pass.Meets = place;
                     var failure = Capture(start, owner, error);
                     first ??= failure;

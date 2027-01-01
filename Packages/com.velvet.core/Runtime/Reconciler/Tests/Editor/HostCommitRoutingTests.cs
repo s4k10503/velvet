@@ -120,6 +120,8 @@ namespace Velvet.Tests
         {
             (typeof(FiberVirtualListController), "RebuildVisibleContainer", typeof(ChildListWrites),
                 new[] { nameof(ChildListWrites.Remove), nameof(ChildListWrites.InsertAtSlot) }),
+            (typeof(FiberVirtualListController), "RebuildVisibleContainer", typeof(ElementLists),
+                new[] { nameof(ElementLists.Remove), nameof(ElementLists.Insert) }),
             // No name listed: any call to the layout-order writer counts.
             (typeof(FiberZLayerCoordinator), "Realign", typeof(ChildLayoutOrder), Array.Empty<string>()),
         };
@@ -178,6 +180,7 @@ namespace Velvet.Tests
             // Act
             var direct = calls
                 .Where(call => call == nameof(ChildListWrites) + "." + nameof(ChildListWrites.RemoveAt)
+                    || call == nameof(ElementLists) + "." + nameof(ElementLists.RemoveAt)
                     || call == nameof(ChildListWrites) + "." + nameof(ChildListWrites.RemoveRow))
                 .Select(call => "writes the list itself: " + call);
             var missing = calls.Contains(nameof(HostCommitQueue) + "." + nameof(HostCommitQueue.RemoveRow))
@@ -207,10 +210,6 @@ namespace Velvet.Tests
             (typeof(FiberZLayerCoordinator), "RelocateToOrdinarySlot"),
         };
 
-        // ChildListWrites' calls for code that holds an element, each of which makes the call of the same name on an instance.
-        private static bool IsForElements(MethodDefinition method)
-            => method.IsStatic && method.DeclaringType.FullName == typeof(ChildListWrites).FullName;
-
         private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort", "Rearrange" };
 
         // GREEN_ON_BASE(characterization): on the base none of the model sites, now including the clip-path wrapper sites and the two z-layer relocators, calls an applier name the set keeps in its own body.
@@ -220,7 +219,7 @@ namespace Velvet.Tests
             // Arrange
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
             var sites = ModelSites.Select(site => (Site: site, Method: runtime.GetType(site.Type.FullName)
-                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody && !IsForElements(method)))).ToList();
+                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody))).ToList();
 
             // Act
             var missing = sites.Where(site => site.Method == null).Select(site => "missing: " + site.Site.Type.Name + "." + site.Site.Method);

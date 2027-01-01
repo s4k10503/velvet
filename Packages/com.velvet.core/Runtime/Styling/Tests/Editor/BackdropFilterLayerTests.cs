@@ -562,7 +562,7 @@ namespace Velvet.Tests
 
             // Assert — four children, three slots, and the layer at the glass's own index less one.
             var glass = row.Q<VisualElement>("glass");
-            Assert.That((row.childCount, ChildListWrites.RenderedCount(row), LayerBefore(glass) != null),
+            Assert.That((row.childCount, ElementLists.RenderedCount(row), LayerBefore(glass) != null),
                 Is.EqualTo((4, 3, true)));
         }
 
