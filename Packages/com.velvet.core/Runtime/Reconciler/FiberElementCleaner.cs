@@ -150,6 +150,7 @@ namespace Velvet
             if (removed.hierarchy.parent != null) return;
             if (!ReferenceEquals(poolable, removed))
             {
+                if (!ReferenceEquals(poolable.hierarchy.parent, removed)) return;
                 ChildListWrites.RemoveFromHierarchy(poolable);
             }
             ReturnToPool(poolable);

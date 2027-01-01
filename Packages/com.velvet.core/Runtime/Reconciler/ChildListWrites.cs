@@ -631,7 +631,7 @@ namespace Velvet
             var rows = Enter(container, Math.Min(index, container.hierarchy.childCount - 1), new(child, left, container));
             try
             {
-                if (index >= 0 && index <= container.hierarchy.childCount)
+                if (index >= 0 && index <= (rows.Pending > 0 ? rows.TotalCount : container.hierarchy.childCount))
                 {
                     if (left != null && s_rows.TryGetValue(left, out var leftRows))
                     {
@@ -641,6 +641,7 @@ namespace Velvet
                     index = Math.Min(index, rows.TotalCount);
                     MoveToPortal(null, child, into.Portal, index);
                     rows.Insert(index, child, ClassifyIn(container, child));
+                    if (rows.Pending > 0) index = LiveIndexAmongParked(rows, container, index, child);
                 }
                 if (into.ViaHierarchy) container.hierarchy.Insert(index, child);
                 else into.Caller.Insert(index, child);
@@ -651,6 +652,34 @@ namespace Velvet
             }
             ForgetRemovalThrew(child);
             if (left != null && !ReferenceEquals(left, container)) PruneIfEmpty(left);
+        }
+
+        // Where the live list takes the child the model holds at the index, which counts what parked passes have yet to
+        // write: ahead of the next row none of them places, or at the end.
+        private static int LiveIndexAmongParked(ContainerRows rows, VisualElement container, int index, VisualElement child)
+        {
+            var live = container.hierarchy;
+            var at = live.childCount;
+            for (var i = index + 1; i < rows.TotalCount; i++)
+            {
+                var row = rows.ElementAt(i);
+                if (!ReferenceEquals(row.hierarchy.parent, container) || IsPlacedByAParked(rows, row)) continue;
+                at = live.IndexOf(row);
+                break;
+            }
+            // The child leaves the list before it takes the index.
+            var left = live.IndexOf(child);
+            return left >= 0 && left < at ? at - 1 : at;
+        }
+
+        private static bool IsPlacedByAParked(ContainerRows rows, VisualElement row)
+        {
+            if (rows.ParkedWriters is not { } parked) return false;
+            foreach (var writer in parked)
+            {
+                if (writer.Placed.Contains(row)) return true;
+            }
+            return false;
         }
 
         internal static void Remove(VisualElement parent, VisualElement child)
@@ -761,6 +790,13 @@ namespace Velvet
             {
                 RecordRemoveAt(holding, container, parent, index);
                 return;
+            }
+            var shared = Peek(container);
+            if (shared != null && shared.Pending > 0 && index >= 0 && index < shared.TotalCount)
+            {
+                // The index counts what parked passes have yet to write.
+                index = container.hierarchy.IndexOf(shared.ElementAt(index));
+                if (index < 0) return;
             }
             var child = index >= 0 && index < container.hierarchy.childCount ? container.hierarchy[index] : null;
             var rows = Enter(container, index, child != null ? new(child, container) : default);
@@ -1012,6 +1048,13 @@ namespace Velvet
 
         private static void KeepParent(ReconcilePass pass, VisualElement child)
             => pass.Span?.KeepParent(child, pass.PendingParent.TryGetValue(child, out var parent), parent);
+
+        // Ahead of what PutBackRows does, while the pass still has what it recorded: a container read again from its live
+        // list has no other record of which of its children other code put there.
+        internal static void NoteRowsOfOtherCodeIn(ReconcilePass pass, VisualElement container)
+        {
+            if (s_rows.TryGetValue(container, out var rows)) NoteRowsOfOtherCode(container, rows, pass);
+        }
 
         // Puts back what KeepRows read. A container the pass had recorded nothing into goes back to being read from its
         // live list.
@@ -1535,10 +1578,7 @@ namespace Velvet
             var written = new List<VisualElement>(pass.PendingContainers.Keys);
             try
             {
-                foreach (var container in written)
-                {
-                    if (s_rows.TryGetValue(container, out var rows)) NoteRowsOfOtherCode(container, rows, pass);
-                }
+                foreach (var container in written) NoteRowsOfOtherCodeIn(pass, container);
                 Forget(pass);
                 foreach (var container in written) ReadAgain(container, pass);
             }
