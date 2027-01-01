@@ -257,7 +257,7 @@ namespace Velvet
             {
                 PoolKind.None => false,
                 PoolKind.Button or PoolKind.Label => !unplaced || element.childCount == 0,
-                _ => true,
+                PoolKind.TextField or PoolKind.Toggle or PoolKind.Slider or PoolKind.SliderInt => true,
             };
 
         // The type pooling dispatches on: the Button and Label subclasses Velvet itself builds (SkewPickRegion.cs) are

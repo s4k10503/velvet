@@ -304,6 +304,12 @@ namespace Velvet
             if (shown.Value is not PortalContainer) host.CommitChildren(shown);
         }
 
+        // target is PortalContainer.HostOf's answer: a Portal given up while staged put no row in a target.
+        internal static void RowsTakenOut(HostConfig host, HostInstance target)
+        {
+            if (target.Value is not PortalContainer) host.RowsTakenOut(target);
+        }
+
         private RecordedUpdate Recorded(in HostUpdate update) => new(_ctx, update, _ctx.CleanupSerial);
 
         // A walk's write to an element of the live tree waits for the recorded ops, as a React render leaves the DOM

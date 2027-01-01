@@ -2326,10 +2326,6 @@ namespace Velvet
         //
         // For code that works on elements: each is the call of the same name on the lists of UI Toolkit.
 
-        internal static bool IsCreatedByThePass(VisualElement? element) => IsCreatedByThePass(element.AsInstance());
-
-        internal static bool RemovalThrew(VisualElement element) => RemovalThrew(element.AsInstance());
-
         internal static PortalContainer? PortalOf(VisualElement row)
             => OfElements.PortalOf(row.AsInstance());
 
@@ -2405,9 +2401,6 @@ namespace Velvet
         internal static void Clear(VisualElement parent)
             => OfElements.Clear(parent.AsInstance());
 
-        internal static void MarkCreated(VisualElement element)
-            => OfElements.MarkCreated(element.AsInstance());
-
         internal static int ChildCount(VisualElement container)
             => OfElements.ChildCount(container.AsInstance());
 
@@ -2439,9 +2432,6 @@ namespace Velvet
 
         internal static bool IsTakenOut(VisualElement element)
             => OfElements.IsTakenOut(element.AsInstance());
-
-        internal static bool RemovalThrewAbove(VisualElement element)
-            => OfElements.RemovalThrewAbove(element.AsInstance());
 
         [Conditional("UNITY_ASSERTIONS")]
         private static void Touch(HostInstance container) => s_touched.Add(container);

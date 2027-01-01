@@ -792,7 +792,7 @@ namespace Velvet
         // one slice and insert it in a later one.
         private static void RecordStackingParents(ReconcilerContext ctx)
         {
-            s_arrivals.AddRange(ctx.StackingArrivals.Keys);
+            foreach (var real in ctx.StackingArrivals.Keys) s_arrivals.Add(real);
             foreach (var real in s_arrivals)
             {
                 var parent = ChildListWrites.ParentOf(PlaceholderOf(ctx, real) ?? real);

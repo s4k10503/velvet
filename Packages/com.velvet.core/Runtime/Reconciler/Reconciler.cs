@@ -1109,7 +1109,7 @@ namespace Velvet
             {
                 LeadingLengthProbe.Detach(_ctx, element, probe);
             }
-            foreach (var element in new List<VisualElement>(_ctx.Host.Styling.TextShownWatches.Keys))
+            foreach (var (element, _) in new List<KeyValuePair<VisualElement, TextShownWatch>>(_ctx.Host.Styling.TextShownWatches))
             {
                 TextShownWatch.Detach(_ctx, element);
             }

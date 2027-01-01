@@ -3425,7 +3425,7 @@ namespace Velvet
             if (_ctx.MotionNodes.ContainsKey(walked.Element())) return true;
             foreach (var child in WalkedBelow(_ctx, walked))
             {
-                if (HoldsAMotionUnder(child, roots)) return true;
+                if (HoldsAMotionUnder(new HostInstance(child), roots)) return true;
             }
             return false;
         }
@@ -3439,18 +3439,18 @@ namespace Velvet
         }
 
         // What such a walk goes on to from walked, a Portal's own rows among it.
-        internal static IEnumerable<HostInstance> WalkedBelow(ReconcilerContext ctx, HostInstance walked)
+        internal static IEnumerable<object> WalkedBelow(ReconcilerContext ctx, HostInstance walked)
         {
             if (ctx.PortalState.TryGetValue(walked, out var portal))
             {
-                foreach (var row in ctx.ChildLists.RowsOf(portal.Container)) yield return row;
+                foreach (var row in ctx.ChildLists.RowsOf(portal.Container)) yield return row.Value!;
                 yield break;
             }
             for (var i = 0; i < ctx.ChildLists.HierarchyCount(walked); i++)
             {
                 // A relocated element is reached through its placeholder, which the walk follows already.
                 var child = ctx.ChildLists.HierarchyChild(walked, i);
-                if (!FiberZLayerCoordinator.IsRelocatedReal(child.Element())) yield return child;
+                if (!FiberZLayerCoordinator.IsRelocatedReal(child.Element())) yield return child.Value!;
             }
         }
 
