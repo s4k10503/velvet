@@ -342,6 +342,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base puts these rows in where the container's walk ends. Making
         // PlacementAnchors.IndexFor return the child count reddens it: they go in behind the row already there.
+        // Both renderers pass it.
         [Test]
         public void Given_TwoComponentsMountedBetweenSiblings_When_TheirRowsArePlaced_Then_TheTreeHoldsThemInRenderOrder()
         {
@@ -437,6 +438,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base inserts in the recorded order. Making
         // PlacementAnchors.LiveIndexOf return where its search starts reddens it.
+        // Both renderers pass it.
         [Test]
         public void Given_AReorderAroundPlacedComponents_When_TheyArePlaced_Then_TheTreeHoldsRenderOrder()
         {

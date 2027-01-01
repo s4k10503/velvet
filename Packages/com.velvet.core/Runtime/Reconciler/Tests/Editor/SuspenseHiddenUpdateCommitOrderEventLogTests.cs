@@ -72,6 +72,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base commits nothing of a hidden primary until its reveal.
         // Have FiberEffects.RemoveHeldWhileHidden return at once and `eff:X` runs ahead of `reveal`.
+        // Both renderers pass it.
         [Test]
         public void Given_APrimaryHiddenSinceItsMount_When_TheReadResolves_Then_ItsFirstEffectsCommitBehindTheFallbacksRemoval()
         {
@@ -92,6 +93,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base commits a hidden primary's update with its reveal.
         // Having GeneralPathReconciler.ExpandNewSideSuspense keep the attempt where it gives it up reddens it.
+        // Both renderers pass it.
         [Test]
         public void Given_AHiddenPrimaryWhosePropChanges_When_TheReadResolves_Then_TheUpdatesEffectsCommitBehindTheFallbacksRemoval()
         {

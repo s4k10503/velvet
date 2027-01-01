@@ -753,6 +753,7 @@ namespace Velvet.Tests
                 Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ins-x:R lay-x:R"));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AnUpdatingSiblingAheadOfAComponentWhoseSubtreeHoldsAListRow_When_TheSiblingUpdatesAndTheComponentIsDeletedInTheSameRender_Then_TheSiblingsInsertionDestroyAndCreateRunBeforeTheDeletedComponentsDestroys()
             {
@@ -797,6 +798,7 @@ namespace Velvet.Tests
                 Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ins-x:R lay-x:R"));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_APassThatDeletedAtTwoOwnersTurns_When_ItHasEnded_Then_ItHoldsNoAnchor()
             {
@@ -902,6 +904,7 @@ namespace Velvet.Tests
                 return (owner, other);
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AnApplyThatFiresAHandlerOfAnotherRoot_When_ThatHandlerAsksForAFlush_Then_TheOtherRootHasNotRenderedInsideTheApply()
             {
@@ -936,6 +939,7 @@ namespace Velvet.Tests
                 Assert.That(s_otherRenders - s_otherBefore, Is.EqualTo(1));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AnApplyThatFiresAHandlerOfAnotherRoot_When_TheOtherRootRendersAfterIt_Then_ItSeesTheOwnersLayoutEffectWrite()
             {
@@ -974,6 +978,7 @@ namespace Velvet.Tests
                 Assert.That(s_otherRenders, Is.EqualTo(before));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AnApplyThatFiresAHandlerOfAnotherRoot_When_TheOtherRootRendersAfterIt_Then_ItSeesTheRefTheOwnerAttached()
             {
@@ -1107,6 +1112,7 @@ namespace Velvet.Tests
             }
 
             // The child's layout effect runs ahead of its parent's, which writes what the root it mounts reads as it renders.
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AChildsLayoutEffectThatMountsAnotherRoot_When_TheCommitEnds_Then_ThatRootSeesTheParentsLayoutEffectWrite()
             {
@@ -1124,6 +1130,7 @@ namespace Velvet.Tests
                 Assert.That(s_popupSaw, Is.EqualTo("after the owner"));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AMountFromALayoutEffect_When_TheLayoutEffectReturns_Then_TheRootHasNotRendered()
             {
@@ -1161,6 +1168,7 @@ namespace Velvet.Tests
                 Assert.That(s_popupRenders, Is.EqualTo(1));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AMountFromACallbackRef_When_TheRefSetsUp_Then_TheRootHasNotRendered()
             {
@@ -1181,6 +1189,7 @@ namespace Velvet.Tests
                 Assert.That(s_popupInside, Is.EqualTo("popup:0"));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_ADiscreteHandlerFiredByALayoutEffect_When_TheLayoutEffectReturns_Then_TheOtherRootHasNotRendered()
             {
@@ -1248,6 +1257,7 @@ namespace Velvet.Tests
                 return V.Mount(new VisualElement(), V.Component(OwnerOfTheDisposer));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_ALayoutCleanupThatDisposesARootItMounted_When_TheCleanupReturns_Then_TheRootIsStillMounted()
             {
@@ -1295,6 +1305,7 @@ namespace Velvet.Tests
             // React's flushSyncWorkAcrossRoots takes the owner first, whose performSyncWorkOnRoot flushes the owner's commit's
             // pending passive effects and returns without rendering, so the other root renders before the owner's owed tick 1
             // and the effect that tick sets up.
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AFlushOfARootWhoseLayoutEffectOwesASyncLane_When_ARootIsHeldBehindIt_Then_TheHeldRootRendersBeforeTheOwnersOwedRenderAndItsEffect()
             {
@@ -1317,6 +1328,7 @@ namespace Velvet.Tests
                 return V.Div();
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_ARootWhoseUncaughtErrorHandlerMountsAnotherRoot_When_ItIsDisposedWithACleanupThatThrows_Then_TheOtherRootHasNotRenderedInsideTheHandler()
             {
@@ -1340,6 +1352,7 @@ namespace Velvet.Tests
                 Assert.That(seen, Is.EqualTo("popup:0"));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_ACommitWhoseSyncLanePassiveEffectIsPending_When_ARootIsHeldBehindIt_Then_TheCommittingRootsEffectRanBeforeTheHeldRootRendered()
             {

@@ -78,6 +78,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base records the teardown of a row such a container loses.
         // Have FiberElementCleaner.RemoveElement skip its Undoable branch and `ins-x:D lay-x:D` comes first.
+        // Both renderers pass it.
         [Test]
         public void Given_AContainerOfElementsBehindAnUpdatedSibling_When_ItLosesTheOneHoldingAComponent_Then_TheSiblingsInsertionEffectsRunFirst()
         {
@@ -97,6 +98,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base defers the deletion of a row holding a Portal into its own container.
         // Have GeneralPathReconciler.TakeDownTheDeletion settle that deletion at once and `ins-x:D lay-x:D` comes first.
+        // Both renderers pass it.
         [Test]
         public void Given_ARowHoldingAPortalIntoItsOwnContainerBehindAnUpdatedSibling_When_TheContainerLosesTheRow_Then_TheSiblingsInsertionEffectsRunFirst()
         {

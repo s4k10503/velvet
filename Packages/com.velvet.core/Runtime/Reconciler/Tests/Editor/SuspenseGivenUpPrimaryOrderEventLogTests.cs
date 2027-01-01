@@ -166,6 +166,7 @@ namespace Velvet.Tests
             mounted.DrainForTest();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AShownPrimaryWhoseRenderUpdatesRemovesAndMountsRows_When_ItSuspends_Then_TheHideCommitsNoneOfThat()
         {
@@ -181,6 +182,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("lay-x:U ref-x:U lay-x:D ref-x:D ins:F ref:F lay:F"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AHiddenPrimaryWhoseRenderUpdatedRemovedAndMountedRows_When_TheReadResolves_Then_TheRevealCommitsAllOfThat()
         {
@@ -199,6 +201,7 @@ namespace Velvet.Tests
                 "ins-x:F lay-x:F ref-x:F ins-x:D ins-x:U ins:U ins:N ref:U lay:U ref:N lay:N eff-x:D eff-x:U eff:U eff:N"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AHiddenPrimaryNoRenderChanged_When_TheReadResolves_Then_TheRevealSetsItsRowsUpInTreeOrder()
         {
@@ -218,6 +221,7 @@ namespace Velvet.Tests
                 "ins-x:F lay-x:F ref-x:F ref:A lay:A ref:B lay:B ref:C lay:C"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ABoundaryInAShownPrimaryCatchingARenderError_When_ItsFallbackSuspends_Then_ItsRowsAreHiddenAndNotUnmounted()
         {
@@ -233,6 +237,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("lay-x:R ref-x:R ins:F ref:F lay:F"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ABoundaryWhoseFallbackSuspendedInAShownPrimary_When_TheReadResolves_Then_TheRevealUnmountsItsRowsAndReportsTheCatch()
         {
@@ -251,6 +256,7 @@ namespace Velvet.Tests
                 "ins-x:F lay-x:F ref-x:F ins-x:R ins:G ref:G lay:G caught:Boundary:render eff-x:R"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ABoundaryWhoseFallbackForALayoutErrorSuspendedInAShownPrimary_When_TheReadResolves_Then_ItReportsThatOneError()
         {
@@ -271,6 +277,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base drops a catch of the primary it discards as well.
         // Having GeneralPathReconciler.ExpandNewSideSuspense keep the attempt where it gives it up reddens it.
+        // Both renderers pass it.
         [Test]
         public void Given_ABoundaryCatchingAheadOfAReaderInAShownPrimary_When_TheReaderSuspends_Then_TheHideDoesNotReportTheCatch()
         {
@@ -286,6 +293,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins:F ref:F lay:F"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AStatefulChildOfABoundaryThatCaughtInAGivenUpRender_When_TheNextRenderThrowsNoLongerAndTheReadResolves_Then_TheChildKeepsItsState()
         {

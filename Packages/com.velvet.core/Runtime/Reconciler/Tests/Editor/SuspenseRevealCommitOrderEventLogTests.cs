@@ -156,6 +156,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base brings a revealed primary's layout effects and refs back in post-order.
         // Drop the Ctx.AttachRefsHiddenUnder call SuspenseOffscreenCommit.Run makes for a revealed element and `ref:I`
         // is missing from the reveal, while `ref:O2` and `ref:O` still attach.
+        // Both renderers pass it.
         [Test]
         public void Given_APrimaryWithNestedComponentsAndRefsHiddenBehindAFallback_When_TheReadResolves_Then_TheFallbackIsTakenDownAndTheirLayoutEffectsAndRefsComeBackInPostOrder()
         {
@@ -173,6 +174,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base keeps a hidden component's passive effect and state through the hide.
         // Have FiberEffects.HideLayoutEffects run the cleanups of fiber.Effects as well and `eff-x:C` follows `lay-x:C`.
+        // Both renderers pass it.
         [Test]
         public void Given_AStatefulComponentInsideAnElementOfARevealedPrimary_When_ItIsHiddenRevealedAndUpdated_Then_ItsLayoutEffectAndRefCycleWhileItsPassiveEffectAndStateStay()
         {
@@ -202,6 +204,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base detaches no ref of the hidden tree a second time when it removes it.
         // Have ReconcilerContext.ForgetRefDetachedWhileHidden run the callback it held and the cleanup that returns, and
         // `ref:H ref-x:H` follows `ins-x:H`.
+        // Both renderers pass it.
         [Test]
         public void Given_ASuspenseHidingAComponentWithARef_When_TheSuspenseIsRemoved_Then_OnlyItsInsertionCleanupRunsAndNoRefDetachesAgain()
         {
@@ -220,6 +223,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base sets a revealed Portal child's layout effect up where the Portal sits.
         // Have FiberEffects.ShowLayoutEffects queue no layout effect of a fiber with an OwningPortalPlaceholder and
         // `lay:PC` drops out.
+        // Both renderers pass it.
         [Test]
         public void Given_APrimaryHoldingAPortalHiddenBehindAFallback_When_TheReadResolves_Then_ThePortalsChildComesBackWhereThePortalSits()
         {
@@ -237,6 +241,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base runs the Portal child's insertion cleanup where the Portal sits.
         // Have PreOrderTeardown.VisitPortalRows return for a Portal with a target and `ins-x:PC` moves behind `ref-x:F`.
+        // Both renderers pass it.
         [Test]
         public void Given_ASuspenseHidingAPortal_When_TheSuspenseIsRemoved_Then_OnlyTheHiddenTreesInsertionCleanupsRunThroughThePortalAheadOfTheFallbacks()
         {

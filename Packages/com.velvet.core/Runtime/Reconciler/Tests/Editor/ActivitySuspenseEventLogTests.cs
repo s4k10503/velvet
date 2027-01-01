@@ -17,6 +17,7 @@ namespace Velvet.Tests
         }
 
         // Keeping both entries of an element its turn reveals and then hides reddens it.
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ASuspenseShowingItsFallbackInTwoHiddenActivities_When_ItsChildrenReturnWithAnUpdateBesideThem_Then_TheyStayHidden()
         {

@@ -68,6 +68,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base patches the label in place, so its stable ref never cycles.
+        // Both renderers pass it.
         [Test]
         public void Given_AnElementWithAStableRefCallback_When_ItsTextClassesAndNameChange_Then_NoRefDetachOrAttachIsLogged()
         {
@@ -86,6 +87,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the old ref first and attaches the new one in post-order.
+        // Both renderers pass it.
         [Test]
         public void Given_AnElementAfterASiblingComponent_When_ItsRefCallbackIsSwapped_Then_TheOldDetachesAheadOfTheOwnersInsertionEffectAndTheNewAttachesBetweenTheirLayoutSetups()
         {
@@ -105,6 +107,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the replaced element's ref before the new one attaches.
+        // Both renderers pass it.
         [Test]
         public void Given_ARefdElement_When_ItsTypeChanges_Then_TheOldInstanceDetachesBeforeTheNewOneAttaches()
         {
@@ -162,6 +165,7 @@ namespace Velvet.Tests
         internal sealed class UIToolkitOnlyRefs
         {
             // GREEN_ON_BASE(characterization): the base holds a parked pass's ref cleanups and setups until it completes.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_ATimeSlicedTransitionSwappingRowRefs_When_ItsFirstSliceParks_Then_NoRefDetachesOrAttachesUntilItsLastSliceCompletes()
             {

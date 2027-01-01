@@ -222,6 +222,7 @@ namespace Velvet.Tests
             return log.ToString();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_APortalBetweenTwoSiblings_When_Mounted_Then_ThePortalsChildCommitsAtThePortalsPositionInEveryPhase()
         {
@@ -236,6 +237,7 @@ namespace Velvet.Tests
                 "ins:A ins:PC ins:B ins:P ref:A lay:A ref:PC lay:PC ref:B lay:B ref:P lay:P eff:A eff:PC eff:B eff:P"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_APortalFollowedByAComponentRenderingNothing_When_Mounted_Then_ThePortalsChildCommitsAheadOfThatComponent()
         {
@@ -251,6 +253,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): mounted through the renderer source, the base runs the Portal child's effects first.
+        // Both renderers pass it.
         [Test]
         public void Given_APortalChildAndASiblingAfterThePortalUpdatedTogether_When_TheyCommit_Then_ThePortalChildsEffectsRunFirst()
         {
@@ -273,6 +276,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): mounted through the renderer source, the base attaches the ref between them.
+        // Both renderers pass it.
         [Test]
         public void Given_APortalChildRenderingAComponentAheadOfAnElementWithARef_When_Mounted_Then_TheRefAttachesBetweenTheirLayoutEffects()
         {
@@ -289,6 +293,7 @@ namespace Velvet.Tests
         }
 
         // M holds no row, so its output sits at the end of its Portal's range, which is where its target ends.
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_APortalChildRenderingNothingAheadOfAPortalIntoAnotherTarget_When_Mounted_Then_ItsEffectsRunAheadOfTheSecondPortalsChildInEveryPhase()
         {
@@ -309,6 +314,7 @@ namespace Velvet.Tests
         {
             // N holds no row and is the last of the container's own children, so its slot holds the first row of the
             // Portal's range behind them.
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AComponentRenderingNothingLastInAContainerThatAPortalAheadOfItTargets_When_Mounted_Then_ThePortalsChildsEffectsRunFirst()
             {
@@ -325,6 +331,7 @@ namespace Velvet.Tests
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base runs the row's effects first.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_AVirtualListRowInAPortalAndASiblingAfterThePortalUpdatedTogether_When_TheyCommit_Then_TheRowsEffectsRunFirst()
             {
@@ -350,6 +357,7 @@ namespace Velvet.Tests
                     + " eff-x:R eff-x:After eff:R eff:After"));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AVirtualListRowAndASiblingAfterTheListUpdatedTogether_When_TheyCommit_Then_TheRowsEffectsRunFirst()
             {
@@ -375,6 +383,7 @@ namespace Velvet.Tests
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base leaves no Portal in flight.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_APortalChildThatRendersOnItsOwn_When_ThatRenderCommits_Then_NoPortalIsLeftInFlight()
             {
@@ -393,6 +402,7 @@ namespace Velvet.Tests
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base runs the row's effects first.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_APortalChildsRowReachedByAResumedSliceOfItsUpdate_When_ThatRowAndASiblingAfterThePortalUpdateTogether_Then_TheRowsEffectsRunFirst()
             {
@@ -432,6 +442,7 @@ namespace Velvet.Tests
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base runs the component's effects first.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_APassThatRenderedAListsRowInAPortal_When_TheComponentAfterTheListAndASiblingAfterThePortalUpdate_Then_TheComponentsEffectsRunFirst()
             {

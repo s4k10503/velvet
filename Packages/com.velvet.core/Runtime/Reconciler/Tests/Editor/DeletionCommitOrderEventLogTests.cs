@@ -560,6 +560,7 @@ namespace Velvet.Tests
             return mounted;
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AComponentWithNestedComponentsAndRefs_When_ItsParentStopsRenderingIt_Then_EachIsTakenDownInPreOrder()
         {
@@ -576,6 +577,7 @@ namespace Velvet.Tests
                 "render:Root ins-x:P lay-x:P ref-x:P ins-x:C1 lay-x:C1 ref-x:C1 ins-x:C2 lay-x:C2 ref-x:C2"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AComponentWithNestedComponentsAndPassiveEffects_When_ItsParentStopsRenderingIt_Then_TheirPassiveCleanupsRunAfterTheWalkInPreOrder()
         {
@@ -593,6 +595,7 @@ namespace Velvet.Tests
                 + " eff-x:P eff-x:C1 eff-x:C2"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AnElementHoldingComponentsWithRefs_When_ItsParentStopsRenderingIt_Then_ItsRefDetachesAheadOfTheComponentsInside()
         {
@@ -609,6 +612,7 @@ namespace Velvet.Tests
                 "render:Root ref-x:H ins-x:C1 lay-x:C1 ref-x:C1 ins-x:C2 lay-x:C2 ref-x:C2"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_NestedComponentsHoldingNoRow_When_TheirParentStopsRenderingThem_Then_TheOuterIsTakenDownFirst()
         {
@@ -624,6 +628,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("render:Root ins-x:X lay-x:X ins-x:Y lay-x:Y"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AKeyedElementHoldingAComponent_When_ItLeavesAListOfElements_Then_ItsRefDetachesAheadOfTheComponentInside()
         {
@@ -640,6 +645,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): with targets from the renderer source the base takes the Portal's children down in place.
+        // Both renderers pass it.
         [Test]
         public void Given_APortalInsideARemovedElement_When_TheElementIsRemoved_Then_ThePortalsChildrenAreTakenDownWhereThePortalSits()
         {
@@ -658,6 +664,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): with a target from the renderer source the base keeps the other Portal's children.
+        // Both renderers pass it.
         [Test]
         public void Given_APortalInsideARemovedElementAndOneBesideItOnTheSameTarget_When_TheElementIsRemoved_Then_TheOtherPortalsChildrenStay()
         {
@@ -675,6 +682,7 @@ namespace Velvet.Tests
                 "render:Root ref-x:O ins-x:PC lay-x:PC ref-x:PC ins-x:PCC lay-x:PCC ref-x:PCC"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_RowsHoldingComponentsInATreeWithNoRef_When_TheirParentStopsRenderingThem_Then_EachRowIsTakenDownBeforeTheNext()
         {
@@ -693,6 +701,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base runs an orphan's cleanups ahead of its container's removals.
         // The walk finds the orphan's row from its slot less the container's first (DeletionCommit.PlaceDeleted), which
         // is what this pins.
+        // Both renderers pass it.
         [Test]
         public void Given_AChildOfAComponentWhoseRowsFollowASiblings_When_ItsParentStopsRenderingIt_Then_ItIsTakenDownAheadOfItsElement()
         {
@@ -710,6 +719,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the apply step the render/commit split added already runs an earlier
         // sibling's turn-end insertion effects ahead of a deletion's teardown; this case keeps that order from regressing.
+        // Both renderers pass it.
         [Test]
         public void Given_AnUpdatingSiblingAheadOfAnElementHoldingAComponent_When_TheSiblingUpdatesAndTheComponentIsDeletedInTheSameRender_Then_TheSiblingsInsertionDestroyAndCreateRunBeforeTheDeletedComponentsDestroys()
         {
@@ -727,6 +737,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the apply step the render/commit split added already runs an outer
         // container's deletion ahead of a nested container's deletion; this case keeps that order from regressing.
+        // Both renderers pass it.
         [Test]
         public void Given_AComponentOfAnOuterContainerAndAComponentOfANestedElement_When_BothAreDeletedInTheSameRender_Then_TheOuterContainersDeletionRunsBeforeTheNestedOnes()
         {
@@ -742,6 +753,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ref-x:A ins-x:C lay-x:C ref-x:C"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_TwoSiblingsWithRefsRemovedTogether_When_TheirParentStopsRenderingThem_Then_EachIsTakenDownWithItsRefBeforeTheNext()
         {
@@ -760,6 +772,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base runs an orphan's cleanups ahead of its container's removals.
         // The walk takes an orphan whose slot holds a row that stays down at that row (DeletionCommit.Run), which is
         // what this pins.
+        // Both renderers pass it.
         [Test]
         public void Given_AComponentHoldingNoRowAheadOfARowThatStays_When_ItAndARowAfterAreDeleted_Then_ItIsTakenDownFirst()
         {
@@ -776,6 +789,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): mounted through the renderer source, the base takes the outer component down first.
+        // Both renderers pass it.
         [Test]
         public void Given_ANestedComponentDroppedAheadOfABoundaryThatCatchesALayoutCleanup_When_TheRenderCommits_Then_TheOuterIsTakenDownFirst()
         {
@@ -794,6 +808,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): with a target from the renderer source the base detaches the two refs in order.
+        // Both renderers pass it.
         [Test]
         public void Given_AKeyedPortalOfTwoElementsWithRefs_When_ItLeavesAListOfPortals_Then_TheirRefsDetachInTheirOrder()
         {
@@ -809,6 +824,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ref-x:A1 ref-x:A2"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AKeyedElementHoldingNestedComponentsWithNoElementBetween_When_ItLeavesAListOfElements_Then_TheOutermostIsTakenDownFirst()
         {
@@ -826,6 +842,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): with a target from the renderer source the base takes the component down first.
+        // Both renderers pass it.
         [Test]
         public void Given_AKeyedElementHoldingAComponentAheadOfAPortalInATreeWithNoRef_When_ItLeavesAListOfElements_Then_TheComponentIsTakenDownFirst()
         {
@@ -841,6 +858,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:DA lay-x:DA ins-x:CA lay-x:CA"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AComponentHoldingNoRowAheadOfNestedComponents_When_TheirParentStopsRenderingThem_Then_TheyAreTakenDownInTreeOrder()
         {
@@ -856,6 +874,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:X lay-x:X ins-x:O lay-x:O ins-x:Oi lay-x:Oi ref-x:Oi"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ACleanupInADeletedElementThatUnlinksItsChildsElement_When_TheElementsParentStopsRenderingIt_Then_TheChildsRefStillDetaches()
         {
@@ -887,6 +906,7 @@ namespace Velvet.Tests
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base takes the row down in place.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_APortalChildHoldingAPortalOfAList_When_TheElementAroundTheOuterPortalIsRemoved_Then_TheListsRowIsTakenDownWhereItsPortalSits()
             {
@@ -913,6 +933,7 @@ namespace Velvet.Tests
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base takes them down before they mount again.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_APortalIntoARegisteredId_When_TheIdIsRegisteredToAnotherElement_Then_ItsChildrenAreTakenDownInPreOrderBeforeTheyMountAgain()
             {
@@ -931,6 +952,7 @@ namespace Velvet.Tests
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base takes them down in row order.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_PortalsIntoTheRowsOfAPortalIntoARegisteredId_When_TheIdIsRegisteredToAnotherElement_Then_TheirChildrenAreTakenDownInTheRowsOrder()
             {

@@ -46,6 +46,7 @@ namespace Velvet.Tests
             return V.Component(ThrowsOnItsOwnTick);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AnErrorBoundaryWhoseFallbackSuspends_When_AChildsOwnRenderThrowsAndTheReadResolves_Then_TheBoundaryShowsItsFallbackAndReportsTheCatchOnce()
         {
@@ -83,6 +84,7 @@ namespace Velvet.Tests
             return V.Component(ThrowsInItsLayoutEffect);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AnErrorBoundaryWhoseFallbackSuspends_When_ALayoutEffectThrowsAtMount_Then_TheMountReturnsAndTheBoundaryShowsItsFallbackAndReportsTheCatchOnce()
         {
@@ -107,6 +109,7 @@ namespace Velvet.Tests
                 fallback: V.Div(),
                 children: new VNode[] { V.Component(SuspendingFallbackBoundary, gate, key: "inner") });
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ASuspenseAboveABoundaryWhoseFallbackSuspends_When_AChildsOwnRenderThrowsAndTheReadResolves_Then_TheBoundaryShowsItsFallbackAndReportsTheCatchOnce()
         {
@@ -135,6 +138,7 @@ namespace Velvet.Tests
             return V.Component(SuspendingFallbackBoundary, gate, key: "inner");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ABoundaryWhoseFallbackSuspends_When_ItsParentRendersAgainBeforeTheReadResolves_Then_TheCatchIsReportedOnlyAfterTheReadResolves()
         {
@@ -181,6 +185,7 @@ namespace Velvet.Tests
         // (finishClassComponent's forceUnmountCurrentAndReconcile), and reports that error after the remount.
         // The cleanup throws before the fallback commits here, so the boundary leaves the capture for the commit that
         // shows the fallback (FiberErrorBoundary.TakeCaptures).
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AnErrorBoundaryWhoseFallbackSuspends_When_TheFailedChildsCleanupThrowsAtTheSwap_Then_TheCatchIsReportedAheadOfTheCleanupsError()
         {
@@ -224,6 +229,7 @@ namespace Velvet.Tests
             return V.Component(LoggedThrowerOverAThrowingCleanup);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AnErrorBoundaryWhoseFallbackSuspends_When_ItIsResetAndTheReadThenResolves_Then_TheChildrenFailAgainAndGoWithTheCommitOfTheFallback()
         {

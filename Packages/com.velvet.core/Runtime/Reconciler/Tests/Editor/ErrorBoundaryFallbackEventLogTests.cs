@@ -107,6 +107,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base sends a suspend in a boundary's fallback to the Suspense above it.
         // Have ShowFallbackTree return false where it catches a FiberSuspendSignal and the log reads
         // `lay-x:X ref-x:X uncaught:thrown by X |`.
+        // Both renderers pass it.
         [Test]
         public void Given_ABoundaryWhoseFallbackSuspendsUnderASuspense_When_ItsOwnRenderCatchesAndTheReadResolves_Then_TheSuspenseFallbackShowsUntilTheBoundaryShowsItsFallbackAndReportsTheCatch()
         {
@@ -132,6 +133,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base lets the outer boundary's catch in its walk unwind the inner one's swap.
         // Have ShowFallbackTree return false where it catches a BoundaryCaughtSignal and the outer reports
         // `thrown by the ref cleanup` instead.
+        // Both renderers pass it.
         [Test]
         public void Given_ABoundaryWhoseFallbackThrowsInsideAnOuterBoundarysRender_When_ARefCleanupInsideItThrows_Then_TheOuterShowsItsFallbackAndReportsTheFallbacksError()
         {
@@ -204,6 +206,7 @@ namespace Velvet.Tests
             // GREEN_ON_BASE(characterization): the base hands a list row's failed fallback to the boundary whose render
             // mounted the row, which takes its old rows down before its fallback mounts and reports once, as React
             // commits it.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_ARowBoundaryWhoseFallbackCannotBeCreated_When_ItMountsWhileTheBoundaryAboveRendersTheList_Then_TheBoundaryAboveReplacesItsRowsAndReportsTheCreationError()
             {
@@ -231,6 +234,7 @@ namespace Velvet.Tests
                     "ins-x:R lay-x:R lay-x:X ref-x:X ins:OF ref:OF lay:OF caught:Outer:thrown by the constructor"));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_ABoundaryWhoseFallbackElementCannotBeCreated_When_ItsChildsOwnRenderThrows_Then_TheBoundaryAboveShowsItsFallback()
             {
@@ -272,6 +276,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base has the outer, which is showing its fallback when the inner
         // boundary's fallback throws, report no catch.
+        // Both renderers pass it.
         [Test]
         public void Given_ABoundaryWhoseFallbackHoldsABoundaryWithABrokenFallback_When_ItMountsAfterItsOwnChildThrew_Then_TheOuterReportsNothing()
         {

@@ -393,6 +393,7 @@ namespace Velvet.Tests
                 "ins-x:P render:P=0 ins:P")));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_APortalInAnActivity_When_ItIsHiddenUpdatedAndShown_Then_ItsRowsFollowTheActivity()
         {
@@ -414,6 +415,7 @@ namespace Velvet.Tests
                 "render:P=1 render:C=1 ref:P lay:P ref:C lay:C eff:P eff:C")));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_APortalAddedToAHiddenActivity_When_ItIsShown_Then_ItConnectsWithTheShow()
         {
@@ -465,6 +467,7 @@ namespace Velvet.Tests
             Assert.That(Log, Is.EqualTo(Steps("handle", "", "cleared", "handle")));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_APortalInAnActivity_When_ItIsHidden_Then_ItsRowsAreNotDisplayed()
         {
@@ -496,6 +499,7 @@ namespace Velvet.Tests
                 => V.Motion(key: "row", variants: s_fade, initial: "out", animate: "in", exit: "out", transition: transition,
                     onEnterComplete: () => Note(() => "entered")(), children: children);
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_AMotionMountedHidden_When_ItIsShownAndHiddenAndShown_Then_ItEntersAtEachShow()
             {
@@ -509,6 +513,7 @@ namespace Velvet.Tests
                 Assert.That(Log, Is.EqualTo(Steps("", "entered", "", "entered")));
             }
 
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_APresenceChildLeaving_When_ItsActivityHides_Then_TheExitCompletesThere()
             {
@@ -525,6 +530,7 @@ namespace Velvet.Tests
             }
 
             // A decision: motion.dev 12.31.3 brings this child back at the show and keeps it.
+            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
             [Test]
             public void Given_APresenceChildRemovedWhileHidden_When_ItsActivityShows_Then_ItIsGoneWithoutAnExit()
             {
