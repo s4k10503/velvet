@@ -214,6 +214,26 @@ namespace Velvet
             lanes.ImmediateLaneIsARead = alone;
         }
 
+        private static bool LeavesItsLanes(ComponentFiber fiber)
+            => LeavesAllToTheActions(fiber) || LeavesTheReadToTheTransition(fiber) || DropsTheDeferredAttempt(fiber);
+
+        // As in React, hidden children are not tried with a deferred value's new one while a transition of the tree waits for
+        // a read: an attempt would have whatever reveals them wait for what that value reads. Their reveal asks for it again.
+        private static bool DropsTheDeferredAttempt(ComponentFiber boundary)
+        {
+            if (boundary.LaneQueue.Count == 0 || boundary.LaneQueue.Min != FiberUpdatePriority.DeferredValue
+                || !boundary.RetryLanes.Contains(FiberUpdatePriority.DeferredValue)
+                || boundary.RetryBodyLanes.Contains(FiberUpdatePriority.DeferredValue)
+                || boundary.Reconciler?.Context.HeldUpdates.HoldsATransition != true)
+            {
+                return false;
+            }
+            boundary.Lanes!.Queue.Remove(FiberUpdatePriority.DeferredValue);
+            boundary.RetryLanes.Remove(FiberUpdatePriority.DeferredValue);
+            boundary.IsDirty = false;
+            return true;
+        }
+
         // React's retry lanes rank below its transition lanes: a transition or a deferred value queued anywhere in the tree renders first, and
         // reads what settled where it reaches the Suspense.
         private static bool LeavesTheReadToTheTransition(ComponentFiber boundary)
@@ -855,7 +875,7 @@ namespace Velvet
             // hidden, by the commit that hid it (FiberWave.CommitDeferred), and renders this fiber through its expansion,
             // since IsDirty stays set. A visible fallback-subtree fiber carries no offscreen mark and flushes normally.
             if (SuspenseHiding(fiber) != null) return;
-            if (LeavesAllToTheActions(fiber) || LeavesTheReadToTheTransition(fiber)) return;
+            if (LeavesItsLanes(fiber)) return;
             var context = fiber.Reconciler?.Context;
 
             // Detached-host guard: an inline-mounted fiber commits its body into a slot RANGE of a MountPoint it

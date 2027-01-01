@@ -71,6 +71,8 @@ namespace Velvet
             return false;
         }
 
+        internal bool HoldsATransition => _transition.Updates.Count > 0;
+
         // Whether a transition or a deferred value waits for a read of the fiber's.
         internal bool TransitionWaitsForAReadOf(ComponentFiber fiber)
             => StoppedAtAReadOf(fiber, _transition) || StoppedAtAReadOf(fiber, _deferred);
