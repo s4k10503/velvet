@@ -71,7 +71,7 @@ namespace Velvet
         // are not taken for this container's.
         private void Read()
         {
-            ChildListWrites.Rows(_parent, _slotStart, Math.Min(_slotStart + _count, _slotLimit), _occupants);
+            _patcher!.ChildLists.Rows(_parent, _slotStart, Math.Min(_slotStart + _count, _slotLimit), _occupants);
             for (var i = 0; i < _occupants.Count; i++)
             {
                 _resolved.Add(_patcher!.ResolveWrapped(_occupants[i].Element()).AsInstance());

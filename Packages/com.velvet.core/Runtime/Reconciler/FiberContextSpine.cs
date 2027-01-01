@@ -582,7 +582,7 @@ namespace Velvet
                 }
                 var element = ElementPuttingChildrenIn(walk.Context.HostConfig, container);
                 var row = RowOf(walk.Context, element);
-                container = ChildListWrites.ContainerOf(row.Element()).AsInstance();
+                container = walk.Context.ChildLists.ContainerOf(row);
                 if (!container.IsNone) trail.Way.Add((element, row, container));
             }
         }
@@ -603,7 +603,7 @@ namespace Velvet
             if (!IsElementOf(ctx, element, node)) return false;
             // The slot is read only where a sibling is indistinguishable by node.
             return !IsRepeated(node, trail.Siblings)
-                || ChildListWrites.ToLogical(parent.Element(), ChildListWrites.PhysicalIndexOf(parent.Element(), row.Element()))
+                || ctx.ChildLists.ToLogical(parent, ctx.ChildLists.PhysicalIndexOf(parent, row))
                     == nodeIndex + (trail.Depth == 0 ? walk.RootSlot : 0);
         }
 
@@ -642,12 +642,12 @@ namespace Velvet
         private static HostInstance RowOf(ReconcilerContext ctx, HostInstance element)
         {
             var row = element;
-            while (ChildListWrites.ParentOf(row.Element()) is { } above && ctx.WrapperToInnerMap.TryGetValue(above, out var inner)
+            while (ctx.ChildLists.ParentOf(row) is { IsNone: false } above && ctx.WrapperToInnerMap.TryGetValue(above.Element(), out var inner)
                 && inner.AsInstance() == row)
             {
-                row = above.AsInstance();
+                row = above;
             }
-            return FiberZLayerCoordinator.PlaceholderOf(ctx, row.Element()).AsInstance().Or(row);
+            return ctx.HostConfig.SlotHolderOf(row);
         }
 
         private static bool PushMemoInner(

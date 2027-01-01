@@ -17,7 +17,7 @@ namespace Velvet.Tests
     {
         private static readonly string[] Parts =
         {
-            typeof(TestNode).FullName!, typeof(TestHost).FullName!, typeof(TestHostScheduler).FullName!,
+            typeof(TestNode).FullName!, typeof(TestHost).FullName!, typeof(TestRows).FullName!, typeof(TestHostScheduler).FullName!,
             typeof(TestFrameClock).FullName!, typeof(TestRenderer).FullName!,
         };
 

@@ -10,12 +10,12 @@ namespace Velvet.TestUtilities.Rendering
     // A member that overrides nothing stands for an operation HostConfig does not declare yet.
     internal class TestHost : HostConfig
     {
-        private readonly EventLog _log;
+        private readonly TestRows _rows;
         private readonly Dictionary<string, TestNode> _portalTargets = new();
 
         internal TestHost(EventLog log)
         {
-            _log = log;
+            _rows = new TestRows(log);
             Container = new HostInstance(Root);
             Passes = new TestHostScheduler(IsAttached);
             Frames = new TestFrameClock(Passes, Container, IsAttached);
@@ -34,34 +34,23 @@ namespace Velvet.TestUtilities.Rendering
 
         public override void Dispose() => Disposed = true;
 
-        internal override HostInstance ParentOf(HostInstance instance) => new(Unwrap(instance).Parent);
-
-        internal override ComponentFiber? OwnerOf(HostInstance instance) => Unwrap(instance).Owner;
+        internal override HostRows Rows => _rows;
 
         internal HostInstance Create(VNode node, ComponentFiber? owner)
         {
             var made = TestNode.For(node, owner);
-            Record("create", made);
+            _rows.Record("create", made);
             return new HostInstance(made);
         }
 
         internal void InsertBefore(HostInstance parent, HostInstance child, HostInstance before)
         {
-            var (into, row) = (Unwrap(parent), Unwrap(child));
-            row.Parent?.Rows.Remove(row);
-            var at = before.IsNone ? -1 : into.Rows.IndexOf(Unwrap(before));
-            into.Rows.Insert(at < 0 ? into.Rows.Count : at, row);
-            row.Parent = into;
-            Record(at < 0 ? "append" : "insert", row);
+            _rows.Detach(child);
+            var at = before.IsNone ? -1 : _rows.IndexOf(parent, before);
+            _rows.Insert(parent, at < 0 ? _rows.Count(parent) : at, child);
         }
 
-        internal void RemoveChild(HostInstance parent, HostInstance child)
-        {
-            var row = Unwrap(child);
-            if (!Unwrap(parent).Rows.Remove(row)) return;
-            row.Parent = null;
-            Record("remove", row);
-        }
+        internal void RemoveChild(HostInstance parent, HostInstance child) => _rows.Remove(parent, child);
 
         /// <summary>Records <c>text</c> for a changed text and <c>update</c> for any other change a snapshot shows.</summary>
         internal void Update(HostInstance instance, VNode next)
@@ -69,15 +58,15 @@ namespace Velvet.TestUtilities.Rendering
             var written = Unwrap(instance);
             var (text, attributes) = (written.Text, written.Attributes);
             written.Node = next;
-            if (written.Attributes != attributes) Record("update", written);
-            if (written.Text != text) Record("text", written, "=" + written.Text);
+            if (written.Attributes != attributes) _rows.Record("update", written);
+            if (written.Text != text) _rows.Record("text", written, "=" + written.Text);
         }
 
         internal void SetHidden(HostInstance instance, bool hidden)
         {
             var changed = Unwrap(instance);
             changed.Hidden = hidden;
-            Record(hidden ? "hide" : "unhide", changed);
+            _rows.Record(hidden ? "hide" : "unhide", changed);
         }
 
         internal Action? AttachRef(HostInstance instance, Delegate callback)
@@ -93,11 +82,6 @@ namespace Velvet.TestUtilities.Rendering
                 : new HostInstance(_portalTargets.GetValueOrDefault(id));
 
         internal static bool IsAttached(HostInstance instance) => Unwrap(instance).IsAttached;
-
-        private void Record(string write, TestNode node, string detail = "")
-        {
-            if (!node.IsAnchor) _log.Add("host:" + write + ":" + node.Label + detail);
-        }
 
         private static TestNode Unwrap(HostInstance instance) => (TestNode)instance.Value!;
     }

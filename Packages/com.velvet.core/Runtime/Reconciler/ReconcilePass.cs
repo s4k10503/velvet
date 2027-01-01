@@ -21,11 +21,11 @@ namespace Velvet
 
         internal struct Op
         {
-            internal VisualElement Container;
-            internal VisualElement Caller;
-            internal VisualElement Child;
+            internal HostInstance Container;
+            internal HostInstance Caller;
+            internal HostInstance Child;
             // The element a Swap exchanges Child with, in the same container.
-            internal VisualElement Partner;
+            internal HostInstance Partner;
             // The turn a FiberBegin marks, where the teardowns of the deletions that run at it are attached.
             internal TurnAnchor? Anchor;
             // The teardowns that run ahead of the op, whatever its kind: those of what a flat child list lets go, whose
@@ -47,6 +47,9 @@ namespace Velvet
             internal PlacementUnit? Unit;
         }
 
+        // The child lists of the host the pass renders into.
+        internal ChildListWrites Lists = LiveRows.Instance.Writes;
+
         internal readonly List<Op> Ops = new();
         internal readonly List<PendingPatch> Patches = new();
         internal readonly List<TurnTeardown> Teardowns = new();
@@ -58,25 +61,25 @@ namespace Velvet
         internal readonly List<(OpKind Kind, PendingPatch Patch, ComponentFiber? Holder, ComponentFiber? Owner)> Released
             = new();
         // Where the model holds each child a recorded write touched; null where the write took it out.
-        internal readonly Dictionary<VisualElement, VisualElement?> PendingParent = new();
+        internal readonly Dictionary<HostInstance, HostInstance> PendingParent = new();
         // Each container a recorded write touched, with the count this pass added to its model's Pending, which is
         // what the pass takes off again where it applies.
-        internal readonly Dictionary<VisualElement, int> PendingContainers = new();
-        internal readonly HashSet<VisualElement> Created = new();
+        internal readonly Dictionary<HostInstance, int> PendingContainers = new();
+        internal readonly HashSet<HostInstance> Created = new();
         // The rows the pass has put into a container it did not create, and the new or moved unit each stands in where it is
         // in one, the outermost among those of its container (PortalRowOrder).
-        internal readonly HashSet<VisualElement> Placed = new();
-        internal readonly Dictionary<VisualElement, PlacementUnit> PlacedIn = new();
+        internal readonly HashSet<HostInstance> Placed = new();
+        internal readonly Dictionary<HostInstance, PlacementUnit> PlacedIn = new();
 
         // False where the pass had put it there already.
-        internal bool Place(VisualElement row)
+        internal bool Place(HostInstance row)
         {
             if (!Placed.Add(row)) return false;
             Span?.KeepPlaced(row);
             return true;
         }
 
-        internal void PlaceIn(VisualElement row, PlacementUnit unit)
+        internal void PlaceIn(HostInstance row, PlacementUnit unit)
         {
             PlacedIn.TryGetValue(row, out var before);
             Span?.KeepUnit(row, before);
@@ -139,7 +142,7 @@ namespace Velvet
 
         // The elements a Suspense of the pass has decided to hide (true) or reveal (false), which its walks read ahead of
         // the write (SuspenseHiddenElements.IsHiddenInTheWalk).
-        internal readonly Dictionary<VisualElement, bool> HidesDecided = new();
+        internal readonly Dictionary<HostInstance, bool> HidesDecided = new();
         // What KeepForDiscard has asked for a checkpoint, since the open span began where there is one.
         internal HashSet<object> Kept = new();
         // The innermost part of the pass that can be taken back on its own.
@@ -166,31 +169,31 @@ namespace Velvet
         internal readonly List<Action> BehindThePass = new();
         // The components the pass mounted, and the elements whose children a suspend left unfinished, which no op inserts.
         internal readonly List<MountedInPass> Mounted = new();
-        internal readonly List<VisualElement> Unfinished = new();
+        internal readonly List<HostInstance> Unfinished = new();
         // The containers whose live list is not the one the recorded indices counted (ChildListWrites.LiveIndex): a removal
         // threw out of it with its row still in place, other code changed it while the pass was parked, or it is one of
         // PlacedAhead.
-        internal readonly HashSet<VisualElement> Shifted = new();
+        internal readonly HashSet<HostInstance> Shifted = new();
         // How far the last removal by a recorded index was from it, where the next one's search starts: a list reversed
         // row by row is off by one more each time.
         internal int RemovalSkew;
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder), or whose ops
         // WaveOrder.Arrange reordered (ChildListWrites.NoteWriter), or that other code changed while the pass was parked.
-        internal readonly HashSet<VisualElement> PlacedAhead = new();
+        internal readonly HashSet<HostInstance> PlacedAhead = new();
         // The live children of each container the pass had recorded a write into, from the first park behind that write.
-        internal readonly Dictionary<VisualElement, VisualElement[]> LiveAtThePark = new();
+        internal readonly Dictionary<HostInstance, HostInstance[]> LiveAtThePark = new();
         internal TurnPlacements Turns { get; }
 
         internal ReconcilePass() => Turns = new TurnPlacements(this);
 
         // Read off the ops at an apply's first placement turn (ChildListWrites.LastObserver).
         internal int? LastObserver;
-        internal readonly Dictionary<VisualElement, PlacementAnchors> Anchors = new();
+        internal readonly Dictionary<HostInstance, PlacementAnchors> Anchors = new();
         // The index of each removed row's removal, read off the ops where the first follows its teardown
         // (ChildListWrites.RemoveTornDown).
-        internal Dictionary<VisualElement, int>? Removals;
+        internal Dictionary<HostInstance, int>? Removals;
         // The containers a Realign is recorded for.
-        internal readonly HashSet<VisualElement> Realigned = new();
+        internal readonly HashSet<HostInstance> Realigned = new();
         // The index of the op Apply is applying.
         internal int ApplyingAt;
 
@@ -214,7 +217,7 @@ namespace Velvet
         // children it was created among, which a failed insert of the element is filed under in place of the root of its
         // run, and the place the element's walk ended at (PlaceBehindRecorded), which the failure takes. Apply clears it
         // with the ops.
-        internal readonly Dictionary<VisualElement, (ComponentFiber Owner, VisualElement? Portal, long Place)> Owners
+        internal readonly Dictionary<HostInstance, (ComponentFiber Owner, HostInstance Portal, long Place)> Owners
             = new();
 
         // What the ops, z-layer mounts and Portal mounts of a wave's pass threw, for the wave to route (FiberWave): where
@@ -306,7 +309,7 @@ namespace Velvet
         }
 
         // Marks where a Portal's children begin, and returns the unit to put back where they end.
-        internal PlacementUnit? EnterPortal(VisualElement placeholder)
+        internal PlacementUnit? EnterPortal(HostInstance placeholder)
         {
             var around = Around;
             if (!Recording) return around;
@@ -361,9 +364,10 @@ namespace Velvet
     // without searching the live list.
     internal sealed class PlacementAnchors
     {
-        private readonly VisualElement _container;
-        private readonly VisualElement[] _rows;
-        private readonly Dictionary<VisualElement, int> _at;
+        private readonly HostRows _host;
+        private readonly HostInstance _container;
+        private readonly HostInstance[] _rows;
+        private readonly Dictionary<HostInstance, int> _at;
         // A Fenwick tree over the model positions, counting the rows in place.
         private readonly int[] _tree;
         private readonly bool[] _marked;
@@ -371,48 +375,49 @@ namespace Velvet
         // How far the last search landed from its count.
         private int _skew;
         // The rows put at the end of the model since it was read.
-        private readonly List<VisualElement> _tail = new();
+        private readonly List<HostInstance> _tail = new();
 
-        internal PlacementAnchors(VisualElement container, ContainerRows rows, HashSet<VisualElement> waiting)
+        internal PlacementAnchors(HostRows host, HostInstance container, ContainerRows rows, HashSet<HostInstance> waiting)
         {
+            _host = host;
             _container = container;
-            _rows = new VisualElement[rows.TotalCount];
+            _rows = new HostInstance[rows.TotalCount];
             rows.CopyTo(_rows);
-            _at = new Dictionary<VisualElement, int>(_rows.Length);
+            _at = new Dictionary<HostInstance, int>(_rows.Length);
             _tree = new int[_rows.Length + 1];
             _marked = new bool[_rows.Length];
             for (var i = 0; i < _rows.Length; i++)
             {
                 var row = _rows[i];
                 _at[row] = i;
-                if (ReferenceEquals(LiveRows.ParentOf(row), container) && !waiting.Contains(row)) Mark(i, true);
+                if (host.ParentOf(row) == container && !waiting.Contains(row)) Mark(i, true);
             }
         }
 
         // The live index of the first row in place behind the child in the model, or the end where none is.
-        internal int IndexFor(VisualElement child)
+        internal int IndexFor(HostInstance child)
         {
-            var end = LiveRows.Count(_container);
+            var end = _host.Count(_container);
             if (!_at.TryGetValue(child, out var position)) return end;
             var ahead = 0;
             for (var i = position + 1; i > 0; i -= i & -i) ahead += _tree[i];
             if (ahead < _inPlace) return LiveIndexOf(_rows[PlaceOfRank(ahead + 1)], ahead);
-            return _tail.Count == 0 ? end : LiveRows.IndexOf(_container, _tail[0]);
+            return _tail.Count == 0 ? end : _host.IndexOf(_container, _tail[0]);
         }
 
-        internal void Appended(VisualElement child) => _tail.Add(child);
+        internal void Appended(HostInstance child) => _tail.Add(child);
 
-        internal void Placed(VisualElement child)
+        internal void Placed(HostInstance child)
         {
             if (_at.TryGetValue(child, out var position)) Mark(position, true);
         }
 
-        internal void Left(VisualElement child)
+        internal void Left(HostInstance child)
         {
             if (_at.TryGetValue(child, out var position)) Mark(position, false);
         }
 
-        internal int PositionOf(VisualElement child) => _at.TryGetValue(child, out var position) ? position : -1;
+        internal int PositionOf(HostInstance child) => _at.TryGetValue(child, out var position) ? position : -1;
 
         private void Mark(int position, bool inPlace)
         {
@@ -440,23 +445,23 @@ namespace Velvet
 
         // The rows in place ahead of this one are its index, short of the live rows not counted (a move or a teardown
         // still to come), so the search starts there, corrected by what the last one was off by, and widens.
-        private int LiveIndexOf(VisualElement row, int counted)
+        private int LiveIndexOf(HostInstance row, int counted)
         {
-            var index = IndexNear(_container, counted + _skew, row);
-            if (index < 0) return LiveRows.Count(_container);
+            var index = IndexNear(_host, _container, counted + _skew, row);
+            if (index < 0) return _host.Count(_container);
             _skew = index - counted;
             return index;
         }
 
         // Below zero for a row that is not among them.
-        internal static int IndexNear(VisualElement container, int near, VisualElement row)
+        internal static int IndexNear(HostRows host, HostInstance container, int near, HostInstance row)
         {
-            var from = Math.Clamp(near, 0, Math.Max(0, LiveRows.Count(container) - 1));
-            for (var away = 0; away < LiveRows.Count(container); away++)
+            var from = Math.Clamp(near, 0, Math.Max(0, host.Count(container) - 1));
+            for (var away = 0; away < host.Count(container); away++)
             {
                 var index = from + away;
-                if (index >= LiveRows.Count(container) || !ReferenceEquals(LiveRows.At(container, index), row)) index = from - away;
-                if (index >= 0 && index < LiveRows.Count(container) && ReferenceEquals(LiveRows.At(container, index), row)) return index;
+                if (index >= host.Count(container) || host.At(container, index) != row) index = from - away;
+                if (index >= 0 && index < host.Count(container) && host.At(container, index) == row) return index;
             }
             return -1;
         }
