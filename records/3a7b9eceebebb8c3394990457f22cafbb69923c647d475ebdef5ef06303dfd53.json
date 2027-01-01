@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt; 1 other editor(s) were up",
+ "file": "c32a881407a49854de94849059149a834f9fa2212418eeb74ed0b42897dc83f1",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "e396cd27c9a473545fae1777cfa9336f84999097ebad115d184ab977306eacdf",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerContextProbe.cs": "fab980e90dd35286af2b8eb17c1d19ef94e7b10d93e1f8b9965122f678a08f8b",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": ";",
+  "before": "pure.Enroll(StructuralVariants);",
+  "column": 12,
+  "line": 212,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/UIToolkitHostContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

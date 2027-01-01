@@ -1,0 +1,41 @@
+{
+ "detail": "EditMode: 2 failed among the 269 case(s) that ran the site: Given_RowsWhosePropsAreUnchanged_When_TheirParentReRenders_Then_NoRowElementIsPatched, Given_RowsWhosePropsAreUnchangedAfterAnAnimatePresence_When_TheirParentReRenders_Then_NoRowElementIsPatched",
+ "file": "14e168ee776df443d40046aec1d57eca4ca6c0d0be335a80870ed863f41316ef",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BailedRowSubtreeTests.Given_RowsWhosePropsAreUnchangedAfterAnAnimatePresence_When_TheirParentReRenders_Then_NoRowElementIsPatched",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/BailedRowSubtreeTests.cs": "bf29255becd3195a6506ed7cf2d4ec6d2bf2f6f54c376a74eee2a69390c8e6a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.BailedRowSubtreeTests.Given_RowsWhosePropsAreUnchanged_When_TheirParentReRenders_Then_NoRowElementIsPatched",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/BailedRowSubtreeTests.cs": "bf29255becd3195a6506ed7cf2d4ec6d2bf2f6f54c376a74eee2a69390c8e6a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 63,
+  "line": 411,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

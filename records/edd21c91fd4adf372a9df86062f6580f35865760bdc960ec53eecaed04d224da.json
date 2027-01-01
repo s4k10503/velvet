@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed: Given_MountedComponent_When_Disposed_Then_ChildFiberIsDetached",
+ "file": "c30a5f79f4bc500fed46c393c33172ea7e3cb4227fb4552579ef0b6ec85baa93",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentFiberTests.Given_MountedComponent_When_Disposed_Then_ChildFiberIsDetached",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberTests.cs": "c1889db3a28b06c7f011c496ad02eef6166d3bb7f6b42b60600c5fe461a156d9"
+   }
+  }
+ ],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 29,
+  "line": 70,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

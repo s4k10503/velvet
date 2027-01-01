@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 1 failed: Given_ATransitionQueuedAsTheHostsClockStarts_When_TheClockMoves_Then_ItExpiresByThatClock(5000)",
+ "file": "0ee2d23d663333653d43b35ddeeb935d51edad33e6d747647a3ca9538b1619d2",
+ "killers": [
+  {
+   "case": "Velvet.Tests.TestRendererTests.Given_ATransitionQueuedAsTheHostsClockStarts_When_TheClockMoves_Then_ItExpiresByThatClock(5000)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TestRendererTests.cs": "a8158547b68e8124cceb659e8bd91d8b43f78bfc58b6ebcf9fb7bb60d8ce4600",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/TestRenderer/TestFrameClock.cs": "34410f018bd19fd8c94df12b7c5789d9e4d0beb8a22a3623710d7793d4e181c7",
+    "Packages/com.velvet.core/TestUtilities/TestRenderer/TestHost.cs": "9eefd45c3dac8d156149b3002be8bab6173927c1de320e195894df9067089021",
+    "Packages/com.velvet.core/TestUtilities/TestRenderer/TestHostScheduler.cs": "87db86eb32375c43ed3ee313fc76eb040d97b3647ca85ce19f704f30df987593",
+    "Packages/com.velvet.core/TestUtilities/TestRenderer/TestNode.cs": "b95a9c08bb23621060cfa73f3b95ab0401ed517b6a0f5ed6566a8fe4addc16d6",
+    "Packages/com.velvet.core/TestUtilities/TestRenderer/TestRenderer.cs": "6a41c2fe39c7d7d9ea63e0ec776d157452566baabe475c37071556e7fc3d37b6",
+    "Packages/com.velvet.core/TestUtilities/TestRenderer/TestRows.cs": "8d2bdaa069b2566f1a65e5df5a35efca0f8c18c5ec38735cb67818edae6290b2"
+   }
+  }
+ ],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 24,
+  "line": 700,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": [
+   "clause removed",
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

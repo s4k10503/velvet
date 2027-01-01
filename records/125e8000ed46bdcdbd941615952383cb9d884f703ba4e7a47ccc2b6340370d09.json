@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "cd66b8f899bdc766e27caacda114dfba722cd7674568c9fddf02849d60eff40b",
+ "killers": [],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 42,
+  "line": 201,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/TurnPlacements.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "survived"
+}

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: 1 failed: Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows",
+ "file": "0ee2d23d663333653d43b35ddeeb935d51edad33e6d747647a3ca9538b1619d2",
+ "killers": [],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": ";",
+  "before": "context.Pass.Journal.RecordLanes(fiber);",
+  "column": 12,
+  "line": 1011,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

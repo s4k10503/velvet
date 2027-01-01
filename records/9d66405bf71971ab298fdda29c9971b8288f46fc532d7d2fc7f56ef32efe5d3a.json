@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 2 failed among the 4 case(s) that ran the site: Given_AStashedResource_When_ARenderOutsideATransitionStashesAnotherInItsPlace_Then_TheFirstIsDisposed, Given_AStashedResourceOfAnotherType_When_ATransitionsRenderAsksForTheSlot_Then_ItIsDisposed",
+ "file": "19d073f59169f829805f36b485aa57270f87cdfd92dbd5ce3bc8f03ebb75f779",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AStashedResourceOfAnotherType_When_ATransitionsRenderAsksForTheSlot_Then_ItIsDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AStashedResource_When_ARenderOutsideATransitionStashesAnotherInItsPlace_Then_TheFirstIsDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  }
+ ],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 28,
+  "line": 451,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

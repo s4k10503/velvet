@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "133281f91abb1a6efbf143aca3f8c3dabcba2b2a55ba4c7d62726e4aae448892",
+ "killers": [],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": "",
+  "before": " && ctx.Host.Occupants.ZLayerPlaceholders.ContainsKey(slot)",
+  "column": 78,
+  "line": 635,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberZLayerCoordinator.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "survived"
+}

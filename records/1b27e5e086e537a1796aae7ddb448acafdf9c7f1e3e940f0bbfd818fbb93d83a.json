@@ -5,12 +5,12 @@
   {
    "case": "Velvet.Tests.BoxShadowCustomPropertyTests.Given_AnInsetSizeAndAReaderTailwindEmitsAfterItBesideARing_When_TheReaderResolves_Then_ItsLayerHoldsTheShadow",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BoxShadowCustomPropertyTests.cs": "28f278149257eb02c5c020ba9ae9a444e96093c30108b47a48bdcc491e22797f",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BoxShadowCustomPropertyTests.cs": "ceafa4515f17fd0916b258bade3a02e172deb79aca4ed7d58008e36b080cc474",
     "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
    }
   }
  ],
- "measured_by": "52925105505",
+ "measured_by": "53151737928",
  "mutant": {
   "after": "",
   "before": " || core.StartsWith(\"inset-shadow-\".AsSpan(), StringComparison.Ordinal)",
@@ -26,6 +26,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "f2701ae8d2e193a398e558080faeb7bf218f78f677d02bed9c72a2419a9cac22",
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
  "verdict": "killed"
 }

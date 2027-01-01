@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 381 case(s) that ran the site: Given_ADropUnderWay_When_ARenderPassingOtherChildrenIsGivenUp_Then_TheDropKeepsTheCommittedOnes",
+ "file": "0ee2d23d663333653d43b35ddeeb935d51edad33e6d747647a3ca9538b1619d2",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DragOverlayHostTests.Given_ADropUnderWay_When_ARenderPassingOtherChildrenIsGivenUp_Then_TheDropKeepsTheCommittedOnes",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/DragOverlayHostTests.cs": "fb0667ea36dea02f71f15a26c957e021458f308a6b742a0e2e326ab53ea57cfd",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 24,
+  "line": 1383,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

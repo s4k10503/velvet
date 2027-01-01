@@ -1,0 +1,78 @@
+{
+ "detail": "EditMode: 8 failed among the 83 case(s) that ran the site: Given_AnElementShowingASkew_When_AnEnterWithNoPassDrawsToItsEnd_Then_TheSkewIsTheOneItShowed, Given_APlayBetweenTwoGradients_When_ItDrawsHalfway_Then_TheBoundGradientIsTheBlend, Given_APlayBetweenTwoGradientsThatHasDrawnHalfway_When_AnExitOpensOverIt_Then_TheGradientHoldsTheHalfwayBlend",
+ "file": "cff7b6a57646c93a0984420c29b78a8bfe3cea9146a20d2f74a364350949a44a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_APlayBetweenTwoGradientsThatHasDrawnHalfway_When_AnExitOpensOverIt_Then_TheGradientHoldsTheHalfwayBlend",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_APlayBetweenTwoGradients_When_ItDrawsHalfway_Then_TheBoundGradientIsTheBlend",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_APlayEndingOnAShadowTheElementLacks_When_ItDraws_Then_ALayerIsAttached",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_APlayEndingOnASkewTheElementLacks_When_ItDraws_Then_TheSkewIsAttached",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_APlayHoldingTheShadowThatHasDrawnHalfway_When_AnExitOpensOverIt_Then_TheShadowHoldsTheHalfwayPose",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_APlayHoldingTheShadow_When_ItDrawsHalfway_Then_TheBlurIsTheMeanOfTheTwoPoses",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_APlayHoldingTheSkewThatHasDrawnHalfway_When_AnExitOpensOverIt_Then_TheSkewHoldsTheHalfwayAngle",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintLeaseTests.Given_AnElementShowingASkew_When_AnEnterWithNoPassDrawsToItsEnd_Then_TheSkewIsTheOneItShowed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PaintLeaseTests.cs": "c7dc0617dd9ec16e213d8da9e2e44fadf2e1ffe0cb9b5e5f3acbc1fedcf95dad",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": ";",
+  "before": "Write(handle, progress);",
+  "column": 16,
+  "line": 304,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberPaintLeases.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}

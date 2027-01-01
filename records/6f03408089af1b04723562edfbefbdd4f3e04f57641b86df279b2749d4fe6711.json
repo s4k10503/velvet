@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: 3 failed among the 182 case(s) that ran the site: Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayed_Then_ItShowsWhatReactShows, Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows, Given_ASuspenseHidingItsChildren_When_AnActionStartsInTheEventThatUpdatesTwoOfTheirStates_Then_ItShowsWhatReactShows",
+ "file": "19d073f59169f829805f36b485aa57270f87cdfd92dbd5ce3bc8f03ebb75f779",
+ "killers": [],
+ "measured_by": "53151737928",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 23,
+  "line": 489,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "verdict": "killed"
+}
