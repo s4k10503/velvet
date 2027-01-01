@@ -1143,7 +1143,8 @@ namespace Velvet
             {
                 TakeOff(element, pending.FromClasses, pending.ToClasses!);
                 PutBackWithheld(element, pending);
-                AddPose(element, pending.ToClasses!, priority, realiseInline, pending.IsExit && pending.RestingClasses != null);
+                var variantExit = priority == StyleLayerPriority.Exit && pending.RestingClasses != null;
+                AddPose(element, pending.ToClasses!, priority, realiseInline, variantExit);
                 LetGoOfValues(element, pending);
                 pending.Hold?.EndAtSwap(host);
                 RunOnSwap(pending);
