@@ -21,7 +21,7 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class PatchLoopSlotLookupScalingTests
     {
-        // The case's NaN gate is what holds that the reconcile's reads of the box reach this override at all.
+        // The case's infinite ratio is what holds that the reconcile's reads of the box reach this override at all.
         private sealed class CountingBox : VisualElement
         {
             public int Reads;
@@ -76,6 +76,8 @@ namespace Velvet.Tests
             return box.Reads;
         }
 
+        // GREEN_ON_BASE(characterization): the base already reads the container this often. A CountingBox that counts no read
+        // reddens it.
         [TestCase(false, 0d)]
         [TestCase(true, 0d)]
         [TestCase(true, OneSliceBudgetMs)]
@@ -90,7 +92,7 @@ namespace Velvet.Tests
 
             // Assert — doubling the list doubles a linear count and quadruples a quadratic one; the bound sits
             // between. A pass that read nothing leaves no ratio, so it fails rather than passing as linear.
-            var growth = readsAtN > 0 ? (double)readsAt2N / readsAtN : double.NaN;
+            var growth = readsAtN > 0 ? (double)readsAt2N / readsAtN : double.PositiveInfinity;
             Assert.That(growth, Is.LessThan(2.5));
         }
     }

@@ -49,6 +49,8 @@ namespace Velvet.Tests
             return box.Reads;
         }
 
+        // GREEN_ON_BASE(characterization): the base already reads the container this often. A CountingBox that counts no read
+        // reddens it.
         [Test]
         public void Given_AContainerWithStructuralVariantRows_When_TheyAreRederivedAtTwiceTheLength_Then_TheContainerReadsDoNotGrow()
         {
@@ -60,7 +62,7 @@ namespace Velvet.Tests
 
             // Assert — a linear count doubles, so the bound sits below that. A pass that read nothing leaves no
             // ratio, so it fails rather than passing as constant.
-            var growth = readsAtN > 0 ? (double)readsAt2N / readsAtN : double.NaN;
+            var growth = readsAtN > 0 ? (double)readsAt2N / readsAtN : double.PositiveInfinity;
             Assert.That(growth, Is.LessThan(1.5));
         }
     }
