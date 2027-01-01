@@ -207,7 +207,11 @@ namespace Velvet.Tests
             (typeof(FiberZLayerCoordinator), "RelocateToOrdinarySlot"),
         };
 
-        private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort" };
+        // ChildListWrites' calls for code that holds an element, each of which makes the call of the same name on an instance.
+        private static bool IsForElements(MethodDefinition method)
+            => method.IsStatic && method.DeclaringType.FullName == typeof(ChildListWrites).FullName;
+
+        private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort", "Rearrange" };
 
         // GREEN_ON_BASE(characterization): on the base none of the model sites, now including the clip-path wrapper sites and the two z-layer relocators, calls an applier name the set keeps in its own body.
         [Test]
@@ -216,14 +220,14 @@ namespace Velvet.Tests
             // Arrange
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
             var sites = ModelSites.Select(site => (Site: site, Method: runtime.GetType(site.Type.FullName)
-                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody))).ToList();
+                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody && !IsForElements(method)))).ToList();
 
             // Act
             var missing = sites.Where(site => site.Method == null).Select(site => "missing: " + site.Site.Type.Name + "." + site.Site.Method);
             var offenders = sites.Where(site => site.Method != null)
                 .SelectMany(site => site.Method!.Body.Instructions
                     .Select(instruction => instruction.Operand as MethodReference)
-                    .Where(callee => callee != null && callee.DeclaringType.FullName == typeof(ChildListWrites).FullName
+                    .Where(callee => callee != null && callee.DeclaringType.Name is nameof(ChildListWrites) or nameof(LiveRows)
                         && Appliers.Contains(callee.Name))
                     .Select(callee => $"{site.Site.Type.Name}.{site.Site.Method} calls {callee!.Name}"))
                 .Distinct()

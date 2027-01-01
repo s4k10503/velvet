@@ -73,7 +73,7 @@ namespace Velvet.Tests
             var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert
-            Assert.That(LogicalChildSlots.Count(container), Is.EqualTo(2));
+            Assert.That(ChildListWrites.RenderedCount(container), Is.EqualTo(2));
         }
 
         // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
@@ -84,7 +84,7 @@ namespace Velvet.Tests
             var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert
-            Assert.That(LogicalChildSlots.ToPhysical(container, 1), Is.EqualTo(2));
+            Assert.That(RowModelAccess.ToPhysical(container, 1), Is.EqualTo(2));
         }
 
         // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
@@ -95,7 +95,7 @@ namespace Velvet.Tests
             var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert — one rendered child precedes it, so it sits in front of slot 1.
-            Assert.That(ChildListWrites.ToLogical(container, 1), Is.EqualTo(1));
+            Assert.That(RowModelAccess.ToLogical(container, 1), Is.EqualTo(1));
         }
 
         [Test]
@@ -107,7 +107,7 @@ namespace Velvet.Tests
             var container = Container(BackBandMember());
 
             // Assert
-            Assert.That(LogicalChildSlots.ToPhysical(container, 0), Is.EqualTo(1));
+            Assert.That(RowModelAccess.ToPhysical(container, 0), Is.EqualTo(1));
         }
 
         [Test]
@@ -118,7 +118,7 @@ namespace Velvet.Tests
             var container = Container(Rendered("a"), Invisible());
 
             // Assert
-            Assert.That(LogicalChildSlots.ToPhysical(container, 1), Is.EqualTo(1));
+            Assert.That(RowModelAccess.ToPhysical(container, 1), Is.EqualTo(1));
         }
 
         [Test]
@@ -131,7 +131,7 @@ namespace Velvet.Tests
             var container = Container(Invisible());
 
             // Assert
-            Assert.That(LogicalChildSlots.ToPhysical(container, 0), Is.EqualTo(0));
+            Assert.That(RowModelAccess.ToPhysical(container, 0), Is.EqualTo(0));
         }
 
         // End to end: the reconciler addressing slots across a mid-list invisible child
@@ -276,20 +276,6 @@ namespace Velvet.Tests
             Assert.That((box.Q<VisualElement>("a").ClassListContains("underline"),
                     box.Q<VisualElement>("b").ClassListContains("underline")),
                 Is.EqualTo((false, true)));
-        }
-
-        // GREEN_ON_BASE(characterization): no container holds no slot, and an append there has nowhere to go.
-        [Test]
-        public void Given_NoContainer_When_ASlotIsLookedUp_Then_NoChildHoldsIt()
-        {
-            // Arrange
-            VisualElement container = null!;
-
-            // Act
-            var found = LogicalChildSlots.TryGetPhysical(container, 0, out _);
-
-            // Assert
-            Assert.That(found, Is.False);
         }
     }
 }

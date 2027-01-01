@@ -20,29 +20,18 @@ namespace Velvet.Tests
         [TearDown]
         public void TearDown() => _reconciler.Dispose();
 
-        private sealed class HashedChild : VisualElement
-        {
-            public int Hashes;
-
-            public override int GetHashCode()
-            {
-                Hashes++;
-                return base.GetHashCode();
-            }
-        }
-
         private const int Moved = 8;
 
         // Rotates the last Moved children of a container of count children, the first of them to the end, and
-        // returns the hashes that took. The row model is built before the count starts, so what is counted is the
+        // returns the lookups in the row model that took. The model is built before the count starts, so what is counted is the
         // pass and not the model's first read.
-        private int HashesOfARotationAtTheEndOf(int count)
+        private int LookupsOfARotationAtTheEndOf(int count)
         {
             var parent = new VisualElement();
-            var children = new HashedChild[count];
+            var children = new VisualElement[count];
             for (var i = 0; i < count; i++)
             {
-                children[i] = new HashedChild();
+                children[i] = new VisualElement();
                 parent.Add(children[i]);
             }
             var first = count - Moved;
@@ -53,26 +42,24 @@ namespace Velvet.Tests
             for (var i = 0; i < Moved - 1; i++) anchors.Add(i);
             var placement = new ChildElementPlacement(new ReconcilerBufferPool(), _reconciler.Context.HostCommit);
             ChildListWrites.PhysicalIndexOf(parent, children[0]);
-            foreach (var child in children) child.Hashes = 0;
+            var lookups = RowModelAccess.CountLookups(parent);
 
             placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, anchors, slotStart: first);
 
-            var hashes = 0;
-            foreach (var child in children) hashes += child.Hashes;
-            return hashes;
+            return lookups.Count;
         }
 
         [Test]
-        public void Given_ARotationOfTheLastChildren_When_TheContainerIsTwiceAsLong_Then_TheHashesGrowLessThanOneAndAHalfTimes()
+        public void Given_ARotationOfTheLastChildren_When_TheContainerIsTwiceAsLong_Then_TheLookupsGrowLessThanOneAndAHalfTimes()
         {
             // Arrange
-            var hashesAtN = HashesOfARotationAtTheEndOf(1000);
+            var lookupsAtN = LookupsOfARotationAtTheEndOf(1000);
 
             // Act
-            var hashesAt2N = HashesOfARotationAtTheEndOf(2000);
+            var lookupsAt2N = LookupsOfARotationAtTheEndOf(2000);
 
-            // Assert — a pass that hashed nothing leaves no ratio, so it fails rather than passing as constant.
-            var growth = hashesAtN > 0 ? (double)hashesAt2N / hashesAtN : double.NaN;
+            // Assert — a pass that looked nothing up leaves no ratio, so it fails rather than passing as constant.
+            var growth = lookupsAtN > 0 ? (double)lookupsAt2N / lookupsAtN : double.PositiveInfinity;
             Assert.That(growth, Is.LessThan(1.5));
         }
     }

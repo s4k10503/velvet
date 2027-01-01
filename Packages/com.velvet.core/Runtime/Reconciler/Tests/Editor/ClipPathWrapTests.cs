@@ -417,13 +417,13 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: Triangle, name: "card") };
             Mount(scope, before);
-            var mappedWhileMounted = scope.Reconciler.Context.WrapperToInnerMap.Count;
+            var mappedWhileMounted = scope.Reconciler.Context.Host.Occupants.WrapperToInnerMap.Count;
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before, Array.Empty<VNode>());
 
             // Assert
-            Assert.That((mappedWhileMounted, scope.Reconciler.Context.WrapperToInnerMap.Count), Is.EqualTo((1, 0)));
+            Assert.That((mappedWhileMounted, scope.Reconciler.Context.Host.Occupants.WrapperToInnerMap.Count), Is.EqualTo((1, 0)));
         }
 
         // User wrapElement opt-out
@@ -489,6 +489,7 @@ namespace Velvet.Tests
             Assert.That(RingOverlayIn(scope.Root), Is.Not.Null);
         }
 
+        // GREEN_ON_BASE(refactor): the count is read through ChildListWrites, which answered it on the base too.
         [Test]
         public void Given_ARingedElement_When_Reconciled_Then_TheOverlayIsNotCountedAsARenderedChild()
         {
@@ -500,7 +501,7 @@ namespace Velvet.Tests
 
             Mount(scope, new VNode[] { V.Div(className: "ring-2", name: "card") });
 
-            Assert.That((scope.Root.childCount, LogicalChildSlots.Count(scope.Root)),
+            Assert.That((scope.Root.childCount, ChildListWrites.RenderedCount(scope.Root)),
                 Is.EqualTo((2, 1)));
         }
 
@@ -697,10 +698,11 @@ namespace Velvet.Tests
             Assert.That(order, Is.EqualTo(new[] { "a", "band", "b", "band" }));
         }
 
+        // GREEN_ON_BASE(refactor): the count is read through ChildListWrites, which answered it on the base too.
         [Test]
         public void Given_TwoRingedSiblings_When_Reconciled_Then_NeitherBandIsCountedAsARenderedChild()
         {
-            // LogicalChildSlots.Count, not a physical count: the bands sit
+            // ChildListWrites.RenderedCount, not a physical count: the bands sit
             // ADJACENT to their elements rather than in a trailing run — which is what gives each band its
             // own element's paint position — and a count that only trims a trailing run reports 3 here.
             // Same control as the single-element case next door: the two discounted children.
@@ -712,14 +714,14 @@ namespace Velvet.Tests
                 V.Div(className: "ring-2", name: "b", key: "b"),
             });
 
-            Assert.That((scope.Root.childCount, LogicalChildSlots.Count(scope.Root)), Is.EqualTo((4, 2)));
+            Assert.That((scope.Root.childCount, ChildListWrites.RenderedCount(scope.Root)), Is.EqualTo((4, 2)));
         }
 
         [Test]
         public void Given_ThreeRingedSiblings_When_TheMiddleOneIsRemoved_Then_TheSurvivorsKeepTheirSlotsAndBands()
         {
             // A keyed removal is where a miscounted invisible child surfaces: the reconciler addresses slots
-            // [0, LogicalChildSlots.Count), so a band counted as a rendered child mis-pairs the survivors —
+            // [0, ChildListWrites.RenderedCount), so a band counted as a rendered child mis-pairs the survivors —
             // measured, an adjacent-placement build left slot 1 holding "c" instead of a band. Pins the
             // surviving children AND the band count together, since either can be right while the other is not.
             using var scope = new ReconcilerScope();

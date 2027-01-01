@@ -432,7 +432,7 @@ namespace Velvet
             var newCount = newLast - newFirst + 1;
 
             // React deletes the children a parent lets go ahead of the work of those it keeps.
-            var turn = ChildListWrites.RecordTurnBegin(container: _visibleContainer);
+            var turn = ChildListWrites.RecordTurnBegin(container: _visibleContainer.AsInstance());
             IndexOldRenderedItems();
 
             AllocateRenderBuffers(newCount, out var newNodes, out var newKeys, out var newElements);
@@ -751,7 +751,7 @@ namespace Velvet
         // slot. What holds no slot of its own (LogicalChildSlots.IsInvisible) is left standing — a row
         // FiberZLayerCoordinator relocated, whose placeholder holds its slot, an element retired for the end of the
         // range or of the pass it renders in to release, and a band or layer hosted beside a row. A row put at a slot
-        // lands after what the row before it hosts after itself (LogicalChildSlots.ToPhysical), and a moved row's own
+        // lands after what the row before it hosts after itself (ChildListWrites.ToPhysical), and a moved row's own
         // band and layer go back beside it from its attach callback. A backdrop layer, which stands before its row, is
         // left ahead of a row put at that row's slot and is placed again where the range or its pass ends
         // (BackdropFilterLayer.DrainPendingPlacements), and the coordinator arranges the relocated rows again at that
@@ -761,7 +761,7 @@ namespace Velvet
             _reconciler.BeginRowPlacementForController(_visibleContainer);
             // MUTANT_SURVIVES(unreachable, line removed): _slotRows is read and written only in this method and the Clear after the removal loop empties it on every exit but an exception out of that loop, so it enters empty, and ChildListWrites.Rows appends rather than clears.
             _slotRows.Clear();
-            ChildListWrites.Rows(_visibleContainer.AsInstance(), 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
+            ChildListWrites.Rows(_visibleContainer, 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
             _oldSlotOf.Clear();
             for (var i = 0; i < _slotRows.Count; i++)
             {

@@ -11,8 +11,8 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class ReconcilerHelperCaseTests
     {
-        // GREEN_ON_BASE(refactor): no line of this case changed; the cases above it went with the code they read.
-        // Change `ve = ChildListWrites.ParentOf(ve.Element()).AsInstance()` to `ve = default` in IsInsideOrphan and only the mount point itself
+        // GREEN_ON_BASE(refactor): the base finds the same container, from a method that asks no reconciler.
+        // Change `ve = _ctx.ChildLists.ParentOf(ve)` to `ve = default` in IsInsideOrphan and only the mount point itself
         // is tested.
         [Test]
         public void Given_AMountPointInsideADroppedContainer_When_TheContainersAreSearched_Then_ItIsInsideOne()
@@ -21,10 +21,14 @@ namespace Velvet.Tests
             var orphan = new VisualElement();
             var mountPoint = new VisualElement();
             orphan.Add(mountPoint);
-            var method = typeof(GeneralPathReconciler).GetMethod("IsInsideOrphan", BindingFlags.NonPublic | BindingFlags.Static)!;
+            using var reconciler = new Reconciler();
+            const BindingFlags members = BindingFlags.NonPublic | BindingFlags.Instance;
+            var childPass = typeof(Reconciler).GetProperty("ChildPass", members)!.GetValue(reconciler);
+            var general = typeof(ChildReconciler).GetField("_general", members)!.GetValue(childPass);
+            var method = typeof(GeneralPathReconciler).GetMethod("IsInsideOrphan", members | BindingFlags.Static)!;
 
             // Act
-            var inside = (bool)method.Invoke(null, new object[] { mountPoint.AsInstance(), new HashSet<HostInstance> { orphan.AsInstance() } })!;
+            var inside = (bool)method.Invoke(general, new object[] { mountPoint.AsInstance(), new HashSet<HostInstance> { orphan.AsInstance() } })!;
 
             // Assert
             Assert.That(inside, Is.True);

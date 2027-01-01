@@ -5,8 +5,8 @@ using UnityEngine.UIElements;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies that <see cref="LogicalChildSlots.Count"/>, <see cref="ChildListWrites.ToLogical"/>,
-    /// <see cref="LogicalChildSlots.ToPhysical"/>, <see cref="LogicalChildSlots.TryGetPhysical"/> and the read of a
+    /// Specifies that <see cref="ChildListWrites.RenderedCount"/>, <see cref="ChildListWrites.ToLogical"/>,
+    /// <see cref="ChildListWrites.ToPhysical"/>, <see cref="ChildListWrites.TryGetPhysical"/> and the read of a
     /// container's old rows (<see cref="OldSlotOccupants"/>) make a number of contentContainer calls on their
     /// container that does not grow with the number of children: each is answered from the container's row model
     /// rather than by walking its child list.
@@ -19,7 +19,7 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class SlotCountScalingTests
     {
-        // The case's NaN gate is what holds that the call's reads of the box reach this override at all.
+        // GrowthFromTo's infinity is what holds that the call's reads of the box reach this override at all.
         private sealed class CountingBox : VisualElement
         {
             public int Reads;
@@ -53,7 +53,7 @@ namespace Velvet.Tests
         {
             var readsAtFrom = BoxReadsDuring(from, call);
             var readsAtTo = BoxReadsDuring(to, call);
-            return readsAtFrom > 0 && readsAtTo > 0 ? (double)readsAtTo / readsAtFrom : double.NaN;
+            return readsAtFrom > 0 && readsAtTo > 0 ? (double)readsAtTo / readsAtFrom : double.PositiveInfinity;
         }
 
         // GREEN_ON_BASE(characterization): the base already reads Count from the row model, which an earlier change moved
@@ -62,7 +62,7 @@ namespace Velvet.Tests
         public void Given_ALabelListInOneContainer_When_ItsCountIsAskedAtEightTimesTheLength_Then_TheContainerReadsGrowLessThanOneAndAHalfTimes()
         {
             // Arrange
-            Func<CountingBox, Reconciler, int> count = (box, _) => LogicalChildSlots.Count(box);
+            Func<CountingBox, Reconciler, int> count = (box, _) => ChildListWrites.RenderedCount(box);
 
             // Act
             var growth = GrowthFromTo(250, 2000, count);
@@ -78,7 +78,7 @@ namespace Velvet.Tests
         public void Given_ALabelListInOneContainer_When_ALogicalIndexIsAskedAtEightTimesTheLength_Then_TheContainerReadsGrowLessThanOneAndAHalfTimes()
         {
             // Arrange
-            Func<CountingBox, Reconciler, int> toLogical = (box, _) => ChildListWrites.ToLogical(box, box.hierarchy.childCount / 2);
+            Func<CountingBox, Reconciler, int> toLogical = (box, _) => RowModelAccess.ToLogical(box, box.hierarchy.childCount / 2);
 
             // Act
             var growth = GrowthFromTo(250, 2000, toLogical);
@@ -92,7 +92,7 @@ namespace Velvet.Tests
         {
             // Arrange
             Func<CountingBox, Reconciler, int> toPhysical = (box, _) =>
-                LogicalChildSlots.ToPhysical(box, box.hierarchy.childCount / 2);
+                RowModelAccess.ToPhysical(box, box.hierarchy.childCount / 2);
 
             // Act
             var growth = GrowthFromTo(250, 2000, toPhysical);
@@ -106,7 +106,7 @@ namespace Velvet.Tests
         {
             // Arrange
             Func<CountingBox, Reconciler, int> tryGetPhysical = (box, _) =>
-                LogicalChildSlots.TryGetPhysical(box, box.hierarchy.childCount / 2, out var physical) ? physical : -1;
+                RowModelAccess.TryGetPhysical(box, box.hierarchy.childCount / 2, out var physical) ? physical : -1;
 
             // Act
             var growth = GrowthFromTo(250, 2000, tryGetPhysical);

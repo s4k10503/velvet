@@ -89,7 +89,7 @@ namespace Velvet
             var mount = fiber.MountPoint;
             if (mount.IsNone) return;
             // Behind the last row, which for a Portal's is where the walk leaves its placeholder.
-            var start = ChildListWrites.RowAt(mount.Element(), fiber.MountSlotStart).AsInstance();
+            var start = Ctx.ChildLists.RowAt(mount, fiber.MountSlotStart);
             if (start.IsNone)
             {
                 AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : mount, fiber);
@@ -97,7 +97,7 @@ namespace Velvet
             }
             // At the element a placeholder stands for, which is what the walk reaches: as a root, as a Portal's row,
             // or right after the placeholder.
-            PlaceAt(Ctx.ZLayerPlaceholders.TryGetValue(start.Element(), out var real) ? real.AsInstance() : start, fiber);
+            PlaceAt(Ctx.HostConfig.SlotOwnerOf(start), fiber);
         }
 
         // Whether fiber is the first placed at start.
@@ -169,18 +169,16 @@ namespace Velvet
             try
             {
                 // Copied first: a cleanup can change the children.
-                var host = element.Element();
-                var count = ChildListWrites.HierarchyCount(host);
-                for (var i = 0; i < count; i++) children.Add(ChildListWrites.HierarchyChild(host, i).AsInstance());
+                var count = Ctx.ChildLists.HierarchyCount(element);
+                for (var i = 0; i < count; i++) children.Add(Ctx.ChildLists.HierarchyChild(element, i));
                 foreach (var child in children)
                 {
-                    var childElement = child.Element();
                     // Reached where it is declared instead: a relocated element at its placeholder, and a Portal's row,
                     // which the walk made a root of its own, at its Portal, relocated or not.
-                    if (IsRoot(child) || FiberZLayerCoordinator.PlaceholderOf(Ctx, childElement) != null) continue;
-                    if (Ctx.ZLayerPlaceholders.TryGetValue(childElement, out var realElement))
+                    if (IsRoot(child) || Ctx.HostConfig.SlotHolderOf(child) != child) continue;
+                    var real = Ctx.HostConfig.SlotOwnerOf(child);
+                    if (real != child)
                     {
-                        var real = realElement.AsInstance();
                         if (IsRoot(real)) continue;
                         // MUTANT_SURVIVES(equivalent): a z-layer placeholder takes nothing down when visited.
                         // It is created empty and holds no ref (FiberZLayerCoordinator.CreatePlaceholder), and a fiber
@@ -208,9 +206,9 @@ namespace Velvet
         private void VisitPortalRows(HostInstance placeholder)
         {
             if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Container == null) return;
-            foreach (var row in _rendered.Of(portal.Container.AsInstance()))
+            foreach (var row in _rendered.Of(Ctx.ChildLists, portal.Container.AsInstance()))
             {
-                Visit(Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row);
+                Visit(Ctx.HostConfig.SlotOwnerOf(row));
                 if (PlansTakeDowns) Steps.Add(new Step { Left = row, Element = placeholder });
             }
         }

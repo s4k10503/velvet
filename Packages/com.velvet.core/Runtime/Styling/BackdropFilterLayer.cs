@@ -80,7 +80,7 @@ namespace Velvet
 
         // Places every layer the context holds, at the reconcile boundary: an element created in the pass has its
         // parent only from there, and a sibling the reconciler inserts at an element's slot
-        // (LogicalChildSlots.ToPhysical) lands between the layer and the element. The boundary runs before the panel
+        // (ChildListWrites.ToPhysical) lands between the layer and the element. The boundary runs before the panel
         // paints the pass.
         public static void DrainPendingPlacements(ReconcilerContext ctx)
         {
