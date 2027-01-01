@@ -20,11 +20,37 @@ namespace Velvet
         // slot when they differ.
         object ResourceKey { get; }
 
-        // Set when the render that started the resource was a transition's.
-        bool StartedByTransition { get; }
+        // The Transition and DeferredValue lanes whose renders asked for the resource, less those that have let it go.
+        FiberLaneSet WantedIn { get; set; }
 
         // Called once the resource settles, unless it was disposed first.
         Action? OnCompleted { get; set; }
+    }
+
+    internal static class FiberAsyncResourceLanes
+    {
+        internal static void WantIn(this IFiberAsyncResource resource, FiberUpdatePriority lane)
+        {
+            var lanes = resource.WantedIn;
+            lanes.UnionWith(FiberLane.BackgroundLanesOf(lane));
+            resource.WantedIn = lanes;
+        }
+
+        internal static bool IsWantedBeside(this IFiberAsyncResource resource, FiberLaneSet lanes)
+        {
+            var others = resource.WantedIn;
+            others.ExceptWith(lanes);
+            return others.Count > 0;
+        }
+
+        // For a render of the lanes that committed without the resource. Returns whether no other lane wants it.
+        internal static bool LetGo(this IFiberAsyncResource resource, FiberLaneSet lanes)
+        {
+            var others = resource.WantedIn;
+            others.ExceptWith(lanes);
+            resource.WantedIn = others;
+            return others.Count == 0;
+        }
     }
 
     // State machine representing a single async fetch.
@@ -49,7 +75,9 @@ namespace Velvet
 
         public Action? OnCompleted { get; set; }
 
-        public bool StartedByTransition { get; set; }
+        public FiberLaneSet WantedIn { get; set; }
+
+        internal FiberUpdatePriority StartedIn { init => WantedIn = FiberLane.BackgroundLanesOf(value); }
 
         public FiberAsyncResource(object resourceKey)
         {

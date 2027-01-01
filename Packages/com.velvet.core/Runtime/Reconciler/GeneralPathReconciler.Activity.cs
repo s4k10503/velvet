@@ -199,12 +199,12 @@ namespace Velvet
         }
 
         // For a row of a sliced pass, which HideActivityRows takes from no walk.
-        internal void HideNewRow(HostInstance container, VisualElement row)
+        internal void HideNewRow(HostInstance container, HostInstance row)
         {
             if (!HidesRowsIn(container)) return;
             var changes = new List<(int Row, HostInstance Element, bool Hidden)>();
             var hidden = new List<HostInstance>();
-            AddWithPortalChildren(_ctx.HostConfig.SlotOwnerOf(row.AsInstance()), hidden: true, new PortalsUnder(_ctx), hidden);
+            AddWithPortalChildren(_ctx.HostConfig.SlotOwnerOf(row), hidden: true, new PortalsUnder(_ctx), hidden);
             foreach (var element in hidden)
             {
                 changes.Add((0, element, true));

@@ -87,6 +87,31 @@ namespace Velvet.Tests
             });
 
         [Component(Compiler = false)]
+        private static VNode ReadsAnInitialValueFirst()
+        {
+            var deferred = Hooks.UseDeferredValue("ready1", "initial");
+            Read(deferred);
+            return V.Label(text: deferred);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode MountsASuspenseOnceTold()
+        {
+            var (told, setTold) = Hooks.UseState("none");
+            s_set["told"] = setTold;
+            return told == "none" ? V.Div() : V.Suspense(
+                fallback: V.Label(text: "-"), children: new VNode[] { V.Component(ReadsAnInitialValueFirst) });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode AReaderBesideASuspenseToMount()
+            => V.Div(children: new VNode[]
+            {
+                V.Component(ReadsItsState, ("z", "none"), key: "z"),
+                V.Component(MountsASuspenseOnceTold, key: "s"),
+            });
+
+        [Component(Compiler = false)]
         private static VNode AFallbackThatDefers() => V.Label(text: Hooks.UseDeferredValue("late", "early"));
 
         [Component(Compiler = false)]
@@ -330,6 +355,21 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo("read:ready2 a:none,ready2"));
+        }
+
+        // FiberWorkLoop.DropsTheDeferredAttempt answering for children never shown reddens it.
+        [Test]
+        public void Given_ATransitionWaitingForARead_When_AnUpdateMountsASuspenseWhoseChildDefers_Then_TheDeferredValueIsShown()
+        {
+            // Arrange
+            using var mounted = MountBesideTheStarter(V.Component(AReaderBesideASuspenseToMount));
+            Play(mounted, "Tz=q");
+
+            // Act
+            Play(mounted, "told=yes");
+
+            // Assert
+            Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo("z:none ready1"));
         }
 
         [Test]

@@ -65,7 +65,13 @@ namespace Velvet
             {
                 try
                 {
-                    if (ctx.Pass.Journal.IsHeld) ctx.Pass.Journal.Close();
+                    if (ctx.Pass.Journal.IsHeld)
+                    {
+                        var commits = ctx.Pass.Journal.HoldsRenders;
+                        ctx.Pass.Journal.Close();
+                        // React's markRootFinished: a commit has every suspended lane render again.
+                        if (commits) ctx.HeldUpdates.Release();
+                    }
                 }
                 finally
                 {

@@ -417,7 +417,7 @@ namespace Velvet
             }
             catch (FiberSuspendSignal) when (_hostFiber != null)
             {
-                FiberRenderer.SuspendPassOwner(_hostFiber, transitionPass: false);
+                FiberRenderer.SuspendPassOwner(_hostFiber, FiberUpdatePriority.Normal);
             }
             finally
             {

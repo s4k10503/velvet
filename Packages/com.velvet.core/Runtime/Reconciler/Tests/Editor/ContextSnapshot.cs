@@ -105,15 +105,15 @@ namespace Velvet.Tests
         private void DescribeTables(string name, ElementSideTables tables, Reading reading, List<string> lines)
         {
             const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
-            var enrolled = (IList)typeof(ElementSideTables).GetField("_tables", members)!.GetValue(tables)!;
+            var enrolled = (List<(IElementSideTable Table, TeardownStage Stage)>)typeof(ElementSideTables).GetField("_tables", members)!.GetValue(tables)!;
             var records = (IDictionary)typeof(ElementSideTables).GetField("_records", members)!.GetValue(tables)!;
-            foreach (var table in enrolled) lines.Add($"{reading.Named(name)} enrolls {Value(table, reading, name)}");
+            foreach (var (table, _) in enrolled) lines.Add($"{reading.Named(name)} enrolls {Value(table, reading, name)}");
             foreach (VisualElement element in records.Keys)
             {
                 var held = new StringBuilder();
                 for (var i = 0; i < enrolled.Count; i++)
                 {
-                    if (tables.Find(element, i) >= 0) held.Append(' ').Append(Id(enrolled[i]));
+                    if (tables.Find(element, i) >= 0) held.Append(' ').Append(Id(enrolled[i].Table));
                 }
                 lines.Add($"{reading.Named(name)}[{Id(element)}] ={held}");
             }

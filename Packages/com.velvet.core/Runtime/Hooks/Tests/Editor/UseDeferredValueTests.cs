@@ -38,7 +38,6 @@ namespace Velvet.Tests
             ResetDeferred();
             ResetInitialValue();
             ResetProp();
-            ResetSliced();
             ResetFresh();
         }
 
@@ -358,85 +357,6 @@ namespace Velvet.Tests
             s_deferredForceSetter = setTick;
             s_deferredObserved = Hooks.UseDeferredValue(s_deferredInput);
             return V.Label(text: s_deferredObserved ?? string.Empty);
-        }
-
-        #endregion
-
-        // GREEN_ON_BASE(refactor): only how beta is left pending changed, since a Transition-lane render now commits it.
-        // The immediate drain after the call renders the pending state on the head and finds the tier empty on
-        // the base, where the transition lane stays queued for the flush that parks.
-        [Test]
-        public void Given_APendingValueUnderAParkedTransitionSlice_When_TheSliceResumes_Then_ItCommitsTheDeferredValue()
-        {
-            // Arrange — one urgent render leaves beta pending on the child; a transition render would commit it
-            using var mounted = V.Mount(_root, V.Component(SlicedParentRender, key: "sliced-parent"));
-            var parent = s_slicedFiber;
-            // Only the parent flushes: a whole-tree flush would drain the child's own transition lane too,
-            // committing beta before the parked slice this case is about ever runs
-            s_slicedSetQuery.Invoke("beta");
-            FiberWorkLoop.FlushState(parent);
-            Assume.That(s_slicedObserved, Is.EqualTo("alpha"), "Precondition: beta is pending, alpha is committed");
-
-            // Act — a second transition render parks on its first slice, so the child is reached only by the
-            // resume rather than by the flush's own render
-            s_slicedStart.Invoke(() => s_slicedSetTick.Invoke(1));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            parent.FlushStateWithTinyBudgetForTest();
-            var parked = parent.HasPendingReconcileWorkForTest();
-            parent.DrainTimeSlicedReconcileForTest();
-
-            // Assert — the park travels with the assertion: without one the child is expanded by the flush's
-            // own render, where the marker is set for a reason this case does not pin
-            Assert.That((parked, s_slicedObserved), Is.EqualTo((true, "beta")),
-                "A resumed slice answers the deferred-commit question the same way the flush that parked it did");
-        }
-
-        #region Sliced parent (a parked transition reconcile that expands the child on resume)
-
-        private static string s_slicedObserved;
-        private static StateUpdater<string> s_slicedSetQuery;
-        private static StateUpdater<int> s_slicedSetTick;
-        private static TransitionStarter s_slicedStart;
-        private static ComponentFiber s_slicedFiber;
-
-        private static void ResetSliced()
-        {
-            s_slicedObserved = null;
-            s_slicedSetQuery = default;
-            s_slicedSetTick = default;
-            s_slicedStart = default;
-            s_slicedFiber = null;
-        }
-
-        [Component]
-        private static VNode SlicedParentRender()
-        {
-            s_slicedFiber = FiberAmbientStack.Current;
-            var (query, setQuery) = Hooks.UseState("alpha");
-            var (tick, setTick) = Hooks.UseState(0);
-            var (_, start) = Hooks.UseTransition();
-            s_slicedSetQuery = setQuery;
-            s_slicedSetTick = setTick;
-            s_slicedStart = start;
-            // A top-level Fragment of host nodes is unwrapped to the flat array, so the fiber's own reconcile
-            // takes the time-sliceable fast path — GeneralPathReconciler.NeedsExpansion looks only at this
-            // array, and the component is one level below its last entry, so a parked slice reaches it on
-            // resume rather than in the pass that parked.
-            var rows = new VNode[9];
-            for (var i = 0; i < rows.Length - 1; i++)
-            {
-                rows[i] = V.Label(name: $"row{i}", text: $"{i}-{tick}");
-            }
-            rows[^1] = V.Div(name: "host-of-child",
-                children: new VNode[] { V.Component(SlicedChildRender, query, key: "sliced-child") });
-            return V.Fragment(children: rows);
-        }
-
-        [Component]
-        private static VNode SlicedChildRender(string query)
-        {
-            s_slicedObserved = Hooks.UseDeferredValue(query);
-            return V.Label(text: s_slicedObserved ?? string.Empty);
         }
 
         #endregion

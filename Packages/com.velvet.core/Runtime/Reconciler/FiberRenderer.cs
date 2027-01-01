@@ -218,7 +218,7 @@ namespace Velvet
         // has to be recorded as the render runs rather than derived from a before-image of the queue, because
         // a request that coalesces onto an already-pending lane leaves no trace in the mask — see
         // FiberLaneSet.RetainAll. A body scheduling during its own render is the reachable case
-        // (UseDeferredValue re-queues its Transition lane on every render that is not the deferred commit),
+        // (UseDeferredValue re-queues its DeferredValue lane on every render that is not the deferred commit),
         // and losing it left a deferred value fed from a prop never committing at all.
         private static void SettleSubsumedFiber(ComponentFiber fiber)
         {
@@ -705,7 +705,7 @@ namespace Velvet
                         // Delegate to the parent reconcile's SuspenseNode handling. The finally's PopFiber runs.
                         throw;
                     }
-                    SuspendWithoutBoundary(fiber, FiberWorkLoop.IsRenderingTransitionLane);
+                    SuspendWithoutBoundary(fiber, FiberWorkLoop.RenderLane);
                     // MUTANT_SURVIVES(equivalent): the one caller reading the result never renders a parentless fiber.
                     // That caller is NotifyAsyncResourceCompleted, which renders only below a boundary found from the parent.
                     return false;
@@ -781,7 +781,7 @@ namespace Velvet
             {
                 context.SuspendedPrimary = context.BatchScheduler.RendersHiddenTier ? SuspendedPrimary.RendersOn
                     : FiberWorkLoop.IsRenderingTransitionLane
-                    ? FiberWorkLoop.IsRenderingAnUpdate ? SuspendedPrimary.StopsThenRendersOn : SuspendedPrimary.Stops
+                    ? FiberWorkLoop.IsRenderingTransitionUpdates ? SuspendedPrimary.StopsThenRendersOn : SuspendedPrimary.Stops
                     : retry == SuspenseRetry.WalkOnly ? fiber.RetriedPrimary : SuspendedPrimary.StopsThenRendersOn;
             }
             return (context, enclosing);
@@ -901,7 +901,8 @@ namespace Velvet
             {
                 FiberBeginWork.CommitSettledValues(fiber);
                 context.Pass.Journal.RecordHooks(new SuspenseRender(
-                    fiber, insertionBefore, passiveBefore, FiberWorkLoop.TakesUpATransition));
+                    fiber, insertionBefore, passiveBefore,
+                    FiberWorkLoop.LaneTakenUp));
                 fiber.RenderUndecided = true;
             }
             else
@@ -1032,8 +1033,9 @@ namespace Velvet
         // parent: a boundary this fiber renders has already caught whatever suspended inside it.
         // A transition's pass under a boundary that shows its primary is given up as one with no boundary is, since
         // the boundary rendering again would hide that primary.
-        internal static void SuspendPassOwner(ComponentFiber fiber, bool transitionPass)
+        internal static void SuspendPassOwner(ComponentFiber fiber, FiberUpdatePriority lane)
         {
+            var transitionPass = FiberLane.IsOfATransition(lane);
             var context = fiber.Reconciler!.Context;
             var boundary = ComponentBoundarySearch.FindSuspenseBoundaryAbove(fiber);
             if (boundary != null && KeepsItsPrimary(fiber, boundary, transitionPass))
@@ -1042,12 +1044,12 @@ namespace Velvet
             }
             if (boundary == null || context.SuspendDeclinedByRevealedBoundary)
             {
-                SuspendWithoutBoundary(fiber, transitionPass);
+                SuspendWithoutBoundary(fiber, lane);
                 return;
             }
             if (context.WaveCanBeGivenUp)
             {
-                GiveUpTheWave(context, fiber, transitionPass, boundary);
+                GiveUpTheWave(context, fiber, lane, boundary);
                 return;
             }
             FiberWorkLoop.RequestRenderFromHook(fiber);
@@ -1066,12 +1068,12 @@ namespace Velvet
                 && !owner.Reconciler!.Context.IsBoundaryShowingFallback(boundary);
 
         private static void GiveUpTheWave(
-            ReconcilerContext context, ComponentFiber owner, bool transitionPass, ComponentFiber? boundary)
+            ReconcilerContext context, ComponentFiber owner, FiberUpdatePriority lane, ComponentFiber? boundary)
         {
             if (context.SuspendDiscardsWave) return;
             context.SuspendDiscardsWave = true;
             context.SuspendedPass = (owner, boundary);
-            context.SuspendedInTransition = transitionPass;
+            context.SuspendedLane = lane;
         }
 
         // Whether the wave gives itself up at a suspend that no Suspense shows a fallback for, and renders on. One whose
@@ -1089,16 +1091,15 @@ namespace Velvet
         private static bool GivesTheWaveUp(ReconcilerContext context)
         {
             if (context.PassOwner is not { } owner) return false;
-            var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
             var declines = context.SuspensePrimaryDepth > 0;
             var boundary = declines ? null : ComponentBoundarySearch.FindSuspenseBoundaryAbove(owner);
             if (boundary != null)
             {
-                if (!KeepsItsPrimary(owner, boundary, transitionPass)) return false;
+                if (!KeepsItsPrimary(owner, boundary, FiberWorkLoop.IsRenderingTransitionLane)) return false;
                 declines = true;
             }
             context.SuspendDeclinedByRevealedBoundary = declines;
-            SuspendWithoutBoundary(owner, transitionPass);
+            SuspendWithoutBoundary(owner, FiberWorkLoop.RenderLane);
             return true;
         }
 
@@ -1107,7 +1108,7 @@ namespace Velvet
         internal static void MeetTheGiveUp(ReconcilerContext? context, ComponentFiber? boundary)
         {
             if (context is not { WaveOpen: true, SuspendDiscardsWave: true, SuspendedPass: { } given }) return;
-            if (boundary != null && !context.SuspendedInTransition
+            if (boundary != null && !FiberLane.IsOfATransition(context.SuspendedLane)
                 && context.WaveSuspends.TrueForAll(suspend => BoundaryRemounts.IsAtOrBelow(suspend.Reader, boundary)))
             {
                 context.ForgetTheGiveUp();
@@ -1118,20 +1119,20 @@ namespace Velvet
             throw FiberSuspendSignal.Instance;
         }
 
-        private static void SuspendWithoutBoundary(ComponentFiber fiber, bool transitionPass)
+        private static void SuspendWithoutBoundary(ComponentFiber fiber, FiberUpdatePriority lane)
         {
             var context = fiber.Reconciler!.Context;
             if (context.SuspendDiscardsWave) return;
             if (context.WaveCanBeGivenUp)
             {
-                GiveUpTheWave(context, fiber, transitionPass, boundary: null);
+                GiveUpTheWave(context, fiber, lane, boundary: null);
             }
             else if (context.SuspendingRead != null)
             {
                 // A fallback shown for an error no wave was rendering (FiberErrorBoundary.TryCatch).
-                context.HeldUpdates.WaitFor(context.SuspendingRead, transitionPass);
+                context.HeldUpdates.WaitFor(context.SuspendingRead, lane);
                 context.HeldUpdates.Hold(
-                    fiber, transitionPass ? FiberUpdatePriority.Transition : FiberUpdatePriority.Normal);
+                    fiber, FiberLane.IsOfATransition(lane) ? lane : FiberUpdatePriority.Normal);
             }
             if (context.SuspendDeclinedByRevealedBoundary)
             {

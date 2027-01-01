@@ -94,11 +94,11 @@ namespace Velvet
             // absolute position (or a display:none from having last synced behind the camera) onto
             // whatever it is reused for next — the recurring pool-reuse footgun this codebase's own reset
             // helpers (e.g. FiberElementPoolReset) exist to avoid.
-            var box = ClipPathLayoutBox.Of(element).style;
-            box.position = StyleKeyword.Null;
-            box.left = StyleKeyword.Null;
-            box.top = StyleKeyword.Null;
-            box.display = StyleKeyword.Null;
+            var box = ClipPathLayoutBox.Of(element);
+            box.style.position = StyleKeyword.Null;
+            box.style.left = StyleKeyword.Null;
+            box.style.top = StyleKeyword.Null;
+            SuspenseHiddenElements.Write(box, StyleKeyword.Null);
             ClearAppliedScale(element, binding);
         }
 
@@ -119,7 +119,7 @@ namespace Velvet
         // failing never leaves a stale position/scale on screen.
         private static void HideAndClearScale(VisualElement element, AnchoredBinding binding)
         {
-            ClipPathLayoutBox.Of(element).style.display = DisplayStyle.None;
+            SuspenseHiddenElements.Write(ClipPathLayoutBox.Of(element), DisplayStyle.None);
             ClearAppliedScale(element, binding);
         }
 
@@ -214,8 +214,8 @@ namespace Velvet
             // display would otherwise permanently outrank the "hidden" USS class Props.Visible = false toggles
             // (FiberPropApplier.ApplyVisible), since a non-!important stylesheet rule never beats an inline
             // style. StyleKeyword.Null lets the normal class-driven cascade (including Visible = false) decide
-            // instead. A Suspense keeping the element hidden owns that inline display until it reveals it.
-            if (!SuspenseHiddenElements.IsHidden(box)) box.style.display = StyleKeyword.Null;
+            // instead.
+            SuspenseHiddenElements.Write(box, StyleKeyword.Null);
             var offset = binding.Settings.Offset;
             box.style.left = localPoint.x + offset.x;
             box.style.top = localPoint.y + offset.y;
