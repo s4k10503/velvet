@@ -87,10 +87,10 @@ namespace Velvet
     }
 
     // What a fiber's LaneState says of its Transition lane.
-    internal readonly record struct TransitionBefore(long PendingSince, bool IsAnUpdate, bool HoldsOnlyUpdates)
+    internal readonly record struct TransitionBefore(double? PendingSince, bool IsAnUpdate, bool HoldsOnlyUpdates)
     {
         internal static TransitionBefore Of(LaneState? lanes)
-            => lanes == null ? new(PendingSince: 0, IsAnUpdate: false, HoldsOnlyUpdates: true)
+            => lanes == null ? new(PendingSince: null, IsAnUpdate: false, HoldsOnlyUpdates: true)
                 : new(lanes.TransitionPendingSince, lanes.TransitionIsAnUpdate, OnlyUpdatesIn(lanes));
 
         // True of a fiber with no Transition lane queued as well.
@@ -105,7 +105,7 @@ namespace Velvet
         {
             lanes.TransitionIsAnUpdate = IsAnUpdate;
             lanes.TransitionHoldsOnlyUpdates = HoldsOnlyUpdates;
-            if (PendingSince != 0) lanes.TransitionPendingSince = PendingSince;
+            if (PendingSince != null) lanes.TransitionPendingSince = PendingSince;
         }
     }
 
