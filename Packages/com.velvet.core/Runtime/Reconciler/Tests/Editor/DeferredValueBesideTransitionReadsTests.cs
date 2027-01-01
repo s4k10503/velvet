@@ -24,6 +24,8 @@ namespace Velvet.Tests
         private static readonly SortedDictionary<string, VelvetTaskCompletionSource<int>> s_reads = new(StringComparer.Ordinal);
         private static readonly HashSet<VelvetTaskCompletionSource<int>> s_settled = new();
         private static readonly Dictionary<string, StateUpdater<string>> s_set = new();
+        // The key of each read started, in order.
+        private static readonly List<string> s_started = new();
         private static TransitionStarter s_start;
         private static char s_mode;
 
@@ -37,6 +39,7 @@ namespace Velvet.Tests
             s_reads.Clear();
             s_settled.Clear();
             s_set.Clear();
+            s_started.Clear();
         }
 
         [TearDown]
@@ -46,6 +49,7 @@ namespace Velvet.Tests
         private static void Read(string key)
             => Hooks.Use(() =>
             {
+                s_started.Add(key);
                 if (key.Split('.').All(static part => part is "none" or "ready")) return VelvetTask.FromResult(0);
                 if (!s_reads.TryGetValue(key, out var read)) s_reads[key] = read = new VelvetTaskCompletionSource<int>();
                 return read.Task;
@@ -171,7 +175,8 @@ namespace Velvet.Tests
                 mounted.DrainForTest();
                 mounted.GetSchedulerForTest().DrainDelayedForTest();
                 // A transition past its slice budget waits for a panel to resume it, and holds the updates behind it.
-                FiberWorkLoop.CompleteParkedPass(mounted.Root.Reconciler?.Context);
+                FiberExecutionContext.Enter(mounted.GetSchedulerForTest(), mounted.Root.Reconciler?.Context,
+                    static context => FiberWorkLoop.CompleteParkedPass(context));
             }
             return root.DisplayedLabelTexts("").Replace("none", "_");
         }
@@ -186,6 +191,10 @@ namespace Velvet.Tests
             TestName = "Given_AReaderADeferredValueMounts_When_ATransitionCommitsAroundIt_Then_ItIsShownOnceItsReadSettles")]
         [TestCase("C|Tt=y>q=ready>!>!>!>!>!>!>!|_/c:_._>*_/c:_._>*ready/c:ready._>=>ready/c:ready.y>=>=>=>=>=",
             TestName = "Given_AReadOfATransition_When_ADeferredValueAboveItCommitsFirst_Then_BothAreShownOnceTheirReadSettles")]
+        [TestCase("u|t=y>q=x>Tq=x>!>!>!>!>!>!|_/list:_>=>=>x/list:x>x/panel:y,x>=>=>=>=>=",
+            TestName = "Given_AnUpdateAboveThatWaitsForARead_When_ATransitionCommitsAheadOfIt_Then_ItIsShownOnceItsReadSettles")]
+        [TestCase("M|t=y>q=x>Tt=y2>?>?>?>?>?>?|_/list:_>=>=>=>x/panel:y2,x>=>=>=>=>=",
+            TestName = "Given_UpdatesThatWaitForARead_When_ATransitionThatNeedsItNoMoreCommits_Then_TheyAreShownToo")]
         public void ShownAsInReact(string row)
         {
             // Arrange
@@ -196,6 +205,16 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(shown, Is.EqualTo(parts[2]));
+        }
+
+        [Test]
+        public void Given_AnUpdateThatWaitsForARead_When_ATransitionCommitsAheadOfIt_Then_TheReadIsStartedOnce()
+        {
+            // Act
+            var shown = ShownAfterEach('u', "t=y>q=x>Tq=x>!");
+
+            // Assert
+            Assert.That(shown.EndsWith("x/panel:y,x", StringComparison.Ordinal) ? s_started.FindAll(static key => key == "y").Count : -1, Is.EqualTo(1));
         }
     }
 }

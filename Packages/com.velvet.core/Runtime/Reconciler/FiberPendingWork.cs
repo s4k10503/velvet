@@ -73,6 +73,20 @@ namespace Velvet
             return held;
         }
 
+        internal static void LeaveTheTransitionsBelowToTheActions(ComponentFiber root)
+        {
+            var hiddenBy = HiddenActivities.InnermostHiding(root);
+            var node = root.PendingWorkBelow ? root.Child : null;
+            while (node != null)
+            {
+                if (node.HasCommitted && ReferenceEquals(HiddenActivities.InnermostHiding(node), hiddenBy))
+                {
+                    FiberWorkLoop.LeaveTheTransitionToTheActions(node);
+                }
+                node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
+            }
+        }
+
         // Descends only through marked fibers, so a clean subtree costs one read. When nothing is found, the marks
         // walked are stale and cleared.
         private static bool PendingAtOrBelow(ComponentFiber top)

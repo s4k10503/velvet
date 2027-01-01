@@ -474,9 +474,9 @@ namespace Velvet
             fiber.RetryBodyLanes.Remove(FiberUpdatePriority.Transition);
             if (fiber.LaneQueue.Count == 0) fiber.IsDirty = false;
             WaitForActions(fiber, toRetry);
-            // What shows the children before the actions end skips one queued in a lane it does not render, and nothing but this
-            // retry would have rendered that one.
-            if (toRetry) FiberPendingWork.TakeHiddenLanesBelow(fiber, default);
+            // A child left queued as its flush met the Suspense hiding it was this retry's to render, whether or not another
+            // lane has shown it since.
+            if (toRetry) FiberPendingWork.LeaveTheTransitionsBelowToTheActions(fiber);
         }
 
         private static void ReleaseTransitions()

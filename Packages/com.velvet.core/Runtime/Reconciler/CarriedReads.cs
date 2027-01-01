@@ -303,17 +303,18 @@ namespace Velvet
             return false;
         }
 
-        // A committed render that did not mount a place again has no use for what was read there, but for what a transition or
-        // a deferred value reads, which a render of another lane does not decide, and what this very pass carried, whose
-        // retry is still to come.
+        // A committed render that did not mount a place again has no use for what was read there, but for what other lanes than
+        // its own read, whose render is still to decide that, and what this very pass carried, whose retry is still to come.
         internal void DropUnclaimed(ComponentFiber rendered, FiberLaneSet lanes)
         {
             if (!_below.TryGetValue(rendered, out var mounts)) return;
+            var background = lanes;
+            background.RetainAll(FiberLane.BackgroundLanesOf(FiberLane.Hidden));
             for (var i = mounts.Count - 1; i >= 0; i--)
             {
                 var mount = mounts[i];
                 if (mount.CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
-                if (mount.InTransition && (lanes.Count == 0 || !mount.LetGo(lanes))) continue;
+                if (mount.InTransition ? background.Count == 0 || !mount.LetGo(background) : !lanes.Contains(FiberUpdatePriority.Normal)) continue;
                 mounts.RemoveAt(i);
                 mount.Dispose();
             }

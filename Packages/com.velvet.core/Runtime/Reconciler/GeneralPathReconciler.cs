@@ -2095,8 +2095,8 @@ namespace Velvet
                 Lanes = LanesWith(in primary),
             };
 
-        // As in React, hidden children one of which holds a transition that waits for the async actions put a deferred
-        // value off anew, though an earlier attempt rendered it.
+        // Hidden children one of which holds a transition that waits for the async actions put a deferred value off anew, though
+        // an earlier attempt rendered it, for an update to show them ahead of what that value reads.
         private HiddenLanes LanesOfAnAttempt(in OpenPrimary primary)
         {
             var lanes = LanesWith(in primary);

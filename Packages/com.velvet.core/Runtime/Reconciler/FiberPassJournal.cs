@@ -221,6 +221,8 @@ namespace Velvet
 
         internal bool IsHeld => _held;
 
+        internal bool HoldsRenders => _writes.Renders.Count > 0;
+
         internal bool Records => _owner != null || _parked;
 
         internal void NotePark() => _parked = true;
@@ -429,9 +431,7 @@ namespace Velvet
                 }
                 foreach (var (fiber, lanes) in _writes.Renders)
                 {
-                    var background = lanes;
-                    background.RetainAll(FiberLane.BackgroundLanesOf(FiberLane.Hidden));
-                    fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, background);
+                    fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, lanes);
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, lanes);
                 }
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();

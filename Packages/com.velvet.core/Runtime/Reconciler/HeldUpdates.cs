@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Velvet
 {
     // The updates of the waves a suspend gave up, which wait as React's suspended lanes do: for a read one of those
-    // waves stopped at to settle, or for any update made outside a render. Urgent and Normal render together, so they
-    // wait together; transitions wait apart from them, and deferred values apart from both.
+    // waves stopped at to settle, for any update made outside a render, or for a commit. Urgent and Normal render
+    // together, so they wait together; transitions wait apart from them, and deferred values apart from both.
     internal sealed class HeldUpdates
     {
         private sealed class Waiting
