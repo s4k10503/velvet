@@ -167,9 +167,11 @@ namespace Velvet
         {
             var node = (BaseElementNode)update.NewNode!;
             if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.ChildVariantHostDepth--;
-            if (update.Payload is not MotionUpdate { Patch: var motion }) return;
-            if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth--;
-            ExitMotionChildren((MotionNode)node, motion.ChildLabel);
+            if (update.Payload is MotionUpdate { Patch: var motion })
+            {
+                if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                ExitMotionChildren((MotionNode)node, motion.ChildLabel);
+            }
         }
 
         // What the walk itself reads once the children are reconciled: the plays they reported, and the wrappers, whose
