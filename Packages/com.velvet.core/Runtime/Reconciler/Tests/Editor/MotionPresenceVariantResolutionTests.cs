@@ -270,7 +270,7 @@ namespace Velvet.Tests
         // is still playing there.
         private static bool Parked(MountedTree mounted, VisualElement element)
             => element != null && element.ClassListContains("pose-exit")
-                && !mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(element);
+                && !mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(element);
 
         [Component]
         private static VNode RecolorRow() => V.Motion(name: "item", variants: s_recolor, animate: "visible",
@@ -651,7 +651,7 @@ namespace Velvet.Tests
             mounted.FlushEffectsForTest();
             var item0 = _root.Q<VisualElement>("item-a");
             var parked = item0?.ClassListContains("anim-fade-exit-to") == true
-                && !mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(item0);
+                && !mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(item0);
 
             // Act — re-add the key inside that window, reproducing the same still-attached element.
             store.Set("a");

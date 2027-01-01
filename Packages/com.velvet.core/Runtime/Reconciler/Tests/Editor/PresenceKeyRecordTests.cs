@@ -279,7 +279,7 @@ namespace Velvet.Tests
 
             // Assert
             var descendant = _root.Q<VisualElement>("x-descendant");
-            Assert.That(descendant != null && mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(descendant),
+            Assert.That(descendant != null && mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(descendant),
                 Is.True);
         }
 

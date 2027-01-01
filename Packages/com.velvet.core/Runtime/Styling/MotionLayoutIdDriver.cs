@@ -430,7 +430,7 @@ namespace Velvet
             else if (projection.WritesOpacity)
             {
                 projection.WritesOpacity = false;
-                MotionOpacity.End(element, ctx.StyleAnimationScheduler.Clock);
+                MotionOpacity.End(element, ctx.Host.Motion.StyleAnimationScheduler.Clock);
             }
         }
 
@@ -714,7 +714,7 @@ namespace Velvet
         private static void EnsureFrame(VisualElement host, ReconcilerContext ctx)
         {
             if (ctx.Host.LayoutId.LayoutIdFrames.ContainsKey(host)) return;
-            var clock = ctx.StyleAnimationScheduler.Clock;
+            var clock = ctx.Host.Motion.StyleAnimationScheduler.Clock;
             var lastSec = clock.NowSec;
             ctx.Host.LayoutId.LayoutIdFrames[host] = host.schedule.Execute((TimerState ts) =>
             {
@@ -824,7 +824,7 @@ namespace Velvet
             // The rotate is handed back by LayoutIdLook.End at once, or else drawn by its tail from the carry, which only takes
             // the slot after this render
             // (Given_AHolderThatTookTheLeadBackAtOnce_When_AnotherJoinsUnderAnotherParentInThatRender_Then_ItMixesFromItsOwnRotate).
-            var handed = LayoutIdLook.End(element, projection, ctx.StyleAnimationScheduler.Clock);
+            var handed = LayoutIdLook.End(element, projection, ctx.Host.Motion.StyleAnimationScheduler.Clock);
             if (projection.WritesRotate)
             {
                 restored.Rotate = handed ? LayoutIdLook.DeclaredRotate(element, projection).angle.ToDegrees() : projection.RotateCarry.Value;

@@ -27,13 +27,13 @@ namespace Velvet
             _teardown = new ElementTeardown(_ctx);
             Motion = new PresenceMotions(_ctx, _patcher);
             Container = container.AsInstance();
-            FrameClock = new PanelFrameClock(_ctx.StyleAnimationScheduler);
+            FrameClock = new PanelFrameClock(_ctx.Host.Motion.StyleAnimationScheduler);
             if (container != null)
             {
                 ReadThemeFrom(container);
                 SharedRowContainers.NotePlacer(this, _ctx, container);
             }
-            if (motionClock != null) _ctx.StyleAnimationScheduler.MountOn(motionClock);
+            if (motionClock != null) _ctx.Host.Motion.StyleAnimationScheduler.MountOn(motionClock);
         }
 
         internal override HostInstance Container { get; }
@@ -53,7 +53,7 @@ namespace Velvet
         public override void Dispose()
         {
             // Released with the tree already, but for one whose first render threw.
-            _ctx.StyleAnimationScheduler.ReleaseClock();
+            _ctx.Host.Motion.StyleAnimationScheduler.ReleaseClock();
             StyleThemeTokens.Release(_ctx);
             // After the unmount, which releases what the tree itself holds.
             DefaultFamilyRoots.StopSheetWatchesWithoutRoots();

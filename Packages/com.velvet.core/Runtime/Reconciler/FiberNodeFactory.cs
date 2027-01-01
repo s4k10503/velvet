@@ -281,14 +281,14 @@ namespace Velvet
                 ? StyleInputBoxSurface.Route(appliedClasses)
                 : appliedClasses;
             var element = _ctx.Host.Elements.FiberElementFactory.CreateMotion(motionNode, writtenClasses);
-            _ctx.MotionNodes[element] = motionNode;
+            _ctx.Host.Motion.MotionNodes[element] = motionNode;
             // The same stamp as CreateForElementNode's.
             element.userData = owner;
             // Only record applied-class bookkeeping when a variant actually merged; the variant-less
             // majority needs no entry (patch falls back to oldNode.ClassNames for the diff baseline).
             if (variantClasses.Length > 0)
             {
-                _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedClasses, variantClasses);
+                _ctx.Host.Motion.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedClasses, variantClasses);
             }
             // Record the label propagated to children now (regardless of whether this Motion currently
             // has any) so the FIRST patch on this element has an accurate baseline: PrepareMotion diffs
@@ -302,7 +302,7 @@ namespace Velvet
             var childLabel = MotionVariantResolver.LabelForChildren(motionNode, motionAmbient);
             if (childLabel != null)
             {
-                _ctx.MotionChildLabel[element] = childLabel;
+                _ctx.Host.Motion.MotionChildLabel[element] = childLabel;
             }
             CaptureOwnRawText(element, motionNode.Props);
             // Resolved before the children reconcile, because a mount enter orchestrates the enters of the
@@ -316,7 +316,7 @@ namespace Velvet
                 Enter = enter,
                 ChildOrchestration = childLabel != null && motionNode.Children != null
                     ? FiberNodePatcher.ResolveChildOrchestration(motionNode, enter.Transition, enter.Resolved, enter.Ambient,
-                        enter.Claimed, enter.From, enter.To, element, _ctx.StyleAnimationScheduler)
+                        enter.Claimed, enter.From, enter.To, element, _ctx.Host.Motion.StyleAnimationScheduler)
                     : null,
                 Playback = MotionVariantResolver.PlaybackForChildren(motionNode,
                     _ctx.ComponentContextStack.Get(MotionContext.Playback)),
@@ -468,14 +468,14 @@ namespace Velvet
             _patcher.LandInlineHold(element);
             var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!,
                 start);
-            _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
+            _ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
                 _ctx.EnterCompletion(motionNode, owner), start.SlotSec, onSwap, playback: playback,
                 waitSec: start.WaitSec);
         }
 
         private void EnterInAnActivity(VisualElement element, MotionNode motionNode, MountEnter enter,
             OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
-            => _ctx.Motions!.Enter(element, new ActivityMotions.Entry
+            => _ctx.Host.Motion.Motions!.Enter(element, new ActivityMotions.Entry
             {
                 Owner = owner, Enters = true, InitialLabel = enter.InitialLabel,
                 PresenceDelaySec = ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion) ? _ctx.PresenceAnchorEnterDelaySec : 0f,

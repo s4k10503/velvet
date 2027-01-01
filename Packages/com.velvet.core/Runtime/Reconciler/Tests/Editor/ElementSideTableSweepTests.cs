@@ -202,11 +202,11 @@ namespace Velvet.Tests
             for (var i = 0; i < elements.Count; i++)
             {
                 _context.Host.Styling.TextRawText[elements[i]] = "raw" + i;
-                _context.MotionChildLabel[elements[i]] = "label" + i;
+                _context.Host.Motion.MotionChildLabel[elements[i]] = "label" + i;
             }
 
             // Act
-            var read = elements.Select(element => _context.Host.Styling.TextRawText[element] + _context.MotionChildLabel[element]);
+            var read = elements.Select(element => _context.Host.Styling.TextRawText[element] + _context.Host.Motion.MotionChildLabel[element]);
 
             // Assert
             Assert.That(read, Is.EqualTo(Enumerable.Range(0, 100).Select(i => "raw" + i + "label" + i)));
@@ -265,10 +265,10 @@ namespace Velvet.Tests
             // Arrange
             _context.Host.Styling.TextRawText[_element] = "raw";
             _context.Host.Styling.TextRawText[new VisualElement()] = "other";
-            _context.MotionChildLabel[new VisualElement()] = "label";
+            _context.Host.Motion.MotionChildLabel[new VisualElement()] = "label";
 
             // Act
-            var removed = _context.MotionChildLabel.Remove(_element);
+            var removed = _context.Host.Motion.MotionChildLabel.Remove(_element);
 
             // Assert
             Assert.That(removed, Is.False);

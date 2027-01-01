@@ -261,7 +261,7 @@ namespace Velvet.Tests
                 {
                     var item = Root.Q<VisualElement>("item");
                     followerStopped = item != null
-                        && !m.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(item);
+                        && !m.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(item);
                 });
             AdvancePast(0.35f);
 
@@ -289,7 +289,7 @@ namespace Velvet.Tests
             }
             var stopped = Root.Q<VisualElement>("item");
             var followerStopped = stopped != null
-                && !mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(stopped);
+                && !mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(stopped);
 
             // Act — back in the render that takes the parent's label away, so no pose applies and its classic Fade
             // enter plays over the swap that leaves the translate pose.
@@ -481,7 +481,7 @@ namespace Velvet.Tests
             AdvancePast(1f);
             store.SetKeys(string.Empty);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var scheduler = mounted.Root.Reconciler.Context.StyleAnimationScheduler;
+            var scheduler = mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler;
             var inner = Root.Q<VisualElement>("inner");
             for (var i = 0; i < 100 && scheduler.IsExiting(inner); i++)
             {
@@ -517,7 +517,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             Tick();
             var item = Root.Q<VisualElement>("item");
-            var exiting = mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(item);
+            var exiting = mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(item);
             store.Set("a", "visible");
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             AdvancePast(1f);

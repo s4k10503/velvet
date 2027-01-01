@@ -96,7 +96,7 @@ namespace Velvet
         private void AttachMotion(VisualElement element, AnimateSpec spec)
         {
             var binding = StyleAnimateDriver.Attach(element, spec, ResolvePanVertical(element, spec),
-                _ctx.StyleAnimationScheduler.Clock);
+                _ctx.Host.Motion.StyleAnimationScheduler.Clock);
             _ctx.Host.Paint.AnimationBindings[element] = binding;
             SyncGradientBoxScale(element, spec.Mode, binding.PanVertical);
         }

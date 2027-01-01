@@ -225,7 +225,7 @@ namespace Velvet.Tests
             // Assert — as for any spring the label change plays rather than lands, none of the old pose's classes
             // is kept for the next label change to diff away.
             var c1 = Root.Q<VisualElement>("c1");
-            var applied = mounted.Root.Reconciler.Context.MotionAppliedClasses;
+            var applied = mounted.Root.Reconciler.Context.Host.Motion.MotionAppliedClasses;
             Assert.That(applied.TryGetValue(c1, out var set) ? string.Join(",", set.Carried) : "no entry",
                 Is.EqualTo(string.Empty));
         }

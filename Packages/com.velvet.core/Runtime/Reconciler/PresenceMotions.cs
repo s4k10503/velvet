@@ -190,7 +190,7 @@ namespace Velvet
                 // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
                 // cancelled (the key is re-added before it finishes) the element must return to that resting
                 // variant rather than be left without it (interrupt handling).
-                _ctx.StyleAnimationScheduler.PlayExit(plan.Target.ElementOrNull(), plan.Transition, plan.CompleteAnchor,
+                _ctx.Host.Motion.StyleAnimationScheduler.PlayExit(plan.Target.ElementOrNull(), plan.Transition, plan.CompleteAnchor,
                     restoreFromOnCancel: plan.VariantExit != null, additionalDelaySec: staggerSec + plan.AnchorStart.SlotSec,
                     onSwap: onExitSwap, waitSec: plan.AnchorStart.WaitSec,
                     landInline: _patcher.TakeInlineHold(plan.Target.Element(), landsInExit));
@@ -230,7 +230,7 @@ namespace Velvet
             var serial = _ctx.CleanupSerial;
             ChildListWrites.BeforeTheOps(() =>
             {
-                if (!_ctx.CleanedSince(element, serial)) _ctx.StyleAnimationScheduler.CancelEnter(element.Element(), runsOn: true);
+                if (!_ctx.CleanedSince(element, serial)) _ctx.Host.Motion.StyleAnimationScheduler.CancelEnter(element.Element(), runsOn: true);
             });
         }
 
@@ -240,7 +240,7 @@ namespace Velvet
             if (!PresencePopLayoutPin.TryMeasure(ghostAnchor.Element(), out var pinned)) return;
             _ctx.HostCommit.WritePresence(boundary, ghostAnchor, () =>
             {
-                _ctx.StyleAnimationScheduler.GiveUp(ClipPathLayoutBox.InnerOf(ghostAnchor.Element()), PresencePopLayoutPin.Longhands);
+                _ctx.Host.Motion.StyleAnimationScheduler.GiveUp(ClipPathLayoutBox.InnerOf(ghostAnchor.Element()), PresencePopLayoutPin.Longhands);
                 PresencePopLayoutPin.Pin(ghostAnchor.Element(), pinned);
                 if (isTheRow) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor.Element());
             });
@@ -260,10 +260,10 @@ namespace Velvet
             var element = exit.Element;
             var landsInExit = LandsInExit(exit.Config, plays: true, onElement: true);
             var onExitSwap = exit.RestoresResting
-                ? _patcher.PlanInlineExit(element, _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames,
+                ? _patcher.PlanInlineExit(element, _ctx.Host.Motion.MotionNodes.GetValueOrDefault(element)?.ClassNames,
                     exit.Config.ExitFromClasses, exit.Config.ExitToClasses)
                 : null;
-            _ctx.StyleAnimationScheduler.PlayExit(element, exit.Config, () => plan.CompleteDescendant(element),
+            _ctx.Host.Motion.StyleAnimationScheduler.PlayExit(element, exit.Config, () => plan.CompleteDescendant(element),
                 restoreFromOnCancel: exit.RestoresResting, additionalDelaySec: staggerSec + exit.Start.SlotSec,
                 waitSec: exit.Start.WaitSec,
                 onSwap: onExitSwap, landInline: _patcher.TakeInlineHold(element, landsInExit));
@@ -347,7 +347,7 @@ namespace Velvet
             var count = 0;
             var ambientFrame = frame;
             var own = default(OwnExit);
-            if (_ctx.MotionNodes.TryGetValue(element.Element(), out var motion))
+            if (_ctx.Host.Motion.MotionNodes.TryGetValue(element.Element(), out var motion))
             {
                 count += CollectOwnExit(element, motion, ref inheritedExit, ref frame, in walk, out own);
             }
@@ -464,10 +464,10 @@ namespace Velvet
                 var toClasses = V.ParseClassNames(exitPoseClass);
                 frame = FiberNodePatcher.ResolveChildOrchestration(motion, exitTransition,
                     childLabelChanged: label != null, frame, claimed, fromClasses, toClasses, element.ElementOrNull(),
-                    _ctx.StyleAnimationScheduler);
+                    _ctx.Host.Motion.StyleAnimationScheduler);
                 spanSec = reportsEnd && entryIndex >= 0 && exitTransition != null
                     ? MotionOrchestrationWait.HeldSec(exitTransition, fromClasses, toClasses, element.ElementOrNull(),
-                        _ctx.StyleAnimationScheduler)
+                        _ctx.Host.Motion.StyleAnimationScheduler)
                     : default;
             }
             own = new OwnExit
@@ -487,7 +487,7 @@ namespace Velvet
 
         // The variant classes the element rests at now: its exit swaps from these.
         private string RestingVariantClass(VisualElement element)
-            => _ctx.MotionAppliedClasses.TryGetValue(element, out var applied)
+            => _ctx.Host.Motion.MotionAppliedClasses.TryGetValue(element, out var applied)
                 ? string.Join(" ", applied.VariantClasses)
                 : string.Empty;
 
@@ -506,7 +506,7 @@ namespace Velvet
         public void RestorePinned(HostInstance ghost, HostInstance motionElement, MotionNode? motion, string[]? classNames,
             bool completed)
         {
-            _ctx.StyleAnimationScheduler.CarryRunning(ghost.Element());
+            _ctx.Host.Motion.StyleAnimationScheduler.CarryRunning(ghost.Element());
             FiberZLayerCoordinator.UnpinGhost(_ctx, ghost.Element());
             // The ghost's OWN class list, not motion's: the pin went on this keyed child's top-level element,
             // which for a Div wrapping a Motion (the z-managed shape) has a different class list.
@@ -535,7 +535,7 @@ namespace Velvet
         {
             var exit = plan.Descendants[index];
             var element = exit.Element;
-            var baseClasses = _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames;
+            var baseClasses = _ctx.Host.Motion.MotionNodes.GetValueOrDefault(element)?.ClassNames;
             // Not where an exit started since holds the element.
             if (ReferenceEquals(_ctx.PresenceDescendantExitPlans.GetValueOrDefault(element), plan))
             {
@@ -547,7 +547,7 @@ namespace Velvet
                     break;
                 case DescendantStatus.Playing:
                     var resting = _patcher.RestingClassSet(element, baseClasses);
-                    _ctx.StyleAnimationScheduler.CancelExit(element, resting.VariantClasses, resting.Merged);
+                    _ctx.Host.Motion.StyleAnimationScheduler.CancelExit(element, resting.VariantClasses, resting.Merged);
                     _patcher.RestoreInlineAfterExit(element, baseClasses);
                     PlayDescendantReturn(boundary, element, returns);
                     break;
@@ -567,7 +567,7 @@ namespace Velvet
             PresenceReturnPlays? returns)
         {
             if (PlayOf(returns, element.AsInstance()) is not { } play) return;
-            _patcher.PlayReturn(element, play, _ctx.EnterCompletion(_ctx.MotionNodes[element], boundary));
+            _patcher.PlayReturn(element, play, _ctx.EnterCompletion(_ctx.Host.Motion.MotionNodes[element], boundary));
         }
 
         public void Return(
@@ -577,7 +577,7 @@ namespace Velvet
             PresenceReturn returned)
         {
             var returning = (ElementReturn)returned;
-            returning.Shown = _ctx.StyleAnimationScheduler.DrawnByExit(ClassicTarget(anchor.Element(), motionElement.ElementOrNull()));
+            returning.Shown = _ctx.Host.Motion.StyleAnimationScheduler.DrawnByExit(ClassicTarget(anchor.Element(), motionElement.ElementOrNull()));
             // The re-added node was reconciled onto the element before this runs, so the variant exit's cancel
             // restores the resting classes that reconcile recorded rather than the ones the exit started from.
             MotionAppliedClassSet? resting = !motionElement.IsNone
@@ -586,7 +586,7 @@ namespace Velvet
             var anchorResting = anchor == motionElement ? resting : null;
             // The anchor's exit can have completed while the wait still holds for its descendants. Read before the
             // cancels below, after which no exit reads as pending either way.
-            var scheduler = _ctx.StyleAnimationScheduler;
+            var scheduler = _ctx.Host.Motion.StyleAnimationScheduler;
             var completed = motion != null && !scheduler.IsExiting(anchor.Element())
                 && (motionElement.IsNone || !scheduler.IsExiting(motionElement.Element()));
             // Without a Motion of its own the key plays no exit on its anchor, and that anchor can be the element
@@ -594,13 +594,13 @@ namespace Velvet
             // that presence), which a cancel here would strand mid-exit.
             if (motion != null)
             {
-                _ctx.StyleAnimationScheduler.CancelExit(anchor.Element(), anchorResting?.VariantClasses, anchorResting?.Merged);
+                _ctx.Host.Motion.StyleAnimationScheduler.CancelExit(anchor.Element(), anchorResting?.VariantClasses, anchorResting?.Merged);
             }
             // A wrapped Motion's variant exit ran on its own element, not the anchor — the
             // cancel (whose reversal restores the resting variant) must land there too.
             if (!motionElement.IsNone && motionElement != anchor)
             {
-                _ctx.StyleAnimationScheduler.CancelExit(motionElement.Element(), resting?.VariantClasses, resting?.Merged);
+                _ctx.Host.Motion.StyleAnimationScheduler.CancelExit(motionElement.Element(), resting?.VariantClasses, resting?.Merged);
             }
             if (!motionElement.IsNone)
             {
@@ -715,7 +715,7 @@ namespace Velvet
                         _patcher.LandInlineHold(motionElement.Element());
                         var onSwap = _patcher.HoldInlineForEnter(motionElement.Element(), motion.ClassNames, fromClasses!,
                             enterTransition, measured);
-                        _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement.ElementOrNull(), fromClasses, toClasses,
+                        _ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(motionElement.ElementOrNull(), fromClasses, toClasses,
                             enterTransition, completion, measured.SlotSec, onSwap, playback: playback,
                             waitSec: measured.WaitSec);
                     }));
@@ -736,13 +736,13 @@ namespace Velvet
                 void PlayFrom(ElementReturn left, OrchestrationStart at)
                 {
                     // A V.Activity plays this again after later renders of the Motion.
-                    var current = motionElement.ElementOrNull() is { } element ? _ctx.MotionNodes.GetValueOrDefault(element) ?? motion : motion;
+                    var current = motionElement.ElementOrNull() is { } element ? _ctx.Host.Motion.MotionNodes.GetValueOrDefault(element) ?? motion : motion;
                     if (current.Transition != null
                         && StyleAnimationScheduler.MovesClassicEnter(current.Transition, at.Sec))
                     {
                         _patcher.LandInlineHold(target);
                     }
-                    _ctx.StyleAnimationScheduler.PlayEnter(target, current.Transition,
+                    _ctx.Host.Motion.StyleAnimationScheduler.PlayEnter(target, current.Transition,
                         _ctx.EnterCompletion(current, owner), at.Sec, fromShown: left.Interrupted,
                         shown: left.Shown);
                 }
@@ -758,7 +758,7 @@ namespace Velvet
         private void WriteEnter(VisualElement element, ActivityMotions.Entry entry, Action play)
             => _ctx.HostCommit.WritePresence(entry.Owner, element.AsInstance(), () =>
             {
-                if (_ctx.HoldsAnActivity) _ctx.Motions!.Enter(element, entry, play);
+                if (_ctx.HoldsAnActivity) _ctx.Host.Motion.Motions!.Enter(element, entry, play);
                 else play();
             });
 
@@ -800,7 +800,7 @@ namespace Velvet
         {
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
             return StyleTransitionHold.Moved.Same(element, transition.ExitFromClasses, transition.ExitToClasses)
-                && _ctx.StyleAnimationScheduler.IsAtRest(element)
+                && _ctx.Host.Motion.StyleAnimationScheduler.IsAtRest(element)
                 && !ScopedValues.Away(element, FiberNodePatcher.LonghandsOf(MotionPresetClasses.Expand(transition.ExitToClasses)));
         }
 

@@ -607,11 +607,11 @@ namespace Velvet
             StyleVariantPayload.Apply(_source, classes, on, DraggingPriority, _ctx, this);
             if (on)
             {
-                _ctx.StyleAnimationScheduler.YieldToGesture(_source, classes);
+                _ctx.Host.Motion.StyleAnimationScheduler.YieldToGesture(_source, classes);
             }
             else
             {
-                _ctx.StyleAnimationScheduler.ReturnFromGesture(_source, classes);
+                _ctx.Host.Motion.StyleAnimationScheduler.ReturnFromGesture(_source, classes);
             }
         }
 

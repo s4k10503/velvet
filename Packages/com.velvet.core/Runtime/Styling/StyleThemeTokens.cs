@@ -295,7 +295,7 @@ namespace Velvet
             var patcher = new FiberNodePatcher(ctx);
             var elements = new HashSet<VisualElement>();
             foreach (var element in ctx.Host.Styling.ThemedClasses.Keys) elements.Add(element);
-            elements.UnionWith(ctx.StyleAnimationScheduler.ElementsInPlay);
+            elements.UnionWith(ctx.Host.Motion.StyleAnimationScheduler.ElementsInPlay);
             foreach (var element in elements)
             {
                 patcher.FollowTheme(element, before);
