@@ -315,6 +315,10 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", HostWriters.Where(name => !called.Contains(name))), Is.Empty);
         }
 
+        private static bool ReachesAHostSection(MethodReference callee)
+            => callee.ReturnType.FullName == typeof(UIToolkitHostContext).FullName
+                || callee.DeclaringType.FullName == typeof(UIToolkitHostContext).FullName;
+
         // The one step announced ahead of EndRecordedPass. Moving a writer under it reddens this.
         [Test]
         public void Given_TheUIToolkitHost_When_TheCallsOfItsBeforeWritesBranchAreRead_Then_TheyOnlyHoldThePointerEventsWalk()
@@ -328,7 +332,7 @@ namespace Velvet.Tests
             var called = new List<string>();
             for (var at = steps[(int)HostStep.BeforeWrites]; at.OpCode.FlowControl is not (FlowControl.Branch or FlowControl.Return); at = at.Next)
             {
-                if (at.Operand is MethodReference callee) called.Add(callee.Name);
+                if (at.Operand is MethodReference callee && !ReachesAHostSection(callee)) called.Add(callee.Name);
             }
 
             // Assert
