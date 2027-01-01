@@ -29,10 +29,6 @@ namespace Velvet.Tests
                 _failing = failing;
             }
 
-            internal override int RowCount(HostInstance parent) => _inner.RowCount(parent);
-
-            internal override HostInstance RowAt(HostInstance parent, int index) => _inner.RowAt(parent, index);
-
             internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
 
             internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
@@ -68,10 +64,6 @@ namespace Velvet.Tests
             private readonly HostConfig _inner;
 
             internal LayoutFailingHost(HostConfig inner) => _inner = inner;
-
-            internal override int RowCount(HostInstance parent) => _inner.RowCount(parent);
-
-            internal override HostInstance RowAt(HostInstance parent, int index) => _inner.RowAt(parent, index);
 
             internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
 

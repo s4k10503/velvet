@@ -18,10 +18,6 @@ namespace Velvet
             _cleaner = cleaner;
         }
 
-        internal override int RowCount(HostInstance parent) => LiveRows.Count(parent.Element());
-
-        internal override HostInstance RowAt(HostInstance parent, int index) => LiveRows.At(parent.Element(), index).AsInstance();
-
         internal override HostInstance ParentOf(HostInstance instance) => LiveRows.ParentOf(instance.Element()).AsInstance();
 
         internal override ComponentFiber? OwnerOf(HostInstance instance) => LiveRows.OwnerOf(instance.Element());
