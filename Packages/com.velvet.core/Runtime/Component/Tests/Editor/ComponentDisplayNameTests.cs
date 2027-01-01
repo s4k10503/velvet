@@ -3,8 +3,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -18,7 +17,7 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> pattern. Each probe component changes the
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> pattern. Each probe component changes the
     /// type of a UseState slot between renders, which violates the slot-type invariant and raises the named
     /// message. Exceptions thrown from Render() are caught by the renderer and emitted via
     /// <c>Debug.LogException</c>, so the message is asserted with <see cref="LogAssert.Expect(LogType, Regex)"/>
@@ -27,12 +26,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class ComponentDisplayNameTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             DisplayNameProbeState.Reset();
         }
 
@@ -41,15 +37,14 @@ namespace Velvet.Tests
         public void Given_ComponentWithDisplayName_When_HookTypeChanges_Then_MessageUsesDisplayName()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(CustomNamedComponent.Render, key: "named"));
+            using var mounted = TestRenderer.Create(V.Component(CustomNamedComponent.Render, key: "named"));
             Assume.That(DisplayNameProbeState.SetMode, Is.Not.Null,
                 "Precondition: the first render wired SetMode so the hook-type switch can be triggered");
             DisplayNameProbeState.UseIntSlot = false;
             LogAssert.Expect(LogType.Exception, new Regex(@"MyFancyName: UseState type changed"));
 
             // Act
-            DisplayNameProbeState.SetMode.Invoke(true);
-            mounted.FlushStateForTest();
+            mounted.Act(() => DisplayNameProbeState.SetMode.Invoke(true));
 
             // Assert — LogAssert.Expect verifies the message names the component by its DisplayName
         }
@@ -59,15 +54,14 @@ namespace Velvet.Tests
         public void Given_ComponentWithEmptyDisplayName_When_HookTypeChanges_Then_MessageUsesDefaultName()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(EmptyDisplayNameComponent.Render, key: "empty"));
+            using var mounted = TestRenderer.Create(V.Component(EmptyDisplayNameComponent.Render, key: "empty"));
             Assume.That(DisplayNameProbeState.SetMode, Is.Not.Null,
                 "Precondition: the first render wired SetMode so the hook-type switch can be triggered");
             DisplayNameProbeState.UseIntSlot = false;
             LogAssert.Expect(LogType.Exception, new Regex(@"EmptyDisplayNameComponent\.Render: UseState type changed"));
 
             // Act
-            DisplayNameProbeState.SetMode.Invoke(true);
-            mounted.FlushStateForTest();
+            mounted.Act(() => DisplayNameProbeState.SetMode.Invoke(true));
 
             // Assert — LogAssert.Expect verifies the message falls back to DeclaringType.MethodName
         }
@@ -78,13 +72,12 @@ namespace Velvet.Tests
         {
             // Arrange — the props overload renders through a closure over Render, so the name has to come
             // from the node's identity rather than the fiber's body
-            using var mounted = V.Mount(_root, V.Component(CustomNamedPropsComponent.Render, "named-props", key: "named-props"));
+            using var mounted = TestRenderer.Create(V.Component(CustomNamedPropsComponent.Render, "named-props", key: "named-props"));
             DisplayNameProbeState.UseIntSlot = false;
             LogAssert.Expect(LogType.Exception, new Regex(@"MyFancyPropsName: UseState type changed"));
 
             // Act
-            DisplayNameProbeState.SetMode.Invoke(true);
-            mounted.FlushStateForTest();
+            mounted.Act(() => DisplayNameProbeState.SetMode.Invoke(true));
 
             // Assert — LogAssert.Expect verifies the message names the component by its DisplayName
         }
@@ -95,13 +88,12 @@ namespace Velvet.Tests
         {
             // Arrange — a re-render of the component alone, so the fiber on the ambient stack while its ref
             // cycles is its own; during the initial mount it is the root's
-            using var mounted = V.Mount(_root, V.Component(RefHookPropsComponent.Render, "ref-hook", key: "ref-hook"));
+            using var mounted = TestRenderer.Create(V.Component(RefHookPropsComponent.Render, "ref-hook", key: "ref-hook"));
             LogAssert.Expect(LogType.Exception,
                 new Regex(@"MyRefHookName: UseState\(\) may only be used inside Render\(\)\."));
 
             // Act
-            RefHookPropsComponent.SetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => RefHookPropsComponent.SetTick.Invoke(1));
 
             // Assert — LogAssert.Expect verifies the guard's message names the component by its DisplayName
         }

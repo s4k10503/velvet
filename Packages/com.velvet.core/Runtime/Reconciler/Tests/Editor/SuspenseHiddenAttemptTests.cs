@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -13,12 +12,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class SuspenseHiddenAttemptTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             FiberStrictMode.Enabled = false;
             s_setBlocked = default;
             s_setTick = default;
@@ -38,7 +34,7 @@ namespace Velvet.Tests
         public void Given_AShownProbeHiddenAndItsDepsChangedAndRestored_When_TheBoundaryReveals_Then_ItsInsertionEffectDoesNotRunAgain()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             SetTick(mounted, 0);
@@ -55,16 +51,16 @@ namespace Velvet.Tests
         public void Given_AShownProbeHiddenAndItsDepsChangedAndRestored_When_TheBoundaryReveals_Then_ItsPassiveEffectDoesNotRunAgain()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
+            mounted.Act();
             SetBlocked(mounted);
             SetTick(mounted, 1);
             SetTick(mounted, 0);
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Act
             Reveal(mounted);
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_passiveSetups, Is.EqualTo(1),
@@ -75,7 +71,7 @@ namespace Velvet.Tests
         public void Given_AShownProbeInsideAnInnerBoundaryThatShowsItsChildrenUnderAHidingOuterOne_When_TheOuterRevealsAfterTheDepsChangedAndRestored_Then_ItsInsertionEffectDoesNotRunAgain()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(NestedHostRender, key: "nested-host"));
+            using var mounted = TestRenderer.Create(V.Component(NestedHostRender, key: "nested-host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             SetTick(mounted, 0);
@@ -94,7 +90,7 @@ namespace Velvet.Tests
         public void Given_AShownProbeRenderedWhileHidden_When_TheBoundaryReveals_Then_ItRendersOnce()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             var rendersBefore = s_probeRenders;
@@ -114,7 +110,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_memoProbe = true;
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
 
@@ -132,15 +128,13 @@ namespace Velvet.Tests
         public void Given_AShownProbeRevealedAfterItsDepsChangedWhileHidden_When_TheHostRendersAgainWithTheSameDeps_Then_ItsInsertionEffectDoesNotRunAgain()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             Reveal(mounted);
 
             // Act
-            s_setOther.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setOther.Invoke(1));
 
             // Assert
             Assert.That(s_insertionSetups, Is.EqualTo(2),
@@ -154,12 +148,11 @@ namespace Velvet.Tests
         public void Given_AShownProbeWhoseRenderWithChangedDepsSuspended_When_ItsDepsAreRestoredAndTheBoundaryReveals_Then_ItsInsertionEffectDoesNotRunAgain()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(SuspendingHostRender, key: "suspending-host"));
+            using var mounted = TestRenderer.Create(V.Component(SuspendingHostRender, key: "suspending-host"));
             SetTick(mounted, 1);
-            SetTick(mounted, 0);
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            SetTick(mounted, 0);
 
             // Assert
             Assert.That(s_insertionSetups, Is.EqualTo(1),
@@ -172,15 +165,11 @@ namespace Velvet.Tests
         public void Given_AMemoizedConsumerThatFirstReadsAContextInARenderUnderAShownBoundary_When_TheProviderValueChanges_Then_ItShowsTheNewValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ContextHostRender, key: "context-host"));
-            s_setReads.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            using var mounted = TestRenderer.Create(V.Component(ContextHostRender, key: "context-host"));
+            mounted.Act(() => s_setReads.Invoke(1));
 
             // Act
-            s_setTheme.Invoke("dark");
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setTheme.Invoke("dark"));
 
             // Assert
             Assert.That(s_consumerTheme, Is.EqualTo("dark"),
@@ -195,7 +184,7 @@ namespace Velvet.Tests
         {
             // Arrange
             FiberStrictMode.Enabled = true;
-            using var mounted = V.Mount(_root, V.Component(MemoHostRender, key: "memo-host"));
+            using var mounted = TestRenderer.Create(V.Component(MemoHostRender, key: "memo-host"));
             var runsAfterMount = s_memoFactoryRuns;
 
             // Act
@@ -206,24 +195,19 @@ namespace Velvet.Tests
                 "A render under a shown Suspense runs the factory once, and the double render reuses its result");
         }
 
-        private static void SetBlocked(MountedTree mounted)
+        private static void SetBlocked(TestRenderer mounted)
         {
-            s_setBlocked.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setBlocked.Invoke(1));
         }
 
-        private static void SetTick(MountedTree mounted, int tick)
+        private static void SetTick(TestRenderer mounted, int tick)
         {
-            s_setTick.Invoke(tick);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setTick.Invoke(tick));
         }
 
-        private static void Reveal(MountedTree mounted)
+        private static void Reveal(TestRenderer mounted)
         {
-            s_source.TrySetResult(5);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_source.TrySetResult(5));
         }
 
         private static StateUpdater<int> s_setBlocked;

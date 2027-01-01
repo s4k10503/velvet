@@ -2,6 +2,7 @@ using System;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -14,12 +15,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class SuspenseHiddenInsertionEffectTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             FiberStrictMode.Enabled = false;
             s_setBlocked = default;
             s_setTick = default;
@@ -42,7 +40,7 @@ namespace Velvet.Tests
         {
             // Arrange — the second render leaves the deps as the first promoted them
             s_depsOf = static tick => tick > 0 ? 1 : 0;
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             SetTick(mounted, 2);
@@ -63,17 +61,17 @@ namespace Velvet.Tests
         {
             // Arrange
             s_depsOf = static tick => tick > 0 ? 1 : 0;
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
+            mounted.Act();
             SetBlocked(mounted);
             SetTick(mounted, 1);
             SetTick(mounted, 2);
-            mounted.FlushEffectsForTest();
+            mounted.Act();
             var whileHidden = s_passiveSetups;
 
             // Act
             Reveal(mounted);
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Assert
             Assert.That((whileHidden, s_passiveSetups), Is.EqualTo((1, 2)),
@@ -86,7 +84,7 @@ namespace Velvet.Tests
         public void Given_AShownProbeHiddenAndRendered_When_TheBoundaryReveals_Then_ItsLayoutEffectRunsOnlyThen()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             var whileHidden = $"{s_layoutSetups}/{s_layoutCleanups}";
@@ -103,11 +101,9 @@ namespace Velvet.Tests
         public void Given_AChildMountedWhileItsPrimaryIsHidden_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
-            s_setExtra.Invoke(true);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setExtra.Invoke(true));
             var whileHidden = s_lateInsertionSetups;
 
             // Act
@@ -122,9 +118,8 @@ namespace Velvet.Tests
         public void Given_APrimaryFirstMountedUnderTheFallback_When_ItsHostRendersItAgainWithChangedDeps_Then_ItsInsertionEffectRunsOnlyOnReveal()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(NeverShownHostRender, key: "never-shown-host"));
-            s_setMounted.Invoke(true);
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(NeverShownHostRender, key: "never-shown-host"));
+            mounted.Act(() => s_setMounted.Invoke(true));
             SetTick(mounted, 1);
             var whileHidden = s_insertionSetups;
 
@@ -141,9 +136,8 @@ namespace Velvet.Tests
         {
             // Arrange
             s_depsOf = static _ => 0;
-            using var mounted = V.Mount(_root, V.Component(NeverShownHostRender, key: "never-shown-host"));
-            s_setMounted.Invoke(true);
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(NeverShownHostRender, key: "never-shown-host"));
+            mounted.Act(() => s_setMounted.Invoke(true));
             SetTick(mounted, 1);
             var whileHidden = s_insertionSetups;
 
@@ -160,7 +154,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_depsOf = static tick => tick > 0 ? 1 : 0;
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             Reveal(mounted);
@@ -182,39 +176,37 @@ namespace Velvet.Tests
         {
             // Arrange
             s_portalTarget = new VisualElement();
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
-            SetBlocked(mounted);
+            using var mounted = V.Mount(new VisualElement(), V.Component(HostRender, key: "host"));
+            s_setBlocked.Invoke(1);
+            mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_setPortal.Invoke(true);
             mounted.FlushStateForTest();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             var whileHidden = s_portalInsertionSetups;
 
             // Act
-            Reveal(mounted);
+            s_source.TrySetResult(5);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
             Assert.That((whileHidden, s_portalInsertionSetups), Is.EqualTo((0, 1)),
                 "A component mounted under a primary the boundary hides runs its insertion effect with the reveal");
         }
 
-        private static void SetBlocked(MountedTree mounted, int block = 1)
+        private static void SetBlocked(TestRenderer mounted, int block = 1)
         {
-            s_setBlocked.Invoke(block);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setBlocked.Invoke(block));
         }
 
-        private static void SetTick(MountedTree mounted, int tick)
+        private static void SetTick(TestRenderer mounted, int tick)
         {
-            s_setTick.Invoke(tick);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setTick.Invoke(tick));
         }
 
-        private static void Reveal(MountedTree mounted)
+        private static void Reveal(TestRenderer mounted)
         {
-            s_source.TrySetResult(5);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_source.TrySetResult(5));
         }
 
         private static StateUpdater<int> s_setBlocked;

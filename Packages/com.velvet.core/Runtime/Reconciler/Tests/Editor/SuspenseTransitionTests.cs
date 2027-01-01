@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -16,12 +17,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class SuspenseTransitionTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             s_sources = new List<VelvetTaskCompletionSource<int>>();
             s_setKey = default;
             s_setTick = default;
@@ -32,7 +30,7 @@ namespace Velvet.Tests
             s_readerKeys.Clear();
         }
 
-        private string Texts() => _root.DisplayedLabelTexts("|");
+        private static string Texts(TestRenderer mounted) => mounted.Host.Root.DisplayedTexts("|");
 
         private static void FlushTwice(MountedTree mounted)
         {
@@ -44,25 +42,25 @@ namespace Velvet.Tests
         public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_ThePrimaryStaysShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
 
             // Act
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("value:0"));
+            Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
         [Test]
         public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_TheTransitionIsStillPending()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
 
             // Act
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That(s_hostFiber.IsTransitionPending, Is.True);
@@ -75,7 +73,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var mounted = V.Mount(_root, log.Provide(V.Component(ProbedHostRender, key: "host")));
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(ProbedHostRender, key: "host")));
             mounted.DrainForTest();
             log.Clear();
 
@@ -91,119 +89,116 @@ namespace Velvet.Tests
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_TheResourceResolves_Then_TheNewContentIsShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
-            var whileSuspended = Texts();
+            mounted.Act();
+            var whileSuspended = Texts(mounted);
 
             // Act
             s_sources[0].TrySetResult(7);
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert — the reading while suspended is folded in, since the content after the resolve reads the same either way
-            Assert.That((whileSuspended, Texts()), Is.EqualTo(("value:0", "value:7")));
+            Assert.That((whileSuspended, Texts(mounted)), Is.EqualTo(("value:0", "value:7")));
         }
 
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_AnotherTransitionSupersedesIt_Then_ThePrimaryStaysShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
+            mounted.Act();
             s_start.Invoke(() => s_setKey.Invoke(2));
 
             // Act
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("value:0"));
+            Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_AnotherTransitionSupersedesItAndTheFirstResolves_Then_ThePrimaryStaysShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
+            mounted.Act();
             s_start.Invoke(() => s_setKey.Invoke(2));
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Act
             s_sources[0].TrySetResult(7);
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("value:0"));
+            Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_TheResourceFaults_Then_TheErrorBoundaryShowsItsFallback()
         {
             // Arrange
-            using var mounted = V.Mount(
-                _root, V.Component(ErrorBoundaryRender, key: "errors"),
+            using var mounted = TestRenderer.Create(
+                V.Component(ErrorBoundaryRender, key: "errors"),
                 new MountOptions { OnCaughtError = (_, _) => { } });
             s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
-            var whileSuspended = Texts();
+            mounted.Act();
+            var whileSuspended = Texts(mounted);
 
             // Act
             s_sources[0].TrySetException(new InvalidOperationException("boom"));
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert — the reading while suspended is folded in, since the fallback after the fault reads the same either way
-            Assert.That((whileSuspended, Texts()), Is.EqualTo(("value:0", "errors-fallback")));
+            Assert.That((whileSuspended, Texts(mounted)), Is.EqualTo(("value:0", "errors-fallback")));
         }
 
         [Test]
         public void Given_APendingTransitionSuspendingARevealedPrimary_When_AnUrgentUpdateRendersAndTheResourceResolves_Then_TheUrgentUpdateAndTheTransitionBothShow()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(TickHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(TickHostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
             s_setTick.Invoke(1);
-            FlushTwice(mounted);
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            var whileSuspended = Texts();
+            mounted.Act();
+            var whileSuspended = Texts(mounted);
 
             // Act
             s_sources[0].TrySetResult(7);
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert — the reading while suspended is folded in, since the content after the resolve reads the same either way
-            Assert.That((whileSuspended, Texts()), Is.EqualTo(("tick:1|value:0", "tick:1|value:7")));
+            Assert.That((whileSuspended, Texts(mounted)), Is.EqualTo(("tick:1|value:0", "tick:1|value:7")));
         }
 
         [Test]
         public void Given_AHostUnderAnOuterBoundary_When_ATransitionSuspendsItsRevealedPrimary_Then_NeitherFallbackIsShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(OuterBoundaryRender, key: "outer"));
+            using var mounted = TestRenderer.Create(V.Component(OuterBoundaryRender, key: "outer"));
             s_start.Invoke(() => s_setKey.Invoke(1));
 
             // Act
-            FlushTwice(mounted);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("value:0"));
+            Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
         [Test]
         public void Given_AComponentBelowABoundary_When_ItsOwnTransitionSuspendsIt_Then_TheBoundaryKeepsItsPrimary()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(BoundaryAboveOwnTransitionRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(BoundaryAboveOwnTransitionRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
 
             // Act
-            FlushTwice(mounted);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("value:0"));
+            Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
         // GREEN_ON_BASE(characterization): the base reveals it ahead of the transition's tier. HeldUpdates.TransitionWaitsForAReadOf
@@ -212,19 +207,17 @@ namespace Velvet.Tests
         public void Given_ATransitionGivenUpOnOneBoundarysRead_When_AnotherBoundarysReadResolves_Then_ThatBoundaryShowsItsContent()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(TwoBoundaryHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(TwoBoundaryHostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
+            mounted.Act();
             var givenUp = s_hostFiber.IsTransitionPending;
 
             // Act
             s_otherSource.TrySetResult(5);
-            FlushTwice(mounted);
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            mounted.DrainForTest();
+            mounted.Act();
 
             // Assert — a host whose transition was not given up reads as no content, which the expected label is not in
-            var shown = givenUp ? Texts() : "not given up";
+            var shown = givenUp ? Texts(mounted) : "not given up";
             Assert.That(shown, Does.Contain("other:5"));
         }
 
@@ -235,20 +228,18 @@ namespace Velvet.Tests
         public void Given_ATransitionGivenUpBesideABoundaryThatHasShownItsContentSince_When_TheTransitionsReadResolves_Then_ItsUpdateIsShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(TwoBoundaryHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(TwoBoundaryHostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
+            mounted.Act();
             s_otherSource.TrySetResult(5);
-            FlushTwice(mounted);
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            mounted.DrainForTest();
+            mounted.Act();
 
             // Act
             s_sources[0].TrySetResult(7);
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("value:7|other:5"));
+            Assert.That(Texts(mounted), Is.EqualTo("value:7|other:5"));
         }
 
         // GREEN_ON_BASE(characterization): the base already keeps the update; leaving the lanes of the given-up render out of HeldUpdates in FiberWorkLoop.RestoreLanes reddens it.
@@ -257,7 +248,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_slicedTarget = new VisualElement();
-            using var mounted = V.Mount(_root, V.Component(SlicedHostRender, key: "host"));
+            using var mounted = V.Mount(new VisualElement(), V.Component(SlicedHostRender, key: "host"));
             mounted.FlushEffectsForTest();
             s_start.Invoke(() => s_setKey.Invoke(1));
             mounted.GetSchedulerForTest().DrainImmediateForTest();
@@ -297,14 +288,14 @@ namespace Velvet.Tests
         public void Given_ARevealedPrimary_When_AnUrgentUpdateSuspendsIt_Then_TheFallbackIsShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             s_setKey.Invoke(1);
 
             // Act
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("loading"));
+            Assert.That(Texts(mounted), Is.EqualTo("loading"));
         }
 
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback for a boundary a transition
@@ -313,14 +304,14 @@ namespace Velvet.Tests
         public void Given_ANoBoundaryYet_When_ATransitionMountsOneThatSuspends_Then_TheFallbackIsShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(NewBoundaryHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(NewBoundaryHostRender, key: "host"));
             s_start.Invoke(() => s_setShown.Invoke(1));
 
             // Act
-            FlushTwice(mounted);
+            mounted.Act();
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("host|loading"));
+            Assert.That(Texts(mounted), Is.EqualTo("host|loading"));
         }
 
         private static List<VelvetTaskCompletionSource<int>> s_sources;

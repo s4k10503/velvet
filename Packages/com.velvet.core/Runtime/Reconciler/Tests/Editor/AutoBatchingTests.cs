@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -10,72 +10,47 @@ namespace Velvet.Tests
     /// Specifies the cross-fiber auto-batching contract: setState on several fibers within one event handler
     /// coalesces into a single frame-boundary flush.
     /// <list type="bullet">
-    /// <item>N cross-fiber setState calls in one handler schedule a single frame-boundary drain callback and
-    /// enqueue all N dirty fibers on the same next-frame batch.</item>
+    /// <item>N cross-fiber setState calls in one handler render in one pass.</item>
     /// <item>Draining the batch renders each dirty fiber exactly once with no intermediate render between the
-    /// updates, commits each fiber's latest value, and empties the pending set.</item>
-    /// <item>Repeated setState on one fiber enqueues it once; the last value wins on the single coalesced render.</item>
-    /// <item>The Normal lane lands on the immediate (next-frame) tier and the Transition lane on the delayed
-    /// tier; each tier's drain flushes only its own fibers.</item>
+    /// updates and commits each fiber's latest value.</item>
+    /// <item>Repeated setState on one fiber renders it once, with the last value.</item>
+    /// <item>The pass that renders a Normal-lane update shows a transition's pending state, and its content renders behind
+    /// that.</item>
     /// <item>The drain callback is anchored on the tree-stable root, so a fiber unmounted before the boundary is
-    /// dropped from the pending queue while still-mounted fibers flush.</item>
+    /// not rendered while still-mounted fibers flush.</item>
     /// <item>The drain flushes a dirty parent ahead of its dirty child.</item>
     /// <item>A synchronous immediate flush is a no-op while a drain is already in progress; the update it
     /// schedules is deferred to the next-frame drain rather than committed re-entrantly.</item>
-    /// <item>setState calls performed after an await in a plain async handler stay on the immediate tier and
-    /// coalesce into a single next-frame drain — async auto-batching.</item>
+    /// <item>setState calls performed after an await in a plain async handler render in one pass.</item>
     /// </list>
     /// </summary>
-    /// <remarks>
-    /// The UIToolkit scheduler does not advance in EditMode, so these tests inspect the tree-wide
-    /// <see cref="FiberBatchScheduler"/> directly: <see cref="FiberBatchScheduler.ScheduledCallbackCount"/>
-    /// asserts coalescing, the pending-count probes assert tier routing, and the test-only drain entry points
-    /// simulate one frame-boundary callback firing.
-    /// </remarks>
     [TestFixture]
     internal sealed class AutoBatchingTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetAll();
         }
 
         [Test]
-        public void Given_SettersOnThreeFibers_When_OneEventHandler_Then_SchedulesSingleDrainCallback()
+        public void Given_SettersOnThreeFibers_When_OnePassRuns_Then_ItRendersAllThreeAndTheNextNone()
         {
             // Arrange
             using var mounted = MountThree();
-            var scheduler = mounted.GetSchedulerForTest();
-            var callbacksBefore = scheduler.ScheduledCallbackCount;
+            s_renderLog.Clear();
 
-            // Act — one synchronous event handler touching three different fibers
+            // Act — one synchronous event handler touching three different fibers, then one pass
             s_setA.Invoke("a-updated");
             s_setB.Invoke("b-updated");
             s_setC.Invoke("c-updated");
+            mounted.Step();
+            s_renderLog.Add("|");
+            mounted.Act();
 
             // Assert
-            Assert.AreEqual(callbacksBefore + 1, scheduler.ScheduledCallbackCount,
-                "Three cross-fiber setState calls coalesce into a single frame-boundary drain callback");
-        }
-
-        [Test]
-        public void Given_SettersOnThreeFibers_When_OneEventHandler_Then_AllThreeQueueOnTheSameBatch()
-        {
-            // Arrange
-            using var mounted = MountThree();
-
-            // Act
-            s_setA.Invoke("a-updated");
-            s_setB.Invoke("b-updated");
-            s_setC.Invoke("c-updated");
-
-            // Assert
-            Assert.AreEqual(3, mounted.GetSchedulerForTest().ImmediatePendingCount,
-                "All three dirty fibers are queued on the same next-frame batch");
+            Assert.That(s_renderLog.ToString(), Is.EqualTo("render:A=a-updated render:B=b-updated render:C=c-updated |"),
+                "Three cross-fiber setState calls share one pass and leave nothing for the next");
         }
 
         [Test]
@@ -106,7 +81,7 @@ namespace Velvet.Tests
             s_setC.Invoke("c-updated");
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual((2, 2, 2), (s_renderCountA, s_renderCountB, s_renderCountC),
@@ -123,41 +98,10 @@ namespace Velvet.Tests
             s_setC.Invoke("c-updated");
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual(("a-updated", "b-updated", "c-updated"), (s_lastA, s_lastB, s_lastC));
-        }
-
-        [Test]
-        public void Given_SettersOnThreeFibers_When_BatchDrained_Then_PendingSetIsEmpty()
-        {
-            // Arrange
-            using var mounted = MountThree();
-            s_setA.Invoke("a-updated");
-            s_setB.Invoke("b-updated");
-            s_setC.Invoke("c-updated");
-
-            // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert
-            Assert.AreEqual(0, mounted.GetSchedulerForTest().ImmediatePendingCount, "The batch set is empty after draining");
-        }
-
-        [Test]
-        public void Given_SameFiberSetTwice_When_Batched_Then_EnqueuedOnce()
-        {
-            // Arrange
-            using var mounted = MountThree();
-
-            // Act
-            s_setA.Invoke("a-1");
-            s_setA.Invoke("a-2");
-
-            // Assert
-            Assert.AreEqual(1, mounted.GetSchedulerForTest().ImmediatePendingCount,
-                "Repeated setState on the same fiber enqueues it once");
         }
 
         [Test]
@@ -169,44 +113,11 @@ namespace Velvet.Tests
             s_setA.Invoke("a-2");
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual((2, "a-2"), (s_renderCountA, s_lastA),
                 "The coalesced render runs once and commits the last value");
-        }
-
-        [Test]
-        public void Given_MixedNormalAndTransition_When_Batched_Then_EachLaneSitsOnItsOwnTier()
-        {
-            // Arrange — Fiber A on the Normal lane (immediate tier), Fiber B on the Transition lane (delayed tier)
-            // and, for the pending state its call asks for, on the Urgent lane (immediate tier)
-            using var mounted = MountThree();
-
-            // Act
-            s_setA.Invoke("a-normal");
-            s_startTransitionB.Invoke(() => s_setB.Invoke("b-transition"));
-
-            // Assert
-            var scheduler = mounted.GetSchedulerForTest();
-            Assert.AreEqual(2, scheduler.ImmediatePendingCount,
-                "Both fibers sit on the immediate tier, the Transition-lane fiber for its pending state");
-        }
-
-        // GREEN_ON_BASE(characterization): the base queued the Transition-lane fiber on the delayed tier as well.
-        [Test]
-        public void Given_MixedNormalAndTransition_When_Batched_Then_TheTransitionLaneFiberAlsoSitsOnTheDelayedTier()
-        {
-            // Arrange
-            using var mounted = MountThree();
-
-            // Act
-            s_setA.Invoke("a-normal");
-            s_startTransitionB.Invoke(() => s_setB.Invoke("b-transition"));
-
-            // Assert
-            Assert.AreEqual(1, mounted.GetSchedulerForTest().DelayedPendingCount,
-                "The transition's own lane waits on the delayed tier");
         }
 
         // GREEN_ON_BASE(characterization): the base flushed the Normal-lane fiber in the immediate drain too.
@@ -219,7 +130,7 @@ namespace Velvet.Tests
             s_startTransitionB.Invoke(() => s_setB.Invoke("b-transition"));
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Step();
 
             // Assert
             Assert.AreEqual(2, s_renderCountA, "The immediate drain flushes the Normal-lane fiber");
@@ -234,7 +145,7 @@ namespace Velvet.Tests
             s_startTransitionB.Invoke(() => s_setB.Invoke("b-transition"));
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Step();
 
             // Assert
             Assert.AreEqual(2, s_renderCountB, "The Transition-lane fiber renders once for the state the call asked for");
@@ -251,7 +162,7 @@ namespace Velvet.Tests
             s_startTransitionB.Invoke(() => s_setB.Invoke("b-transition"));
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Step();
 
             // Assert
             Assert.AreEqual("b", s_lastB, "The immediate drain does not commit the transition's value");
@@ -265,10 +176,10 @@ namespace Velvet.Tests
             using var mounted = MountThree();
             s_setA.Invoke("a-normal");
             s_startTransitionB.Invoke(() => s_setB.Invoke("b-transition"));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Step();
 
             // Act
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual("b-transition", s_lastB, "The delayed drain commits the Transition-lane value");
@@ -281,10 +192,10 @@ namespace Velvet.Tests
             using var mounted = MountThree();
             s_setA.Invoke("a-normal");
             s_startTransitionB.Invoke(() => s_setB.Invoke("b-transition"));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Step();
 
             // Act
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual(3, s_renderCountB,
@@ -292,22 +203,21 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_LeadFiberUnmountedBeforeDrain_When_Unmounted_Then_DroppedFromPendingBatch()
+        public void Given_LeadFiberUnmountedBeforeDrain_When_BatchDrained_Then_ItDoesNotRender()
         {
             // Arrange
             using var mounted = MountThree();
-            var fiberA = mounted.Root.Child;
-            Assume.That(fiberA, Is.Not.Null, "Precondition: the lead fiber is mounted");
             s_setA.Invoke("a-updated");
             s_setB.Invoke("b-updated");
-            Assume.That(mounted.GetSchedulerForTest().ImmediatePendingCount, Is.EqualTo(2), "Precondition: both fibers are pending");
+            s_renderLog.Clear();
 
             // Act
-            FiberRenderer.Unmount(fiberA);
+            FiberRenderer.Unmount(s_fiberA);
+            mounted.Act();
 
             // Assert
-            Assert.AreEqual(1, mounted.GetSchedulerForTest().ImmediatePendingCount,
-                "The unmounted lead fiber is removed from the pending batch");
+            Assert.That(s_renderLog.ToString(), Is.EqualTo("render:B=b-updated"),
+                "The unmounted lead fiber does not render");
         }
 
         [Test]
@@ -318,16 +228,12 @@ namespace Velvet.Tests
             // would strand still-mounted fibers when the lead unmounts before the next frame.
             // Arrange
             using var mounted = MountThree();
-            // Inline children are appended in render order: Child = A, Child.Sibling = B.
-            var fiberA = mounted.Root.Child;
-            var fiberB = fiberA?.Sibling;
-            Assume.That(fiberB, Is.Not.Null, "Precondition: the surviving fiber is mounted");
             s_setA.Invoke("a-updated");
             s_setB.Invoke("b-updated");
-            FiberRenderer.Unmount(fiberA);
+            FiberRenderer.Unmount(s_fiberA);
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual((2, "b-updated"), (s_renderCountB, s_lastB),
@@ -345,7 +251,7 @@ namespace Velvet.Tests
             s_setChild.Invoke("c-updated");
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual(new[] { "parent", "child" }, s_orderLog.ToArray(),
@@ -370,7 +276,7 @@ namespace Velvet.Tests
             s_reentrantHostFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
 
             // Act
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
+            mounted.Act();
 
             // Assert — exactly one boundary commit: the mid-drain FlushImmediate did not run it re-entrantly
             // (that would have flushed against a half-committed host), the drain tail did.
@@ -379,20 +285,20 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ImmediateFlushDuringDrain_When_TheDelayedDrainEnds_Then_NothingIsLeftForTheNextFrame()
+        public void Given_ImmediateFlushDuringDrain_When_ThePassThatCommitsTheHostEnds_Then_TheSiblingHasRendered()
         {
             // Arrange
             using var mounted = MountReentrantPair();
             s_reentrantArmed = true;
             s_reentrantHostFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
 
-            // Act
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
+            // Act — no further than the pass that commits the host
+            while (s_reentrantArmed && mounted.Step())
+            {
+            }
 
-            // Assert — the boundary commit consumed the queue: a next-frame callback would find nothing,
-            // so the committed UI and the state slots agree within the same frame that wrote them.
-            Assert.AreEqual(0, mounted.GetSchedulerForTest().ImmediatePendingCount,
-                "The delayed drain's tail leaves no immediate-tier remainder");
+            // Assert
+            Assert.AreEqual(2, s_reentrantSiblingRenderCount, "The pass that commits the host commits the sibling too");
         }
 
         #region Async batching
@@ -400,40 +306,23 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(refactor): two post-await setters already shared one drain callback.
         // Swapping the completion source they resume from must not split them into two.
         [Test]
-        public void Given_TwoSettersAfterTheSameAwait_When_ContinuationRuns_Then_SchedulesSingleDrainCallback()
+        public void Given_TwoSettersAfterTheSameAwait_When_OnePassRuns_Then_ItRendersBothAndTheNextNone()
         {
             // Arrange
             using var mounted = MountThree();
-            var scheduler = mounted.GetSchedulerForTest();
             var gate = new VelvetTaskCompletionSource();
             RunAfterAwait(gate, () => { s_setA.Invoke("a-async"); s_setB.Invoke("b-async"); });
-            var callbacksBefore = scheduler.ScheduledCallbackCount;
-            Assume.That(scheduler.ImmediatePendingCount, Is.EqualTo(0), "Precondition: nothing queued while awaiting");
+            s_renderLog.Clear();
 
-            // Act — completing the gate runs the continuation synchronously (no scheduler tick in EditMode)
+            // Act — completing the gate runs the continuation synchronously
             gate.TrySetResult();
+            mounted.Step();
+            s_renderLog.Add("|");
+            mounted.Act();
 
             // Assert
-            Assert.AreEqual(callbacksBefore + 1, scheduler.ScheduledCallbackCount,
-                "Two setStates after the same await coalesce into a single frame-boundary drain callback");
-        }
-
-        // GREEN_ON_BASE(refactor): a post-await setter lands on the immediate tier already.
-        // Which tier is the continuation's to decide, and this change replaces what resumes it.
-        [Test]
-        public void Given_TwoSettersAfterTheSameAwait_When_ContinuationRuns_Then_BothQueueOnTheImmediateTier()
-        {
-            // Arrange
-            using var mounted = MountThree();
-            var gate = new VelvetTaskCompletionSource();
-            RunAfterAwait(gate, () => { s_setA.Invoke("a-async"); s_setB.Invoke("b-async"); });
-
-            // Act
-            gate.TrySetResult();
-
-            // Assert — post-await updates take the Normal lane (immediate tier), not the delayed/Transition tier
-            Assert.AreEqual((2, 0), (mounted.GetSchedulerForTest().ImmediatePendingCount, mounted.GetSchedulerForTest().DelayedPendingCount),
-                "Post-await setStates enqueue on the immediate tier, not the delayed tier");
+            Assert.That(s_renderLog.ToString(), Is.EqualTo("render:A=a-async render:B=b-async |"),
+                "Two setStates after the same await share one pass and leave nothing for the next");
         }
 
         // GREEN_ON_BASE(refactor): completing the gate renders nothing on its own already.
@@ -466,7 +355,7 @@ namespace Velvet.Tests
             gate.TrySetResult();
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual((2, 2), (s_renderCountA, s_renderCountB),
@@ -485,7 +374,7 @@ namespace Velvet.Tests
             gate.TrySetResult();
 
             // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.AreEqual(("a-async", "b-async"), (s_lastA, s_lastB));
@@ -493,7 +382,7 @@ namespace Velvet.Tests
 
         #endregion
 
-        private MountedTree MountThree()
+        private static TestRenderer MountThree()
         {
             var tree = V.Div(name: "host", children: new VNode[]
             {
@@ -501,12 +390,12 @@ namespace Velvet.Tests
                 V.Component(RenderB, key: "b"),
                 V.Component(RenderC, key: "c"),
             });
-            return V.Mount(_root, tree);
+            return TestRenderer.Create(tree);
         }
 
-        private MountedTree MountParentChild()
+        private static TestRenderer MountParentChild()
         {
-            return V.Mount(_root, V.Component(RenderParent, key: "parent"));
+            return TestRenderer.Create(V.Component(RenderParent, key: "parent"));
         }
 
         // Runs `body` as a fire-and-forget async handler whose continuation resumes when `gate` completes,
@@ -523,6 +412,8 @@ namespace Velvet.Tests
             body();
         }
 
+        private static readonly EventLog s_renderLog = new();
+        private static ComponentFiber s_fiberA;
         private static string s_lastA;
         private static string s_lastB;
         private static string s_lastC;
@@ -536,6 +427,8 @@ namespace Velvet.Tests
 
         private static void ResetAll()
         {
+            s_renderLog.Clear();
+            s_fiberA = null;
             s_lastA = s_lastB = s_lastC = null;
             s_renderCountA = s_renderCountB = s_renderCountC = 0;
             s_setA = s_setB = s_setC = null;
@@ -557,9 +450,11 @@ namespace Velvet.Tests
         private static VNode RenderA()
         {
             s_renderCountA++;
+            s_fiberA = FiberAmbientStack.Current;
             var (value, setValue) = Hooks.UseState("a");
             s_setA = setValue;
             s_lastA = value;
+            s_renderLog.Add("render:A=" + value);
             return V.Label(name: "a", text: value);
         }
 
@@ -570,6 +465,7 @@ namespace Velvet.Tests
             var (value, setValue) = Hooks.UseState("b");
             s_setB = setValue;
             s_lastB = value;
+            s_renderLog.Add("render:B=" + value);
             var (_, start) = Hooks.UseTransition();
             s_startTransitionB = start;
             return V.Label(name: "b", text: value);
@@ -582,6 +478,7 @@ namespace Velvet.Tests
             var (value, setValue) = Hooks.UseState("c");
             s_setC = setValue;
             s_lastC = value;
+            s_renderLog.Add("render:C=" + value);
             return V.Label(name: "c", text: value);
         }
 
@@ -654,14 +551,14 @@ namespace Velvet.Tests
             return V.Label(name: "reentrant-sib", text: value);
         }
 
-        private MountedTree MountReentrantPair()
+        private static TestRenderer MountReentrantPair()
         {
             var tree = V.Div(name: "reentrant-root", children: new VNode[]
             {
                 V.Component(ReentrantHost, key: "reentrant-host"),
                 V.Component(ReentrantSibling, key: "reentrant-sib"),
             });
-            return V.Mount(_root, tree);
+            return TestRenderer.Create(tree);
         }
     }
 }

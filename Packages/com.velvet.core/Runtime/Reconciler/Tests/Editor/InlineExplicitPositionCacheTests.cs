@@ -1,7 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -19,8 +19,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class InlineExplicitPositionCacheTests
     {
-        private MountedTree? _mounted;
+        private TestRenderer? _mounted;
         private static StateUpdater<int> s_setPhase;
+        private static ComponentRegistry s_hostRegistry;
 
         [TearDown]
         public void TearDown()
@@ -41,6 +42,7 @@ namespace Velvet.Tests
         {
             var (phase, setPhase) = Hooks.UseState(0);
             s_setPhase = setPhase;
+            s_hostRegistry = FiberAmbientStack.Current.Reconciler.Context.ComponentRegistry;
             return V.Div(children: new VNode?[]
             {
                 phase < 1
@@ -136,19 +138,16 @@ namespace Velvet.Tests
         public void Given_TwoRegistrationsAtOneExplicitPosition_When_EachUnmounts_Then_TheCacheReferenceCountTracksThem()
         {
             // Arrange
-            var container = new VisualElement();
-            _mounted = V.Mount(container, V.Component(ExplicitPositionCacheHost, key: "host"));
-            var registry = _mounted.Root.Reconciler.Context.ComponentRegistry;
+            _mounted = TestRenderer.Create(V.Component(ExplicitPositionCacheHost, key: "host"));
+            var registry = s_hostRegistry;
             var initial = (registry.InlineExplicitPositionKeyBoxes.Count,
                 registry.InlineExplicitPositionKeyBoxes.Values.Sum(entry => entry.registrations));
 
             // Act
-            s_setPhase.Invoke(1);
-            _mounted.FlushStateForTest();
+            _mounted.Act(() => s_setPhase.Invoke(1));
             var afterFirst = (registry.InlineExplicitPositionKeyBoxes.Count,
                 registry.InlineExplicitPositionKeyBoxes.Values.Sum(entry => entry.registrations));
-            s_setPhase.Invoke(2);
-            _mounted.FlushStateForTest();
+            _mounted.Act(() => s_setPhase.Invoke(2));
 
             // Assert
             Assert.That(
@@ -161,9 +160,8 @@ namespace Velvet.Tests
         public void Given_RegistryHoldingInlineFibersAndAnUnregisteredExplicitPosition_When_Disposed_Then_ThePositionCacheIsCleared()
         {
             // Arrange
-            var container = new VisualElement();
-            _mounted = V.Mount(container, V.Component(ExplicitPositionCacheHost, key: "host"));
-            var registry = _mounted.Root.Reconciler.Context.ComponentRegistry;
+            _mounted = TestRenderer.Create(V.Component(ExplicitPositionCacheHost, key: "host"));
+            var registry = s_hostRegistry;
             registry.InlineExplicitPositionKeyBoxes[(long.MinValue, "orphan")] = (new object(), 0);
 
             // Act

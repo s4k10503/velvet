@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -38,19 +39,16 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Per-region
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Per-region
     /// static fields are reset together in <see cref="SetUp"/> via <c>Reset{Region}()</c>. Each action case
     /// asserts the state its component rendered at every step as one joined reading.
     /// </remarks>
     [TestFixture]
     internal sealed class UseOptimisticTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             AsyncActionsInFlightTestAccess.ResetForTest();
             ResetOptimistic();
             ResetActionHost();
@@ -69,7 +67,7 @@ namespace Velvet.Tests
             s_passthrough = "base";
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(OptimisticRender, key: "optimistic-init"));
+            using var mounted = TestRenderer.Create(V.Component(OptimisticRender, key: "optimistic-init"));
 
             // Assert
             Assert.That(s_observed, Is.EqualTo("base"),
@@ -81,12 +79,12 @@ namespace Velvet.Tests
         {
             // Arrange
             s_passthrough = "base";
-            using var mounted = V.Mount(_root, V.Component(OptimisticRender, key: "optimistic-add"));
+            using var mounted = TestRenderer.Create(V.Component(OptimisticRender, key: "optimistic-add"));
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
 
             // Act
             s_addOptimistic.Invoke("pending");
-            mounted.FlushStateForTest();
+            mounted.Step();
 
             // Assert
             Assert.That(s_observed, Is.EqualTo("base+pending"),
@@ -98,15 +96,15 @@ namespace Velvet.Tests
         {
             // Arrange
             s_passthrough = "base";
-            using var mounted = V.Mount(_root, V.Component(OptimisticRender, key: "optimistic-compose"));
+            using var mounted = TestRenderer.Create(V.Component(OptimisticRender, key: "optimistic-compose"));
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
 
             // Act
             s_addOptimistic.Invoke("a");
-            mounted.FlushStateForTest();
+            mounted.Step();
             s_addOptimistic.Invoke("b");
-            mounted.FlushStateForTest();
+            mounted.Step();
 
             // Assert
             Assert.That(s_observed, Is.EqualTo("base+a+b"),
@@ -126,8 +124,7 @@ namespace Velvet.Tests
         public void Given_AnEntryAddedInsideASyncTransition_When_TheTransitionSettlesWithThePassthroughUnchanged_Then_ThePassthroughStateIsShownAgain()
         {
             // Arrange — the unrelated write keeps the transition pending until the delayed tier commits it
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             s_hostStartFirst.Invoke(() =>
             {
                 s_hostAdd.Invoke("sent");
@@ -135,10 +132,9 @@ namespace Velvet.Tests
             });
 
             // Act
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var whilePending = s_hostObserved;
-            scheduler.DrainDelayedForTest();
-            scheduler.DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
@@ -149,22 +145,20 @@ namespace Velvet.Tests
         public void Given_APendingTransitionsEntry_When_ItsStarterStartsAgainBeforeItSettles_Then_TheEntryStaysUntilThePendingStateClears()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             s_hostStartFirst.Invoke(() =>
             {
                 s_hostAdd.Invoke("a");
                 s_hostSetTick.Invoke(1);
             });
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var firstPending = s_hostObserved;
 
             // Act — the second call lights a flag already lit, joining the lifecycle the first one opened
             s_hostStartFirst.Invoke(() => s_hostSetTick.Invoke(2));
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var joined = s_hostObserved;
-            scheduler.DrainDelayedForTest();
-            scheduler.DrainImmediateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That($"{firstPending}|{joined}|{s_hostObserved}", Is.EqualTo("base+a|base+a|base"),
@@ -175,15 +169,15 @@ namespace Velvet.Tests
         public void Given_ATransitionThatRetiredAnEntry_When_ItsStarterRunsAgainAddingNothing_Then_OnlyItsFlagIsRendered()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             s_hostStartFirst.Invoke(() => s_hostAdd.Invoke("a"));
-            DrainBothTiers(mounted);
+            mounted.Act();
             var afterFirst = s_hostObserved;
             var rendersBefore = s_hostRenderCount;
 
             // Act
             s_hostStartFirst.Invoke(() => { });
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert — the flag lit and then cleared, and no third render
             Assert.That($"{afterFirst}|{s_hostRenderCount - rendersBefore}", Is.EqualTo("base|2"),
@@ -194,19 +188,19 @@ namespace Velvet.Tests
         public void Given_AnEntryAddedByAnAsyncAction_When_TheActionCompletesWithThePassthroughUnchanged_Then_ThePassthroughStateIsShownAgain()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var gate = new VelvetTaskCompletionSource();
             s_hostStartFirst.Invoke(async () =>
             {
                 s_hostAdd.Invoke("sent");
                 await gate.Task;
             });
-            DrainBothTiers(mounted);
+            mounted.Act();
             var whilePending = s_hostObserved;
 
             // Act
             gate.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
@@ -219,7 +213,7 @@ namespace Velvet.Tests
         public void Given_AnEntryAddedByAnAsyncAction_When_TheActionFaults_Then_ThePassthroughStateIsShownAgain()
         {
             // Arrange — the starter sits under a boundary of its own, which the fault is thrown to
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"),
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"),
                 new MountOptions { OnCaughtError = (_, _) => { } });
             var gate = new VelvetTaskCompletionSource();
             s_childStart.Invoke(async () =>
@@ -227,12 +221,12 @@ namespace Velvet.Tests
                 s_hostAdd.Invoke("sent");
                 await gate.Task;
             });
-            DrainBothTiers(mounted);
+            mounted.Act();
             var whilePending = s_hostObserved;
 
             // Act
             gate.TrySetException(new InvalidOperationException("rejected"));
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
@@ -243,7 +237,7 @@ namespace Velvet.Tests
         public void Given_TwoPendingActions_When_TheFirstSettlesHavingChangedThePassthrough_Then_BothEntriesReplayOverTheNewStateUntilTheSecondSettles()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var first = new VelvetTaskCompletionSource();
             var second = new VelvetTaskCompletionSource();
             s_hostStartFirst.Invoke(async () =>
@@ -257,15 +251,15 @@ namespace Velvet.Tests
                 s_hostAdd.Invoke("b");
                 await second.Task;
             });
-            DrainBothTiers(mounted);
+            mounted.Act();
             var bothPending = s_hostObserved;
 
             // Act
             first.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
             var secondPending = s_hostObserved;
             second.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{bothPending}|{secondPending}|{s_hostObserved}",
@@ -277,7 +271,7 @@ namespace Velvet.Tests
         public void Given_TwoPendingActions_When_TheLaterOneSettlesFirst_Then_NeitherEntryIsDiscardedUntilTheFirstSettlesToo()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var first = new VelvetTaskCompletionSource();
             var second = new VelvetTaskCompletionSource();
             s_hostStartFirst.Invoke(async () =>
@@ -290,15 +284,15 @@ namespace Velvet.Tests
                 s_hostAdd.Invoke("b");
                 await second.Task;
             });
-            DrainBothTiers(mounted);
+            mounted.Act();
             var bothPending = s_hostObserved;
 
             // Act
             second.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
             var firstPending = s_hostObserved;
             first.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{bothPending}|{firstPending}|{s_hostObserved}", Is.EqualTo("base+a+b|base+a+b|base"),
@@ -309,7 +303,7 @@ namespace Velvet.Tests
         public void Given_AnAsyncActionInFlight_When_ASyncTransitionAddingAnEntryCommitsItsWork_Then_TheEntryStaysUntilTheActionCompletes()
         {
             // Arrange — the transition starts after the action, so the action's entanglement is what holds the entry
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var gate = new VelvetTaskCompletionSource();
             s_hostStartFirst.Invoke(async () => await gate.Task);
             s_hostStartSecond.Invoke(() =>
@@ -317,12 +311,12 @@ namespace Velvet.Tests
                 s_hostAdd.Invoke("sent");
                 s_hostSetTick.Invoke(1);
             });
-            DrainBothTiers(mounted);
+            mounted.Act();
             var whilePending = s_hostObserved;
 
             // Act
             gate.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
@@ -333,21 +327,21 @@ namespace Velvet.Tests
         public void Given_AnEntryOwnedByAPendingAction_When_TheComponentDeclaringItsTransitionUnmounts_Then_TheEntryStaysUntilTheActionCompletes()
         {
             // Arrange — the action is still awaiting when its declaring component goes
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var gate = new VelvetTaskCompletionSource();
             s_childStart.Invoke(async () =>
             {
                 s_hostAdd.Invoke("sent");
                 await gate.Task;
             });
-            DrainBothTiers(mounted);
+            mounted.Act();
             s_hostSetShowStarter.Invoke(false);
-            DrainBothTiers(mounted);
+            mounted.Act();
             var afterUnmount = s_hostObserved;
 
             // Act
             gate.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{afterUnmount}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
@@ -358,15 +352,14 @@ namespace Velvet.Tests
         public void Given_AnEntryAddedOutsideAnyTransition_When_TheNextTransitionLaneRenderRuns_Then_ItIsDiscarded()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
             s_hostAdd.Invoke("pending");
 
             // Act
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var shown = s_hostObserved;
-            scheduler.DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.That($"{shown}|{s_hostObserved}", Is.EqualTo("base+pending|base"),
@@ -377,18 +370,17 @@ namespace Velvet.Tests
         public void Given_AnUnownedEntryAlreadyShown_When_AParentPassSubsumesTheComponent_Then_TheTransitionLaneRenderStillDiscardsIt()
         {
             // Arrange — the subsumed render keeps only the lanes it asks for again, which is what this pins
-            using var mounted = V.Mount(_root, V.Component(SubsumingParentRender, key: "subsuming-parent"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(SubsumingParentRender, key: "subsuming-parent"));
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
             s_childAdd.Invoke("pending");
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var shown = s_childObserved;
 
             // Act
             s_parentSetTick.Invoke(1);
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var subsumed = s_childObserved;
-            scheduler.DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.That($"{shown}|{subsumed}|{s_childObserved}", Is.EqualTo("base+pending|base+pending|base"),
@@ -399,14 +391,13 @@ namespace Velvet.Tests
         public void Given_AnEntryAddedByASyncCallbackThatQueuesNothing_When_TheCallbackReturns_Then_TheEntryIsShownOnceBeforeItIsDiscarded()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
 
             // Act — the transition settles as the callback returns, ahead of the render addOptimistic asked for
             s_hostStartFirst.Invoke(() => s_hostAdd.Invoke("sent"));
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var shown = s_hostObserved;
-            scheduler.DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.That($"{shown}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
@@ -417,16 +408,16 @@ namespace Velvet.Tests
         public void Given_AnAsyncActionInFlight_When_AnEntryIsAddedOutsideEveryScope_Then_ItStaysUntilTheActionCompletes()
         {
             // Arrange — the add stands for an action's code past its first suspension
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var gate = new VelvetTaskCompletionSource();
             s_hostStartFirst.Invoke(async () => await gate.Task);
             s_hostAdd.Invoke("late");
-            DrainBothTiers(mounted);
+            mounted.Act();
             var whilePending = s_hostObserved;
 
             // Act
             gate.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert — the pending reading is the one an unowned entry fails, the delayed drain having run
             Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+late|base"),
@@ -437,18 +428,18 @@ namespace Velvet.Tests
         public void Given_AnEntryOwnedByTheActionsInFlight_When_TheOnlyOnesDeclaringComponentUnmounts_Then_TheEntryStaysUntilTheActionCompletes()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var gate = new VelvetTaskCompletionSource();
             s_childStart.Invoke(async () => await gate.Task);
             s_hostAdd.Invoke("late");
-            DrainBothTiers(mounted);
+            mounted.Act();
             s_hostSetShowStarter.Invoke(false);
-            DrainBothTiers(mounted);
+            mounted.Act();
             var afterUnmount = s_hostObserved;
 
             // Act
             gate.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{afterUnmount}|{s_hostObserved}", Is.EqualTo("base+late|base"),
@@ -459,18 +450,17 @@ namespace Velvet.Tests
         public void Given_ASyncTransitionsEntryAlreadyShown_When_TheDrainLandingItsWorkRenders_Then_ThatRenderLeavesItOut()
         {
             // Arrange — the write to the same component is the work whose commit settles the transition
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             s_hostStartFirst.Invoke(() =>
             {
                 s_hostAdd.Invoke("sent");
                 s_hostSetTick.Invoke(1);
             });
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var shownBefore = s_hostReadings.Count;
 
             // Act
-            scheduler.DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_hostReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base"),
@@ -481,18 +471,17 @@ namespace Velvet.Tests
         public void Given_ADescendantHoldingASyncTransitionsEntry_When_TheParentsDrainLandsTheWork_Then_TheDescendantsRenderLeavesItOut()
         {
             // Arrange — the work is the parent's write, and the entry sits on the component its pass renders
-            using var mounted = V.Mount(_root, V.Component(SubsumingParentRender, key: "subsuming-parent"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(SubsumingParentRender, key: "subsuming-parent"));
             s_parentStart.Invoke(() =>
             {
                 s_childAdd.Invoke("sent");
                 s_parentSetTick.Invoke(1);
             });
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var shownBefore = s_childReadings.Count;
 
             // Act
-            scheduler.DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_childReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base"),
@@ -506,14 +495,14 @@ namespace Velvet.Tests
         public void Given_AStarterWhoseComponentUnmounted_When_ItsCallbackAddsAnEntry_Then_NoWarningIsLogged()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var start = s_childStart;
             s_hostSetShowStarter.Invoke(false);
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Act
             start.Invoke(() => s_hostAdd.Invoke("late"));
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             LogAssert.NoUnexpectedReceived();
@@ -527,8 +516,9 @@ namespace Velvet.Tests
             s_passthrough = "base";
             var starter = FiberRenderer.CreateRoot(StarterRender);
             FiberRenderer.Mount(starter, new VisualElement());
+            var root = new VisualElement();
             var optimistic = FiberRenderer.CreateRoot(OptimisticRender);
-            FiberRenderer.Mount(optimistic, _root);
+            FiberRenderer.Mount(optimistic, root);
             var gate = new VelvetTaskCompletionSource();
             s_childStart.Invoke(async () =>
             {
@@ -537,7 +527,7 @@ namespace Velvet.Tests
             });
             FiberWorkLoop.FlushState(optimistic);
             FiberRenderer.Unmount(optimistic);
-            FiberRenderer.Mount(optimistic, _root);
+            FiberRenderer.Mount(optimistic, root);
             var afterRemount = s_observed;
             var rendersBefore = s_renderCount;
 
@@ -570,16 +560,16 @@ namespace Velvet.Tests
         public void Given_AnEntryOwnedByTheActionsInFlight_When_TheSubsystemResetRuns_Then_TheEntryIsDiscarded()
         {
             // Arrange — an action the previous play session never completed
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var gate = new VelvetTaskCompletionSource();
             s_hostStartFirst.Invoke(async () => await gate.Task);
             s_hostAdd.Invoke("late");
-            DrainBothTiers(mounted);
+            mounted.Act();
             var whilePending = s_hostObserved;
 
             // Act
             AsyncActionsInFlightTestAccess.ResetForTest();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+late|base"),
@@ -590,7 +580,7 @@ namespace Velvet.Tests
         public void Given_AnActionCountedBeforeTheSubsystemReset_When_ItCompletesAfterwards_Then_ALaterActionsEntryStaysUntilThatOneCompletes()
         {
             // Arrange — the first action is counted out of the new count by the reset, and completes after it
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
+            using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
             var stale = new VelvetTaskCompletionSource();
             var later = new VelvetTaskCompletionSource();
             s_hostStartFirst.Invoke(async () => await stale.Task);
@@ -598,12 +588,12 @@ namespace Velvet.Tests
             s_hostStartSecond.Invoke(async () => await later.Task);
             stale.TrySetResult();
             s_hostAdd.Invoke("late");
-            DrainBothTiers(mounted);
+            mounted.Act();
             var whilePending = s_hostObserved;
 
             // Act
             later.TrySetResult();
-            DrainBothTiers(mounted);
+            mounted.Act();
 
             // Assert
             Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+late|base"),
@@ -614,31 +604,22 @@ namespace Velvet.Tests
         public void Given_ATransitionWritingASiblingOfItsEntrysHolder_When_TheParentsOtherTransitionRendersTheHolderFirst_Then_ThatRenderLeavesTheEntryOut()
         {
             // Arrange — the parent's write is made first, so the drain renders the parent ahead of the sibling.
-            using var mounted = V.Mount(_root, V.Component(SubsumingParentRender, key: "subsuming-parent"));
-            var scheduler = mounted.GetSchedulerForTest();
+            using var mounted = TestRenderer.Create(V.Component(SubsumingParentRender, key: "subsuming-parent"));
             s_parentStartOther.Invoke(() => s_parentSetTick.Invoke(1));
             s_parentStart.Invoke(() =>
             {
                 s_childAdd.Invoke("sent");
                 s_siblingSetTick.Invoke(1);
             });
-            scheduler.DrainImmediateForTest();
+            mounted.Step();
             var shownBefore = s_childReadings.Count;
 
             // Act
-            scheduler.DrainDelayedForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_childReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base"),
                 "The render that shows the parent's flags cleared shows the entry gone");
-        }
-
-        private static void DrainBothTiers(MountedTree mounted)
-        {
-            var scheduler = mounted.GetSchedulerForTest();
-            scheduler.DrainImmediateForTest();
-            scheduler.DrainDelayedForTest();
-            scheduler.DrainImmediateForTest();
         }
 
         #endregion
