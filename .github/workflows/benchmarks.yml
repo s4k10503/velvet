@@ -85,7 +85,7 @@ jobs:
         with:
           lfs: true
           path: before
-          ref: 42da58d66bef3ba9e1e13d9e65567953b11eed2c
+          ref: 42da58d66
 
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
