@@ -131,7 +131,20 @@ namespace Velvet.Tests
         private VisualElement Row => Q("container")[0];
 
         private VNode Anchored(int step)
-            => V.Anchored(_targetGo.transform, camera: _cameraGo.GetComponent<Camera>(), offset: new Vector2(step, 0f), key: "row");
+            => V.Anchored(_targetGo.transform, camera: _cameraGo.GetComponent<Camera>(), offset: new Vector2(step, 0f), key: "row", name: "anchored");
+
+        // Positioned, the row is lifted in front of the reader's label, so a placeholder stands in its slot. The step
+        // makes it follow its target once on the panel.
+        private VisualElement MountAnchored(Func<int, VNode> row)
+        {
+            Mount(row);
+            RenderStep(1);
+            return Q("anchored").parent;
+        }
+
+        // Null where the row is no longer the element in the container.
+        private StyleKeyword? DisplayKeywordOf(VisualElement row)
+            => ReferenceEquals(row.parent, Q("container")) ? row.style.display.keyword : (StyleKeyword?)null;
 
         private void PutTheTarget(bool behindTheCamera)
             => _targetGo.transform.position = new Vector3(0f, 0f, behindTheCamera ? -20f : 0f);
@@ -150,15 +163,15 @@ namespace Velvet.Tests
         {
             // Arrange
             PutTheTarget(behindTheCamera: true);
-            Mount(step => step == 0 ? Anchored(step) : V.Div(key: "row"));
+            var row = MountAnchored(step => step < 2 ? Anchored(step) : V.Div(key: "row"));
             Hide();
 
             // Act
-            RenderStep(1);
+            RenderStep(2);
             Reveal();
 
             // Assert
-            Assert.That(Row.style.display.keyword, Is.EqualTo(StyleKeyword.Null));
+            Assert.That(DisplayKeywordOf(row), Is.EqualTo(StyleKeyword.Null));
         }
 
         // AnchoredDriver.HideAndClearScale
@@ -167,16 +180,16 @@ namespace Velvet.Tests
         {
             // Arrange
             PutTheTarget(behindTheCamera: false);
-            Mount(Anchored);
+            var row = MountAnchored(Anchored);
             Hide();
 
             // Act
             PutTheTarget(behindTheCamera: true);
-            RenderStep(1);
+            RenderStep(2);
             Reveal();
 
             // Assert
-            Assert.That(Row.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(row.style.display.value, Is.EqualTo(DisplayStyle.None));
         }
 
         // AnchoredDriver.Sync
@@ -185,16 +198,16 @@ namespace Velvet.Tests
         {
             // Arrange
             PutTheTarget(behindTheCamera: true);
-            Mount(Anchored);
+            var row = MountAnchored(Anchored);
             Hide();
 
             // Act
             PutTheTarget(behindTheCamera: false);
-            RenderStep(1);
+            RenderStep(2);
             Reveal();
 
             // Assert
-            Assert.That(Row.style.display.keyword, Is.EqualTo(StyleKeyword.Null));
+            Assert.That(DisplayKeywordOf(row), Is.EqualTo(StyleKeyword.Null));
         }
 
         // DndOverlayDriver.BeginSession
@@ -341,10 +354,12 @@ namespace Velvet.Tests
         }
 
         // ComponentFiber.HiddenUnder. A row's component is hidden and revealed with the row, whichever element stands for it.
-        [TestCase(null, Clip)]
-        [TestCase(Clip, null)]
+        [TestCase(null, Clip, false)]
+        [TestCase(Clip, null, false)]
+        [TestCase(null, Clip, true)]
+        [TestCase(Clip, null, true)]
         public void Given_AComponentInAHiddenRow_When_AClipComesOrGoesMeanwhile_Then_TheRevealSetsItsLayoutEffectUpAgain(
-            string? before, string? after)
+            string? before, string? after, bool onlyInTheReveal)
         {
             // Arrange
             Mount(step => V.Div(name: "row", key: "row", className: step == 0 ? before : after,
@@ -352,7 +367,8 @@ namespace Velvet.Tests
             Hide();
 
             // Act
-            RenderStep(1);
+            if (onlyInTheReveal) s_setStep.Invoke(1);
+            else RenderStep(1);
             Reveal();
 
             // Assert
