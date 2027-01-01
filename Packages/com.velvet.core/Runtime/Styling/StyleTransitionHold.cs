@@ -146,6 +146,16 @@ namespace Velvet
                 return before.SetEquals(after);
             }
 
+            // The classes of either pose the other does not give the same value, a preset's given one by one.
+            internal static (string[] From, string[] To) DifferingClasses(VisualElement element, string[] from, string[] to)
+            {
+                (from, to) = (MotionPresetClasses.Expand(from), MotionPresetClasses.Expand(to));
+                var (before, after) = (System.Array.ConvertAll(from, cls => KeyOf(element, cls)),
+                    System.Array.ConvertAll(to, cls => KeyOf(element, cls)));
+                return (System.Array.FindAll(from, cls => System.Array.IndexOf(after, KeyOf(element, cls)) < 0),
+                    System.Array.FindAll(to, cls => System.Array.IndexOf(before, KeyOf(element, cls)) < 0));
+            }
+
             // One key for a stylesheet class and the inline spelling Outranking gives it.
             private static string KeyOf(VisualElement element, string cls)
                 => FiberNodePatcher.ValueKey(MotionPropertyClassParser.InlineSpelling(element, cls) ?? cls);
@@ -299,12 +309,19 @@ namespace Velvet
             {
                 var token = Payload(cls);
                 var own = By(element, token);
+                // MotionPoseSheets.RankExit shows the exit's over it.
+                var ranked = MotionPoseSheets.Builds && IsKnownToSheetsAlone(token) && !own._anything;
                 var taken = StyleLonghandSet.Empty;
                 foreach (var named in exit)
                 {
                     var over = Payload(named);
                     var other = By(element, over);
                     var shared = other.Shared(own);
+                    if (ranked && IsKnownToSheetsAlone(over) && !other._anything)
+                    {
+                        taken = taken.Union(shared);
+                        continue;
+                    }
                     if (own.MeetsBeyondLonghands(other) || SharesPaint(token, over)
                         || (!shared.IsEmpty && !Narrows(over, token)))
                     {
@@ -433,14 +450,16 @@ namespace Velvet
                     || (Filter && other.Filter) || (Backdrop && other.Backdrop);
             }
 
-            // Whether cls writes values the swap changes beside ones it leaves, and which of those changed; none where it
-            // changes more of it than longhands.
-            internal bool Splits(string cls, out StyleLonghandSet changed)
+            // Whether cls writes values the swap changes beside ones it leaves, which of those changed and which not; none
+            // where it changes more of it than longhands, and a filter of a class only stylesheets know.
+            internal bool Splits(string cls, out (StyleLonghandSet Longhands, bool Filter) changed,
+                out (StyleLonghandSet Longhands, bool Filter) left)
             {
                 var other = By(_element, cls);
-                changed = Shared(other);
-                return !other._anything && !other._paint && !other.Filter && !other.Backdrop && !changed.IsEmpty
-                    && changed != other._longhands;
+                changed = (Shared(other), Filter && other.Filter);
+                left = (Except(other._longhands, changed.Longhands), other.Filter && !Filter);
+                return !other._anything && !other._paint && !other.Backdrop && (!other.Filter || IsKnownToSheetsAlone(cls))
+                    && (changed.Filter || !changed.Longhands.IsEmpty) && (left.Filter || !left.Longhands.IsEmpty);
             }
 
             private void Add(string cls)

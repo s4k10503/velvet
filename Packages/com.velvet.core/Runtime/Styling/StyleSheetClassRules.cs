@@ -25,6 +25,8 @@ namespace Velvet
         private static readonly PropertyInfo? s_type = EngineMember.StyleSelectorPartType.ResolveProperty();
         private static readonly PropertyInfo? s_values = EngineMember.StylePropertyValues.ResolveProperty();
 
+        private static readonly PropertyInfo? s_specificity = EngineMember.StyleComplexSelectorSpecificity.ResolveProperty();
+
         private sealed class Compound
         {
             // Whether the compound before it matches the parent alone.
@@ -58,11 +60,20 @@ namespace Velvet
                     Hides.Union(other.Hides));
         }
 
+        private sealed class Rule
+        {
+            public List<Compound> Selector = null!;
+            public int Specificity;
+            public Writes Writes;
+            // Its transform longhands as they are written, by name.
+            public Dictionary<string, string>? Transform;
+        }
+
         private sealed class Scan
         {
             public int ContentHash;
             // By each class the last compound selector requires.
-            public readonly Dictionary<string, List<(List<Compound> Selector, Writes Writes)>> Rules = new(StringComparer.Ordinal);
+            public readonly Dictionary<string, List<Rule>> Rules = new(StringComparer.Ordinal);
         }
 
         private static readonly ConditionalWeakTable<StyleSheet, Scan> s_scans = new();
@@ -80,32 +91,51 @@ namespace Velvet
             {
                 for (var i = 0; i < holder.styleSheets.count; i++)
                 {
-                    writes = writes.And(Read(holder.styleSheets[i], element, cls));
+                    foreach (var rule in RulesOf(holder.styleSheets[i], element, cls)) writes = writes.And(rule.Writes);
                 }
             }
             return true;
         }
 
-        private static Writes Read(StyleSheet sheet, VisualElement element, string cls)
+        // What the class declares of `scale` or `rotate`, as it is written; null where it declares none.
+        internal static string? TransformOf(VisualElement element, string cls, string name)
         {
-            var writes = default(Writes);
-            if (sheet == null || VelvetStyleUtilities.IsSheet(sheet) || MarkerSheets.IsMarker(sheet) || RadiusWatchSheets.IsWatch(sheet) || SnappedBorderSheets.IsSnapped(sheet))
+            if (!TryRead(element, cls, out _)) return null;
+            Rule? shown = null;
+            var holders = new Stack<VisualElement>();
+            for (var holder = element; holder != null; holder = holder.hierarchy.parent) holders.Push(holder);
+            foreach (var holder in holders)
             {
-                return writes;
-            }
-            if (ScanOf(sheet).Rules.TryGetValue(cls, out var rules))
-            {
-                foreach (var (selector, written) in rules)
+                for (var i = 0; i < holder.styleSheets.count; i++)
                 {
-                    if (Matches(selector, selector.Count - 1, element)) writes = writes.And(written);
+                    foreach (var rule in RulesOf(holder.styleSheets[i], element, cls))
+                    {
+                        if (rule.Transform?.ContainsKey(name) == true && rule.Specificity >= (shown?.Specificity ?? 0)) shown = rule;
+                    }
                 }
             }
+            return shown?.Transform![name];
+        }
+
+        // The rules of a class that meet the element, in the order the cascade reads those of one specificity.
+        private static IEnumerable<Rule> RulesOf(StyleSheet sheet, VisualElement element, string cls)
+        {
+            if (sheet == null || !IsApplications(sheet)) yield break;
             foreach (var imported in VelvetStyleUtilities.ImportsOf(sheet))
             {
-                writes = writes.And(Read(imported, element, cls));
+                foreach (var rule in RulesOf(imported, element, cls)) yield return rule;
             }
-            return writes;
+            if (!ScanOf(sheet).Rules.TryGetValue(cls, out var rules)) yield break;
+            foreach (var rule in rules)
+            {
+                if (Matches(rule.Selector, rule.Selector.Count - 1, element)) yield return rule;
+            }
         }
+
+        // Whether a stylesheet is none of Velvet's.
+        internal static bool IsApplications(StyleSheet sheet)
+            => !VelvetStyleUtilities.IsSheet(sheet) && !MarkerSheets.IsMarker(sheet) && !RadiusWatchSheets.IsWatch(sheet)
+                && !SnappedBorderSheets.IsSnapped(sheet);
 
         private static bool Matches(List<Compound> selector, int index, VisualElement element)
         {
@@ -136,13 +166,18 @@ namespace Velvet
             foreach (var rule in Items(s_rules!, sheet))
             {
                 var writes = WritesOf(sheet, rule);
+                var transform = TransformIn(sheet, rule);
                 foreach (var complex in Items(s_complex!, rule))
                 {
                     if (SelectorOf(complex) is not { } selector) continue;
                     foreach (var cls in selector[^1].Classes)
                     {
                         if (!scan.Rules.TryGetValue(cls, out var rules)) scan.Rules[cls] = rules = new();
-                        rules.Add((selector, writes));
+                        rules.Add(new Rule
+                        {
+                            Selector = selector, Writes = writes, Transform = transform,
+                            Specificity = s_specificity?.GetValue(complex) is int specificity ? specificity : 0,
+                        });
                     }
                 }
             }
@@ -163,6 +198,20 @@ namespace Velvet
                     Hides(sheet, property, name) ? longhands : StyleLonghandSet.Empty));
             }
             return writes;
+        }
+
+        private static Dictionary<string, string>? TransformIn(StyleSheet sheet, object rule)
+        {
+            Dictionary<string, string>? transform = null;
+            foreach (var property in Items(s_properties!, rule))
+            {
+                if (s_name!.GetValue(property) is "scale" or "rotate" && s_values?.GetValue(property) is Array handles
+                    && StyleCustomProperties.Spell(sheet, handles) is { } text)
+                {
+                    (transform ??= new(StringComparer.Ordinal))[(string)s_name.GetValue(property)!] = text.Trim();
+                }
+            }
+            return transform;
         }
 
         private static bool Hides(StyleSheet sheet, object property, string name)

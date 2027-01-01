@@ -384,11 +384,10 @@ namespace Velvet.Tests
 
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
-        public void Given_ADrivenSwapRunning_When_AZeroDurationPoseRepeatingItsTranslateFollows_Then_TheTranslateLandsThere(
+        public void Given_ADrivenSwapRunning_When_AZeroDurationPoseRepeatingItsTranslateFollows_Then_TheTranslateRunsOn(
             TransitionType type)
         {
-            // Arrange — the landing pose carries the running pose's own translate class, which its sync does not
-            // write again.
+            // Arrange
             var (box, before, mounted) = PlayThenLand(new Poses(Driver(type), "opacity-0 translate-x-[0px]",
                 "opacity-100 translate-x-[40px]", "opacity-50 translate-x-[40px]"), InlineTranslateX);
             using var _ = mounted;
@@ -397,8 +396,8 @@ namespace Velvet.Tests
             Tick();
 
             // Assert
-            var landed = Between(before, 0.1f, 39f) ? TranslateX(box) : float.NaN;
-            Assert.That(landed, Is.EqualTo(40f).Within(0.01f));
+            var after = Between(before, 0.1f, 38f) ? TranslateX(box) : float.NaN;
+            Assert.That(after, Is.InRange(before + 1e-3f, 39.6f));
         }
 
         private static float Read(VisualElement element, string property) => property switch
@@ -695,7 +694,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATweenSwapThatHasSwapped_When_AZeroDurationPoseRepeatingItsOpacityFollows_Then_OpacityLandsByTheSecondFrame()
+        public void Given_ATweenSwapThatHasSwapped_When_AZeroDurationPoseRepeatingItsOpacityFollows_Then_TheOpacityRunsOn()
         {
             // Arrange
             var (box, before, mounted) = PlayThenLand(new Poses(s_tween, "opacity-0 translate-x-[0px]",
@@ -706,9 +705,9 @@ namespace Velvet.Tests
             Tick();
             Tick();
 
-            // Assert — gated on the tween being mid-way, where landing and tweening read apart.
-            var landed = Between(before, 0.05f, 0.45f) ? Opacity(box) : float.NaN;
-            Assert.That(landed, Is.EqualTo(1f).Within(1e-3f));
+            // Assert
+            var after = Between(before, 0.05f, 0.45f) ? Opacity(box) : float.NaN;
+            Assert.That(after, Is.InRange(before + 1e-3f, 0.9f));
         }
 
         [TestCase(TransitionType.Spring)]
@@ -716,9 +715,8 @@ namespace Velvet.Tests
         public void Given_ADrivenSwapRunningUnderAHoverOpacityLayer_When_AZeroDurationPoseNamingOpacityFollows_Then_ThePlaysOpacityShowsOverTheHoverLayer(
             TransitionType type)
         {
-            // Arrange — the landing pose repeats the play's opacity class, so the class sync leaves opacity alone, and
-            // leaves translate to the play, so it does not settle on the next tick. While the play runs its class
-            // outranks a hover: rule, as Framer Motion's inline animated value outranks a :hover one.
+            // Arrange — while the play runs its class outranks a hover: rule, as Framer Motion's inline animated value
+            // outranks a :hover one.
             var (box, _, mounted) = PlayThenLand(new Poses(Driver(type), "opacity-0 translate-x-[0px]",
                 "opacity-100 translate-x-[40px]", "opacity-100 tag-c"),
                 Opacity,
@@ -729,7 +727,7 @@ namespace Velvet.Tests
             Tick();
 
             // Assert
-            Assert.That(Opacity(box), Is.EqualTo(1f).Within(1e-3f));
+            Assert.That(Opacity(box), Is.InRange(1e-3f, 0.29f));
         }
 
         [TestCase(TransitionType.Spring)]
@@ -856,10 +854,8 @@ namespace Velvet.Tests
             Assert.That(Opacity(box), Is.GreaterThan(0.8f));
         }
 
-        // GREEN_ON_BASE(characterization): the native transition list this case reads, kept by naming a duration
-        // on an entry that would otherwise run its value on Framer's default transition off that list.
         [Test]
-        public void Given_ATweenSwapWithPropertyOverrides_When_AZeroDurationPoseRepeatingItsOpacityFollows_Then_OpacityLandsByTheSecondFrame()
+        public void Given_ATweenSwapWithPropertyOverrides_When_AZeroDurationPoseRepeatingItsOpacityFollows_Then_TheOpacityRunsOn()
         {
             // Arrange
             var overrides = new StyleTransitionConfig
@@ -879,9 +875,9 @@ namespace Velvet.Tests
             Tick();
             Tick();
 
-            // Assert — gated on the tween being mid-way, where landing and tweening read apart.
-            var landed = Between(before, 0.05f, 0.45f) ? Opacity(box) : float.NaN;
-            Assert.That(landed, Is.EqualTo(1f).Within(1e-3f));
+            // Assert
+            var after = Between(before, 0.05f, 0.45f) ? Opacity(box) : float.NaN;
+            Assert.That(after, Is.InRange(before + 1e-3f, 0.9f));
         }
 
         [Test]
@@ -902,7 +898,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATweenSwapThatHasSwapped_When_AZeroDurationPoseRepeatsItsTranslateInAnotherSpelling_Then_TranslateLandsByTheSecondFrame()
+        public void Given_ATweenSwapThatHasSwapped_When_AZeroDurationPoseRepeatsItsTranslateInAnotherSpelling_Then_TheTranslateRunsOn()
         {
             // Arrange — translate-x-4 and translate-x-[16px] write one value.
             var (box, before, mounted) = PlayThenLand(new Poses(s_tween, "opacity-0 translate-x-[0px]",
@@ -913,9 +909,9 @@ namespace Velvet.Tests
             Tick();
             Tick();
 
-            // Assert — gated on the tween being mid-way, where landing and tweening read apart.
-            var landed = Between(before, 1f, 15f) ? TranslateX(box) : float.NaN;
-            Assert.That(landed, Is.EqualTo(16f).Within(1e-3f));
+            // Assert
+            var after = Between(before, 1f, 14f) ? TranslateX(box) : float.NaN;
+            Assert.That(after, Is.InRange(before + 1e-3f, 15.8f));
         }
 
         // GREEN_ON_BASE(characterization): the base's zero-duration swap re-resolved no variant layer.

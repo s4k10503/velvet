@@ -95,21 +95,21 @@ namespace Velvet
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
                 var dest = StyleVariantPayload.DestinationOf(ctx, element, core, on: true);
-                StyleClassProjection.RawRested(dest, cls);
+                RestRaw(dest, cls);
                 changes.Note(dest, ctx != null && ctx.RestPlayGate(dest, core), core);
                 var also = Companions.Of(element, dest, core, important);
                 if (also.Shared != null)
                 {
-                    StyleClassProjection.RawRested(also.Shared, cls);
+                    RestRaw(also.Shared, cls);
                     changes.Note(also.Shared, ctx != null && ctx.RestPlayGate(also.Shared, core), core);
                 }
                 if (also.Text != null)
                 {
-                    StyleClassProjection.RawRested(also.Text, cls);
+                    RestRaw(also.Text, cls);
                     if (also.Clip != null)
                     {
-                        StyleClassProjection.RawRested(also.Text, also.Clip);
-                        StyleClassProjection.RawRested(dest, also.Clip);
+                        RestRaw(also.Text, also.Clip);
+                        RestRaw(dest, also.Clip);
                     }
                 }
             }
@@ -203,16 +203,19 @@ namespace Velvet
             if (keep)
             {
                 Add(dest, cls, StyleLayerPriority.Base);
+                return;
             }
-            else if (StyleClassProjection.HoldsUnderVariant(dest, cls))
+            var listed = Listed(cls, out _);
+            MotionPoseSheets.HidePart(dest, listed);
+            if (StyleClassProjection.HoldsUnderVariant(dest, listed))
             {
-                StyleClassProjection.RawReleased(dest, cls);
+                StyleClassProjection.RawReleased(dest, listed);
             }
             else
             {
-                dest.RemoveFromClassList(cls);
+                dest.RemoveFromClassList(listed);
                 CornerRadiusFit.NoteClassWrite(dest);
-                StyleClassProjection.RawRemoved(dest, cls);
+                StyleClassProjection.RawRemoved(dest, listed);
             }
         }
 
@@ -224,13 +227,29 @@ namespace Velvet
         // once the rank RawAdded gives it outranks what took it, or once that goes.
         private static void Add(VisualElement element, string cls, long priority)
         {
-            StyleTransitionBehavior.TrackClass(element, cls);
-            if (!StyleClassProjection.Suppresses(element, cls))
+            var listed = Listed(cls, out var important);
+            MotionPoseSheets.HidePart(element, listed);
+            StyleTransitionBehavior.TrackClass(element, listed);
+            if (!StyleClassProjection.Suppresses(element, listed))
             {
-                element.AddToClassList(cls);
+                element.AddToClassList(listed);
             }
-            StyleClassProjection.RawAdded(element, cls, priority);
+            StyleClassProjection.RawAdded(element, listed, important ? StyleLayerPriority.ImportantOf(priority) : priority);
         }
+
+        private static void RestRaw(VisualElement element, string cls)
+        {
+            var listed = Listed(cls, out var important);
+            StyleClassProjection.RawRested(element, listed,
+                important ? StyleLayerPriority.ImportantOf(StyleLayerPriority.Base) : StyleLayerPriority.Base);
+        }
+
+        // The name a class is on the list under, its importance being the rank it is given there, as
+        // FiberNodePatcher.AddClass lists one.
+        private static string Listed(string cls, out bool important)
+            => StyleArbitraryValueResolver.StripImportant(cls, out important);
+
+        internal static bool Lists(VisualElement element, string cls) => element.ClassListContains(Listed(cls, out _));
 
         // Shows the inline part of a class the play puts on the list: its own value, and what a theme variable writes
         // beside its rule. Returns whether a gate token moved.

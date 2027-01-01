@@ -479,8 +479,8 @@ namespace Velvet
         /// <summary>
         /// The order <see cref="StaggerChildrenSec"/> numbers the inheriting children in, as Framer Motion's
         /// <c>staggerDirection</c>: 1 (default) starts the first child first, and -1 starts the last child first, as
-        /// does any other value. A child's number counts back from the declared children of this Motion's node,
-        /// where a component counts as one child.
+        /// does any other value. A child's number counts back from the children that are there, whether this Motion's node
+        /// declares them or a component below it renders them.
         /// </summary>
         public int StaggerDirection { get; init; } = 1;
 

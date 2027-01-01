@@ -25,9 +25,10 @@ namespace Velvet
             }
             var context = scheduler.SlotContext(element, fromClasses, toClasses);
             var besideSec = scheduler.BesideSpanSec(element, transition, fromClasses, toClasses);
-            var heldSec = Math.Max(besideSec, MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, context));
+            var heldSec = Math.Max(besideSec, HeldBy(MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context)));
             if (transition.Type is not (TransitionType.Spring or TransitionType.Bezier)
-                || !(context.AwaitsStyles || context.AwaitsLayout || scheduler.AwaitsStyles(element, context)))
+                || !(context.AwaitsStyles || context.AwaitsLayout || scheduler.AwaitsStyles(element, context)
+                    || MotionShownToEnd.AwaitsSheets(element, toClasses ?? Array.Empty<string>())))
             {
                 return OrchestrationSec.Of(heldSec);
             }
@@ -43,10 +44,18 @@ namespace Velvet
                 if (measures && !measured && FiberLayoutReflow.TryLayOut(element))
                 {
                     measured = true;
-                    heldSec = Math.Max(besideSec, MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
-                        scheduler.PlanNow(element, fromClasses, toClasses)));
+                    heldSec = Math.Max(besideSec, HeldBy(scheduler.PlanNow(element, fromClasses, toClasses)));
                 }
                 return heldSec;
+            }
+
+            double HeldBy(MotionSpringClassParser.SpringPlan plan)
+            {
+                using (StyleThemeTokens.Use(scheduler.Context, element))
+                {
+                    MotionShownToEnd.Mix(element, fromClasses ?? Array.Empty<string>(), toClasses ?? Array.Empty<string>(), ref plan);
+                }
+                return MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, plan);
             }
         }
 

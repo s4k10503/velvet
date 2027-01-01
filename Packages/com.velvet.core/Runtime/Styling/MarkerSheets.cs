@@ -9,7 +9,7 @@ namespace Velvet
     // Toolkit send CustomStyleResolvedEvent to an element carrying the class on a panel without the bundled
     // stylesheet too: FiberFontScope's for an inheritor, StyleTransitionBehavior's for an element that can run a
     // transition, FirstStylePass's for one waiting for its style. A reader of an element's sheets skips them through
-    // IsMarker.
+    // IsMarker, and MotionPoseSheets' copies of an application's rules with them.
     internal static class MarkerSheets
     {
         // The specificity of a single class selector in a stylesheet the importer builds, as SnappedBorderSheets gives it.
@@ -34,6 +34,7 @@ namespace Velvet
         private static readonly string[] s_names =
         {
             FiberFontScope.MarkerClass, StyleTransitionBehavior.WatchClass, FirstStylePass.MarkerClass,
+            MotionPoseSheets.SheetName,
         };
 
         internal static bool Builds { get; } = s_builderType != null && s_beginRule != null && s_beginSelector != null

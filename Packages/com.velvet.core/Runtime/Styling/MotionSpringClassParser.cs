@@ -676,7 +676,8 @@ namespace Velvet
         private sealed class ScaleHolders
         {
             private readonly StyleLonghandSet _importantClasses;
-            private ScaleHolder _x = Empty, _y = Empty, _both = Empty, _sheet = Empty, _bracket = Empty;
+            private ScaleHolder _x = Empty, _y = Empty, _both = Empty, _sheetX = Empty, _sheetY = Empty,
+                _bracket = Empty;
             public bool PerAxis;
             public bool Rejected;
 
@@ -684,7 +685,7 @@ namespace Velvet
 
             private static ScaleHolder Empty => new() { Key = -1 };
 
-            public void Add(string cls, int index, bool swapped)
+            public void Add(string cls, string reads, int index, bool swapped)
             {
                 if (string.IsNullOrEmpty(cls) || !TryRank(cls, index, out var token)
                     || !token.Written.Contains(StyleLonghand.Scale)
@@ -694,7 +695,7 @@ namespace Velvet
                 }
                 if (!token.Inline)
                 {
-                    AddSheet(cls, token.Precedence, swapped);
+                    AddSheet(reads, token.Precedence, swapped);
                     return;
                 }
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
@@ -716,11 +717,18 @@ namespace Velvet
 
             private void AddSheet(string cls, long key, bool swapped)
             {
-                if (TryParseAxisValue(cls, out var axis, out var factor) && axis == SpringAxis.Scale
-                    && key >= _sheet.Key)
+                var both = TryParseAxisValue(cls, out var axis, out var factor) && axis == SpringAxis.Scale;
+                var (x, y) = (both, both);
+                // An application's class of two factors.
+                if (!both && StyleArbitraryValueResolver.TryParseLayer(cls, out var layer))
                 {
-                    _sheet = new ScaleHolder { Key = key, Value = factor, Swapped = swapped };
+                    factor = layer.Value;
+                    (x, y) = (layer.Property == ArbitraryProperty.ScaleX, layer.Property == ArbitraryProperty.ScaleY);
+                    PerAxis |= x || y;
                 }
+                var held = new ScaleHolder { Key = key, Value = factor, Swapped = swapped };
+                if (x && key >= _sheetX.Key) _sheetX = held;
+                if (y && key >= _sheetY.Key) _sheetY = held;
             }
 
             private void AddLayer(ArbitraryProperty property, ScaleHolder held)
@@ -735,7 +743,8 @@ namespace Velvet
                 }
             }
 
-            public bool Any => _x.Key >= 0 || _y.Key >= 0 || _both.Key >= 0 || _sheet.Key >= 0 || _bracket.Key >= 0
+            public bool Any => _x.Key >= 0 || _y.Key >= 0 || _both.Key >= 0 || _sheetX.Key >= 0 || _sheetY.Key >= 0
+                || _bracket.Key >= 0
                 || Rejected;
 
             public ScaleReading Read()
@@ -750,8 +759,8 @@ namespace Velvet
                     (reading.X, reading.Y, reading.Swapped) = (_bracket.Value, _bracket.Value, _bracket.Swapped);
                     return reading;
                 }
-                var xHolder = xLayer.Key >= 0 ? xLayer : _sheet;
-                var yHolder = yLayer.Key >= 0 ? yLayer : _sheet;
+                var xHolder = xLayer.Key >= 0 ? xLayer : _sheetX;
+                var yHolder = yLayer.Key >= 0 ? yLayer : _sheetY;
                 reading.X = xHolder.Key >= 0 ? xHolder.Value : 1f;
                 reading.Y = yHolder.Key >= 0 ? yHolder.Value : 1f;
                 // MUTANT_SURVIVES(unreachable, boundary): a holder is an inline axis layer, keyed at AxisScaleRank or above, or the sheet holder, keyed by a scale utility's cascade position, and position 0 is bg-amber-50's, which writes no scale; so no key is 0.
@@ -765,17 +774,21 @@ namespace Velvet
             var holders = new ScaleHolders(CollectImportantClasses(swapTokens, context));
             if (context != null)
             {
+                var resting = new List<MotionPoseToken>();
                 foreach (var cls in context.PlannedResting())
                 {
                     if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
                     {
-                        holders.Add(cls, 0, swapped: false);
+                        holders.Add(cls, cls, 0, swapped: false);
+                        resting.Clear();
+                        if (context.TakesResting) context.AddTransform(cls, 0, resting);
+                        foreach (var token in resting) holders.Add(token.Class, token.Reads, 0, swapped: false);
                     }
                 }
             }
             foreach (var token in swapTokens)
             {
-                holders.Add(token.Class, token.Place, swapped: true);
+                holders.Add(token.Class, token.Reads, token.Place, swapped: true);
             }
             reading = holders.Any ? holders.Read() : default;
             return holders.Any;

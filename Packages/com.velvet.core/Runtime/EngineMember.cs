@@ -722,6 +722,16 @@ namespace Velvet
         internal static readonly EngineMember StyleRuleSetProperties =
             Method(UIElements, StyleRuleTypeName, "SetProperties", "System.Void", StylePropertyTypeName + "[]");
 
+        // MotionPoseSheets' cut of a copied stylesheet down to the rules it is for.
+        internal static readonly EngineMember StyleRuleSetSelectors = Method(UIElements, StyleRuleTypeName, "SetSelectors",
+            "System.Void", "UnityEngine.UIElements.StyleComplexSelector[]");
+
+        internal static readonly EngineMember StyleSheetSetRules =
+            Method(UIElements, StyleSheetType, "SetRules", "System.Void", StyleRuleTypeName + "[]");
+
+        internal static readonly EngineMember StyleSheetFlattenImports =
+            Method(UIElements, StyleSheetType, "FlattenImportedStyleSheetsRecursive", "System.Void");
+
         internal static readonly EngineMember ElementSetInlineRule =
             Method(UIElements, VisualElementType, "SetInlineRule", "System.Void", StyleSheetType, StyleRuleTypeName);
 

@@ -326,6 +326,7 @@ namespace Velvet
             {
                 _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedClasses, variantClasses);
             }
+            MotionPoseSheets.RankPoses(element, motionNode);
             // Record the label propagated to children now (regardless of whether this Motion currently
             // has any) so the FIRST patch on this element has an accurate baseline: PatchMotionPre diffs
             // against this stored value to detect an ACTUAL label change before it (re-)triggers

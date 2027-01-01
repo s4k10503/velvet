@@ -79,6 +79,7 @@ namespace Velvet
             {
                 var painted = element.resolvedStyle.filter?.ToList() ?? new List<FilterFunction>();
                 var toCount = to?.Count ?? 0;
+                using var frame = StyleTransitionInterpolation.AtFrameTime(element);
                 if (toCount > painted.Count)
                 {
                     AppendNeutrals(painted, to!, painted.Count);

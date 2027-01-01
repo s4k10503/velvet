@@ -145,12 +145,37 @@ namespace Velvet
             {
                 Add(payload, place);
             }
+            if (!replaced) AddTransform(core, place, into);
 
             void Add(string payload, int at)
             {
                 var token = important ? "!" + payload : payload;
                 into.Add(new MotionPoseToken(token, token, at));
             }
+        }
+
+        // The scale and the rotation of an application's class, which a skew's driver moves with the angle: ranked as a
+        // bundled class of the longhand is, and read as the bracket class that says the same.
+        public void AddTransform(string cls, int place, List<MotionPoseToken> into)
+        {
+            if (!StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) return;
+            AwaitsStyles |= _unstyled && _context?.StyleAnimationScheduler.Mounts(_element) == true;
+            if (StyleSheetClassRules.TransformOf(_element, cls, "scale")?.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                is { Length: 1 or 2 or 3 } scale)
+            {
+                if (scale.Length == 1 || scale[0] == scale[1]) Add("scale-150", "scale-[" + scale[0] + "]");
+                else
+                {
+                    Add("scale-150", "scale-x-[" + scale[0] + "]");
+                    Add("scale-150", "scale-y-[" + scale[1] + "]");
+                }
+            }
+            if (StyleSheetClassRules.TransformOf(_element, cls, "rotate") is { } rotate && !rotate.Contains(' '))
+            {
+                Add("rotate-0", "rotate-[" + rotate + "]");
+            }
+
+            void Add(string ranked, string reads) => into.Add(new MotionPoseToken(ranked, reads, place));
         }
 
         // Whether the plan needs what only the element's next style pass gives, it having had none since it was attached,

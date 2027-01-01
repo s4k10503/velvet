@@ -723,6 +723,7 @@ namespace Velvet
             private void Add(StyleSheet sheet)
             {
                 if (VelvetStyleUtilities.IsUtilities(sheet) || SnappedBorderSheets.IsSnapped(sheet) || RadiusWatchSheets.IsWatch(sheet)
+                    || MarkerSheets.IsMarker(sheet)
                     || (s_isDefault != null && (bool)s_isDefault.GetValue(sheet)) || s_rules == null
                     || s_ruleSelectors == null || s_simple == null || s_parts == null || s_partValue == null
                     || s_partType == null)

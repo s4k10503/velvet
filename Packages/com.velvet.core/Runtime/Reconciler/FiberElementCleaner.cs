@@ -510,6 +510,8 @@ namespace Velvet
             // that stale owner as "another driver is still live" and never hand transitions back to the cascade.
             MotionNativeTransitionGuard.ReleaseAll(element);
             StyleAnimateDriver.ForgetHolds(element);
+            ScopedValues.Forget(element);
+            MotionPoseSheets.Forget(element);
         }
 
         // The generateVisualContent-driven paint bindings: shadow/clip/ring/border/divide/overline

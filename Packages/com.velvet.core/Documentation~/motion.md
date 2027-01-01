@@ -85,16 +85,15 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it names where the enter had brought them until its stagger and delay have passed, and exits
-  from there on its own timing, one it leaves where the enter was taking it included; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
-  the enter's own timing, a paint layer and a skew among it. Where the enter was still waiting for its slot, what a
-  driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
+  from there on its own timing, one it leaves where the enter was taking it included; what it does not name runs on to
+  where the enter was taking it, whichever transition type either has: on the enter's own timing, a paint layer and a skew
+  among it, and the slot the enter still waits for. That
   holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
   that moves a translate or a scale along x leaves it to go on along y, and an application's class counts for what its
-  stylesheet rules write. An exit to a translate, scale or rotation an application's class writes takes both axes of it
-  from the enter, and ends a skew the enter was still drawing where it is the scale or the rotation.
+  stylesheet rules write. An exit to a translate an application's class writes takes both axes of it from the enter.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
   rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names, one
-  axis of a translate or a scale among them, to run on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
+  axis of a translate or a scale among them, and a value both of them give, to run on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
   before it starts leaves the values it held to go on from there to rest. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
   A play on an element with a transition still running goes on from the value it has reached. One that takes a
@@ -188,7 +187,8 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   `V.Fragment` child holds every element it places until its Motions' exits finish.
 - An `exit` pose moves the values it names. One it omits stays where the `animate` pose has it until the child is
   unmounted, as in Framer, where `animate` stays active under `exit`: a width beside an exit's opacity, the right
-  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y. A filter is one value. An `exit`
+  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y, the letter spacing of a class
+  of your own beside an exit's class that writes the opacity alone. A filter is one value. An `exit`
   pose with no class animates nothing, so the child is unmounted at once, unless a Motion below it plays an exit of its
   own. An `exit` label naming no pose plays the classic exit instead.
 - An `exit` on a Motion outside every `V.AnimatePresence` plays nothing, as in Framer.
@@ -245,7 +245,8 @@ V.AnimatePresence(mode: AnimatePresenceMode.PopLayout, children: items);
 Framer's `mode="popLayout"`: the exiting child is pinned **out of flow** (absolute, at its last
 laid-out rect, margins accounted for) so surviving siblings reflow *immediately* while the ghost
 plays its exit in place. The pin, and the restore that returns the child to its slot if its key
-comes back, are applied where those starts are. The `gap-*` / `grid-cols-*` /
+comes back, are applied where those starts are. The pin holds the child's place and size over an `exit` pose that names
+either, as Framer's does. The `gap-*` / `grid-cols-*` /
 `divide-*` emulations skip pinned ghosts in their index math, so spacing recomputes as if the child were already gone. A keyed `V.Fragment` is not
 pinned and exits in flow, as under Framer's `popLayout`. A pinned ghost paints over the survivors that reflow into
 its rect, as a positioned element paints over in-flow ones: it moves into its parent's front layer
@@ -257,8 +258,8 @@ A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from un
 is once the delay has passed or, where a `PropertyOverrides` entry names a shorter one, once that has. As in Framer
 Motion, a keyword (`absolute`, `justify-end`, `overflow-hidden`, `italic`), a `z-*` and a `bg-[url]` are set as the play
 starts, ahead of the delay, and the play completes after it; one held back by a `BeforeChildren` or `AfterChildren`
-wait starts when that ends. A class of your own is set then only where its rules write
-nothing else. `hidden` and `invisible`, and a class of your own that gives `display: none` or `visibility: hidden`, take
+wait starts when that ends. A class of your own gives
+its keywords then, and the values it animates once the delay has passed. `hidden` and `invisible`, and a class of your own that gives `display: none` or `visibility: hidden`, take
 the child away as the play ends, so that it animates out of sight, and a pose without them shows it as the play starts;
 an entry of `PropertyOverrides` for `display` or `visibility` times that on its own. A class a pose shares with the Motion's own
 `className` stays on the element when that pose is left, unless the next pose writes the same property.
@@ -294,6 +295,7 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   `DurationSec` for a tween or a bezier, the time its slowest channel takes to rest for a spring
   (measured as *Repeating a play* gives), and every repeat of either (see *Repeating a play*), or, for a value a
   `PropertyOverrides` entry names, the time that entry gives it. A
+  pose that only hides the parent (`hidden`, `invisible`, or a class of your own that does) counts for its whole duration. A
   play with no channel to animate, as when an important utility of the element's own keeps the only one
   out, holds them for its delay. A
   spring's wait is measured from the pose classes at rest, so a spring that interrupts a running
@@ -305,8 +307,8 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   includes theirs. The parent's swap, mount enter and exit, and the enter of a presence child naming its own
   `animate`, all wait. A child repeating without end holds the parent for good, as in Framer.
 - `StaggerDirection = -1` starts the last child first, as Framer's `staggerDirection: -1` does, and so does any
-  value but 1: as the Motion enters or changes its label, the children are numbered back from the count of those that
-  are there, whether the Motion's node declares them or a component below it renders them.
+  value but 1: the children are numbered back from the count of those that are there, whether the Motion's node
+  declares them or a component below it renders them.
 - Each Motion numbers its own inheriting children, as Framer numbers each variant parent's: a child
   with variants of its own starts its children with it and numbers them from zero, while a Motion
   with neither variants nor a label of its own passes its parent's numbering through to the

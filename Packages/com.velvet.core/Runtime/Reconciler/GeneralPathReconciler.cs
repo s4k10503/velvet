@@ -3484,6 +3484,8 @@ namespace Velvet
                     count += CollectDescendantExitsUnder(root, null, null, in walk);
                 }
             }
+            // A slot counted back is known only now that every child has claimed one.
+            into?.RemoveAll(static exit => exit.OnlyHeld && exit.Start == 0f);
             return count;
         }
 
@@ -3516,6 +3518,9 @@ namespace Velvet
             in DescendantExitWalk walk)
         {
             if (_ctx.ZLayerPlaceholders.TryGetValue(element.Element(), out var real)) element = real.AsInstance();
+            // React detaches a hidden child's ref, and motion.dev unmounts the Motion with it: it neither takes a slot nor
+            // holds the removal.
+            if (SuspenseHiddenElements.IsHiddenInTheWalk(element.Element())) return 0;
             // The top of another presence child: an inner presence's, whose Motions are that presence's to exit.
             var owner = _ctx.PresenceChildRoots.GetValueOrDefault(element.Element()).Roots;
             if (owner != null && !ReferenceEquals(owner, walk.Roots))
@@ -3628,15 +3633,15 @@ namespace Velvet
                     : motion.Exit != null ? motion.Transition : null;
                 exitPoseClass = hasPose ? pose.ClassName : null;
                 played = hasPose ? ExitFrom(element.Element(), exitTransition, exitPoseClass) : exitTransition;
-                var held = walk.Staggers || !claimed.IsZero;
-                if (hasPose ? PoseExitPlays(played, element.Element(), held) : ClassicExitPlays(played, held))
+                if (DescendantExitPlays(played, element.Element(), hasPose, walk.Staggers || !claimed.IsZero))
                 {
                     if (!ReferenceEquals(motion, walk.Anchor))
                     {
                         plays = 1;
                         entryIndex = walk.Into?.Count ?? -1;
                         walk.Into?.Add(new ReconcilerContext.PresenceDescendantExit(element.Element(), played!,
-                            RestoresResting: hasPose));
+                            RestoresResting: hasPose, OnlyHeld: !claimed.IsKnown
+                                && !DescendantExitPlays(played, element.Element(), hasPose, walk.Staggers)));
                     }
                 }
             }
@@ -4797,6 +4802,7 @@ namespace Velvet
         // element: motion's, null where none is known.
         private bool ExitPlays(MotionNode? motion, VisualElement? element, bool held)
         {
+            if (SuspenseHiddenElements.IsAtOrUnderHidden(element)) return false;
             if (!TryResolveExitVariant(motion, out _, out var exitClass, out var pose))
             {
                 return ClassicExitPlays(motion?.Transition, held);
@@ -4805,6 +4811,9 @@ namespace Velvet
                 ? V.ParseClassNames(exitClass).Length > 0 && pose?.PlaysExit(toAPose: true, held) == true
                 : PoseExitPlays(ExitFrom(element, pose, exitClass), element, held);
         }
+
+        private bool DescendantExitPlays(StyleTransitionConfig? transition, VisualElement element, bool toAPose, bool held)
+            => toAPose ? PoseExitPlays(transition, element, held) : ClassicExitPlays(transition, held);
 
         private static bool ClassicExitPlays(StyleTransitionConfig? transition, bool held)
             => transition?.PlaysExit(NamesExitClasses(transition), held) == true;
@@ -4819,7 +4828,8 @@ namespace Velvet
         {
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
             return StyleTransitionHold.Moved.Same(element, transition.ExitFromClasses, transition.ExitToClasses)
-                && _ctx.StyleAnimationScheduler.IsAtRest(element);
+                && _ctx.StyleAnimationScheduler.IsAtRest(element)
+                && !ScopedValues.Away(element, FiberNodePatcher.LonghandsOf(MotionPresetClasses.Expand(transition.ExitToClasses)));
         }
 
         private static bool NamesExitClasses(StyleTransitionConfig transition)

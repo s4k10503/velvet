@@ -123,11 +123,12 @@ namespace Velvet
             AuthoredTransform.Resync(element);
         }
 
-        // Ranks a class a play ranked above the base as the element's own from now on. A class the play's rank no
+        // Ranks a class a play ranked above the base as the element's own from now on, at priority, the base one or the
+        // important one of the base. A class the play's rank no
         // longer holds — taken off since, or never ranked — is left alone, so a rank never outlives its class.
-        public static void RawRested(VisualElement element, string cls)
+        public static void RawRested(VisualElement element, string cls, long priority)
         {
-            StyleArbitraryValueResolver.TryGetProjection(element)?.RawRested(element, cls);
+            StyleArbitraryValueResolver.TryGetProjection(element)?.RawRested(element, cls, priority);
             AuthoredTransform.Resync(element);
         }
 
@@ -234,8 +235,7 @@ namespace Velvet
                 }
                 // The className dropping a class takes it off whatever a play wants, as a class attribute the
                 // render rewrites does; a payload is no class of the element's, so its going leaves a play's.
-                var declared = priority == StyleLayerPriority.Base
-                    || priority == StyleLayerPriority.ImportantOf(StyleLayerPriority.Base);
+                var declared = IsBase(priority);
                 var leaves = !Holds(cls) && (declared || IndexOfRaw(cls, null) < 0);
                 if (leaves)
                 {
@@ -320,7 +320,7 @@ namespace Velvet
             public void RawAdded(VisualElement element, string cls, long priority)
             {
                 // A class put on at the base priority rests there, so a play that ranked it higher has ended.
-                if (priority == StyleLayerPriority.Base)
+                if (IsBase(priority))
                 {
                     DropRaisedRaw(cls);
                 }
@@ -352,13 +352,16 @@ namespace Velvet
                 }
             }
 
-            public void RawRested(VisualElement element, string cls)
+            public void RawRested(VisualElement element, string cls, long priority)
             {
                 if (DropRaisedRaw(cls))
                 {
-                    RawAdded(element, cls, StyleLayerPriority.Base);
+                    RawAdded(element, cls, priority);
                 }
             }
+
+            private static bool IsBase(long priority)
+                => priority == StyleLayerPriority.Base || priority == StyleLayerPriority.ImportantOf(StyleLayerPriority.Base);
 
             // Drops cls's ranking-only entries above the base priority, reporting whether there were any.
             private bool DropRaisedRaw(string cls)
@@ -376,14 +379,14 @@ namespace Velvet
                 return dropped;
             }
 
-            // Drops cls's ranking-only entries and its base one: a seed adopts a raw class there if the model is
-            // built while the class is on.
+            // Drops cls's ranking-only entries and its base ones: a seed adopts a raw class at the base priority if the model is
+            // built while the class is on, and the className lists an important one at the other.
             private void DropRaw(string cls)
             {
                 for (var i = _entries.Count - 1; i >= 0; i--)
                 {
                     var entry = _entries[i];
-                    if (entry.Class == cls && (entry.RankOnly || entry.Priority == StyleLayerPriority.Base))
+                    if (entry.Class == cls && (entry.RankOnly || IsBase(entry.Priority)))
                     {
                         _entries.RemoveAt(i);
                     }
@@ -762,8 +765,7 @@ namespace Velvet
             {
                 foreach (var entry in _entries)
                 {
-                    if (entry.Class == cls && (entry.RankOnly || entry.Priority == StyleLayerPriority.Base
-                            || entry.Priority == StyleLayerPriority.ImportantOf(StyleLayerPriority.Base)))
+                    if (entry.Class == cls && (entry.RankOnly || IsBase(entry.Priority)))
                     {
                         return true;
                     }
