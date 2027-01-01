@@ -3679,7 +3679,10 @@ namespace Velvet.Tests
             ByUseMemo,
             ByUseMemoInsideADiv,
             ByAMemoizedComponent,
+            ByACardsDivInsideADiv,
+            ByAComponentsNodeInsideADiv,
             ByAListRow,
+            ByACardsDivInAListRow,
         }
 
         private static readonly StyleTransitionConfig s_twoSeconds = new() { DurationSec = 2f, Easing = EasingMode.Linear };
@@ -3734,6 +3737,34 @@ namespace Velvet.Tests
             });
         }
 
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode DivCard() => V.Div(children: new[] { KeptMotion() });
+
+        [Component(Compiler = false)]
+        private static VNode PlainDivCard() => V.Div(children: new[] { KeptMotion() });
+
+        [Component(Compiler = false)]
+        private static VNode DivOfADivCard() => V.Div(children: new VNode[] { V.Component(DivCard) });
+
+        [Component(Compiler = false)]
+        private static VNode DivOfAKeptComponent()
+            => V.Div(children: new[] { Hooks.UseMemo(static () => V.Component(PlainDivCard), Array.Empty<object>()) });
+
+        [Component(Compiler = false)]
+        private static VNode HoldingADivOfADivCard() => Holding(DivOfADivCard);
+
+        [Component(Compiler = false)]
+        private static VNode HoldingADivOfAKeptComponent() => Holding(DivOfAKeptComponent);
+
+        [Component(Compiler = false)]
+        private static VNode HoldingAListOfADivCard() => Holding(ListOfADivCard);
+
+        private static readonly VNode s_listOfADivCard = V.VirtualList(new[] { "card" }, item => item, itemHeight: 50f,
+            renderer: item => V.Component(DivOfADivCard, key: item), overscan: 0);
+
+        [Component(Compiler = false)]
+        private static VNode ListOfADivCard() => s_listOfADivCard;
+
         [Component(Compiler = false)]
         private static VNode HoldingACard() => Holding(Card);
 
@@ -3759,6 +3790,17 @@ namespace Velvet.Tests
             });
         }
 
+        // Gives each list the range a layout of its own would have it render.
+        private void ShowRows()
+        {
+            foreach (var list in _mounted.Root.Reconciler.Context.VirtualListControllers.Values)
+            {
+                list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+            }
+            Frame(2000);
+            Frame(2000);
+        }
+
         // b half way through its exit of a second.
         private float KeptHalfExited(Kept kept)
         {
@@ -3768,19 +3810,13 @@ namespace Velvet.Tests
                 Kept.ByUseMemo => UsingMemo,
                 Kept.ByUseMemoInsideADiv => UsingMemoInsideADiv,
                 Kept.ByAMemoizedComponent => HoldingACard,
+                Kept.ByACardsDivInsideADiv => HoldingADivOfADivCard,
+                Kept.ByAComponentsNodeInsideADiv => HoldingADivOfAKeptComponent,
                 Kept.ByAListRow => HoldingAList,
+                Kept.ByACardsDivInAListRow => HoldingAListOfADivCard,
                 _ => throw new ArgumentOutOfRangeException(nameof(kept)),
             });
-            if (kept == Kept.ByAListRow)
-            {
-                // The range a layout of the list's own would have it render.
-                foreach (var list in _mounted.Root.Reconciler.Context.VirtualListControllers.Values)
-                {
-                    list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
-                }
-                Frame(2000);
-                Frame(2000);
-            }
+            if (kept is Kept.ByAListRow or Kept.ByACardsDivInAListRow) ShowRows();
             Remove();
             Frame(500);
             return PartWay(Second.resolvedStyle.opacity);
@@ -3943,6 +3979,107 @@ namespace Velvet.Tests
 
             // Assert — NaN where the exit was not part way.
             Assert.That(shown?.Q("family").resolvedStyle.opacity ?? float.NaN, Is.EqualTo(0.75f).Within(0.02f));
+        }
+
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode FirstInADiv() => V.Div(children: new[] { GrowingChild("a") });
+
+        // A family whose first child is in the element of a component that does not render again.
+        [Component(Compiler = false)]
+        private static VNode FamilyOfACard()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "family", animate: "visible", exit: "gone", transition: new StyleTransitionConfig
+                        {
+                            DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f,
+                        },
+                        variants: new Dictionary<string, MotionVariant>
+                        {
+                            ["visible"] = "opacity-100", ["gone"] = new MotionVariant("opacity-50", s_linearSecond),
+                        },
+                        children: new VNode[] { V.Component(FirstInADiv, key: "a"), GrowingChild("b") }),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        [Test]
+        public void Given_AFamilyHalfWayOut_When_ItIsReAddedWithAFirstChildThatDoesNotRender_Then_ItsSecondWaitsItsSlot()
+        {
+            // Arrange
+            MountAtRest(FamilyOfACard);
+            Remove();
+            Frame(500);
+            var reached = PartWay(Second.resolvedStyle.opacity);
+
+            // Act
+            ReAdd();
+            Frame(300);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(reached).Within(0.02f));
+        }
+
+        private static StateUpdater<bool> s_setThrows;
+
+        [Component(Compiler = false)]
+        private static VNode ThrowsWhenAsked()
+        {
+            var (throws, setThrows) = Hooks.UseState(false);
+            s_setThrows = setThrows;
+            return throws ? throw new InvalidOperationException("asked to") : V.Label(text: "row");
+        }
+
+        private static readonly VNode s_listOfABoundary = V.VirtualList(new[] { "row" }, item => item, itemHeight: 50f,
+            renderer: item => V.ErrorBoundary(static _ => V.Label(name: "caught"), new VNode[] { V.Component(ThrowsWhenAsked) }, key: item),
+            overscan: 0);
+
+        // A list of a boundary, and a child after it that is there once the list is back.
+        [Component(Compiler = false)]
+        private static VNode ListAheadOfASibling()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            var (grown, setGrown) = Hooks.UseState(false);
+            (s_setShown, s_setGrown) = (setShown, setGrown);
+            var children = new List<VNode>();
+            if (shown)
+            {
+                children.Add(V.Motion(key: "list", name: "b", variants: s_keptPoses, animate: "visible", exit: "gone",
+                    transition: s_linearSecond, children: new[] { s_listOfABoundary }));
+            }
+            if (grown) children.Add(V.Motion(key: "after", name: "after"));
+            return V.Div(children: new VNode[] { V.AnimatePresence(children: children.ToArray()) });
+        }
+
+        [Test]
+        public void Given_AListOfABoundaryHalfWayOut_When_ItIsReAddedAsARowThrows_Then_ItsNextSiblingIsThereToo()
+        {
+            // Arrange
+            MountAtRest(ListAheadOfASibling);
+            ShowRows();
+            Remove();
+            Frame(500);
+            var reached = PartWay(Second.resolvedStyle.opacity);
+
+            // Act
+            Commit(() =>
+            {
+                s_setShown.Invoke(true);
+                s_setGrown.Invoke(true);
+                s_setThrows.Invoke(true);
+            });
+
+            // Assert
+            Assert.That(float.IsNaN(reached) ? "not part way"
+                    : (_window.rootVisualElement.Q("caught") == null ? "no fallback" : "a fallback")
+                    + (_window.rootVisualElement.Q("after") == null ? " alone" : " and the sibling"),
+                Is.EqualTo("a fallback and the sibling"));
         }
 
         // A key whose own exit is over in a tenth of a second and its child's in two.

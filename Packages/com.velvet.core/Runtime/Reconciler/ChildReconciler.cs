@@ -912,11 +912,10 @@ namespace Velvet
         // (FiberPendingWork), this reconcile skips
         // only a node nothing below can be rendered by a fiber, and patches every other. Where a Provider of this walk,
         // or of one around it, has changed value, it patches a node holding a Portal or a list too, whose capture
-        // (DetachedHost.Capture) is taken only where a walk reaches it. None is skipped in a child re-added mid-exit, whose
-        // Motions each play back as they are patched, in the slot they take there.
+        // (DetachedHost.Capture) is taken only where a walk reaches it.
         private bool SkipsIdentical(VNode? node)
         {
-            if (_ctx.PresenceReturns != null) return false;
+            if (_ctx.PatchesEveryNode) return false;
             if (!FiberPendingWork.MayHoldFiber(node)) return true;
             if (!NothingOwedBelow() || (_ctx.ContextValueChanged && DetachedHost.HeldIn(node))) return false;
             _ctx.CarriedReads.KeepSkipped(_ctx.FiberStack.Current, node);

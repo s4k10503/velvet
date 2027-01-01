@@ -393,7 +393,7 @@ namespace Velvet
             {
                 var oldNode = oldNodes[oldIndex];
                 var existingDom = commit.OldOccupants.Occupant(oldIndex)!;
-                if (reusedByOwner && ReferenceEquals(oldNode, node) && node is ElementNode
+                if (reusedByOwner && !_ctx.PatchesEveryNode && ReferenceEquals(oldNode, node) && node is ElementNode
                     && !_ctx.ZLayerPlaceholders.ContainsKey(existingDom)
                     && !_ctx.StackingFacts.ContainsKey(existingDom))
                 {

@@ -2804,10 +2804,10 @@ namespace Velvet
             // enclosing Providers are live on the ComponentContextStack. UseContext reads that live
             // cursor, so no snapshot is captured here; an isolated re-render reconstructs the enclosing
             // Providers via FiberContextSpine.
-            var returns = _ctx.PresenceReturns != null;
-            var rendersBefore = returns ? MountedOn(wrapper)?.RenderCount : null;
+            var mounted = _ctx.PatchesEveryNode ? MountedOn(wrapper) : null;
+            var rendersBefore = mounted?.RenderCount;
             var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper);
-            if (returns && rendersBefore == fiber.RenderCount) FiberRenderer.WalkCommittedOutput(fiber);
+            if (ReferenceEquals(mounted, fiber) && rendersBefore == fiber.RenderCount) FiberRenderer.WalkCommittedOutput(fiber);
         }
 
         private ComponentFiber? MountedOn(VisualElement wrapper)
