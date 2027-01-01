@@ -2601,20 +2601,22 @@ namespace Velvet
             GeneralCommitState commit, InlineWalk walk, bool hidden, PortalsUnder portals)
         {
             NoteOffscreenTurn(commit);
-            foreach (var root in WithPortalChildren(element, hidden, portals))
+            var found = new List<HostInstance>();
+            AddWithPortalChildren(element, hidden, portals, found);
+            foreach (var root in found)
             {
                 if (hidden) walk.HiddenPrimaryElements.Add(root);
                 (commit.DisplayChanges ??= new()).Add((row, root, hidden));
             }
         }
 
-        private IEnumerable<HostInstance> WithPortalChildren(HostInstance element, bool hidden, PortalsUnder portals)
+        private void AddWithPortalChildren(HostInstance element, bool hidden, PortalsUnder portals, List<HostInstance> into)
         {
             var roots = portals.Roots;
             roots.Add(element);
-            yield return element;
+            into.Add(element);
             var candidates = portals.Under(element);
-            if (candidates == null) yield break;
+            if (candidates == null) return;
             foreach (var placeholder in candidates)
             {
                 if (HolderOf(placeholder, roots) != element || (!hidden && StaysHiddenBelow(placeholder, element))) continue;
@@ -2624,7 +2626,7 @@ namespace Velvet
                     // A relocated row is hidden or revealed as the element it stands for, as SetPrimaryHidden takes a
                     // row of the walk's own.
                     if (_ctx.ZLayerPlaceholders.TryGetValue(portalRow, out var relocated)) portalRow = relocated;
-                    foreach (var root in WithPortalChildren(portalRow.AsInstance(), hidden, portals)) yield return root;
+                    AddWithPortalChildren(portalRow.AsInstance(), hidden, portals, into);
                 }
             }
         }

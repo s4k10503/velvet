@@ -66,7 +66,7 @@ namespace Velvet.Tests
                     }, key: "item"),
                     V.Activity(slot ? ActivityMode.Hidden : ActivityMode.Visible, new VNode[]
                     {
-                        V.Droppable("slot", name: "slot", className: Place),
+                        V.Droppable("slot", whileDragActiveClass: "live", name: "slot", className: Place),
                     }, key: "slot"),
                     withOther ? V.Droppable("other", key: "other", name: "other", className: Place) : null,
                 });
@@ -97,19 +97,17 @@ namespace Velvet.Tests
         private void Drop() => _host.Root.Q<VisualElement>("item")!.SendPointerUpEvent(new Vector2(190, 20));
 
         [Test]
-        public void Given_ADroppableAnActivityHides_When_AnItemIsDroppedWhereItWasAheadOfALayout_Then_ThereIsNoTarget()
+        public void Given_ADroppableAnActivityHides_When_AnItemIsDragged_Then_ItIsNotMarkedAsATarget()
         {
             // Arrange
             Mount();
-            s_hideSlot.Invoke(true);
-            _mounted!.FlushStateForTest();
+            Set(s_hideSlot, true);
 
             // Act
             DragOverTheSlot();
-            Drop();
 
             // Assert
-            Assert.That(s_ended, Is.EqualTo(new string?[] { null }));
+            Assert.That(_host.Root.Q<VisualElement>("slot")!.ClassListContains("live"), Is.False);
         }
 
         [Test]

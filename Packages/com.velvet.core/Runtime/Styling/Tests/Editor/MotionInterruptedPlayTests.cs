@@ -3356,6 +3356,59 @@ namespace Velvet.Tests
             Assert.That(WayOf(element, value) - PartWay(element.resolvedStyle.opacity), Is.EqualTo(0f).Within(0.05f));
         }
 
+        private static StateUpdater<bool> s_setHidden;
+
+        [Component(Compiler = false)]
+        private static VNode HidingBlur()
+        {
+            var (hidden, setHidden) = Hooks.UseState(false);
+            s_setHidden = setHidden;
+            var linear = new StyleTransitionConfig
+            {
+                Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+            };
+            return V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, new VNode[]
+            {
+                V.Motion(variants: new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "" },
+                    initial: "hidden", animate: "visible", transition: linear, children: new VNode[]
+                    {
+                        V.Motion(name: "b", transition: linear, variants: new Dictionary<string, MotionVariant>
+                        {
+                            ["hidden"] = "opacity-0 blur-[0px]", ["visible"] = "opacity-100 blur-[8px]",
+                        }),
+                    }),
+            });
+        }
+
+        private void Hide(bool hidden)
+        {
+            Commit(() => s_setHidden.Invoke(hidden));
+            ForcePanelUpdate(Panel);
+        }
+
+        private void Run(int ms)
+        {
+            for (var at = 0; at < ms; at += 4) Frame(4);
+        }
+
+        [Test]
+        public void Given_ABlurPartWay_When_AnActivityHidesAndShowsIt_Then_ItGoesOnFromWhereItStopped()
+        {
+            // Arrange
+            Mount(HidingBlur);
+            ForcePanelUpdate(Panel);
+            Run(500);
+            Hide(true);
+            Run(2000);
+
+            // Act
+            Hide(false);
+            Run(200);
+
+            // Assert
+            Assert.That(Blur(Second) / 8f, Is.EqualTo(0.6f).Within(0.05f));
+        }
+
         [Test]
         public void Given_AParentWhosePoseMovesOnlyAFilter_When_ItsChildrenWaitForIt_Then_TheyStartOnceItHasPlayed(
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)

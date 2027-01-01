@@ -1070,11 +1070,6 @@ namespace Velvet
         internal void PlayReturn(VisualElement element, ReturnPlay play, Action? onComplete)
         {
             var motion = play.Motion;
-            if (_ctx.HoldsAnActivity && _ctx.Motions!.Holds(element, element.userData as ComponentFiber))
-            {
-                _ctx.Motions.HoldSwap(element, motion.ReturnsFrom!);
-                return;
-            }
             var transition = motion.ReturnTransition!;
             _ctx.StyleAnimationScheduler.LandNamedProperties(element, motion.ReturnsFrom!, motion.NewVariantClasses,
                 transition, play.Start.Sec);

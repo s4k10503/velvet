@@ -205,7 +205,9 @@ namespace Velvet
             if (!HidesRowsIn(container)) return;
             if (_ctx.ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
             var changes = new List<(int Row, HostInstance Element, bool Hidden)>();
-            foreach (var element in WithPortalChildren(row.AsInstance(), hidden: true, new PortalsUnder(_ctx)))
+            var hidden = new List<HostInstance>();
+            AddWithPortalChildren(row.AsInstance(), hidden: true, new PortalsUnder(_ctx), hidden);
+            foreach (var element in hidden)
             {
                 changes.Add((0, element, true));
                 _ctx.Pass.HidesDecided[element.Element()] = true;

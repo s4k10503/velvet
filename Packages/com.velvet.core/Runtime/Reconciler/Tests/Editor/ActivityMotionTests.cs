@@ -111,8 +111,11 @@ namespace Velvet.Tests
         // Memoized, so that a show finds it as it was.
         [Component(Compiler = false, Memoize = true)]
         private static VNode UnderlineOf((string Name, int Left) at)
-            => V.Motion(name: at.Name, layoutId: "underline", transition: s_linear,
-                className: $"absolute left-[{at.Left}px] top-[0px] w-[100px] h-[10px]");
+            => V.Div(children: new VNode[]
+            {
+                V.Motion(name: at.Name, layoutId: "underline", transition: s_linear,
+                    className: $"absolute left-[{at.Left}px] top-[0px] w-[100px] h-[10px]"),
+            });
 
         private static VNode Underline(string name, int left) => V.Component(UnderlineOf, (name, left), key: name);
 
@@ -420,15 +423,12 @@ namespace Velvet.Tests
         {
             ("w-[0px]", "w-[100px]", static box => box.style.width.value.value / 100f),
             ("bg-[#000000]", "bg-[#ffffff]", static box => box.style.backgroundColor.value.r),
-            ("opacity-0 blur-[0px]", "opacity-100 blur-[40px]",
-                static box => box.style.filter.value is { Count: > 0 } filter ? filter[0].GetParameter(0).floatValue / 40f : float.NaN),
             ("translate-x-[0px]", "translate-x-[100px]", static box => box.style.translate.value.x.value / 100f),
         };
 
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
-        [TestCase(3)]
         public void Given_AMotionMovingAValuePartWay_When_ItIsHiddenAndShown_Then_ItGoesOnFromWhereItStopped(int value)
         {
             // Arrange

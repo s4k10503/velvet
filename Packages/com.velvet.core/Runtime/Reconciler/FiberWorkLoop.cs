@@ -157,7 +157,7 @@ namespace Velvet
 
         internal static bool IsLeftBehind(ComponentFiber fiber)
             => TransitionsLeftBehind > 0
-                && fiber.LaneQueue is { Count: > 0, Min: FiberUpdatePriority.Transition }
+                && fiber.LaneQueue.Count > 0 && fiber.LaneQueue.Min == FiberUpdatePriority.Transition
                 && fiber.QueuedTransitions().Last <= TransitionsLeftBehind;
 
         private static bool LeavesATransitionBehind(ComponentFiber fiber)
