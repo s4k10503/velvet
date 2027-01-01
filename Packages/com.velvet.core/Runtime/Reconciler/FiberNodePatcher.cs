@@ -3339,12 +3339,14 @@ namespace Velvet
             if (!ReferenceEquals(kept, before.Written))
             {
                 using var leaving = StyleThemeTokens.Under(before.Scope, _ctx, element);
+                MotionPoseRanks.Leave(_ctx, element);
                 DiffClassList(element, before.Written, kept);
                 ApplyVariantManipulators(element, kept);
                 ApplyChildVariantManipulator(element, kept);
             }
             DiffClassList(element, kept, written);
             ApplyVariantManipulators(element, declared);
+            MotionPoseRanks.Written(_ctx, element, declared, changed: true);
             ApplyFontLayer(element, before.Written, written);
             // A list's ScrollView gets none of them where it is created and patched (CommitVirtualList).
             if (!_ctx.VirtualListControllers.ContainsKey(element))

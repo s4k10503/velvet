@@ -63,6 +63,7 @@ namespace Velvet
         private static readonly MethodInfo? s_endRule = EngineMember.StyleSheetBuilderEndRule.ResolveMethod();
         private static readonly MethodInfo? s_beginProperty = EngineMember.StyleSheetBuilderBeginProperty.ResolveMethod();
         private static readonly MethodInfo? s_addKeyword = EngineMember.StyleSheetBuilderAddKeyword.ResolveMethod();
+        private static readonly FieldInfo? s_unsetKeyword = EngineMember.StyleValueKeywordUnset.ResolveField();
         private static readonly MethodInfo? s_endProperty = EngineMember.StyleSheetBuilderEndProperty.ResolveMethod();
         private static readonly MethodInfo? s_buildTo = EngineMember.StyleSheetBuilderBuildTo.ResolveMethod();
 
@@ -70,7 +71,7 @@ namespace Velvet
         {
             s_rules, s_properties, s_name, s_complex, s_simple, s_specificity, s_relationship, s_parts, s_partValue, s_partType,
             s_createClass, s_setProperties, s_setRules, s_isDefault, s_imports, s_flatten, s_builderType, s_beginRule,
-            s_beginSelector, s_addSelector, s_endSelector, s_endRule, s_beginProperty, s_addKeyword, s_endProperty, s_buildTo,
+            s_beginSelector, s_addSelector, s_endSelector, s_endRule, s_beginProperty, s_addKeyword, s_unsetKeyword, s_endProperty, s_buildTo,
         }.All(static member => member != null);
 
         // What declarations write: longhands, and custom properties, which no longhand stands for.
@@ -326,12 +327,14 @@ namespace Velvet
         private static int s_batches;
         private static readonly HashSet<VisualElement> s_moved = new();
 
-        // Leaves what the writes of a swap rank to its end (EndBatch).
-        internal static void BeginBatch() => s_batches++;
+        // Leaves what the writes of a swap rank to its end (EndBatch), which takes the depth returned and ends one once.
+        internal static int BeginBatch() => ++s_batches;
 
-        internal static void EndBatch()
+        internal static void EndBatch(int depth)
         {
-            if (--s_batches > 0 || s_moved.Count == 0) return;
+            if (s_batches < depth) return;
+            s_batches = depth - 1;
+            if (s_batches > 0 || s_moved.Count == 0) return;
             var moved = s_moved.ToArray();
             s_moved.Clear();
             foreach (var element in moved) Follow(element);
@@ -720,12 +723,12 @@ namespace Velvet
             parts.SetValue(s_createClass.Invoke(null, new object[] { mark }), 0);
             s_addSelector!.Invoke(builder, new[] { parts, Enum.ToObject(s_addSelector.GetParameters()[1].ParameterType, 0) });
             s_endSelector!.Invoke(builder, null);
-            var unset = Enum.Parse(s_addKeyword!.GetParameters()[0].ParameterType, "Unset");
+            var unset = s_unsetKeyword!.GetValue(null);
             for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
             {
                 if (!only.Longhands.Contains((StyleLonghand)i)) continue;
                 s_beginProperty!.Invoke(builder, new object[] { StyleUtilityProperties.UssName((StyleLonghand)i), -1 });
-                s_addKeyword.Invoke(builder, new[] { unset });
+                s_addKeyword!.Invoke(builder, new[] { unset });
                 s_endProperty!.Invoke(builder, null);
             }
             s_endRule!.Invoke(builder, null);

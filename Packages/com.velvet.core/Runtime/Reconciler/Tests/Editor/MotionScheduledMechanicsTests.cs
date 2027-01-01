@@ -7216,6 +7216,8 @@ namespace Velvet.Tests
             Assert.That((written < 0.9f, Mathf.Abs(a.resolvedStyle.opacity - written) < 0.1f), Is.EqualTo((true, true)));
         }
 
+        // GREEN_ON_BASE(characterization): an important class outranks the pose on the base too.
+        // With the swap's duration kept for the class that lands after it, the opacity is at its end by the last tick.
         [Test]
         public void Given_AMemberBehindALeadWhoseVariantSwapHasEnded_When_AClassChangesItsOpacity_Then_ItIsCarriedOnTheClassesTransition()
         {
@@ -7231,8 +7233,8 @@ namespace Velvet.Tests
             RenderShared(mounted);
             for (var i = 0; i < 25; i++) Tick();
 
-            // Act — a tenth of a second or so after "a" takes opacity-50, before the fade out starts.
-            s_aClasses += " opacity-50";
+            // Act — a tenth of a second or so after "a" takes !opacity-50, before the fade out starts.
+            s_aClasses += " !opacity-50";
             RenderShared(mounted);
             for (var i = 0; i < 9; i++) Tick();
 
@@ -8288,10 +8290,9 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AHoverOpacityInForce_When_ASpringVariantSwapsInAPlainOpacity_Then_TheHoverOpacityIsDrawn()
+        public void Given_AHoverOpacityInForce_When_ASpringVariantSwapsInAPlainOpacity_Then_ThePosesOpacityIsDrawn()
         {
-            // Arrange — hover:opacity-50 outranks the plain opacity-100 the pose swaps in, as in CSS, so the swap
-            // plans no opacity channel and the element keeps drawing 0.5.
+            // Arrange — as in Framer Motion, whose inline value of the pose outranks a :hover rule of the element's own.
             VelvetStyleUtilities.AttachTo(Root);
             var spring = new StyleTransitionConfig { Type = TransitionType.Spring, Stiffness = 100f, Damping = 10f, Mass = 1f };
             VNode[] Tree(string label) => new VNode[]
@@ -8313,11 +8314,11 @@ namespace Velvet.Tests
             AdvancePast(2f);
 
             // Assert
-            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-4f));
         }
 
         [Test]
-        public void Given_AHoverOpacityInForceNamingTheFromPose_When_ASpringVariantSwapsItOut_Then_TheHoverOpacityIsDrawn()
+        public void Given_AHoverOpacityInForceNamingTheFromPose_When_ASpringVariantSwapsItOut_Then_ThePosesOpacityIsDrawn()
         {
             // Arrange — the swap takes the pose's opacity-50 out while hover:opacity-50, the same class, still applies.
             VelvetStyleUtilities.AttachTo(Root);
@@ -8342,7 +8343,7 @@ namespace Velvet.Tests
             AdvancePast(2f);
 
             // Assert
-            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-4f));
         }
 
         [Test]

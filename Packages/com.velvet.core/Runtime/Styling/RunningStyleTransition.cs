@@ -227,7 +227,8 @@ namespace Velvet
                 var timing = timings.GetValue(index)!;
                 var curveField = (FieldInfo)Close(s_curve!, timing.GetType());
                 var startSec = (double)Read(s_startTime!, timing);
-                if (curveField.GetValue(timing) is not Func<float, float> current) return (id, startSec);
+                var current = curveField.GetValue(timing) as Func<float, float>;
+                if (current == null) return (id, startSec);
                 if (replace(current, startSec, (float)Read(s_duration!, timing)) is not { } given) return (id, startSec);
                 var (curve, durationSec) = given;
                 curveField.SetValue(timing, curve);

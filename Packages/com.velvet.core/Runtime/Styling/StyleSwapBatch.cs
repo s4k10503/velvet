@@ -16,13 +16,14 @@ namespace Velvet
         private readonly bool _filters;
         private readonly UnityEngine.Rect? _pin;
         private readonly (WaitingTiming Filter, WaitingTiming Backdrop)? _starts;
+        private readonly int _depth;
 
         // starts: what times a change of either the swap makes, in place of the element's transition lists.
         internal StyleSwapBatch(VisualElement element, ReconcilerContext? context, bool takes = true,
             (WaitingTiming Filter, WaitingTiming Backdrop)? starts = null)
         {
             (_element, _starts) = (element, starts);
-            MotionPoseSheets.BeginBatch();
+            _depth = MotionPoseSheets.BeginBatch();
             var backdrop = takes ? context?.Host.Paint.BackdropBindings.GetValueOrDefault(element) : null;
             _backdrop = backdrop?.Layer.BeginSwap(starts: starts != null) == true ? backdrop : null;
             _pin = PresencePopLayoutPin.Of(ClipPathLayoutBox.Of(element));
@@ -35,7 +36,7 @@ namespace Velvet
             if (_pin is { } pinned) PresencePopLayoutPin.Pin(ClipPathLayoutBox.Of(_element), pinned);
             if (_filters) StyleFilterTransitionDriver.EndSwap(_element, _starts?.Filter);
             if (_backdrop != null) BackdropFilterLayer.EndSwap(_backdrop, _starts?.Backdrop);
-            MotionPoseSheets.EndBatch();
+            MotionPoseSheets.EndBatch(_depth);
         }
     }
 }

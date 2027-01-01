@@ -707,6 +707,9 @@ namespace Velvet
         internal static readonly EngineMember StyleSelectorPartCreateClass = Method(UIElements, StyleSelectorPartTypeName,
             "CreateClass", StyleSelectorPartTypeName, "System.String");
 
+        internal static readonly EngineMember StyleValueKeywordUnset = Field(UIElements,
+            "UnityEngine.UIElements.StyleValueKeyword", "Unset", "enum:UnityEngine.UIElements.StyleValueKeyword");
+
         internal static readonly EngineMember DimensionUnitPixel =
             Field(UIElements, DimensionType + "+Unit", "Pixel", "enum:" + DimensionType + "+Unit");
 

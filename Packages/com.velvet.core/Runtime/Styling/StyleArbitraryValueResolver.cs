@@ -4679,7 +4679,10 @@ namespace Velvet
             => StyleLayerPriority.RankOf(colors.Keys[colors.Count - 1]) >= StyleLayerPriority.RankOf(sizes.Keys[sizes.Count - 1]);
 
         private static bool HoldsRejected(LayerMap map, ArbitraryProperty property)
-            => FilterLayers(map, property) is { } layers && layers.Values[layers.Count - 1].Rejected;
+        {
+            var layers = FilterLayers(map, property);
+            return layers?.Values[layers.Count - 1].Rejected == true;
+        }
 
         private static List<FilterFunction>? ComposeFilter(VisualElement element, LayerMap map, out bool dropped)
         {

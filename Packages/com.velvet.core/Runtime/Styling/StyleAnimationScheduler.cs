@@ -414,6 +414,9 @@ namespace Velvet
             var interrupted = play.FromShown ? _pendingEnters.GetValueOrDefault(element) : null;
             var ahead = TakePoseWaitedAt(interrupted);
             var fromPoseShown = ahead == null ? play : play with { FromClasses = ahead };
+            // The old pose comes off as the interrupted play is left to run on, or with the cancel, and the pose this play
+            // starts from goes on below.
+            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             LetInterruptedRunOn(in play);
             var left = Drawn(_pendingEnters.GetValueOrDefault(element));
             var drawn = play.FromShown ? DrawnByRunning(element, fromPoseShown.FromClasses, toClasses, left ?? play.Shown) : null;
@@ -422,8 +425,6 @@ namespace Velvet
                 play.OrchestrationSec);
             var (staggerDelayMs, delayOffsetSec) = delay;
             var beside = DriveBesideEnter(in fromPoseShown, variantMode, delay, ref drawn, out var driven, out var unstyled);
-            // The old pose comes off with the cancel and the pose this play starts from goes on below.
-            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             CancelPending(_pendingEnters, element);
 
             var neverStarts = NeverStarts(play.AdditionalDelaySec);
@@ -2211,6 +2212,9 @@ namespace Velvet
             // frame moves and the play's own values do not (MotionSlotContextTests).
             var interrupted = Interrupted(map.GetValueOrDefault(element));
             var follows = CarriedBeside(in play).Any;
+            // The old pose comes off as the interrupted play is left to run on, or with the cancel, and the pose this play
+            // starts from goes on below.
+            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             LetInterruptedRunOn(in play);
             var ahead = TakeWaitedPose(in play);
             LandInline(in play, true);
@@ -2256,8 +2260,6 @@ namespace Velvet
             moved = MovedOver(in play, moved, timing);
             follows = Follows(in play, paint, state != null && !landsOnly, ref moved);
 
-            // The old pose comes off with the cancel and the pose this play starts from goes on below.
-            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             CancelPending(map, element, animateReversal: isExit);
 
             // The classes land either way — nothing recognized to animate (or invalid spring parameters) degrades to a
@@ -3235,6 +3237,9 @@ namespace Velvet
             // Read before the hand-off and the cancel below end the play it reads.
             var drawnByInterrupted = Interrupted(_pendingEnters.GetValueOrDefault(element));
             var follows = CarriedBeside(in play).Any;
+            // The old pose comes off as the interrupted play is left to run on, or with the cancel, and the pose this play
+            // starts from goes on below.
+            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             LetInterruptedRunOn(in play);
             var ahead = TakeWaitedPose(in play);
             LandInline(in play, true);
@@ -3272,8 +3277,6 @@ namespace Velvet
             moved = MovedOver(in play, moved, timing);
             follows = Follows(in play, paint, state != null && !landsOnly, ref moved);
 
-            // The old pose comes off with the cancel and the pose this play starts from goes on below.
-            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             CancelPending(map, element, animateReversal: play.IsExit);
 
             var kept = LeaveRunning(in play, moved, timing, state != null);

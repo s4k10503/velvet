@@ -292,7 +292,8 @@ namespace Velvet
                 return waiting;
             }
             if (!s_bindings.TryGetValue(element, out var b)) return null;
-            return b.Led is { } led && SameList(led.To, to) ? led.Back : null;
+            if (b.Led is not { } led) return null;
+            return SameList(led.To, to) ? led.Back : null;
         }
 
         // Whether the tween, rather than the engine or nothing, runs a change of filter, and on what; on waiting where that

@@ -110,6 +110,12 @@ namespace Velvet
             }
         }
 
+        // For a class sync about to give the classes of element another meaning, which ranks them again (Written).
+        internal static void Leave(ReconcilerContext ctx, VisualElement element)
+        {
+            if (s_ranks.TryGetValue(element, out var ranks)) Rank(ctx, element, ranks, Array.Empty<string>());
+        }
+
         internal static void Forget(VisualElement element) => s_ranks.Remove(element);
 
         private static void Follow(ReconcilerContext ctx, VisualElement element, Ranks ranks)

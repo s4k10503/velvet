@@ -230,8 +230,14 @@ namespace Velvet
         internal static void Rewrite(VisualElement element)
         {
             if (!s_following.TryGetValue(element, out var following) || following.Count == 0) return;
+            // The style pass, which reads the lists of those rules, ends what runs on a name they do not hold.
+            var running = new StyleTransitionInterpolation.Held(element,
+                following.SelectMany(static values => values._followed).Select(static followed => followed.Name));
+            running.Hold();
             FiberLayoutReflow.TryApplyStyles(element.panel);
             foreach (var values in following) values.Write();
+            running.Restore();
+            running.Resume();
         }
 
         public bool DrawsAny => _drawn?.DrawsAny == true || FollowsAny;

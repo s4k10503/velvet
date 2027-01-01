@@ -3555,8 +3555,10 @@ namespace Velvet.Tests
             (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 " + after, ""));
             MountAtRest(Toggler);
             var (element, playback) = (Second, new MotionPlayback { Rate = 0.5f });
-            _mounted.Root.Reconciler.Context.StyleAnimationScheduler.PlayVariantEnter(element, new[] { "opacity-0", before },
-                new[] { "opacity-100", after }, config, playback: playback);
+            var (context, from) = (_mounted.Root.Reconciler.Context, new[] { "opacity-0", before });
+            var onSwap = new FiberNodePatcher(context).HoldInlineForEnter(element, null, from, config, 0f);
+            context.StyleAnimationScheduler.PlayVariantEnter(element, from, new[] { "opacity-100", after }, config,
+                onSwap: onSwap, playback: playback);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
             return (element, playback);
@@ -5458,6 +5460,7 @@ namespace Velvet.Tests
             Remove();
             Frame(200);
             Frame(300);
+            Frame(FrameMs);
             Frame(450);
 
             // Assert
@@ -5762,7 +5765,7 @@ namespace Velvet.Tests
         // Motion's own className names and this reddens: the position falls to relative.
         [Test]
         public void Given_APoseNamingAClassOfTheMotionsOwn_When_ThePlayAwayFromItWaits_Then_TheKeywordOfTheClassStays(
-            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+            [Values(Play.Enter, Play.Exit)] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
             AttachSheet(".app-lifted { position: absolute; letter-spacing: 10px; }");

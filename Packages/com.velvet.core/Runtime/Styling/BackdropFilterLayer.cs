@@ -124,7 +124,7 @@ namespace Velvet
             {
                 return;
             }
-            if (waiting == null && _led is { } led && BackdropFilterSteps.Same(led.To, target)) waiting = led.Back;
+            waiting ??= BackTo(target);
             var timing = default(WaitingTiming);
             if (_element.panel == null
                 || !TryFindTiming(waiting, out timing)
@@ -225,6 +225,12 @@ namespace Velvet
             {
                 if (Follows(curve) && _transition!.Clock is not MotionClock.Stopped) End(_transition);
             });
+        }
+
+        private WaitingTiming? BackTo(BackdropStep[] target)
+        {
+            if (_led is not { } led) return null;
+            return BackdropFilterSteps.Same(led.To, target) ? led.Back : null;
         }
 
         // StyleFilterTransitionDriver.StopFollowing's counterpart.
