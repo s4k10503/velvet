@@ -230,23 +230,18 @@ namespace Velvet.Tests
             Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
 
-        // From a wrapper or a placeholder to the element it stands for, rather than what a feature holds on an element.
-        private static readonly string[] s_mapsOfTheirOwn =
-        {
-            nameof(OccupantState.WrapperToInnerMap), nameof(OccupantState.ZLayerPlaceholders),
-        };
-
         // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.
-        // Making a table of a section a Dictionary<VisualElement, ...> again reddens it.
+        // Making one of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
+        // entry of theirs goes where the element it names is retired.
         [Test]
         public void Given_TheHostSections_When_TheirFieldsAreRead_Then_NoneIsAMapOfItsOwnKeyedByElement()
         {
             // Act
             var keyed = typeof(UIToolkitHostContext).GetFields(Instance)
+                .Where(static section => section.FieldType != typeof(OccupantState))
                 .SelectMany(static section => section.FieldType.GetFields(Instance | BindingFlags.Public))
                 .Where(static field => field.FieldType.GetGenericArguments() is var of && of.Length > 1 && of[0] == typeof(VisualElement))
-                .Select(static field => field.Name)
-                .Where(static name => !s_mapsOfTheirOwn.Any(map => name == $"<{map}>k__BackingField"));
+                .Select(static field => field.Name);
 
             // Assert
             Assert.That(string.Join(", ", keyed), Is.Empty);
