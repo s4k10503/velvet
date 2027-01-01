@@ -476,7 +476,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base's exit from rest targets the inner Motion too. Drop
-        // `restoreFromOnCancel: variantExit != null` from DispatchPresenceExits and this reddens.
+        // `restoreFromOnCancel: plan.VariantExit != null` from PresenceMotions.StartExit and this reddens.
         [Test]
         public void Given_AZWrappedVariantMotion_When_TheKeyIsRemoved_Then_TheVariantExitTargetsTheInnerMotion()
         {
@@ -497,7 +497,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base's exit from rest targets the inner Motion too. Drop
-        // `restoreFromOnCancel: variantExit != null` from DispatchPresenceExits and this reddens.
+        // `restoreFromOnCancel: plan.VariantExit != null` from PresenceMotions.StartExit and this reddens.
         [Test]
         public void Given_AProviderWrappedVariantMotion_When_TheKeyIsRemoved_Then_TheVariantExitTargetsTheInnerMotion()
         {

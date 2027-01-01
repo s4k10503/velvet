@@ -189,7 +189,7 @@ namespace Velvet
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
             var label = _ctx.MotionChildLabel.GetValueOrDefault(element);
             var replays = neverShown || (entry.Enters && node.Initial != null && node.Animate != null);
-            if (replays && GeneralPathReconciler.TryResolveVariantEnter(node, neverShown ? entry.InitialLabel : node.Initial, label,
+            if (replays && PresenceMotions.TryResolveVariantEnter(node, neverShown ? entry.InitialLabel : node.Initial, label,
                     out var from, out var to, out var transition))
             {
                 return new ShownPlay(from!, to!, transition, Enters: true);
