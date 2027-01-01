@@ -2072,7 +2072,7 @@ namespace Velvet
             // enclosing Providers are live on the ComponentContextStack. UseContext reads that live
             // cursor, so no snapshot is captured here; an isolated re-render reconstructs the enclosing
             // Providers via FiberContextSpine.
-            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper, out var reusedAsIs);
+            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper.AsInstance(), out var reusedAsIs);
             if (reusedAsIs && _ctx.PatchesEveryNode) FiberRenderer.WalkCommittedOutput(fiber);
         }
 

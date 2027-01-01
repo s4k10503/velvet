@@ -79,7 +79,7 @@ namespace Velvet
             {
                 case ElementNode oldElem when newNode is ElementNode newElem:
                     return oldElem.ElementType == newElem.ElementType
-                        && (oldElem.WrapElement != null) == (newElem.WrapElement != null);
+                        && oldElem.IsWrapped == newElem.IsWrapped;
                 case PortalNode oldPortal when newNode is PortalNode newPortal:
                     // (TargetId, Layer, HostTarget) is a one-of triple: portals with different kinds
                     // of target must never patch into each other, and two of a kind patch only on the
