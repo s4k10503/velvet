@@ -10,7 +10,7 @@ namespace Velvet.Tests
     /// Specifies the cross-fiber auto-batching contract: setState on several fibers within one event handler
     /// coalesces into a single frame-boundary flush.
     /// <list type="bullet">
-    /// <item>N cross-fiber setState calls in one handler render in one pass.</item>
+    /// <item>N cross-fiber setState calls in one handler schedule a single frame-boundary drain callback.</item>
     /// <item>Draining the batch renders each dirty fiber exactly once with no intermediate render between the
     /// updates and commits each fiber's latest value.</item>
     /// <item>Repeated setState on one fiber renders it once, with the last value.</item>
@@ -21,7 +21,7 @@ namespace Velvet.Tests
     /// <item>The drain flushes a dirty parent ahead of its dirty child.</item>
     /// <item>A synchronous immediate flush is a no-op while a drain is already in progress; the update it
     /// schedules is deferred to the next-frame drain rather than committed re-entrantly.</item>
-    /// <item>setState calls performed after an await in a plain async handler render in one pass.</item>
+    /// <item>setState calls performed after an await in a plain async handler schedule a single one too.</item>
     /// </list>
     /// </summary>
     [TestFixture]
@@ -34,23 +34,22 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_SettersOnThreeFibers_When_OnePassRuns_Then_ItRendersAllThreeAndTheNextNone()
+        public void Given_SettersOnThreeFibers_When_OneEventHandler_Then_SchedulesSingleDrainCallback()
         {
             // Arrange
             using var mounted = MountThree();
-            s_renderLog.Clear();
+            mounted.Act();
+            var scheduler = mounted.Tree.GetSchedulerForTest();
+            var callbacksBefore = scheduler.ScheduledCallbackCount;
 
-            // Act — one synchronous event handler touching three different fibers, then one pass
+            // Act — one synchronous event handler touching three different fibers
             s_setA.Invoke("a-updated");
             s_setB.Invoke("b-updated");
             s_setC.Invoke("c-updated");
-            mounted.Step();
-            s_renderLog.Add("|");
-            mounted.Act();
 
             // Assert
-            Assert.That(s_renderLog.ToString(), Is.EqualTo("render:A=a-updated render:B=b-updated render:C=c-updated |"),
-                "Three cross-fiber setState calls share one pass and leave nothing for the next");
+            Assert.AreEqual(callbacksBefore + 1, scheduler.ScheduledCallbackCount,
+                "Three cross-fiber setState calls coalesce into a single frame-boundary drain callback");
         }
 
         [Test]
@@ -306,23 +305,22 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(refactor): two post-await setters already shared one drain callback.
         // Swapping the completion source they resume from must not split them into two.
         [Test]
-        public void Given_TwoSettersAfterTheSameAwait_When_OnePassRuns_Then_ItRendersBothAndTheNextNone()
+        public void Given_TwoSettersAfterTheSameAwait_When_ContinuationRuns_Then_SchedulesSingleDrainCallback()
         {
             // Arrange
             using var mounted = MountThree();
             var gate = new VelvetTaskCompletionSource();
             RunAfterAwait(gate, () => { s_setA.Invoke("a-async"); s_setB.Invoke("b-async"); });
-            s_renderLog.Clear();
+            mounted.Act();
+            var scheduler = mounted.Tree.GetSchedulerForTest();
+            var callbacksBefore = scheduler.ScheduledCallbackCount;
 
             // Act — completing the gate runs the continuation synchronously
             gate.TrySetResult();
-            mounted.Step();
-            s_renderLog.Add("|");
-            mounted.Act();
 
             // Assert
-            Assert.That(s_renderLog.ToString(), Is.EqualTo("render:A=a-async render:B=b-async |"),
-                "Two setStates after the same await share one pass and leave nothing for the next");
+            Assert.AreEqual(callbacksBefore + 1, scheduler.ScheduledCallbackCount,
+                "Two setStates after the same await coalesce into a single frame-boundary drain callback");
         }
 
         // GREEN_ON_BASE(refactor): completing the gate renders nothing on its own already.

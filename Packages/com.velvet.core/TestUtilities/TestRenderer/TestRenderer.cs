@@ -42,6 +42,8 @@ namespace Velvet.TestUtilities.Rendering
 
         internal TestHost Host { get; }
 
+        internal MountedTree Tree => _tree;
+
         /// <inheritdoc cref="TestHostScheduler.Act"/>
         internal void Act(Action? action = null) => Host.Passes.Act(action);
 
