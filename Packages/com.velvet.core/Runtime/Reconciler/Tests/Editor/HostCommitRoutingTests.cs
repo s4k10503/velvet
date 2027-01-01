@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Mono.Cecil;
+using Mono.Cecil.Cil;
 using NUnit.Framework;
 
 namespace Velvet.Tests
@@ -232,15 +233,17 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", missing.Concat(offenders)), Is.Empty);
         }
 
-        // The calls FinishPass makes that write a child list or reconcile into one other than through the queue: the
-        // placement of the Portals' children, the z-layer settle of what the pass patched, the pooled returns of the rows it removed (which
-        // detach the inner of a wrapper), the retired z-layer reals, the z-layer teardown and arrangement, and the two
-        // placement drains.
-        private static readonly string[] FinishPassPhase =
+        // What FinishPass calls or announces that writes a child list or reconciles into one other than through the queue
+        // sits behind EndRecordedPass, and BeforeWrites, which writes none, ahead of it.
+        private const string FinishPassPhase =
+            "BeforeWrites EndRecordedPass WritesApplied PlacePortalMounts PortalsPlaced ReleasePendingPoolReturns PlacementEnded "
+            + "DisposalsDone DisposalsEnded RenderCommitted PassEnding PassEnded";
+
+        // The host's writers behind those steps: the z-layer settle of what the pass patched, the retired z-layer reals,
+        // the z-layer teardown and arrangement, and the two placement drains.
+        private static readonly string[] HostWriters =
         {
-            nameof(ChildReconciler) + "." + nameof(ChildReconciler.PlacePortalMounts),
             nameof(FiberZLayerCoordinator) + "." + nameof(FiberZLayerCoordinator.SettlePatched),
-            nameof(FiberElementCleaner) + "." + nameof(FiberElementCleaner.ReleasePendingPoolReturns),
             nameof(FiberElementCleaner) + "." + nameof(FiberElementCleaner.ReleaseRetiredZLayerReals),
             nameof(FiberZLayerCoordinator) + "." + nameof(FiberZLayerCoordinator.DrainTeardowns),
             nameof(FiberZLayerCoordinator) + "." + nameof(FiberZLayerCoordinator.ResortLayers),
@@ -248,29 +251,92 @@ namespace Velvet.Tests
             nameof(BackdropFilterLayer) + "." + nameof(BackdropFilterLayer.DrainPendingPlacements),
         };
 
-        // GREEN_ON_BASE(characterization): on the base FinishPass also applies the recorded writes before the writers it names, so this case restates that ordering while the model site table beside it grows.
+        private static MethodDefinition MethodOf(ModuleDefinition runtime, Type type, string name)
+            => runtime.GetType(type.FullName).Methods.Single(method => method.Name == name && method.HasBody);
+
+        private static string NameOf(MethodReference callee) => callee.DeclaringType.Name + "." + callee.Name;
+
+        // The step an At call passes: the closest integer constant ahead of it, the argument behind it holding none.
+        private static string StepOf(Instruction call)
+        {
+            var at = call.Previous;
+            while (at.OpCode.Code < Code.Ldc_I4_M1 || at.OpCode.Code > Code.Ldc_I4) at = at.Previous;
+            var value = at.Operand != null ? Convert.ToInt32(at.Operand) : at.OpCode.Code - Code.Ldc_I4_0;
+            return ((HostStep)value).ToString();
+        }
+
+        // Moving the EndRecordedPass call behind any of the others, or swapping two steps, reddens it.
         [Test]
-        public void Given_FinishPass_When_ItsCallsAreRead_Then_TheRecordedWritesAreAppliedBeforeTheWritersItNames()
+        public void Given_FinishPass_When_ItsCallsAreRead_Then_TheRecordedWritesAreAppliedBeforeTheStepsAndWritersItNames()
         {
             // Arrange
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
-            var finishPass = runtime.GetType(typeof(Reconciler).FullName).Methods.Single(method => method.Name == "FinishPass");
-            var calls = finishPass.Body.Instructions
-                .Where(instruction => instruction.Operand is MethodReference)
-                .Select(instruction => (Offset: instruction.Offset,
-                    Name: ((MethodReference)instruction.Operand).DeclaringType.Name + "." + ((MethodReference)instruction.Operand).Name))
-                .ToList();
-            var apply = calls.Where(call => call.Name == nameof(HostCommitQueue) + "." + nameof(HostCommitQueue.EndRecordedPass)).Select(call => call.Offset)
-                .DefaultIfEmpty(int.MaxValue).Min();
+            var named = new HashSet<string>
+            {
+                nameof(HostCommitQueue) + "." + nameof(HostCommitQueue.EndRecordedPass),
+                nameof(ChildReconciler) + "." + nameof(ChildReconciler.PlacePortalMounts),
+                nameof(FiberElementCleaner) + "." + nameof(FiberElementCleaner.ReleasePendingPoolReturns),
+            };
 
             // Act
-            var early = FinishPassPhase
-                .Where(name => calls.Any(call => call.Name == name && call.Offset < apply))
-                .ToList();
-            var missing = FinishPassPhase.Where(name => calls.All(call => call.Name != name)).Select(name => "missing: " + name);
+            var phase = MethodOf(runtime, typeof(Reconciler), "FinishPass").Body.Instructions
+                .Where(instruction => instruction.Operand is MethodReference)
+                .Select(instruction => (Call: instruction, Callee: (MethodReference)instruction.Operand))
+                .Select(call => NameOf(call.Callee) == nameof(HostConfig) + "." + nameof(HostConfig.At) ? StepOf(call.Call)
+                    : named.Contains(NameOf(call.Callee)) ? call.Callee.Name : null)
+                .Where(name => name != null);
 
             // Assert
-            Assert.That(string.Join("\n", early.Select(name => "before the apply: " + name).Concat(missing)), Is.Empty);
+            Assert.That(string.Join(" ", phase), Is.EqualTo(FinishPassPhase));
+        }
+
+        // Dropping any one of the six calls from UIToolkitHost reddens it.
+        [Test]
+        public void Given_TheUIToolkitHost_When_TheCallsOfItsStepsAreRead_Then_EachWriterFinishPassLeavesToItIsAmongThem()
+        {
+            // Arrange
+            using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+            var host = runtime.GetType(typeof(UIToolkitHost).FullName);
+
+            // Act
+            var called = new HashSet<string>();
+            var toRead = new Queue<MethodDefinition>(new[] { MethodOf(runtime, typeof(UIToolkitHost), nameof(UIToolkitHost.At)) });
+            while (toRead.Count > 0)
+            {
+                foreach (var instruction in toRead.Dequeue().Body.Instructions)
+                {
+                    if (instruction.Operand is not MethodReference callee || !called.Add(NameOf(callee))) continue;
+                    var own = host.Methods.SingleOrDefault(method => method.HasBody && method.FullName == callee.FullName);
+                    if (own != null) toRead.Enqueue(own);
+                }
+            }
+
+            // Assert
+            Assert.That(string.Join("\n", HostWriters.Where(name => !called.Contains(name))), Is.Empty);
+        }
+
+        private static bool ReachesAHostSection(MethodReference callee)
+            => callee.ReturnType.FullName == typeof(UIToolkitHostContext).FullName
+                || callee.DeclaringType.FullName == typeof(UIToolkitHostContext).FullName;
+
+        // The one step announced ahead of EndRecordedPass. Moving a writer under it reddens this.
+        [Test]
+        public void Given_TheUIToolkitHost_When_TheCallsOfItsBeforeWritesBranchAreRead_Then_TheyOnlyHoldThePointerEventsWalk()
+        {
+            // Arrange
+            using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+            var steps = (Instruction[])MethodOf(runtime, typeof(UIToolkitHost), nameof(UIToolkitHost.At)).Body.Instructions
+                .Single(instruction => instruction.OpCode == OpCodes.Switch).Operand;
+
+            // Act
+            var called = new List<string>();
+            for (var at = steps[(int)HostStep.BeforeWrites]; at.OpCode.FlowControl is not (FlowControl.Branch or FlowControl.Return); at = at.Next)
+            {
+                if (at.Operand is MethodReference callee && !ReachesAHostSection(callee)) called.Add(callee.Name);
+            }
+
+            // Assert
+            Assert.That(string.Join(" ", called), Is.EqualTo("get_PointerEventsWalkHeld set_PointerEventsWalkHeld"));
         }
     }
 }

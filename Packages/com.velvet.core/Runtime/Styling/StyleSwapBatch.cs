@@ -18,7 +18,7 @@ namespace Velvet
         internal StyleSwapBatch(VisualElement element, ReconcilerContext? context, bool takes = true)
         {
             _element = element;
-            var backdrop = takes ? context?.BackdropBindings.GetValueOrDefault(element) : null;
+            var backdrop = takes ? context?.Host.Paint.BackdropBindings.GetValueOrDefault(element) : null;
             _backdrop = backdrop?.Layer.BeginSwap() == true ? backdrop : null;
             _filters = takes && StyleFilterTransitionDriver.BeginSwap(element);
         }

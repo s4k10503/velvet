@@ -181,7 +181,7 @@ namespace Velvet.Tests
             SendPointerMove(item, new Vector2(20, 10));
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(item), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(item), Is.True);
         }
 
         [Test]
@@ -192,13 +192,13 @@ namespace Velvet.Tests
             var item = Q("item");
             SendPointerDown(item, new Vector2(10, 10));
             SendPointerMove(item, new Vector2(20, 10));
-            var bound = _mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(item);
+            var bound = _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(item);
 
             // Act
             SendPointerUp(item, new Vector2(20, 10));
 
             // Assert — the paint the drag bound, gone once it ends.
-            Assert.That((bound, _mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(item)),
+            Assert.That((bound, _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(item)),
                 Is.EqualTo((true, false)));
         }
 
@@ -272,7 +272,7 @@ namespace Velvet.Tests
             SendPointerMove(item, new Vector2(20, 10));
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.RingBindings.ContainsKey(slot), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.RingBindings.ContainsKey(slot), Is.True);
         }
 
         [Test]
@@ -289,7 +289,7 @@ namespace Velvet.Tests
             SendPointerMove(item, new Vector2(180, 30));
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(slot), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(slot), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base takes the drag's classes off the class list itself.
@@ -388,7 +388,7 @@ namespace Velvet.Tests
             SendPointerMove(item, new Vector2(20, 10));
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(item), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(item), Is.True);
         }
 
         [Test]
@@ -407,7 +407,7 @@ namespace Velvet.Tests
             SendPointerMove(item, new Vector2(180, 30));
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(slot), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(slot), Is.True);
         }
 
         // A V.Motion made draggable through its props, whose dragging class is a gradient — a paint a Motion
@@ -482,7 +482,7 @@ namespace Velvet.Tests
             SendPointerMove(item, new Vector2(20, 10));
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.GradientBackgrounds.ContainsKey(item), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.GradientBackgrounds.ContainsKey(item), Is.True);
         }
 
         [Test]

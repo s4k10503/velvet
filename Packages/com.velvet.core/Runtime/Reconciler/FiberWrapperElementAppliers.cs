@@ -45,7 +45,7 @@ namespace Velvet
             _clipPath = new FiberClipPathApplier(ctx, wrappers);
             _gesture = new FiberGestureApplier(ctx);
             // One per context: a replacement would strand the holds a Motion play has taken in the old one.
-            ctx.PaintLeases ??= new FiberPaintLeases(ctx, _skew, _gradient, _boxShadow);
+            ctx.Host.Paint.PaintLeases ??= new FiberPaintLeases(ctx, _skew, _gradient, _boxShadow);
         }
 
         internal void ApplySkewOnCreate(VisualElement element, string[] classNames)
@@ -53,7 +53,7 @@ namespace Velvet
 
         internal void ApplySkewOnPatch(VisualElement element, string[] classNames, bool classesChanged)
         {
-            if (!_ctx.PaintLeases!.Holds(element, FiberPaintLeases.Layer.Skew))
+            if (!_ctx.Host.Paint.PaintLeases!.Holds(element, FiberPaintLeases.Layer.Skew))
             {
                 _skew.ApplySkewOnPatch(element, classNames, classesChanged);
             }
@@ -64,7 +64,7 @@ namespace Velvet
 
         internal void ApplyGradientOnPatch(VisualElement element, string[] classNames)
         {
-            if (!_ctx.PaintLeases!.Holds(element, FiberPaintLeases.Layer.Gradient))
+            if (!_ctx.Host.Paint.PaintLeases!.Holds(element, FiberPaintLeases.Layer.Gradient))
             {
                 _gradient.ApplyGradientOnPatch(element, classNames);
             }
@@ -94,7 +94,7 @@ namespace Velvet
 
         internal void ApplyShadowOnPatch(VisualElement element, string[] classNames, bool clipActive)
         {
-            if (!_ctx.PaintLeases!.Holds(element, FiberPaintLeases.Layer.Shadow))
+            if (!_ctx.Host.Paint.PaintLeases!.Holds(element, FiberPaintLeases.Layer.Shadow))
             {
                 _boxShadow.ApplyShadowOnPatch(element, classNames, clipActive);
             }
@@ -169,7 +169,7 @@ namespace Velvet
             {
                 return;
             }
-            ApplyElementBinding(element, settings, _ctx.SceneViewBindings,
+            ApplyElementBinding(element, settings, _ctx.Host.Scene.SceneViewBindings,
                 s_sceneViewAttach, s_sceneViewUpdate, s_sceneViewDetach);
         }
 
@@ -182,7 +182,7 @@ namespace Velvet
             {
                 return;
             }
-            ApplyElementBinding(element, settings, _ctx.ParticlesBindings,
+            ApplyElementBinding(element, settings, _ctx.Host.Scene.ParticlesBindings,
                 s_particlesAttach, s_particlesUpdate, s_particlesDetach);
         }
 
@@ -193,7 +193,7 @@ namespace Velvet
         // swap, or a state variant the reconcile pass never sees active.
         internal void ApplyParticlesSpacer(VisualElement element, string[] classNames)
         {
-            if (element is ParticlesElement && _ctx.ParticlesBindings.TryGetValue(element, out var binding))
+            if (element is ParticlesElement && _ctx.Host.Scene.ParticlesBindings.TryGetValue(element, out var binding))
             {
                 ParticlesDriver.SetWantSpacer(element, binding, WrapperInfrastructure.CarriesFilter(classNames), classNames);
             }
@@ -204,7 +204,7 @@ namespace Velvet
         // this dispatches straight to the shared binding logic with no type check.
         internal void ApplyAnchored(VisualElement element, AnchoredSettings? settings)
         {
-            ApplyElementBinding(element, settings, _ctx.AnchoredBindings,
+            ApplyElementBinding(element, settings, _ctx.Host.Scene.AnchoredBindings,
                 s_anchoredAttach, s_anchoredUpdate, s_anchoredDetach);
         }
 

@@ -175,7 +175,7 @@ namespace Velvet
                 // create/patch wrap gate sees the variant clip), so this only swaps the cached mask.
                 if (ctx != null && StyleClipPathClass.IsClipPathClass(core))
                 {
-                    ctx.ClipPathReResolve?.Invoke(dest);
+                    ctx.Host.Paint.ClipPathReResolve?.Invoke(dest);
                 }
             }
 
