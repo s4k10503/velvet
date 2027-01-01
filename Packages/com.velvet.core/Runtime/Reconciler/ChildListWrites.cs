@@ -1991,7 +1991,7 @@ namespace Velvet
             var into = pass.Ops[insertion];
             return into.Kind == ReconcilePass.OpKind.Insert && into.Ahead == null
                 && from.Child != null && ReferenceEquals(from.Child, into.Child) && ReferenceEquals(from.Container, into.Container)
-                && ReferenceEquals(from.Child.hierarchy.parent, into.Container);
+                && ReferenceEquals(LiveRows.ParentOf(from.Child), into.Container);
         }
 
         // Moves the row without taking it off its panel, which would end its transitions and let go of a pointer it
@@ -2000,7 +2000,6 @@ namespace Velvet
         {
             var (container, row) = (into.Container, into.Child);
             RealignWhereShifted(pass, container);
-            var live = container.hierarchy;
             var at = LiveIndex(pass, from);
             if (pass.Anchors.TryGetValue(container, out var anchors)) anchors.Left(row);
             var index = into.Index;
@@ -2018,8 +2017,8 @@ namespace Velvet
                 s_writing.Add(new(row, container, container));
                 try
                 {
-                    if (index >= live.childCount - 1) row.BringToFront();
-                    else row.PlaceBehind(live[index < at ? index : index + 1]);
+                    if (index >= LiveRows.Count(container) - 1) row.BringToFront();
+                    else row.PlaceBehind(LiveRows.At(container, index < at ? index : index + 1));
                 }
                 finally
                 {
@@ -2098,13 +2097,13 @@ namespace Velvet
         // One sort costs what the renderer spends on every child of the container, moved or not, and a move what it spends
         // on the row.
         private static bool SortsInstead(int moves, VisualElement container)
-            => moves > 1 && moves * 10 >= container.hierarchy.childCount * 9;
+            => moves > 1 && moves * 10 >= LiveRows.Count(container) * 9;
 
         // False where the recorded indices are not the live list's, with nothing written.
         private static bool SortMoves(ReconcilePass pass, VisualElement container, int first, int last)
         {
             if (pass.PlacedAhead.Contains(container) || pass.Shifted.Contains(container)) return false;
-            var order = new List<VisualElement>(container.hierarchy.Children());
+            var order = new List<VisualElement>(LiveRows.Of(container));
             for (var i = first; i < last; i += 2)
             {
                 var (at, index) = (pass.Ops[i].Index, pass.Ops[i + 1].Index);

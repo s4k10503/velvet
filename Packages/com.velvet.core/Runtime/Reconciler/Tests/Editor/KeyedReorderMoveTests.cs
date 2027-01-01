@@ -100,6 +100,24 @@ namespace Velvet.Tests
             Assert.That(moved, Is.EqualTo(new[] { "b" }));
         }
 
+        // GREEN_ON_BASE(characterization): the base moves the rows React moves, whatever stands beside them.
+        // Dropping the HoldsRowsOfOthers term of HostCommitQueue.ShowsOnlyTheFinalOrder reddens it.
+        [Test]
+        public void Given_AChildOfOtherCodeBetweenTheRows_When_TheSecondAndTheFifthSwap_Then_ItStandsWhereReactLeavesIt()
+        {
+            // Arrange
+            Mount("abcdef", LabelOf);
+            var container = _window.rootVisualElement.Q("a").parent;
+            container.Insert(container.IndexOf(container.Q("e")), new VisualElement { name = "m" });
+
+            // Act
+            s_setOrder.Invoke("aecdbf");
+            _mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(string.Concat(container.Children().Select(row => row.name)), Does.Contain("amecdbf"));
+        }
+
         // The first moves the row by itself, and the second sorts.
         [TestCase("aecdbf")]
         [TestCase("fedcba")]
