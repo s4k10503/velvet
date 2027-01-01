@@ -19,11 +19,6 @@ namespace Velvet
         // to it was made.
         public virtual void Dispose() { }
 
-        // The children the host holds under parent, whoever put them there.
-        internal abstract int RowCount(HostInstance parent);
-
-        internal abstract HostInstance RowAt(HostInstance parent, int index);
-
         // None for an instance that is a child of nothing.
         internal abstract HostInstance ParentOf(HostInstance instance);
 

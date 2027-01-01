@@ -34,10 +34,6 @@ namespace Velvet.TestUtilities.Rendering
 
         public override void Dispose() => Disposed = true;
 
-        internal override int RowCount(HostInstance parent) => Unwrap(parent).Rows.Count;
-
-        internal override HostInstance RowAt(HostInstance parent, int index) => new(Unwrap(parent).Rows[index]);
-
         internal override HostInstance ParentOf(HostInstance instance) => new(Unwrap(instance).Parent);
 
         internal override ComponentFiber? OwnerOf(HostInstance instance) => Unwrap(instance).Owner;

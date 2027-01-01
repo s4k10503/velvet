@@ -37,10 +37,6 @@ namespace Velvet.Tests
 
             public override void Dispose() => _inner.Dispose();
 
-            internal override int RowCount(HostInstance parent) => _inner.RowCount(parent);
-
-            internal override HostInstance RowAt(HostInstance parent, int index) => _inner.RowAt(parent, index);
-
             internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
 
             internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
@@ -84,10 +80,6 @@ namespace Velvet.Tests
             internal override IFrameClock FrameClock => _inner.FrameClock;
 
             public override void Dispose() => _inner.Dispose();
-
-            internal override int RowCount(HostInstance parent) => _inner.RowCount(parent);
-
-            internal override HostInstance RowAt(HostInstance parent, int index) => _inner.RowAt(parent, index);
 
             internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
 

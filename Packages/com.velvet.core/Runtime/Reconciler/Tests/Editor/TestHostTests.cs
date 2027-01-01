@@ -73,7 +73,7 @@ namespace Velvet.Tests
             Append(_root, V.Div(name: "after"));
 
             // Act
-            var rows = _host.RowCount(_root);
+            var rows = _host.Root.Rows.Count;
 
             // Assert
             Assert.That(rows, Is.EqualTo(2));

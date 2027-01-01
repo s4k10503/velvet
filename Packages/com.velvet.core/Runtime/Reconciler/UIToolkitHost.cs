@@ -49,10 +49,6 @@ namespace Velvet
             DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
         }
 
-        internal override int RowCount(HostInstance parent) => LiveRows.Count(parent.Element());
-
-        internal override HostInstance RowAt(HostInstance parent, int index) => LiveRows.At(parent.Element(), index).AsInstance();
-
         internal override HostInstance ParentOf(HostInstance instance) => LiveRows.ParentOf(instance.Element()).AsInstance();
 
         // Null too where the application wrote a value of its own over the fiber FiberNodeFactory left.
