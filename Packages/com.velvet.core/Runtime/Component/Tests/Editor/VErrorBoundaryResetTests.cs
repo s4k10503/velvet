@@ -146,6 +146,50 @@ namespace Velvet.Tests
             return V.Label(text: "child");
         }
 
+        private static VelvetTaskCompletionSource<int> s_read;
+
+        [Component(Compiler = false)]
+        private static VNode FallbackReaderRender() => V.Label(text: "read:" + Hooks.Use<int>(static _ => s_read.Task, 0));
+
+        // A boundary its host hands back as the same node, so that the host's render gives it nothing new.
+        [Component(Compiler = false)]
+        private static VNode SuspendingFallbackHostRender()
+        {
+            var (_, setTick) = Hooks.UseState(0);
+            var (_, start) = Hooks.UseTransition();
+            (s_setTick, s_start) = (setTick, start);
+            var boundary = Hooks.UseMemo(static () => V.ErrorBoundary(
+                fallbackRender: static (_, reset) =>
+                {
+                    s_reset = reset;
+                    return V.Suspense(V.Label(text: "waiting"), new VNode[] { V.Component(FallbackReaderRender, key: "reader") });
+                },
+                children: new VNode[] { V.Component(ThrowerRender, 0, key: "child") },
+                key: "boundary"), Array.Empty<object>());
+            return V.Div(children: new VNode[] { boundary });
+        }
+
+        // GREEN_ON_BASE(characterization): the base asks again for the transition at the walk, where it reads the reset.
+        // Drop the lanes FiberRenderer.WalksForTheRetry asks for, and the fallback stays.
+        [Test]
+        public void Given_AHelperBoundaryResetInATransition_When_ItsHostsRenderRetriesTheSuspenseInItsFallback_Then_TheTransitionRendersItsChildren()
+        {
+            // Arrange
+            s_read = new VelvetTaskCompletionSource<int>();
+            using var mounted = MountCaught(SuspendingFallbackHostRender);
+            s_start.Invoke(() => s_reset.Invoke());
+            s_read.TrySetResult(1);
+            s_setTick.Invoke(1);
+
+            // Act
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var afterUrgent = Texts();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert
+            Assert.That(afterUrgent + "|" + Texts(), Is.EqualTo("read:1|child"));
+        }
+
         [Component(Compiler = false)]
         private static VNode ResettableHostRender()
         {

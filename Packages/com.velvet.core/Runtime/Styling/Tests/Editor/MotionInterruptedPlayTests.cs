@@ -4310,33 +4310,173 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode FamilyOfASuspense()
         {
-            var (label, setLabel) = Hooks.UseState("gone");
+            var (label, setLabel) = Hooks.UseState(s_firstLabel);
             s_setLabel = setLabel;
-            return V.Motion(initial: "gone", animate: label, transition: new StyleTransitionConfig
+            return V.Motion(initial: "gone", animate: label, transition: s_family, children: new VNode[]
             {
-                DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f,
-            },
-            children: new VNode[]
-            {
-                V.Suspense(GrowingChild("waiting"), new[] { GrowingChild("a"), V.Component(Reader, key: "reader") }),
+                V.Suspense(s_waitingNode, new[] { GrowingChild("a"), V.Component(Reader, key: "reader") }), GrowingChild("b"),
             });
+        }
+
+        private static string s_firstLabel;
+        private static VNode s_waitingNode;
+
+        private static StyleTransitionConfig Staggered(int direction)
+            => new()
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f, StaggerDirection = direction,
+            };
+
+        // The opacity name has half a second after the family's label changed, as its Suspense waits. NaN where the element
+        // is not there.
+        private float HalfASecondAfterTheLabelChanged(int direction, VNode fallback, string name)
+        {
+            (s_waits, s_firstLabel, s_family, s_waitingNode) = (false, "gone", Staggered(direction), fallback);
+            MountAtRest(FamilyOfASuspense);
+            s_waits = true;
+            SetLabel("visible");
+            for (var at = 0; at < 500; at += 100) Frame(100);
+            return _window.rootVisualElement.Q("waiting") == null ? float.NaN
+                : _window.rootVisualElement.Q(name).resolvedStyle.opacity;
         }
 
         [Test]
         public void Given_AFamilyOfASuspense_When_ItsLabelChangesAsTheSuspenseWaits_Then_TheFallbackStartsInTheFirstSlot()
         {
+            // Arrange & Act
+            var reached = HalfASecondAfterTheLabelChanged(1, GrowingChild("waiting"), "waiting");
+
+            // Assert
+            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base counts the hidden children both in the slots and in what they are
+        // counted back from. Drop the Recount call in ExpandSuspenseFallback, and the child starts a slot late.
+        [Test]
+        public void Given_AReversedFamilyOfASuspense_When_ItsLabelChangesAsTheSuspenseWaits_Then_TheLastChildStartsInTheFirstSlot()
+        {
+            // Arrange & Act
+            var reached = HalfASecondAfterTheLabelChanged(-1, GrowingChild("waiting"), "b");
+
+            // Assert
+            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AReversedFamilyOfASuspenseWithAPlainFallback_When_ItsLabelChangesAsTheSuspenseWaits_Then_TheLastChildStartsInTheFirstSlot()
+        {
+            // Arrange & Act
+            var reached = HalfASecondAfterTheLabelChanged(-1, V.Label(name: "waiting"), "b");
+
+            // Assert
+            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AFamilyOfASuspense_When_ItMountsAsTheSuspenseWaits_Then_TheFallbackStartsInTheFirstSlot()
+        {
             // Arrange
-            s_waits = false;
-            MountAtRest(FamilyOfASuspense);
-            s_waits = true;
+            (s_waits, s_firstLabel, s_family, s_waitingNode) = (true, "visible", Staggered(1), GrowingChild("waiting"));
 
             // Act
-            SetLabel("visible");
+            Mount(FamilyOfASuspense);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
             for (var at = 0; at < 500; at += 100) Frame(100);
 
             // Assert — NaN where no fallback shows.
             Assert.That(_window.rootVisualElement.Q("waiting")?.resolvedStyle.opacity ?? float.NaN,
                 Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        private static VelvetTaskCompletionSource<int> s_read;
+
+        // Waits from its mount on.
+        [Component(Compiler = false)]
+        private static VNode LateReader() => V.Label(text: "read " + Hooks.Use<int>(static _ => s_read.Task, 0));
+
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode RowOfASuspense()
+            => V.Div(children: new VNode[]
+            {
+                GrowingChild("a"), V.Suspense(V.Label(name: "waiting"), new VNode[] { V.Component(LateReader, key: "reader") }),
+            });
+
+        private static readonly VNode s_listOfASuspense = V.VirtualList(new[] { "row" }, item => item, itemHeight: 50f,
+            renderer: item => V.Component(RowOfASuspense, key: item), overscan: 0);
+
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode RowOf(string name) => V.Div(children: new[] { GrowingChild(name) });
+
+        private static VNode ListOf(params string[] names) => V.VirtualList(names, item => item, itemHeight: 50f,
+            renderer: item => V.Component(RowOf, item, key: item), overscan: 1);
+
+        private static VNode s_list;
+
+        [Component(Compiler = false)]
+        private static VNode FamilyOfAList()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "family", animate: "visible", exit: "gone", transition: Staggered(1),
+                            variants: new Dictionary<string, MotionVariant>
+                            {
+                                ["visible"] = "opacity-100", ["gone"] = new MotionVariant("opacity-50", s_linearSecond),
+                            },
+                            children: new[] { s_list, GrowingChild("b") }),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        // How much of its way back b has covered, ms after the family half way out is re-added with what before changes.
+        // NaN where its exit was not part way.
+        private float CoveredByTheChildAfterTheList(VNode list, Action before, int ms)
+        {
+            s_list = list;
+            MountAtRest(FamilyOfAList);
+            ShowRows();
+            Remove();
+            Frame(500);
+            var reached = PartWay(Second.resolvedStyle.opacity);
+            Commit(() =>
+            {
+                before();
+                s_setShown.Invoke(true);
+            });
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            for (var at = 0; at < ms; at += 100) Frame(100);
+            return (Second.resolvedStyle.opacity - reached) / (1f - reached);
+        }
+
+        [Test]
+        public void Given_AFamilyHalfWayOutWhoseRowIsToRetryItsSuspense_When_ItIsReAdded_Then_TheChildAfterTheRowStartsInTheSecondSlot()
+        {
+            // Arrange
+            s_read = new VelvetTaskCompletionSource<int>();
+
+            // Act
+            var covered = CoveredByTheChildAfterTheList(s_listOfASuspense, () => s_read.TrySetResult(1), 900);
+
+            // Assert — NaN where the row did not retry.
+            Assert.That(_window.rootVisualElement.Q("waiting") == null ? covered : float.NaN,
+                Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AFamilyHalfWayOut_When_ItIsReAddedWithASecondRow_Then_TheChildAfterTheRowsStartsInTheThirdSlot()
+        {
+            // Arrange & Act
+            var covered = CoveredByTheChildAfterTheList(ListOf("a"), () => s_list = ListOf("a", "c"), 1300);
+
+            // Assert — NaN where the second row is not there.
+            Assert.That(_window.rootVisualElement.Q("c") == null ? float.NaN : covered, Is.EqualTo(0.5f).Within(0.05f));
         }
 
         // A key whose own exit is over in a tenth of a second and its child's in two.

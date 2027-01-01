@@ -98,7 +98,8 @@ namespace Velvet
         // _wrapperIndex for pending-fiber lookup. slotStart is unused on this path.
         public ComponentFiber GetOrCreate(
             ComponentNode node,
-            HostInstance wrapper)
+            HostInstance wrapper,
+            out bool reusedAsIs)
         {
             var site = new FiberMountSite
             {
@@ -107,7 +108,7 @@ namespace Velvet
                 SlotStart = 0,
                 IsInline = false,
             };
-            return GetOrCreateCore(node, in site, out _);
+            return GetOrCreateCore(node, in site, out reusedAsIs);
         }
 
         // Fiber identity is anchored on parentFiber, mountPoint and tree position (positionKey) — the
@@ -140,10 +141,6 @@ namespace Velvet
 
         private ComponentFiber GetOrCreateCore(ComponentNode node, in FiberMountSite site, out bool reusedAsIs)
         {
-            // MUTANT_SURVIVES(equivalent): an inline fiber CreateAndMountFiber makes has no committed leaf or child fiber yet.
-            // MountInline leaves its output to the caller's expansion, and those are all a reused reading acts on:
-            // GeneralPathReconciler.CommitLeaf leaves unpatched an old leaf whose key the fiber owns, and
-            // ReconcileExistingFiber bails a child fiber registered under it. GetOrCreate discards the wrapper path's.
             reusedAsIs = false;
             if (node == null) throw new ArgumentNullException(nameof(node));
             if (node.Body == null) throw new ArgumentException("ComponentNode.Body must not be null.", nameof(node));

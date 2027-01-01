@@ -1575,7 +1575,10 @@ namespace Velvet
                     swapTransition.When, tracksEnds,
                     reversedOver: swapTransition.StaggerDirection != 1
                         ? MotionOrchestrationWait.CountVariantChildren(newNode.Children)
-                        : 0);
+                        : null)
+                {
+                    CountedIn = scheduler?.Context.FiberStack.Current,
+                };
             }
             if (newNode.Variants == null && !MotionVariantResolver.IsControlling(newNode))
             {
@@ -1585,7 +1588,7 @@ namespace Velvet
             // allocation is spared, unless a play above waits on the ends the claims report.
             return extraDelaySec.IsZero && !tracksEnds
                 ? null
-                : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds, 0);
+                : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds, reversedOver: null);
         }
 
         internal readonly struct MotionChildScope
@@ -2721,19 +2724,8 @@ namespace Velvet
             // enclosing Providers are live on the ComponentContextStack. UseContext reads that live
             // cursor, so no snapshot is captured here; an isolated re-render reconstructs the enclosing
             // Providers via FiberContextSpine.
-            var mounted = _ctx.PatchesEveryNode ? MountedOn(wrapper) : null;
-            var rendersBefore = mounted?.RenderCount;
-            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper);
-            if (ReferenceEquals(mounted, fiber) && rendersBefore == fiber.RenderCount) FiberRenderer.WalkCommittedOutput(fiber);
-        }
-
-        private ComponentFiber? MountedOn(VisualElement wrapper)
-        {
-            for (var fiber = _ctx.FiberStack.Current?.Child; fiber != null; fiber = fiber.Sibling)
-            {
-                if (!fiber.IsInlineMounted && fiber.MountPoint == wrapper.AsInstance()) return fiber;
-            }
-            return null;
+            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper, out var reusedAsIs);
+            if (reusedAsIs && _ctx.PatchesEveryNode) FiberRenderer.WalkCommittedOutput(fiber);
         }
 
         #endregion

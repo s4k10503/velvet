@@ -156,7 +156,7 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   the ghost holds its slot until the exit completes (the default `Sync` mode).
 - Re-adding a key mid-exit, with the same node or a new one, cancels the exit and plays the `animate` pose from what the element shows, as Framer does
   once `exit` lets go of the values it moved: on that pose's own transition and delay, its children again in the
-  stagger it gives them, with `onEnterComplete` once it is back. This leaves out the Motions in a `V.Suspense` that shows its fallback in that
+  stagger it gives them, with `onEnterComplete` once it is back. This leaves out the children of a `V.Suspense` that waits in that
   render. A Motion of
   the key whose own exit had ended while the key waited for another comes back the same way. Inline geometry the exit pose had overwritten comes
   back with it.
@@ -306,7 +306,8 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   `animate`, all wait. A child repeating without end holds the parent for good, as in Framer.
 - `StaggerDirection = -1` starts the last child first, as Framer's `staggerDirection: -1` does, and so does any
   value but 1: the children are numbered back from the count of those the Motion's node declares, where a
-  component counts as one child, since what it renders is not known before it does. A slot never falls below
+  component counts as one child, since what it renders is not known before it does, and a `V.Suspense` that waits
+  counts as its fallback. A slot never falls below
   zero.
 - Each Motion numbers its own inheriting children, as Framer numbers each variant parent's: a child
   with variants of its own starts its children with it and numbers them from zero, while a Motion
