@@ -171,9 +171,28 @@ namespace Velvet.Tests
             Assert.That(fewer < 0 || more < 0 ? int.MaxValue : more - 2 * fewer, Is.LessThanOrEqualTo(0));
         }
 
+        // Reading the children of the element again at each place reddens it.
+        [Test]
+        public void Given_RowsHiddenEachAtItsOwnPlace_When_TheChangesApply_Then_NoneReadsTheWholeElement()
+        {
+            // Arrange
+            const BindingFlags members = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
+            var pool = (Stack<SuspenseOffscreenCommit>)typeof(SuspenseOffscreenCommit).GetField("s_pool", members)!.GetValue(null);
+            pool.Clear();
+
+            // Act
+            var reads = ReadsToHide(100, eachAtItsOwnPlace: true);
+
+            // Assert — a walk keeps a list for each container it read, and one that never ran leaves none to count
+            var rendered = typeof(PreOrderTeardown).GetField("_rendered", members)!;
+            var spare = typeof(RenderedChildrenCache).GetField("_spare", members)!;
+            var lists = pool.Count == 0 ? null : (Stack<List<HostInstance>>)spare.GetValue(rendered.GetValue(pool.Peek()));
+            Assert.That(reads < 0 || lists == null ? -1 : lists.Count, Is.EqualTo(0));
+        }
+
         // The reads of the rows' element while its rows' components are hidden, or -1 where the rows did not mount
         // in it one component each, or where a read of its child count and of a child goes uncounted.
-        private static int ReadsToHide(int rows)
+        private static int ReadsToHide(int rows, bool eachAtItsOwnPlace = false)
         {
             var container = new CountingContainer();
             using var mounted = V.Mount(container, V.Component(Rows, rows));
@@ -185,7 +204,10 @@ namespace Velvet.Tests
             });
             if (hidden.Count != rows) return -1;
             var apply = ApplyOffscreenChangesOf(mounted);
-            var commit = new GeneralPathReconciler.GeneralCommitState { OffscreenChanges = hidden };
+            var turns = eachAtItsOwnPlace
+                ? hidden.ConvertAll(static change => new GeneralPathReconciler.OffscreenTurn { Fibers = new() { change } })
+                : new() { new GeneralPathReconciler.OffscreenTurn { Fibers = hidden } };
+            var commit = new GeneralPathReconciler.GeneralCommitState { OffscreenTurns = turns };
             container.Reads = 0;
             _ = container.childCount;
             _ = container[0];

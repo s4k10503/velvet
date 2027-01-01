@@ -197,13 +197,7 @@ namespace Velvet
             if (update.Payload is MotionUpdate { Patch: var motion })
             {
                 var start = MotionOrchestrationWait.PlayStart(motion.ChildOrchestration, motion.ExtraDelay);
-                ReportPlayEnd(element, (MotionNode)node, motion.Ambient, motion.ChildOrchestration,
-                    motion.PlayedTransition ?? motion.ReturnTransition, start.Sec,
-                    motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses);
-                if (motion.ReturnsFrom != null)
-                {
-                    motion.Returns!.Add(element, new ReturnPlay { Motion = motion, BaseClasses = classNames, Start = start });
-                }
+                ReportMotionPlayEnd(element, (MotionNode)node, motion, start);
                 classNames = motion.AppliedNew;
             }
             _appliers.ApplyClipWrapperOnPatch(element, classNames);
@@ -212,6 +206,28 @@ namespace Velvet
             if (!ReferenceEquals(outer, before) && FiberZLayerCoordinator.PlaceholderOf(_ctx, before) != null)
             {
                 FiberZLayerCoordinator.Rehome(_ctx, before, outer);
+            }
+        }
+
+        private void ReportMotionPlayEnd(VisualElement element, MotionNode node, in MotionSelfPatch motion, OrchestrationStart start)
+        {
+            var shown = _ctx.HoldsAnActivity
+                ? _ctx.Motions!.PlayAtTheShow(element, node, motion.OldVariantClasses)
+                : ActivityMotions.ShownPlay.None;
+            if (shown.Moves)
+            {
+                ReportPlayEnd(element, node, motion.Ambient, motion.ChildOrchestration, shown.Transition, start.Sec,
+                    shown.From, shown.To);
+            }
+            else
+            {
+                ReportPlayEnd(element, node, motion.Ambient, motion.ChildOrchestration,
+                    motion.PlayedTransition ?? motion.ReturnTransition, start.Sec,
+                    motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses);
+            }
+            if (motion.ReturnsFrom != null)
+            {
+                motion.Returns!.Add(element, new ReturnPlay { Motion = motion, BaseClasses = node.ClassNames, Start = start });
             }
         }
 
@@ -704,12 +720,13 @@ namespace Velvet
             if (MotionVariantResolver.IsVariantChild(newNode) && ambientOrchestration != null)
             {
                 extraDelay = ambientOrchestration.ClaimNextChildDelaySec();
+                if (_ctx.HoldsAnActivity) _ctx.Motions!.ClaimForTheShow(element, extraDelay);
             }
             // Decided before the class-driven sync rather than beside the play below, because a tween swap
             // changes what that sync may write (ResolveInlineHold), and a zero-duration one what the element's
             // running play still animates as the sync writes (LandNamedProperties).
-            var playedTransition = ResolvePlayedSwap(element, swapTransition, previous.VariantClasses,
-                newVariantClasses);
+            var playedTransition = PlaysUnlessHidden(element, previous.VariantClasses,
+                ResolvePlayedSwap(element, swapTransition, previous.VariantClasses, newVariantClasses));
             var old = OldSet(previous, newVariantClasses);
             var appliedOld = old.Merged;
             var oldVariantClasses = old.VariantClasses;
@@ -1000,6 +1017,18 @@ namespace Velvet
                 ? $"{important}|{style.Property}|{style.Value}|{style.Unit}|{style.Value2}|{style.Unit2}|{style.Value3}|{style.Value4}|{style.PercentEdges}|{style.Color}|{style.Auto}|{style.PositionXKeyword}|{style.PositionYKeyword}"
                     + $"|{(style.Custom == null && !style.Measured && style.DropShadow == null ? string.Empty : rawCls)}"
                 : rawCls;
+
+        // A hidden V.Activity's swap lands at once, and plays when it is shown.
+        private StyleTransitionConfig? PlaysUnlessHidden(
+            VisualElement element, string[] leaves, StyleTransitionConfig? transition)
+        {
+            if (transition == null || !_ctx.HoldsAnActivity || !_ctx.Motions!.Holds(element, _ctx.FiberStack.Current))
+            {
+                return transition;
+            }
+            _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => _ctx.Motions!.HoldSwap(element, leaves));
+            return null;
+        }
 
         private StyleTransitionConfig? ResolvePlayedSwap(VisualElement element, StyleTransitionConfig? swapTransition,
             string[] oldVariantClasses, string[] newVariantClasses)

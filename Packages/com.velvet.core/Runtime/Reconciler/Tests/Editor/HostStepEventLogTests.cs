@@ -355,6 +355,41 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Does.Contain("BeforeWrites RevealsDone WritesApplied"));
         }
 
+        [Component]
+        private static VNode Shown(int count) => V.Label(text: "shown:" + count);
+
+        [Component]
+        private static VNode TwoActivities()
+        {
+            var (hides, _) = EventLog.UseState("Hides", 0);
+            var mode = hides > 0 ? ActivityMode.Hidden : ActivityMode.Visible;
+            return V.Fragment(new VNode[]
+            {
+                V.Activity(mode, new VNode?[] { V.Label(text: "first") }),
+                V.Component(Shown, hides),
+                V.Activity(mode, new VNode?[] { V.Label(text: "last") }),
+            });
+        }
+
+        // Announcing the step at each place the walk hides something reddens it.
+        [Test]
+        public void Given_AComponentBetweenTwoActivities_When_OneUpdateRendersItAndHidesBoth_Then_TheHostHearsOfTheRevealsOnce()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(TwoActivities)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Hides").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("BeforeWrites RevealsDone WritesApplied"));
+        }
+
         // Dropping the catch around PrepareLayoutRead for a fiber in LayoutReads reddens it.
         [Test]
         public void Given_AHostThatCannotLayOut_When_AComponentWithALayoutEffectCommits_Then_ItsBoundaryShowsTheError()
