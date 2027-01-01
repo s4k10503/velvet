@@ -80,7 +80,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable, key: "switchable"));
-            var records = _mounted.Root.Reconciler.Context.ThemedClasses;
+            var records = _mounted.Root.Reconciler.Context.Host.Styling.ThemedClasses;
             var before = records.Count;
 
             // Act
@@ -98,7 +98,7 @@ namespace Velvet.Tests
             var leaf = Mount("flex");
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ThemedClasses.ContainsKey(leaf), Is.False);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.ThemedClasses.ContainsKey(leaf), Is.False);
         }
 
         // The list Decide gives classNames under the mount's scope.
@@ -200,7 +200,7 @@ namespace Velvet.Tests
             {
                 Sheet("--spacing: " + (i + 3) + "px;");
                 Settle();
-                scopes.Add(new WeakReference(_mounted.Root.Reconciler.Context.ThemeScope));
+                scopes.Add(new WeakReference(_mounted.Root.Reconciler.Context.Host.Styling.ThemeScope));
             }
             return scopes;
         }

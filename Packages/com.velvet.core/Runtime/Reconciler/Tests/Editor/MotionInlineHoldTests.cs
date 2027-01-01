@@ -224,7 +224,7 @@ namespace Velvet.Tests
             var (card, ctx) = SwapIntoVariantToken("hover:bg-[#ff0000]");
 
             // Assert
-            Assert.That(ctx.VariantManipulators.ContainsKey(card), Is.True);
+            Assert.That(ctx.Host.Styling.VariantManipulators.ContainsKey(card), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base configures a pose's variant tokens at the render.
@@ -236,7 +236,7 @@ namespace Velvet.Tests
             var (card, ctx) = SwapIntoVariantToken("first:bg-[#ff0000]");
 
             // Assert
-            Assert.That(ctx.StructuralVariants.ContainsKey(card), Is.True);
+            Assert.That(ctx.Host.Styling.StructuralVariants.ContainsKey(card), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base configures a pose's variant tokens at the render.
@@ -248,7 +248,7 @@ namespace Velvet.Tests
             var (card, ctx) = SwapIntoVariantToken("has-[.active]:bg-[#ff0000]");
 
             // Assert
-            Assert.That(ctx.HasClassVariants.ContainsKey(card), Is.True);
+            Assert.That(ctx.Host.Styling.HasClassVariants.ContainsKey(card), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base configures a pose's variant tokens at the render.
@@ -260,7 +260,7 @@ namespace Velvet.Tests
             var (card, ctx) = SwapIntoVariantToken("data-[state=open]:bg-[#ff0000]");
 
             // Assert
-            Assert.That(ctx.AttributeVariants.ContainsKey(card), Is.True);
+            Assert.That(ctx.Host.Styling.AttributeVariants.ContainsKey(card), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base configures a pose's variant tokens at the render.
@@ -272,7 +272,7 @@ namespace Velvet.Tests
             var (card, ctx) = SwapIntoVariantToken("supports-[display:flex]:bg-[#ff0000]");
 
             // Assert
-            Assert.That(ctx.SupportsVariants.ContainsKey(card), Is.True);
+            Assert.That(ctx.Host.Styling.SupportsVariants.ContainsKey(card), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base records a pose's gated child-variant payload at the render.

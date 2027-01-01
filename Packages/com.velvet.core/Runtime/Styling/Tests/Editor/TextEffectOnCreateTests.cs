@@ -59,7 +59,7 @@ namespace Velvet.Tests
             ShownBy(scope, V.Label(className: "p-2", text: "hi"));
 
             // Assert
-            Assert.AreEqual(0, scope.Reconciler.Context.TextShownWatches.Count);
+            Assert.AreEqual(0, scope.Reconciler.Context.Host.Styling.TextShownWatches.Count);
         }
     }
 }

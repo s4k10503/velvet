@@ -27,7 +27,7 @@ namespace Velvet
         internal void FollowTheme(StyleThemeTokens.Scope before)
         {
             foreach (var (element, manipulator) in new List<KeyValuePair<VisualElement, StyleGestureClassManipulator>>(
-                _ctx.GestureManipulators))
+                _ctx.Host.Styling.GestureManipulators))
             {
                 if (manipulator.Declared is { } declared)
                 {
@@ -58,7 +58,7 @@ namespace Velvet
                 focusClasses = StyleInputBoxSurface.NotSurface(focusClasses);
             }
             Configure(element, hoverClasses, tapClasses, focusClasses, hasGesture, before);
-            if (_ctx.GestureManipulators.TryGetValue(element, out var manipulator))
+            if (_ctx.Host.Styling.GestureManipulators.TryGetValue(element, out var manipulator))
             {
                 manipulator.Declared = declared;
             }
@@ -71,7 +71,7 @@ namespace Velvet
             _ctx.ExpectGatePayload(element, tapClasses);
             _ctx.ExpectGatePayload(element, focusClasses);
 
-            if (_ctx.GestureManipulators.TryGetValue(element, out var existing))
+            if (_ctx.Host.Styling.GestureManipulators.TryGetValue(element, out var existing))
             {
                 if (hasGesture)
                 {
@@ -80,14 +80,14 @@ namespace Velvet
                 else
                 {
                     element.RemoveManipulator(existing);
-                    _ctx.GestureManipulators.Remove(element);
+                    _ctx.Host.Styling.GestureManipulators.Remove(element);
                 }
             }
             else if (hasGesture)
             {
                 var manipulator = new StyleGestureClassManipulator(hoverClasses, tapClasses, focusClasses, _ctx);
                 element.AddManipulator(manipulator);
-                _ctx.GestureManipulators[element] = manipulator;
+                _ctx.Host.Styling.GestureManipulators[element] = manipulator;
             }
         }
     }

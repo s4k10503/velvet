@@ -322,7 +322,7 @@ namespace Velvet.Tests
             };
             reconciler.Reconcile(container, Array.Empty<VNode>(), before);
             var hovered = container.Q<VisualElement>("hovered");
-            var manipulators = reconciler.Context.VariantManipulators;
+            var manipulators = reconciler.Context.Host.Styling.VariantManipulators;
             var attached = manipulators.ContainsKey(hovered);
 
             // Act

@@ -31,7 +31,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(ReconcilerContextProbe.Of(scope).FlexMinSizeManipulators.Count, Is.EqualTo(1));
+            Assert.That(ReconcilerContextProbe.Of(scope).Host.Styling.FlexMinSizeManipulators.Count, Is.EqualTo(1));
         }
 
         [Test]
@@ -45,7 +45,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(ReconcilerContextProbe.Of(scope).FlexMinSizeManipulators.Count, Is.EqualTo(1));
+            Assert.That(ReconcilerContextProbe.Of(scope).Host.Styling.FlexMinSizeManipulators.Count, Is.EqualTo(1));
         }
 
         [Test]
@@ -59,7 +59,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(ReconcilerContextProbe.Of(scope).FlexMinSizeManipulators.Count, Is.EqualTo(0));
+            Assert.That(ReconcilerContextProbe.Of(scope).Host.Styling.FlexMinSizeManipulators.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -70,7 +70,7 @@ namespace Velvet.Tests
             var tree = new VNode[] { V.Label(text: "hello") };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
             var label = scope.Root.Q<Label>();
-            var attached = ReconcilerContextProbe.Of(scope).FlexMinSizeManipulators.Count;
+            var attached = ReconcilerContextProbe.Of(scope).Host.Styling.FlexMinSizeManipulators.Count;
             // Stands in for what a live derive wrote; EditMode with no panel never writes one itself.
             label.style.minWidth = new StyleLength(42f);
 
@@ -80,7 +80,7 @@ namespace Velvet.Tests
             // Assert — the attachment is folded in: a reconciler that attached nothing leaves no
             // manipulator either, and the pooled reset alone would clear the value.
             Assert.That(
-                (attached, ReconcilerContextProbe.Of(scope).FlexMinSizeManipulators.Count, label.style.minWidth.keyword),
+                (attached, ReconcilerContextProbe.Of(scope).Host.Styling.FlexMinSizeManipulators.Count, label.style.minWidth.keyword),
                 Is.EqualTo((1, 0, StyleKeyword.Null)));
         }
     }

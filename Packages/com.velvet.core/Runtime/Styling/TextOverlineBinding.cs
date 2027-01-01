@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // Reconciler-side bookkeeping for one leaf TextElement's PAINTED overline (the Decoration axis's
-    // Overline value — see TextDecorationKind), keyed in ReconcilerContext.TextOverlineBindings by the
+    // Overline value — see TextDecorationKind), keyed in StylingState.TextOverlineBindings by the
     // element itself. Unlike BorderStyleBinding there is no native property to suppress and nothing to
     // stash: the rule is purely ADDITIVE paint above the glyph run, so the binding holds only the
     // registered callback (needed so Detach can unhook it) — every value the paint itself needs (text,

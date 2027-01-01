@@ -1356,7 +1356,7 @@ namespace Velvet.Tests
             // Act
             reconciler.Reconcile(root, oldTree, newTree);
 
-            var manipulator = reconciler.Context.VariantManipulators[root.ElementAt(0)];
+            var manipulator = reconciler.Context.Host.Styling.VariantManipulators[root.ElementAt(0)];
             var payloads = (string[])typeof(StyleVariantManipulator).GetField("_hover",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(manipulator)!;
 
