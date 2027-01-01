@@ -237,22 +237,21 @@ namespace Velvet.Tests
         {
             // Arrange
             var gate = new Gate();
-            using var renderer = Mount(() => V.Component(Suspends, gate));
+            using var renderer = Mount(() => V.Component(Suspends, new Suspending(gate, V.Div(name: "F"), Reader)));
 
             // Act
             Set(renderer, "Blocked", true);
 
             // Assert
-            Assert.That(Commit, Is.EqualTo("lay-x:A ref-x:A lay-x:B ref-x:B host:hide:A host:hide:B host:hide:R "
-                + "ins:F host:append:F ref:F lay:F"));
+            Assert.That(Commit, Is.EqualTo("lay-x:A ref-x:A lay-x:B ref-x:B host:hide:A host:hide:B host:hide:R host:append:F"));
         }
 
         [Test]
-        public void Given_ChildrenHiddenBehindAFallback_When_TheReadSettles_Then_TheFallbackIsOutAndTheTextWrittenAheadOfTheShow()
+        public void Given_ChildrenHiddenBehindAFallback_When_TheReadSettles_Then_TheFallbackIsOutAheadOfTheTextAndTheTextAheadOfTheShow()
         {
             // Arrange
             var gate = new Gate();
-            using var renderer = Mount(() => V.Component(Suspends, gate));
+            using var renderer = Mount(() => V.Component(Suspends, new Suspending(gate, Probe("F"), ReaderWithEffects)));
             Set(renderer, "Blocked", true);
             _log.Clear();
 
@@ -260,28 +259,37 @@ namespace Velvet.Tests
             renderer.Act(() => gate.Read.TrySetResult(5));
 
             // Assert
-            Assert.That(Commit, Is.EqualTo("ins-x:F lay-x:F ref-x:F host:remove:F host:text:R=r5 "
-                + "host:unhide:A host:unhide:B host:unhide:R ref:A lay:A ref:B lay:B"));
+            Assert.That(Commit, Is.EqualTo("ins-x:F lay-x:F ref-x:F host:remove:F host:text:R=r5 ins-x:R ins:R "
+                + "host:unhide:A host:unhide:B host:unhide:R ref:A lay:A ref:B lay:B lay:R"));
         }
 
+        private sealed record Suspending(Gate Gate, VNode Fallback, Func<Read, VNode> Reader);
+
         [Component(Compiler = false)]
-        private static VNode Suspends(Gate gate)
+        private static VNode Suspends(Suspending props)
         {
             var (blocked, _) = EventLog.UseState("Blocked", false);
-            return Box(V.Suspense(fallback: Probe("F"), children: new[]
+            return Box(V.Suspense(fallback: props.Fallback, children: new[]
             {
-                Probe("A"), Probe("B"), V.Component(Reader, new Read(gate, blocked), key: "reader"),
+                Probe("A"), Probe("B"), V.Component(props.Reader, new Read(props.Gate, blocked), key: "reader"),
             }));
         }
 
         private sealed record Read(Gate Gate, bool Blocked);
 
         [Component(Compiler = false)]
-        private static VNode Reader(Read props)
+        private static VNode Reader(Read props) => V.Label(name: "R", text: "r" + UseTheRead(props));
+
+        [Component(Compiler = false)]
+        private static VNode ReaderWithEffects(Read props)
         {
-            var value = Hooks.Use(() => props.Blocked ? props.Gate.Read.Task : VelvetTask.FromResult(0), props.Blocked);
+            var value = UseTheRead(props);
+            EventLog.UseInsertionAndLayoutEffects("R", new object[] { value });
             return V.Label(name: "R", text: "r" + value);
         }
+
+        private static int UseTheRead(Read props)
+            => Hooks.Use(() => props.Blocked ? props.Gate.Read.Task : VelvetTask.FromResult(0), props.Blocked);
 
         // What an identity term over a pooled element cannot tell, a patch from a discard and a rebuild, the creates do.
         [Test]
