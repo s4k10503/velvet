@@ -283,7 +283,8 @@ namespace Velvet
             // A Reconciler built on its own has no container to read the theme from.
             if (sharedContext.ThemeRoot == null && sharedContext.HostConfig is UIToolkitHost host)
             {
-                host.ReadThemeFrom(mountPoint.Element());
+                var inTheTree = mountPoint.Value is PortalContainer portal ? portal.Placeholder : mountPoint;
+                host.ReadThemeFrom(inTheTree.Element());
             }
         }
 
