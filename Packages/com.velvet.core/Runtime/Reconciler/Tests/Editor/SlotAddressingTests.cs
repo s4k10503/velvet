@@ -115,9 +115,9 @@ namespace Velvet.Tests
             container.Add(Marked("spacer", SilhouetteBoundsSpacer.MarkerClass));
 
             // Act
-            Host.InsertAtSlot(container, 2, Named("n2"));
-            Host.InsertAtSlot(container, 3, Named("n3"));
-            Host.InsertAtSlot(container, 4, Named("n4"));
+            Host.InsertAtSlot(container.AsInstance(), 2, Named("n2").AsInstance());
+            Host.InsertAtSlot(container.AsInstance(), 3, Named("n3").AsInstance());
+            Host.InsertAtSlot(container.AsInstance(), 4, Named("n4").AsInstance());
 
             // Assert
             Assert.That(Names(container), Is.EqualTo("r0,r1,n2,n3,n4,spacer"));
@@ -131,8 +131,8 @@ namespace Velvet.Tests
             var container = ContainerOfRows(4);
 
             // Act
-            Host.InsertAtSlot(container, 1, Named("n1"));
-            Host.InsertAtSlot(container, 2, Named("n2"));
+            Host.InsertAtSlot(container.AsInstance(), 1, Named("n1").AsInstance());
+            Host.InsertAtSlot(container.AsInstance(), 2, Named("n2").AsInstance());
 
             // Assert
             Assert.That(Names(container), Is.EqualTo("r0,n1,n2,r1,r2,r3"));
@@ -143,11 +143,11 @@ namespace Velvet.Tests
         {
             // Arrange — the band stays ahead of what is appended, as ToPhysical places an append.
             var container = new VisualElement();
-            Host.InsertAtSlot(container, 0, Named("n0"));
+            Host.InsertAtSlot(container.AsInstance(), 0, Named("n0").AsInstance());
             container.Add(Marked("band", RingOverlay.InsetMarkerClass));
 
             // Act
-            Host.InsertAtSlot(container, 1, Named("n1"));
+            Host.InsertAtSlot(container.AsInstance(), 1, Named("n1").AsInstance());
 
             // Assert
             Assert.That(Names(container), Is.EqualTo("n0,band,n1"));
@@ -158,11 +158,11 @@ namespace Velvet.Tests
         {
             // Arrange — the spacer moves every row one place on.
             var container = Container(2);
-            Host.InsertAtSlot(container, 2, Named("n2"));
+            Host.InsertAtSlot(container.AsInstance(), 2, Named("n2").AsInstance());
             container.Insert(0, Marked("spacer", SilhouetteBoundsSpacer.MarkerClass));
 
             // Act
-            Host.InsertAtSlot(container, 3, Named("n3"));
+            Host.InsertAtSlot(container.AsInstance(), 3, Named("n3").AsInstance());
 
             // Assert
             Assert.That(Names(container), Is.EqualTo("spacer,r0,r1,n2,n3"));

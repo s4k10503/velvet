@@ -20,15 +20,15 @@ namespace Velvet.Tests
 
         private static void RegisterWrapper(ComponentRegistry registry, ComponentFiber fiber, VisualElement wrapper)
         {
-            Table(registry, "_wrapperIndex")[wrapper] = fiber;
-            (VisualElement, object) info = (wrapper, new object());
+            Table(registry, "_wrapperIndex")[wrapper.AsInstance()] = fiber;
+            (HostInstance, object) info = (wrapper.AsInstance(), new object());
             Table(registry, "_wrapperFiberInfo")[fiber] = info;
         }
 
         private static void RegisterInline(ComponentRegistry registry, ComponentFiber fiber, VisualElement container)
         {
-            (ComponentFiber, VisualElement, VisualElement, object, object) key =
-                (fiber.Parent, null, container, new object(), new object());
+            (ComponentFiber, HostInstance, HostInstance, object, object) key =
+                (fiber.Parent, default, container.AsInstance(), new object(), new object());
             Table(registry, "_inlineFiberToKey")[fiber] = key;
         }
 
@@ -56,13 +56,13 @@ namespace Velvet.Tests
             var placed = new ComponentFiber();
             parent.AppendChild(wrapped);
             parent.AppendChild(placed);
-            wrapped.MountPoint = wrapper;
+            wrapped.MountPoint = wrapper.AsInstance();
             RegisterWrapper(registry, wrapped, wrapper);
-            var rows = new List<(VisualElement element, bool isExisting)> { (rowA, true), (rowB, true) };
+            var rows = new List<(HostInstance element, bool isExisting)> { (rowA.AsInstance(), true), (rowB.AsInstance(), true) };
             var placements = new List<(ComponentFiber Fiber, int FirstRow, int Rows)> { (placed, 0, 1) };
 
             // Act
-            registry.CommitChildOrderToRows(container, rows, placements);
+            registry.CommitChildOrderToRows(container.AsInstance(), rows, placements);
 
             // Assert
             Assert.That(parent.Child, Is.SameAs(placed));
@@ -82,13 +82,13 @@ namespace Velvet.Tests
             var placed = new ComponentFiber();
             parent.AppendChild(nested);
             parent.AppendChild(placed);
-            nested.MountPoint = inner;
+            nested.MountPoint = inner.AsInstance();
             RegisterInline(registry, nested, inner);
-            var rows = new List<(VisualElement element, bool isExisting)> { (rowA, true), (rowB, true) };
+            var rows = new List<(HostInstance element, bool isExisting)> { (rowA.AsInstance(), true), (rowB.AsInstance(), true) };
             var placements = new List<(ComponentFiber Fiber, int FirstRow, int Rows)> { (placed, 0, 0) };
 
             // Act
-            registry.CommitChildOrderToRows(container, rows, placements);
+            registry.CommitChildOrderToRows(container.AsInstance(), rows, placements);
 
             // Assert
             Assert.That(parent.Child, Is.SameAs(placed));
@@ -107,7 +107,7 @@ namespace Velvet.Tests
             RegisterWrapper(registry, stale, element);
 
             // Act
-            registry.DisposeFibersUnder(root);
+            registry.DisposeFibersUnder(root.AsInstance());
 
             // Assert
             Assert.That(stale.IsDisposed, Is.False);
@@ -124,13 +124,13 @@ namespace Velvet.Tests
             var flaggedElement = new VisualElement();
             root.Add(readerElement);
             root.Add(flaggedElement);
-            var reader = new ComponentFiber { MountPoint = readerElement };
-            var flagged = new ComponentFiber { MountPoint = flaggedElement, MountDiscarded = true };
+            var reader = new ComponentFiber { MountPoint = readerElement.AsInstance() };
+            var flagged = new ComponentFiber { MountPoint = flaggedElement.AsInstance(), MountDiscarded = true };
             RegisterWrapper(registry, reader, readerElement);
             RegisterWrapper(registry, flagged, flaggedElement);
 
             // Act
-            registry.DiscardSuspendedMountUnder(root, reader);
+            registry.DiscardSuspendedMountUnder(root.AsInstance(), reader);
 
             // Assert
             Assert.That(flagged.IsDisposed, Is.False);
@@ -147,13 +147,13 @@ namespace Velvet.Tests
             var otherElement = new VisualElement();
             root.Add(readerElement);
             root.Add(otherElement);
-            var reader = new ComponentFiber { MountPoint = readerElement };
-            var other = new ComponentFiber { MountPoint = otherElement };
+            var reader = new ComponentFiber { MountPoint = readerElement.AsInstance() };
+            var other = new ComponentFiber { MountPoint = otherElement.AsInstance() };
             RegisterWrapper(registry, reader, readerElement);
             RegisterWrapper(registry, other, otherElement);
 
             // Act
-            registry.DiscardSuspendedMountUnder(root, reader);
+            registry.DiscardSuspendedMountUnder(root.AsInstance(), reader);
 
             // Assert
             Assert.That(other.IsDisposed, Is.True);

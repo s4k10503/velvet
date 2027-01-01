@@ -12,7 +12,7 @@ namespace Velvet.Tests
     internal sealed class ReconcilerHelperCaseTests
     {
         // GREEN_ON_BASE(refactor): no line of this case changed; the cases above it went with the code they read.
-        // Change `ve = ChildListWrites.ParentOf(ve)` to `ve = null` in IsInsideOrphan and only the mount point itself
+        // Change `ve = ChildListWrites.ParentOf(ve.Element()).AsInstance()` to `ve = default` in IsInsideOrphan and only the mount point itself
         // is tested.
         [Test]
         public void Given_AMountPointInsideADroppedContainer_When_TheContainersAreSearched_Then_ItIsInsideOne()
@@ -24,7 +24,7 @@ namespace Velvet.Tests
             var method = typeof(GeneralPathReconciler).GetMethod("IsInsideOrphan", BindingFlags.NonPublic | BindingFlags.Static)!;
 
             // Act
-            var inside = (bool)method.Invoke(null, new object[] { mountPoint, new HashSet<VisualElement> { orphan } })!;
+            var inside = (bool)method.Invoke(null, new object[] { mountPoint.AsInstance(), new HashSet<HostInstance> { orphan.AsInstance() } })!;
 
             // Assert
             Assert.That(inside, Is.True);

@@ -1657,7 +1657,7 @@ namespace Velvet.Tests
             foreach (DictionaryEntry entry in (IDictionary)field!.GetValue(registry)!)
             {
                 var fiber = (ComponentFiber)entry.Key;
-                if (fiber.MountPoint?.name == name && fiber.SourceNode?.Key == key) count++;
+                if (fiber.MountPoint.ElementOrNull()?.name == name && fiber.SourceNode?.Key == key) count++;
             }
             return count;
         }

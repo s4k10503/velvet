@@ -275,7 +275,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base schedules a next slice each time a resume leaves work pending. Drop
-        // `ScheduleNextSlice(mountPoint, fiber);` and the tick finds nothing registered by the slices before it. A
+        // `ScheduleNextSlice(mountPoint.Element(), fiber);` and the tick finds nothing registered by the slices before it. A
         // slice run by hand stands in for the one the parked pass's own registration would have run, so the case
         // does not also depend on that registration.
         [Test]

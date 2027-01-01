@@ -234,7 +234,7 @@ namespace Velvet.Tests
             {
                 ChildListWrites.Add(container, new VisualElement());
             }
-            context.ParkedDiffParents[this] = container;
+            context.ParkedDiffParents[this] = container.AsInstance();
             ChildListWrites.VerifyPass(context, passParked: true);
             context.ParkedDiffParents.Remove(this);
             MoveAnInteriorRow(container);
@@ -257,7 +257,7 @@ namespace Velvet.Tests
             ChildListWrites.Add(container, new VisualElement());
             ChildListWrites.Add(container, new VisualElement());
             container[0].BringToFront();
-            context.ParkedDiffParents[this] = container;
+            context.ParkedDiffParents[this] = container.AsInstance();
             LogAssert.Expect(LogType.Assert, new Regex(Drift));
             Application.logMessageReceived += CountDrift;
 

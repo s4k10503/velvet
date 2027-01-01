@@ -396,7 +396,7 @@ namespace Velvet.Tests
             parent.Add(first);
             parent.Add(new VisualElement());
             ChildListWrites.BeginRecording(_reconciler.Context.Pass);
-            _reconciler.Context.HostCommit.Remove(parent, first);
+            _reconciler.Context.HostCommit.Remove(parent.AsInstance(), first.AsInstance());
 
             // Act
             TestDelegate removal = () => ChildListWrites.Remove(parent, new VisualElement());

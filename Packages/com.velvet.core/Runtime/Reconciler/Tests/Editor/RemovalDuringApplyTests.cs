@@ -41,9 +41,9 @@ namespace Velvet.Tests
             host.Add(label);
             var seen = "unset";
             label.RegisterCallback<DetachFromPanelEvent>(_ => seen = label.text);
-            first.RegisterCallback<DetachFromPanelEvent>(_ => _reconciler.Context.HostCommit.Remove(host, label));
+            first.RegisterCallback<DetachFromPanelEvent>(_ => _reconciler.Context.HostCommit.Remove(host.AsInstance(), label.AsInstance()));
             ChildListWrites.BeginRecording(_reconciler.Context.Pass);
-            _reconciler.Context.HostCommit.Remove(host, first);
+            _reconciler.Context.HostCommit.Remove(host.AsInstance(), first.AsInstance());
 
             // Act
             ChildListWrites.EndRecording(_reconciler.Context.Pass);

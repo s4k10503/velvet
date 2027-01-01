@@ -37,13 +37,13 @@ namespace Velvet.Tests
             var second = new VisualElement();
             var parent = ParentOf(first, second);
             var placement = new ChildElementPlacement(new ReconcilerBufferPool(), _reconciler.Context.HostCommit);
-            var newElements = new List<(VisualElement? element, bool isExisting)>
+            var newElements = new List<(HostInstance element, bool isExisting)>
             {
-                (first, true), (second, true), (new VisualElement(), false),
+                (first.AsInstance(), true), (second.AsInstance(), true), (new VisualElement().AsInstance(), false),
             };
 
             // Act
-            var outOfCreationOrder = placement.ReorderToNewElementOrder(parent, newElements, new HashSet<int> { 0, 1 }, slotStart: 0);
+            var outOfCreationOrder = placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, new HashSet<int> { 0, 1 }, slotStart: 0);
 
             // Assert
             Assert.That(outOfCreationOrder, Is.False);
@@ -59,10 +59,10 @@ namespace Velvet.Tests
             var repeated = new VisualElement();
             var parent = ParentOf(repeated, new VisualElement());
             var placement = new ChildElementPlacement(new ReconcilerBufferPool(), _reconciler.Context.HostCommit);
-            var newElements = new List<(VisualElement? element, bool isExisting)> { (repeated, true), (repeated, true) };
+            var newElements = new List<(HostInstance element, bool isExisting)> { (repeated.AsInstance(), true), (repeated.AsInstance(), true) };
 
             // Act
-            var outOfCreationOrder = placement.ReorderToNewElementOrder(parent, newElements, new HashSet<int> { 0 }, slotStart: 0);
+            var outOfCreationOrder = placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, new HashSet<int> { 0 }, slotStart: 0);
 
             // Assert
             Assert.That(outOfCreationOrder, Is.False);
@@ -80,11 +80,11 @@ namespace Velvet.Tests
             var child = new VisualElement();
             var parent = ParentOf(child);
             var placement = new ChildElementPlacement(pool, _reconciler.Context.HostCommit);
-            var newElements = new List<(VisualElement? element, bool isExisting)> { (child, true) };
+            var newElements = new List<(HostInstance element, bool isExisting)> { (child.AsInstance(), true) };
             var range = new ChildElementPlacement.PlacementRange { SlotStart = 0, ScanStart = 0, OldLen = 1, LogicalNewLen = 1 };
 
             // Act
-            placement.FindStaying(parent, newElements, in range, new HashSet<int>());
+            placement.FindStaying(parent.AsInstance(), newElements, in range, new HashSet<int>());
 
             // Assert
             Assert.That(pool.RentRowRead(), Is.SameAs(rented));

@@ -43,6 +43,12 @@ namespace Velvet.TestUtilities
         internal static long LastRunOf(ElementPoll elementPoll)
             => LastRunOf((PanelTicker.Poll)Read(elementPoll, "_poll"));
 
+        /// <summary>Whether the <see cref="ElementPoll"/> <paramref name="holder"/> keeps is started, or null where it
+        /// keeps none.</summary>
+        public static bool? IsStarted(object holder)
+            => (holder?.GetType().GetField("_poll", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(holder)
+                as ElementPoll)?.Started;
+
         internal static long LastRunOf(PanelTicker.Poll poll) => (long?)Read(poll, "_ranAt") ?? -1;
 
         private IEnumerable<PanelTicker.Poll> Polls()

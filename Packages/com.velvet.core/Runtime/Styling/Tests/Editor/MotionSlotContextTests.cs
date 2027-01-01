@@ -1066,7 +1066,7 @@ namespace Velvet.Tests
             var presence = ctx.PresenceStates.Values.Single();
             var completedGhost = presence.ExitComplete.Contains("entry");
             var attachedGhost = element.parent == parent;
-            var memoBefore = ReferenceEquals(presence.MotionElements.GetValueOrDefault("entry"), element);
+            var memoBefore = presence.MotionElements.GetValueOrDefault("entry") == element.AsInstance();
             var instantEnters = 0;
             var enterTargetMatched = false;
             MotionHeldInline enterHold = null;
@@ -1080,7 +1080,7 @@ namespace Velvet.Tests
                 {
                     instantEnters++;
                     enterTargetMatched = ReferenceEquals(ctx.MotionNodes.GetValueOrDefault(element), reentry)
-                        && ReferenceEquals(presence.MotionElements.GetValueOrDefault("entry"), element)
+                        && presence.MotionElements.GetValueOrDefault("entry") == element.AsInstance()
                         && ReferenceEquals(parent.hierarchy[0], element);
                     ctx.MotionHeldInline.TryGetValue(element, out enterHold);
                     enterSwapPending = enterHold != null && ctx.StyleAnimationScheduler.IsSwapPending(element, enterHold.Release);

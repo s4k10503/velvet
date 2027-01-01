@@ -69,7 +69,7 @@ namespace Velvet
             var serial = context.CleanupSerial;
             context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
             {
-                if (context.CleanedSince(element, serial)) return;
+                if (context.CleanedSince(element.AsInstance(), serial)) return;
                 var measuredSec = start.WaitSec.Read();
                 if ((float)measuredSec == estimatedSec) return;
                 if (!fromShown) context.StyleAnimationScheduler.TakeBackEnter(element);

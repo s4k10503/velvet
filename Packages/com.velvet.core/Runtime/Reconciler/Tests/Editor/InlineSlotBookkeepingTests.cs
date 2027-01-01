@@ -76,7 +76,7 @@ namespace Velvet.Tests
             => V.Div(name: "box", children: new VNode[] { V.Component(KeptRender, key: "kept") });
 
         private static InlineTenancy TenancyOf(MountedTree mounted, VisualElement container)
-            => mounted.Root.Reconciler.Context.ComponentRegistry.TenancyOf(container);
+            => mounted.Root.Reconciler.Context.ComponentRegistry.TenancyOf(container.AsInstance());
 
         [Test]
         public void Given_OneOfTwoComponentsOnAContainerUnmounts_When_ItsTenancyIsRead_Then_ItHoldsOnlyTheOther()

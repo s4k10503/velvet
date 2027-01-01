@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -37,8 +36,8 @@ namespace Velvet
         // phases (KeyedReconcileState.StayingIndices), so it calls the two steps itself. Returns what
         // ReorderToNewElementOrder does.
         internal bool Reorder(
-            VisualElement? parent,
-            List<(VisualElement? element, bool isExisting)> newElements,
+            HostInstance parent,
+            List<(HostInstance element, bool isExisting)> newElements,
             in PlacementRange range,
             List<GeneralPathReconciler.CommittedLeaf>? rows = null,
             PlacementUnit? lastUnit = null)
@@ -59,8 +58,8 @@ namespace Velvet
         // Adds to staying the index of each element that stays where it is. Every scratch buffer is rented and returned
         // within the call.
         internal void FindStaying(
-            VisualElement? parent,
-            List<(VisualElement? element, bool isExisting)> newElements,
+            HostInstance parent,
+            List<(HostInstance element, bool isExisting)> newElements,
             in PlacementRange range,
             HashSet<int> staying,
             List<GeneralPathReconciler.CommittedLeaf>? rows = null,
@@ -70,7 +69,7 @@ namespace Velvet
             var starts = _pool.RentIntList();
             try
             {
-                ReadPlaces(parent!, newElements, in range, places);
+                ReadPlaces(parent, newElements, in range, places);
                 if (lastUnit != null) ReadPlacesByOldIndex(places, rows!, range.OldLen, starts);
                 StayInOrder(places, starts, staying, lastUnit);
             }
@@ -83,7 +82,7 @@ namespace Velvet
 
         // The place each element holds in the container now that the removals are out, counted among the rows of the range
         // and in new order; -1 for a created or replaced one.
-        private void ReadPlaces(VisualElement parent, List<(VisualElement? element, bool isExisting)> newElements,
+        private void ReadPlaces(HostInstance parent, List<(HostInstance element, bool isExisting)> newElements,
             in PlacementRange range, List<int> places)
         {
             var placeOf = _pool.RentElementIndexMap();
@@ -93,10 +92,10 @@ namespace Velvet
             try
             {
                 ChildListWrites.Rows(parent, range.ScanStart, range.SlotStart + Math.Max(range.OldLen, range.LogicalNewLen), rows);
-                for (var i = 0; i < rows.Count; i++) placeOf[rows[i]!] = i;
+                for (var i = 0; i < rows.Count; i++) placeOf[rows[i]] = i;
                 foreach (var (element, isExisting) in newElements)
                 {
-                    places.Add(isExisting && element != null && placeOf.TryGetValue(element, out var place) ? place : -1);
+                    places.Add(isExisting && !element.IsNone && placeOf.TryGetValue(element, out var place) ? place : -1);
                 }
             }
             finally
@@ -168,13 +167,13 @@ namespace Velvet
         // Returns whether it placed the elements out of the order the components in them were created in, which
         // ComponentRegistry.CommitChildOrderToRows then gives their fibers.
         internal bool ReorderToNewElementOrder(
-            VisualElement? parent,
-            System.Collections.Generic.List<(VisualElement? element, bool isExisting)> newElements,
+            HostInstance parent,
+            System.Collections.Generic.List<(HostInstance element, bool isExisting)> newElements,
             System.Collections.Generic.HashSet<int>? staying,
             int slotStart,
             System.Collections.Generic.List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
-            if (parent == null || staying == null) return false;
+            if (parent.IsNone || staying == null) return false;
             // Every element stays only when each was retained and already stands in new order, which is
             // also what PlacesOutOfCreationOrder answers false for; nothing is moved below either.
             if (staying.Count == newElements.Count) return false;
@@ -186,14 +185,14 @@ namespace Velvet
         // A kept element whose new place is ahead of one kept before it, or a created one ahead of a kept one: the
         // components inside a created element are created after those inside every kept one.
         private static bool PlacesOutOfCreationOrder(
-            VisualElement parent, System.Collections.Generic.List<(VisualElement? element, bool isExisting)> newElements)
+            HostInstance parent, System.Collections.Generic.List<(HostInstance element, bool isExisting)> newElements)
         {
             var lastKept = -1;
             var createdSeen = false;
             foreach (var (element, isExisting) in newElements)
             {
-                if (element == null) continue;
-                var position = isExisting ? ChildListWrites.PhysicalIndexOf(parent, element) : -1;
+                if (element.IsNone) continue;
+                var position = isExisting ? ChildListWrites.PhysicalIndexOf(parent.Element(), element.Element()) : -1;
                 if (position < 0)
                 {
                     createdSeen = true;

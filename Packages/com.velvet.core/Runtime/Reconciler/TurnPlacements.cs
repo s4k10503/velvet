@@ -172,8 +172,8 @@ namespace Velvet
         internal void PlaceAheadOfAWalkOf(VisualElement container, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
         {
             var rows = ChildListWrites.ContentOf(container);
-            if (unit is not { IsRun: true, Fiber: { IsInlineMounted: true, MountPoint: { } mount } fiber }
-                || !ReferenceEquals(ChildListWrites.ContentOf(mount), rows))
+            if (unit is not { IsRun: true, Fiber: { IsInlineMounted: true, MountPoint: { IsNone: false } mount } fiber }
+                || !ReferenceEquals(ChildListWrites.ContentOf(mount.Element()), rows))
             {
                 PlaceAbove(container, through: false, unit, ref first);
                 return;
@@ -187,17 +187,17 @@ namespace Velvet
         // Where a boundary's catch earlier in the apply has unmounted the component, it has no mount point.
         private void PlaceUpToTheEndOf(ComponentFiber fiber, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
         {
-            if (!fiber.IsMounted || fiber.MountPoint == null) return;
+            if (!fiber.IsMounted || fiber.MountPoint.IsNone) return;
             Plan();
             // Null where no walk reached the component, unit then being one around a component above it.
             var walked = OutOfRuns(unit);
             var self = walked is { IsRun: false, IsConstruct: false } && ReferenceEquals(walked.Fiber, fiber) ? walked : null;
             if (!fiber.IsInlineMounted)
             {
-                PlaceAbove(fiber.MountPoint, through: true, unit, ref first);
+                PlaceAbove(fiber.MountPoint.Element(), through: true, unit, ref first);
                 return;
             }
-            var container = ChildListWrites.ContentOf(fiber.MountPoint);
+            var container = ChildListWrites.ContentOf(fiber.MountPoint.Element());
             var end = fiber.MountSlotCount > 0
                 ? SpotOfSlot(fiber.MountPoint, fiber.MountSlotStart + fiber.MountSlotCount - 1) + 1
                 : SpotOfSlot(fiber.MountPoint, fiber.MountSlotStart);
@@ -241,7 +241,7 @@ namespace Velvet
                     row = inPortal ? portal! : staging!.Placeholder;
                     while (unit is { Portal: null }) unit = unit.Outer;
                     portal = unit?.Outer != null ? PortalAround(unit.Outer)
-                        : ctx.PortalState.TryGetValue(row, out var left) ? FiberCommitWork.EnclosingPortalOf(left.DeclaringFiber) : null;
+                        : ctx.PortalState.TryGetValue(row.AsInstance(), out var left) ? FiberCommitWork.EnclosingPortalOf(left.DeclaringFiber).Element() : null;
                     unit = unit?.Outer;
                 }
                 row = FiberZLayerCoordinator.PlaceholderOf(ctx, row) ?? row;
@@ -304,7 +304,7 @@ namespace Velvet
 
         private static bool IsTargetOf(ReconcilerContext ctx, VisualElement portal, VisualElement container)
         {
-            if (!ctx.PortalState.TryGetValue(portal, out var placed) || placed.Container?.Destination is not { } target) return false;
+            if (!ctx.PortalState.TryGetValue(portal.AsInstance(), out var placed) || placed.Container?.Destination is not { } target) return false;
             return ReferenceEquals(ChildListWrites.ContentOf(target), container);
         }
 
@@ -313,7 +313,7 @@ namespace Velvet
             for (; unit != null; unit = unit.Outer)
             {
                 if (unit.Portal != null) return unit.Portal;
-                if (unit is { IsRun: true, Outer: null }) return FiberCommitWork.EnclosingPortalOf(unit.Fiber);
+                if (unit is { IsRun: true, Outer: null }) return FiberCommitWork.EnclosingPortalOf(unit.Fiber).Element();
             }
             return null;
         }
@@ -323,7 +323,7 @@ namespace Velvet
         {
             var behind = unit.Behind != null ? SpotOf(container, unit.Behind) : -1;
             if (behind >= 0) return behind + 1;
-            return unit.Fiber is { MountPoint: { } mount } fiber && ReferenceEquals(ChildListWrites.ContentOf(mount), container)
+            return unit.Fiber is { MountPoint: { IsNone: false } mount } fiber && ReferenceEquals(ChildListWrites.ContentOf(mount.Element()), container)
                 ? SpotOfSlot(mount, fiber.MountSlotStart)
                 : 0;
         }
@@ -340,12 +340,12 @@ namespace Velvet
             return HasPending(container) ? ChildListWrites.AnchorsFor(_pass, container).PositionOf(row) : -1;
         }
 
-        private int SpotOfSlot(VisualElement mount, int slot)
+        private int SpotOfSlot(HostInstance mount, int slot)
         {
-            var container = ChildListWrites.ContentOf(mount);
+            var container = ChildListWrites.ContentOf(mount.Element());
             if (container is PortalContainer) return slot;
             if (!HasPending(container)) return 0;
-            var row = ChildListWrites.RowAt(mount, slot);
+            var row = ChildListWrites.RowAt(mount.Element(), slot);
             var spot = row == null ? -1 : ChildListWrites.AnchorsFor(_pass, container).PositionOf(row);
             return spot >= 0 ? spot : ChildListWrites.ChildCount(container);
         }

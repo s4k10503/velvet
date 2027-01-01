@@ -521,6 +521,8 @@ namespace Velvet.Tests
             Assert.That(output, Is.SameAs(bodyOutput));
         }
 
+        // GREEN_ON_BASE(refactor): the base drops this record on a reset as well. The call passes no container and
+        // no portal scope, whose type is what changed.
         [Test]
         public void Given_ABoundaryWithASuspenseFallbackRecordedAgainstIt_When_ItTakesAQueuedReset_Then_TheRecordIsGone()
         {
@@ -528,7 +530,7 @@ namespace Velvet.Tests
             using var reconciler = new Reconciler();
             var boundary = new ComponentFiber { Reconciler = reconciler, QueuedReset = QueuedErrorBoundaryReset.AnyLane };
             var suspense = new SuspenseNode { Fallback = V.Label(text: "loading") };
-            reconciler.Context.SetSuspenseFallbackShown(boundary, null, null, 0, new ReconcilerContext.SuspenseFallbackRecord(suspense, true));
+            reconciler.Context.SetSuspenseFallbackShown(boundary, default, default, 0, new ReconcilerContext.SuspenseFallbackRecord(suspense, true));
 
             // Act
             FiberErrorBoundary.OutputOf(boundary, Array.Empty<VNode>());
