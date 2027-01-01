@@ -116,7 +116,7 @@ namespace Velvet
             {
                 if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Container == null) continue;
                 _deletion.Portals[placeholder] = new DeletionPlan.DetachedPortal(
-                    ChildListWrites.HostOf(portal.Container)!.AsInstance(), ChildListWrites.RowsOf(portal.Container));
+                    Ctx.ChildLists.HostOf(portal.Container.AsInstance()), Ctx.ChildLists.RowsOf(portal.Container));
             }
             // MUTANT_SURVIVES(equivalent, guard removed): with no Portal detached nothing looks an owner up in the table.
             if (_deletion.Portals.Count > 0)
@@ -140,9 +140,9 @@ namespace Velvet
         // the placeholder is the row, so the walk goes on from there.
         private ComponentFiber? OwnerOfTheRemovedRowHolding(HostInstance element)
         {
-            for (HostInstance ve = element; !ve.IsNone; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (HostInstance ve = element; !ve.IsNone; ve = Ctx.ChildLists.ParentOf(ve))
             {
-                ve = FiberZLayerCoordinator.PlaceholderOf(Ctx, ve.Element()).AsInstance().Or(ve);
+                ve = Ctx.HostConfig.SlotHolderOf(ve);
                 if (_rowOwners.TryGetValue(ve, out var owner)) return owner;
             }
             return null;
@@ -156,7 +156,7 @@ namespace Velvet
         // with the component whose output held it.
         internal void AddCleanup(HostInstance parent, HostInstance element, ComponentFiber? owner)
         {
-            if (!ChildListWrites.HoldsOrLost(parent.Element(), element.Element())) return;
+            if (!Ctx.ChildLists.HoldsOrLost(parent, element)) return;
             var (poolable, discardedRoot) = _cleaner.PlanRemoval(element.Element(), _deletion);
             _cleanups.Add((parent, element, poolable.AsInstance(), discardedRoot.AsInstance(), owner));
         }
@@ -195,7 +195,7 @@ namespace Velvet
                     foreach (var row in portal.Rows)
                     {
                         RemovePortalRowsUnder(row);
-                        if (ChildListWrites.ParentOf(row.Element()) is { } parent) Ctx.HostCommit.RemoveRow(parent.AsInstance(), row, portal.Owner);
+                        if (Ctx.ChildLists.ParentOf(row) is { IsNone: false } parent) Ctx.HostCommit.RemoveRow(parent, row, portal.Owner);
                     }
                 }
             }
@@ -418,7 +418,7 @@ namespace Velvet
         internal static List<ComponentFiber>? TakeDownLeaving(ReconcilerContext ctx, FiberElementCleaner cleaner,
             HostInstance element)
         {
-            var commit = Begin(ctx, cleaner, ChildListWrites.ContainerOf(element.Element()).AsInstance(), slotStart: 0, occupants: null);
+            var commit = Begin(ctx, cleaner, ctx.ChildLists.ContainerOf(element), slotStart: 0, occupants: null);
             try
             {
                 commit.PlanLeaving(element);
@@ -496,7 +496,7 @@ namespace Velvet
                         var placeholder = _metPortals[read];
                         Ctx.ComponentRegistry.CollectInlineFibersOwnedByPortal(placeholder, ref owned);
                         _portalRowsRead.Clear();
-                        ChildListWrites.RowsOf(Ctx.PortalState.GetValueOrDefault(placeholder).Container, _portalRowsRead);
+                        Ctx.ChildLists.RowsOf(Ctx.PortalState.GetValueOrDefault(placeholder).Container, _portalRowsRead);
                         foreach (var row in _portalRowsRead) AddRowAsRoot(row);
                     }
                 }
@@ -510,14 +510,13 @@ namespace Velvet
         private void MeetPortalsUnder(HostInstance element)
         {
             if (Ctx.PortalState.ContainsKey(element) && _portalsUnderRoots.Add(element)) _metPortals.Add(element);
-            var host = element.Element();
-            var count = ChildListWrites.HierarchyCount(host);
+            var count = Ctx.ChildLists.HierarchyCount(element);
             for (var i = 0; i < count; i++)
             {
-                var child = ChildListWrites.HierarchyChild(host, i);
-                if (FiberZLayerCoordinator.PlaceholderOf(Ctx, child) != null) continue;
-                MeetPortalsUnder(child.AsInstance());
-                if (Ctx.ZLayerPlaceholders.TryGetValue(child, out var real)) MeetPortalsUnder(real.AsInstance());
+                var child = Ctx.ChildLists.HierarchyChild(element, i);
+                if (Ctx.HostConfig.SlotHolderOf(child) != child) continue;
+                MeetPortalsUnder(child);
+                if (Ctx.ZLayerPlaceholders.TryGetValue(child.Element(), out var real)) MeetPortalsUnder(real.AsInstance());
             }
         }
 
@@ -537,7 +536,7 @@ namespace Velvet
         private bool IsUnderARoot(HostInstance element)
         {
             var ve = element;
-            while (!ve.IsNone && !_deletion.Roots.ContainsKey(ve)) ve = ChildListWrites.ParentOf(ve.Element()).AsInstance();
+            while (!ve.IsNone && !_deletion.Roots.ContainsKey(ve)) ve = Ctx.ChildLists.ParentOf(ve);
             return !ve.IsNone;
         }
 

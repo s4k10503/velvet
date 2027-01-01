@@ -159,7 +159,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base adds every row back at the container's end and each row's attach
         // puts its band directly after it. Putting the row a scroll brings in at the physical index its slot number
-        // names, rather than the one LogicalChildSlots.ToPhysical gives, is the cut that reddens this.
+        // names, rather than the one ChildListWrites.ToPhysical gives, is the cut that reddens this.
         [Test]
         public void Given_RingedVirtualListRows_When_AScrollBringsANewRowInAfterThem_Then_EachRowStandsDirectlyBeforeItsBand()
         {

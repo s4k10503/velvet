@@ -16,18 +16,18 @@ namespace Velvet
         private readonly FiberPassJournal.SpanStart _journal;
         private readonly HashSet<object> _keptBefore;
         private readonly List<(IWalkLog Log, object Held)> _logsBefore = new();
-        private readonly Dictionary<VisualElement, (VisualElement[]? Rows, int? Marked)> _rows = new();
-        private readonly Dictionary<VisualElement, (bool Had, VisualElement? Parent)> _parents = new();
-        private readonly HashSet<VisualElement> _placed = new();
-        private readonly Dictionary<VisualElement, PlacementUnit?> _units = new();
-        private readonly Dictionary<VisualElement, bool> _hidesBefore;
-        private readonly HashSet<VisualElement> _realignedBefore;
+        private readonly Dictionary<HostInstance, (HostInstance[]? Rows, int? Marked)> _rows = new();
+        private readonly Dictionary<HostInstance, (bool Had, HostInstance Parent)> _parents = new();
+        private readonly HashSet<HostInstance> _placed = new();
+        private readonly Dictionary<HostInstance, PlacementUnit?> _units = new();
+        private readonly Dictionary<HostInstance, bool> _hidesBefore;
+        private readonly HashSet<HostInstance> _realignedBefore;
         private readonly int _ops, _patches, _teardowns, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
         private readonly int _layoutFibers, _drainFibers, _reports, _regions, _portals, _settles, _poolReturns;
 
         internal PassSpan(ReconcilerContext ctx)
         {
-            UnityEngine.Debug.Assert(ReferenceEquals(ChildListWrites.UndoablePass, ctx.Pass),
+            UnityEngine.Debug.Assert(ChildListWrites.UndoablePass == ctx.Pass,
                 "A span was opened outside a recording pass.");
             _ctx = ctx;
             _pass = ctx.Pass;
@@ -62,15 +62,15 @@ namespace Velvet
         // The anchors rented since the span opened, whose ops go with it.
         internal HashSet<TurnAnchor> Anchors => _pass.AnchorsRentedSince(_anchors);
 
-        internal bool TryKeep(VisualElement container) => !_rows.ContainsKey(container);
+        internal bool TryKeep(HostInstance container) => !_rows.ContainsKey(container);
 
-        internal void Keep(VisualElement container, VisualElement[]? rows, int? marked) => _rows.Add(container, (rows, marked));
+        internal void Keep(HostInstance container, HostInstance[]? rows, int? marked) => _rows.Add(container, (rows, marked));
 
-        internal void KeepParent(VisualElement child, bool had, VisualElement? parent) => _parents.TryAdd(child, (had, parent));
+        internal void KeepParent(HostInstance child, bool had, HostInstance parent) => _parents.TryAdd(child, (had, parent));
 
-        internal void KeepPlaced(VisualElement row) => _placed.Add(row);
+        internal void KeepPlaced(HostInstance row) => _placed.Add(row);
 
-        internal void KeepUnit(VisualElement row, PlacementUnit? unit) => _units.TryAdd(row, unit);
+        internal void KeepUnit(HostInstance row, PlacementUnit? unit) => _units.TryAdd(row, unit);
 
         internal void Keep()
         {
@@ -140,14 +140,14 @@ namespace Velvet
             for (var i = 0; i < _poolReturns; i++) _ctx.PendingPoolReturns.Enqueue(returns[i]);
             for (var i = _unfinished; i < _pass.Unfinished.Count; i++)
             {
-                var unfinished = _pass.Unfinished[i].AsInstance();
+                var unfinished = _pass.Unfinished[i];
                 if (_ctx.HostConfig.ParentOf(unfinished).IsNone) created.Add(unfinished);
             }
         }
 
         private void TakeBackTheOps(HashSet<HostInstance> created)
         {
-            ChildListWrites.CollectCreatedSince(_pass, _ops, created);
+            _pass.Lists.CollectCreatedSince(_pass, _ops, created);
             CutTo(_pass.Ops, _ops);
             CutTo(_pass.Patches, _patches);
             CutTo(_pass.Teardowns, _teardowns);
@@ -158,7 +158,7 @@ namespace Velvet
             CutTo(_pass.HeldCaptures, _heldCaptures);
             foreach (var (container, (rows, _)) in _rows)
             {
-                if (rows == null) ChildListWrites.NoteRowsOfOtherCodeIn(_pass, container);
+                if (rows == null) _pass.Lists.NoteRowsOfOtherCodeIn(_pass, container);
             }
             foreach (var (child, (had, parent)) in _parents)
             {
@@ -171,22 +171,23 @@ namespace Velvet
                 if (unit != null) _pass.PlacedIn[row] = unit;
                 else _pass.PlacedIn.Remove(row);
             }
-            foreach (var (container, (rows, marked)) in _rows) ChildListWrites.PutBackRows(_pass, container, rows, marked);
+            foreach (var (container, (rows, marked)) in _rows) _pass.Lists.PutBackRows(_pass, container, rows, marked);
             _pass.HidesDecided.Clear();
             foreach (var (element, hidden) in _hidesBefore) _pass.HidesDecided[element] = hidden;
             _pass.Realigned.Clear();
             _pass.Realigned.UnionWith(_realignedBefore);
             foreach (var element in created)
             {
-                _ctx.PendingZLayerResorts.Remove(element.Element());
-                _ctx.TreeRestyleSeeds.Remove(element.Element());
+                if (element.Value is not VisualElement visual) continue;
+                _ctx.PendingZLayerResorts.Remove(visual);
+                _ctx.TreeRestyleSeeds.Remove(visual);
             }
         }
 
         // With nothing recording, as a discarded pass releases what it created: what these write is their own.
         private void Release(HashSet<HostInstance> created, List<MountedInPass> mounted)
         {
-            ChildListWrites.Suspend(_pass);
+            _pass.Lists.Suspend(_pass);
             try
             {
                 _ctx.Root!.ReleaseDiscardedCreations(created);
