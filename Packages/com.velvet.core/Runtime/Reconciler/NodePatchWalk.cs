@@ -122,7 +122,7 @@ namespace Velvet
             host.EnterChildren(update);
             try
             {
-                _host.ReconcileChildren(host.ContainerOf(instance).Element(),
+                _host.ReconcileChildren(host.ContainerOf(instance),
                     ((BaseElementNode)oldNode).Children ?? Array.Empty<VNode>(), node.Children ?? Array.Empty<VNode>());
                 // In the walk rather than with the update, since SyncRefCallback queues the setup under the fiber and
                 // pass current at the call and sends a dropped ref's cleanup failure to that fiber's boundary, which a
@@ -156,7 +156,7 @@ namespace Velvet
                 {
                     _host.NotifyContextValueChange(newNode);
                 }
-                _host.ReconcileChildren(container.Element(), oldNode.Children ?? Array.Empty<VNode>(),
+                _host.ReconcileChildren(container, oldNode.Children ?? Array.Empty<VNode>(),
                     newNode.Children ?? Array.Empty<VNode>());
             }
             finally

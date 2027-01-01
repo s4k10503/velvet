@@ -129,7 +129,7 @@ namespace Velvet
             try
             {
                 PointerEventsScope.NoteReconciledInto(_ctx, _ctx.ChildLists.HostOf(container.AsInstance()).Element());
-                _host.ReconcileChildren(container, oldChildren, newChildren);
+                _host.ReconcileChildren(container.AsInstance(), oldChildren, newChildren);
                 if (declaringFiber != null) StampNewTopLevelChildren(placeholder, declaringFiber, appendedFrom, newChildren);
             }
             finally
@@ -187,7 +187,7 @@ namespace Velvet
             _ctx.LayoutIdMotionDepth = 0;
             try
             {
-                _host.ReconcileChildren(staging, Array.Empty<VNode>(), children);
+                _host.ReconcileChildren(staging.AsInstance(), Array.Empty<VNode>(), children);
                 if (declaringFiber != null) StampNewTopLevelChildren(placeholder, declaringFiber, appendedFrom, children);
             }
             finally

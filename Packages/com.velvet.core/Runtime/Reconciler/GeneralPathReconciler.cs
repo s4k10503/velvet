@@ -409,7 +409,7 @@ namespace Velvet
                 var existingDom = commit.OldOccupants.Occupant(oldIndex);
                 if (reusedByOwner && !_ctx.PatchesEveryNode && ReferenceEquals(oldNode, node) && node is ElementNode
                     && _ctx.HostConfig.SlotOwnerOf(existingDom) == existingDom
-                    && !_ctx.StackingFacts.ContainsKey(existingDom.Element()))
+                    && (_ctx.StackingFacts.Count == 0 || !_ctx.StackingFacts.ContainsKey(existingDom.Element())))
                 {
                     commit.NewElements.Add((existingDom, true));
                 }
@@ -508,7 +508,7 @@ namespace Velvet
         // Writes where this walk committed the leaf added last to commit, for ReconcilerContext.WalkPlaces.
         private void RecordWalkPlace(GeneralCommitState commit, (long SlotPath, int NodeIndex) place)
         {
-            _ctx.WalkPlaces[_ctx.HostConfig.NodeInstanceOf(commit.NewElements[commit.NewElements.Count - 1].element).Element()] = place;
+            _ctx.WalkPlaces[_ctx.HostConfig.NodeInstanceOf(commit.NewElements[commit.NewElements.Count - 1].element)] = place;
         }
 
         // Rolls a speculative subtree's commits back to preCount entries. A

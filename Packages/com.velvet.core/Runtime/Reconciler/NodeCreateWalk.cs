@@ -50,7 +50,7 @@ namespace Velvet
             var row = Finish(made);
             _ctx.RecordElementNode(made.Instance, node);
 #if UNITY_EDITOR
-            _ctx.StrictMounts.NoteCreated(_ctx, row.Element(), owner);
+            _ctx.StrictMounts.NoteCreated(_ctx, row, owner);
 #endif
             if (_ctx.WaveRecords && owner != null)
             {
@@ -153,7 +153,7 @@ namespace Velvet
             _ctx.ChildLists.MarkCreated(instance);
             try
             {
-                _host.ReconcileChildren(container.Element(), Array.Empty<VNode>(), children);
+                _host.ReconcileChildren(container, Array.Empty<VNode>(), children);
             }
             catch (FiberSuspendSignal)
             {

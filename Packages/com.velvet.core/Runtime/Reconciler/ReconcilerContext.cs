@@ -406,16 +406,16 @@ namespace Velvet
         // The position an expanded walk committed each element with children at, for FiberContextSpine to tell which of
         // two places holding one component key it is in. An element a walk that expands nothing places is found by its
         // node instead (ElementNodes).
-        internal ElementSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
+        internal InstanceSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
 
         // The element or Provider node an element was last created or patched from, for FiberContextSpine to find one a
         // walk that expands nothing placed. Its slot does not say: a keyed diff moves it, and a removal shifts it.
-        internal ElementSideTable<VNode> ElementNodes { get; } = new();
+        internal InstanceSideTable<VNode> ElementNodes { get; } = new();
 
         internal void RecordElementNode(HostInstance instance, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            ElementNodes[instance.Element()] = node;
+            ElementNodes[instance] = node;
         }
 
         // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
@@ -2031,7 +2031,7 @@ namespace Velvet
         private void SyncRefCallback(
             HostInstance element, System.Delegate? refCallback, ComponentFiber? owner)
         {
-            if (refCallback != null) RefsRemoved.Remove(element.Element());
+            if (refCallback != null) RefsRemoved.Remove(element);
             if (RefCallbacks.TryGetValue(element, out var installed)
                 && refCallback != null && ReferenceEquals(installed.Callback, refCallback))
             {
@@ -2068,7 +2068,7 @@ namespace Velvet
 
         // The elements whose ref a walk took off, until its commit detaches it. React detaches a removed ref in the commit,
         // and a later render of the same pass can put one on again.
-        internal ElementSideTable<bool> RefsRemoved { get; } = new();
+        internal InstanceSideTable<bool> RefsRemoved { get; } = new();
 
         private void RemoveRefCallback(HostInstance element, ComponentFiber? owner)
         {
@@ -2078,14 +2078,14 @@ namespace Velvet
                 DetachRefCallback(element);
                 return;
             }
-            if (RefsRemoved.TryAdd(element.Element(), true)) DetachAtCommit(element, owner);
+            if (RefsRemoved.TryAdd(element, true)) DetachAtCommit(element, owner);
         }
 
         // Apart from RemoveRefCallback, whose every call a closure in it would allocate for (RetextAllocationTests).
         private void DetachAtCommit(HostInstance element, ComponentFiber? owner)
             => HostCommit.WriteAtCommit(element, () =>
             {
-                if (RefsRemoved.Remove(element.Element())) DetachRefCallback(element, owner);
+                if (RefsRemoved.Remove(element)) DetachRefCallback(element, owner);
             });
 
         // One a hidden element's ref was taken off as. Apart from SyncRefCallback for the reason DetachAtCommit is.
@@ -2145,7 +2145,7 @@ namespace Velvet
             {
                 _refsDetachedWhileHidden.Remove(element);
 #if UNITY_EDITOR
-                if (detached.Owner is { IsShownAgain: true }) StrictMounts.NoteCreated(this, element.Element(), detached.Owner);
+                if (detached.Owner is { IsShownAgain: true }) StrictMounts.NoteCreated(this, element, detached.Owner);
 #endif
                 if (!_pendingRefAttachIndex.ContainsKey(element)) SyncRefCallback(element, detached.Callback, detached.Owner);
             }
@@ -2362,7 +2362,7 @@ namespace Velvet
             }
             SetRefUp(element, callback, owner);
 #if UNITY_EDITOR
-            StrictMounts.Reach(element.Element());
+            StrictMounts.Reach(element);
 #endif
         }
 

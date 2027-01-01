@@ -32,7 +32,11 @@ namespace Velvet.Tests
 
         private static bool IsSideTable(PropertyInfo property)
             => property.PropertyType.IsGenericType
-               && property.PropertyType.GetGenericTypeDefinition() == typeof(ElementSideTable<>);
+               && property.PropertyType.GetGenericTypeDefinition() is var table
+               && (table == typeof(ElementSideTable<>) || table == typeof(InstanceSideTable<>));
+
+        private object KeyIn(IDictionary table)
+            => table.GetType().GetGenericTypeDefinition() == typeof(InstanceSideTable<>) ? _element.AsInstance() : _element;
 
         private IEnumerable<(string Name, IDictionary Table)> SideTables()
             => _context.StatePropertiesForTest()
@@ -57,12 +61,12 @@ namespace Velvet.Tests
             foreach (var (_, table) in tables)
             {
                 var value = table.GetType().GetGenericArguments()[0];
-                table[_element] = value.IsValueType ? Activator.CreateInstance(value) : null;
+                table[KeyIn(table)] = value.IsValueType ? Activator.CreateInstance(value) : null;
             }
 
             // Act
             _context.ClearElementSideTables(_element);
-            var holding = tables.Where(entry => entry.Table.Contains(_element)).Select(entry => entry.Name).ToList();
+            var holding = tables.Where(entry => entry.Table.Contains(KeyIn(entry.Table))).Select(entry => entry.Name).ToList();
 
             // Assert — the count rides along, since a derivation that found no table would find none holding.
             Assert.That(tables.Count >= 39 ? string.Join(",", holding) : "tables not found", Is.Empty);
