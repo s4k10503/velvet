@@ -21,7 +21,7 @@ namespace Velvet.TestUtilities
         public static bool Holds(object container, string name)
             => container switch
             {
-                VisualElement element => element.Q<VisualElement>(name) != null,
+                VisualElement element => element.name == name || element.Q<VisualElement>(name) != null,
                 TestNode node => NameOf(node) == name || node.Rows.Any(row => Holds(row, name)),
                 _ => throw Unknown(container),
             };
