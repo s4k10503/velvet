@@ -341,7 +341,7 @@ namespace Velvet
         private static void ScheduleParkedPassResume(ComponentFiber fiber)
         {
             if (fiber.MountPoint.IsNone || fiber.Reconciler?.Context is not { } context) return;
-            context.BatchScheduler.NoteParkedPass(fiber);
+            if (!context.BatchScheduler.RendersHiddenTier) context.BatchScheduler.NoteParkedPass(fiber);
             var host = context.HostScheduler;
             host.Schedule(fiber.MountHost, () => host.Run(fiber.MountHost, fiber, FiberWorkLoop.ContinueReconcile));
         }

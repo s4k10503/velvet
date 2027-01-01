@@ -69,8 +69,8 @@ namespace Velvet.Tests
             return box.Reads;
         }
 
-        // GREEN_ON_BASE(characterization): the base puts the rows of an element in order nowhere behind its walks.
-        // PortalRowOrder.Settle going over a target once for each row placed reddens it.
+        // GREEN_ON_BASE(characterization): the base already reads the container this often. PortalRowOrder.Settle
+        // going over a target once for each row placed reddens it, and so does a CountingBox that counts no read.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_PortalsInTheContainerTheyTarget_When_AsManyRowsArePutAheadOfThemOrTheyTurnRound_Then_TwiceAsManyReadItLessThanTwoAndAHalfTimesAsMuch(
@@ -83,7 +83,7 @@ namespace Velvet.Tests
             var readsAt2N = BoxReadsOfTheUpdateWith(200, turnsRound);
 
             // Assert — a pass that read nothing leaves no ratio.
-            Assert.That(readsAtN > 0 ? (double)readsAt2N / readsAtN : double.NaN, Is.LessThan(2.5));
+            Assert.That(readsAtN > 0 ? (double)readsAt2N / readsAtN : double.PositiveInfinity, Is.LessThan(2.5));
         }
     }
 }
