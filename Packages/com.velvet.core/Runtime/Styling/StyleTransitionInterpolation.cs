@@ -404,6 +404,37 @@ namespace Velvet
                 ? (double)s_systemTime.GetValue(system)!
                 : double.NaN;
 
+        private static readonly PropertyInfo? s_timeFunction = EngineMember.PanelTimeFunction.ResolveProperty();
+        private static readonly MethodInfo? s_defaultTime = EngineMember.PanelDefaultTime.ResolveMethod();
+
+        // Within the scope an inline write starts its transition at the time the panel is on, as a class's starts, and not
+        // at the last animation update's.
+        internal static FrameTime AtFrameTime(VisualElement element)
+        {
+            if (element.panel == null || s_systemTime == null || s_timeFunction == null || s_defaultTime == null
+                || s_system?.GetValue(element.panel) is not { } system)
+            {
+                return default;
+            }
+            var time = s_timeFunction.GetValue(element.panel) is Delegate function
+                ? function.DynamicInvoke() : s_defaultTime.Invoke(element.panel, null);
+            var updated = s_systemTime.GetValue(system);
+            s_systemTime.SetValue(system, time);
+            return new FrameTime(system, updated);
+        }
+
+        internal readonly struct FrameTime : IDisposable
+        {
+            private readonly object? _system, _updated;
+
+            public FrameTime(object system, object? updated) => (_system, _updated) = (system, updated);
+
+            public void Dispose()
+            {
+                if (_system != null) s_systemTime!.SetValue(_system, _updated);
+            }
+        }
+
         private sealed class SlideRun : Run
         {
             private readonly Slide _slide;

@@ -146,6 +146,16 @@ namespace Velvet
                 return before.SetEquals(after);
             }
 
+            // The classes of either pose the other does not give the same value, a preset's given one by one.
+            internal static (string[] From, string[] To) DifferingClasses(VisualElement element, string[] from, string[] to)
+            {
+                (from, to) = (MotionPresetClasses.Expand(from), MotionPresetClasses.Expand(to));
+                var (before, after) = (System.Array.ConvertAll(from, cls => KeyOf(element, cls)),
+                    System.Array.ConvertAll(to, cls => KeyOf(element, cls)));
+                return (System.Array.FindAll(from, cls => System.Array.IndexOf(after, KeyOf(element, cls)) < 0),
+                    System.Array.FindAll(to, cls => System.Array.IndexOf(before, KeyOf(element, cls)) < 0));
+            }
+
             // One key for a stylesheet class and the inline spelling Outranking gives it.
             private static string KeyOf(VisualElement element, string cls)
                 => FiberNodePatcher.ValueKey(MotionPropertyClassParser.InlineSpelling(element, cls) ?? cls);
@@ -366,6 +376,21 @@ namespace Velvet
                 var written = new Moved();
                 foreach (var cls in classes) written.Add(By(element, cls));
                 return written.Longhands;
+            }
+
+            // The one translate axis classes write, null where they write both or neither.
+            internal static ArbitraryProperty? TranslateAxisOf(VisualElement element, IEnumerable<string> classes)
+            {
+                ArbitraryProperty? axis = null;
+                foreach (var cls in classes)
+                {
+                    var written = By(element, cls);
+                    if (!written._longhands.Contains(StyleLonghand.Translate)) continue;
+                    var one = written.Axes.Translate;
+                    if (one == null || (axis ?? one) != one) return null;
+                    axis = one;
+                }
+                return axis;
             }
 
             private static Moved By(VisualElement? element, string cls)
@@ -601,7 +626,7 @@ namespace Velvet
         private BackdropFilterLayer? Layer
             => _context?.Host.Paint.BackdropBindings.GetValueOrDefault(_element)?.Layer;
 
-        // A keyed reorder takes the element off the panel and puts it back, which ends the transitions it had.
+        // An element taken off the panel and put back has lost the transitions it had.
         private void OnAttached(AttachToPanelEvent evt)
         {
             _reattached = true;

@@ -40,11 +40,29 @@ namespace Velvet
                 if (Hides(element, toClasses, property) && seen.Of(property)
                     && (IsFree(element, property) || drives(property)))
                 {
-                    (to.Lengths ??= new List<MotionSpringClassParser.LengthChannelPlan>())
-                        .Add(new MotionSpringClassParser.LengthChannelPlan(property, 0f, Done, LengthUnit.Pixel));
+                    AddTo(ref to, property);
                 }
             }
         }
+
+        // Adds to a plan read for how long a play runs each of the two its poses change, which Framer mixes for the whole of
+        // the play either way.
+        internal static void Mix(VisualElement element, string[] fromClasses, string[] toClasses,
+            ref MotionSpringClassParser.SpringPlan plan)
+        {
+            foreach (var property in s_properties)
+            {
+                if (Hides(element, fromClasses, property) != Hides(element, toClasses, property)
+                    && plan.Lengths?.Exists(length => length.Property == property) != true)
+                {
+                    AddTo(ref plan, property);
+                }
+            }
+        }
+
+        private static void AddTo(ref MotionSpringClassParser.SpringPlan plan, ArbitraryProperty property)
+            => (plan.Lengths ??= new List<MotionSpringClassParser.LengthChannelPlan>())
+                .Add(new MotionSpringClassParser.LengthChannelPlan(property, 0f, Done, LengthUnit.Pixel));
 
         // Whether the sheets above an element, of which one off the panel has none yet, are to say if classes take it away.
         internal static bool AwaitsSheets(VisualElement element, string[] classes)

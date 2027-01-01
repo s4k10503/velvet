@@ -152,6 +152,7 @@ namespace Velvet
             // A skew composed into the rotate and scale would otherwise outlive the element's last use.
             AuthoredTransform.Release(element);
             ClearLateClearedStyle(element.style);
+            ClearLaidOutStyle(element.style);
             element.style.Clear();
             StyleCustomProperties.ForgetContext(element);
             InlineFontLedger.Forget(element);
@@ -237,6 +238,48 @@ namespace Velvet
             style.scale = StyleKeyword.Null;
             style.backgroundSize = StyleKeyword.Null;
             style.filter = StyleKeyword.Null;
+        }
+
+        // One at a time: IStyle.Clear leaves the layout as these had it, which
+        // PooledElementStyleGhostTests.Given_AShownElementWithAnInlineLayoutProperty_When_ResetAndShownAgain_Then_ItIsLaidOutAsAFreshOne
+        // holds.
+        private static void ClearLaidOutStyle(IStyle style)
+        {
+            style.alignContent = StyleKeyword.Null;
+            style.alignItems = StyleKeyword.Null;
+            style.alignSelf = StyleKeyword.Null;
+            style.aspectRatio = StyleKeyword.Null;
+            style.borderBottomWidth = StyleKeyword.Null;
+            style.borderLeftWidth = StyleKeyword.Null;
+            style.borderRightWidth = StyleKeyword.Null;
+            style.borderTopWidth = StyleKeyword.Null;
+            style.bottom = StyleKeyword.Null;
+            style.display = StyleKeyword.Null;
+            style.flexBasis = StyleKeyword.Null;
+            style.flexDirection = StyleKeyword.Null;
+            style.flexGrow = StyleKeyword.Null;
+            style.flexShrink = StyleKeyword.Null;
+            style.flexWrap = StyleKeyword.Null;
+            style.height = StyleKeyword.Null;
+            style.justifyContent = StyleKeyword.Null;
+            style.left = StyleKeyword.Null;
+            style.marginBottom = StyleKeyword.Null;
+            style.marginLeft = StyleKeyword.Null;
+            style.marginRight = StyleKeyword.Null;
+            style.marginTop = StyleKeyword.Null;
+            style.maxHeight = StyleKeyword.Null;
+            style.maxWidth = StyleKeyword.Null;
+            style.minHeight = StyleKeyword.Null;
+            style.minWidth = StyleKeyword.Null;
+            style.overflow = StyleKeyword.Null;
+            style.paddingBottom = StyleKeyword.Null;
+            style.paddingLeft = StyleKeyword.Null;
+            style.paddingRight = StyleKeyword.Null;
+            style.paddingTop = StyleKeyword.Null;
+            style.position = StyleKeyword.Null;
+            style.right = StyleKeyword.Null;
+            style.top = StyleKeyword.Null;
+            style.width = StyleKeyword.Null;
         }
 
         // Source for the zero transition duration written above. Shared because the inline-style write path

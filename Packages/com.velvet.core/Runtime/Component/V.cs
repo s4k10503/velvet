@@ -2222,7 +2222,7 @@ namespace Velvet
         /// in a contained scope created after this one).</param>
         /// <param name="restoreFocus">On unmount while holding focus, refocus the element that held focus
         /// when the scope mounted.</param>
-        /// <param name="autoFocus">On mount (first attach only — never a keyed reorder's re-attach), focus
+        /// <param name="autoFocus">On mount (first attach only — never a re-attach), focus
         /// the scope's first focusable element.</param>
         /// <param name="singleTabStop">The scope behaves as one Tab stop (roving); arrow/dpad moves step
         /// between members in hierarchy order and never leave the scope.</param>
