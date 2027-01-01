@@ -1029,7 +1029,7 @@ namespace Velvet
 
         // The Portal placeholder whose children are being reconciled right now, or null outside any such
         // reconcile. Set-and-restore at each entrance a Portal's children reconcile through — the
-        // mount (FiberNodeFactory.StagePortal) and every later patch, world-space and heal
+        // mount (NodeCreateWalk.StagePortal) and every later patch, world-space and heal
         // included, which all funnel into NodePatchWalk.ReconcilePortalRows. ComponentRegistry stamps it
         // onto the inline fibers those reconciles mount, which is what
         // ComponentRegistry.DisposeInlineFibersOwnedByPortal selects by.
@@ -1978,7 +1978,7 @@ namespace Velvet
         // own failures, and an effect cleanup — the same kind of callback — already reaches one
         // (HookEffectExecutor.RunCleanups). A site that routes otherwise argues it where it does:
         // ChildReconciler.PlacePortalMounts for a relocated element's throw,
-        // FiberNodeFactory.ContainCreationCallbackFailure for an element still being created,
+        // IHostCallbacks.Fail for an element still being created,
         // GeneralPathReconciler.InvokeExitComplete and InvokeEnterComplete for a presence's or a Motion's
         // completion, and FiberOutletScope.CreateOutletScope for an Outlet's route-scope factory.
         //
@@ -2898,7 +2898,7 @@ namespace Velvet
         // freshly created MotionNode against this BY REFERENCE (see CreateForMotionNode).
         internal MotionNode? PresenceAnchorMotion;
 
-        // The live element CreateElement / NodePatchWalk.ReconcileUnderMotion recorded for PresenceAnchorMotion during
+        // The live element NodeCreateWalk / NodePatchWalk.PatchElement recorded for PresenceAnchorMotion during
         // the current EmitPresenceChild expansion (same set/restore discipline). Needed because variant
         // enter/exit classes must land on the Motion's OWN element — where the resting
         // variants[animate] classes live — not on the keyed child's top-level anchor: for a wrapped

@@ -43,6 +43,19 @@ namespace Velvet.Tests
 
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
 
+            internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner)
+            {
+                var made = _inner.CreateInstance(node, owner);
+                NoteUpdate("Create", made);
+                return made;
+            }
+
+            internal override HostInstance FinishCreate(in HostUpdate made)
+            {
+                NoteUpdate("Finish", made);
+                return _inner.FinishCreate(made);
+            }
+
             internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
             {
                 var update = _inner.PrepareUpdate(instance, oldNode, newNode);
@@ -125,6 +138,10 @@ namespace Velvet.Tests
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _inner.CreateInstance(node, owner);
+
+            internal override HostInstance FinishCreate(in HostUpdate made) => _inner.FinishCreate(made);
 
             internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
                 => _inner.PrepareUpdate(instance, oldNode, newNode);
@@ -287,6 +304,27 @@ namespace Velvet.Tests
                 "Prepare:outer BeforeChildren:outer EnterChildren:outer Prepare:inner BeforeChildren:inner EnterChildren:inner "
                 + "ExitChildren:inner ChildrenReconciled:inner AfterChildren:inner Tail:inner ExitChildren:outer "
                 + "ChildrenReconciled:outer AfterChildren:outer Tail:outer"));
+        }
+
+        // Finishing the instance ahead of RenderInto in NodeCreateWalk.CreateNode reddens it.
+        [Test]
+        public void Given_AnElementInsideAnother_When_TheyAreCreated_Then_TheHostFinishesEachBehindItsChildren()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var reconciler = new Reconciler();
+            var bridge = (IReconcilerBridge)reconciler;
+            var host = reconciler.Context.HostConfig;
+            reconciler.Context.HostConfig = new RecordingHost(host, log);
+
+            // Act
+            bridge.CreateElementForController(
+                V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner") }));
+            reconciler.Context.HostConfig = host;
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "Create:outer EnterChildren:outer Create:inner Finish:inner ExitChildren:outer Finish:outer"));
         }
 
         // Dropping the rethrow of what WritesApplied threw reddens it.

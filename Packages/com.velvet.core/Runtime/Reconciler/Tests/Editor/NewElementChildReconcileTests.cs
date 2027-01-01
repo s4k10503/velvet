@@ -12,7 +12,7 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class NewElementChildReconcileTests
     {
-        // Forwards to the host the factory was built with, counting the child reconciles it is asked for.
+        // Forwards to the host the walk was built with, counting the child reconciles it is asked for.
         private sealed class CountingHost : IReconcilerHost
         {
             private readonly IReconcilerHost _inner;
@@ -37,18 +37,18 @@ namespace Velvet.Tests
             }
         }
 
-        // GREEN_ON_BASE(refactor): its host forwards one more facade member, which the factory it wraps never calls.
+        // GREEN_ON_BASE(refactor): its host forwards one more facade member, which the walk it wraps never calls.
         [Test]
         public void Given_ElementsWithAndWithoutChildren_When_TheyAreCreated_Then_OnlyTheOneWithChildrenHasThemReconciled()
         {
             // Arrange
             using var scope = new ReconcilerScope();
-            var factory = typeof(Reconciler)
-                .GetField("_factory", BindingFlags.Instance | BindingFlags.NonPublic)!
+            var walk = typeof(Reconciler)
+                .GetField("_createWalk", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .GetValue(scope.Reconciler)!;
-            var hostField = typeof(FiberNodeFactory).GetField("_host", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            var host = new CountingHost((IReconcilerHost)hostField.GetValue(factory)!);
-            hostField.SetValue(factory, host);
+            var hostField = typeof(NodeCreateWalk).GetField("_host", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var host = new CountingHost((IReconcilerHost)hostField.GetValue(walk)!);
+            hostField.SetValue(walk, host);
             var rows = new VNode?[]
             {
                 V.Label(text: "a"),

@@ -96,7 +96,7 @@ namespace Velvet
             return _host.NothingOwedBelow() ? OwnRows.Keep : OwnRows.Revisit;
         }
 
-        // BaseElementNode children are inline-expanded by both the initial CreateElement chain (which routes through
+        // BaseElementNode children are inline-expanded by both the initial NodeCreateWalk.RenderElement (which routes through
         // ReconcileChildren) and this patch path. Keeping both passes on the same expansion strategy means
         // ComponentNode siblings under an ElementNode appear as direct VE children — never wrapped in the container
         // the wrapper-mount path uses, which would put an element between this container and each Component's
@@ -175,7 +175,7 @@ namespace Velvet
         }
 
         // A Provider patched as a node of its own, which a VirtualList row's item node is
-        // (FiberNodeFactory.CreateForContextProviderNode is reached the same way), where
+        // (NodeCreateWalk.RenderUnderProvider is reached the same way), where
         // GeneralPathReconciler.ExpandInlineRecursive's inline Provider expansion does not apply: the new value is
         // pushed, and a changed one propagated, before the children reconcile under it.
         private void ReconcileUnderProvider(HostInstance container, ContextProviderNode oldNode, ContextProviderNode newNode)
