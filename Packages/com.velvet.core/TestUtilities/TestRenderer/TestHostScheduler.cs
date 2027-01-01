@@ -23,6 +23,7 @@ namespace Velvet.TestUtilities.Rendering
         private int _brackets;
         private object? _served;
         private int _acts;
+        private bool _inPass;
 
         internal TestHostScheduler(Func<HostInstance, bool> isAttached) => _isAttached = isAttached;
 
@@ -82,7 +83,22 @@ namespace Velvet.TestUtilities.Rendering
         /// pass, and what one throws leaves those behind it registered.
         /// </summary>
         /// <returns>Whether any ran.</returns>
+        /// <exception cref="InvalidOperationException">A pass is running.</exception>
         internal bool RunPass()
+        {
+            if (_inPass) throw new InvalidOperationException("A pass was asked for inside another.");
+            _inPass = true;
+            try
+            {
+                return RunWaiting();
+            }
+            finally
+            {
+                _inPass = false;
+            }
+        }
+
+        private bool RunWaiting()
         {
             var ran = false;
             var at = 0;
@@ -112,15 +128,15 @@ namespace Velvet.TestUtilities.Rendering
             try
             {
                 action?.Invoke();
+                if (_acts > 1) return;
+                for (var passes = 0; Step(); passes++)
+                {
+                    if (passes == MaxPasses) throw new InvalidOperationException($"The tree still had work after {MaxPasses} passes.");
+                }
             }
             finally
             {
                 _acts--;
-            }
-            if (_acts > 0) return;
-            for (var passes = 0; Step(); passes++)
-            {
-                if (passes == MaxPasses) throw new InvalidOperationException($"The tree still had work after {MaxPasses} passes.");
             }
         }
 

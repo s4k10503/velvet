@@ -164,6 +164,48 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AnActInsideACallbackOfAnothersPass_When_TheOuterOneRuns_Then_TheCallbackEndsBeforeTheNextRuns()
+        {
+            // Arrange
+            _scheduler.Schedule(s_host, () =>
+            {
+                _scheduler.Act(() => _ran.Add("inner act"));
+                _ran.Add("first ended");
+            });
+            _scheduler.Schedule(s_host, () => _ran.Add("second"));
+
+            // Act
+            _scheduler.Act();
+
+            // Assert
+            Assert.That(_ran, Is.EqualTo(new[] { "inner act", "first ended", "second" }));
+        }
+
+        [Test]
+        public void Given_ACallbackThatAsksForAPass_When_ThePassItIsInRuns_Then_ItIsRefused()
+        {
+            // Arrange
+            Exception? refusal = null;
+            _scheduler.Schedule(s_host, () =>
+            {
+                try
+                {
+                    _scheduler.RunPass();
+                }
+                catch (InvalidOperationException thrown)
+                {
+                    refusal = thrown;
+                }
+            });
+
+            // Act
+            _scheduler.RunPass();
+
+            // Assert
+            Assert.That(refusal, Is.Not.Null);
+        }
+
+        [Test]
         public void Given_WorkHandedToTheMainThread_When_AnActRuns_Then_WhatThatWorkRegistersRunsToo()
         {
             // Act
