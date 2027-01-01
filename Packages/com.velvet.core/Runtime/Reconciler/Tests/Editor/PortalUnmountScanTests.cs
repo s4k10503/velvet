@@ -42,7 +42,8 @@ namespace Velvet.Tests
             }
         }
 
-        // A Portal's row, counting each lookup of it that hashes it through its own GetHashCode.
+        // A Portal's row, counting each lookup of it that hashes it through its own GetHashCode; CountedRowLookups counts the
+        // ones that hash the instance it is in.
         private sealed class CountedRow : VisualElement
         {
             public override int GetHashCode()
@@ -52,6 +53,17 @@ namespace Velvet.Tests
             }
 
             public override bool Equals(object obj) => ReferenceEquals(this, obj);
+        }
+
+        private sealed class CountedRowLookups : IEqualityComparer<HostInstance>
+        {
+            public bool Equals(HostInstance x, HostInstance y) => x == y;
+
+            public int GetHashCode(HostInstance instance)
+            {
+                if (instance.Value is CountedRow) s_rowHashes++;
+                return instance.GetHashCode();
+            }
         }
 
         private sealed class CountedLookups<T> : IEqualityComparer<T>
@@ -217,13 +229,30 @@ namespace Velvet.Tests
         }
 
         private static int RowLookupsWhileUnmounting(int count)
-            => CountedWhileUnmounting(SiblingPortals, count, new VisualElement(), () => s_rowHashes, _ => { });
+            => CountedWhileUnmounting(SiblingPortals, count, new VisualElement(), () => s_rowHashes, CountRowLookups);
 
         private static int RowLookupsUnderARefWhileUnmounting(int count)
-            => CountedWhileUnmounting(SiblingPortalsUnderARef, count, new VisualElement(), () => s_rowHashes, _ => { });
+            => CountedWhileUnmounting(SiblingPortalsUnderARef, count, new VisualElement(), () => s_rowHashes, CountRowLookups);
 
         private static int RowLookupsInElementsOfTheirOwnWhileUnmounting(int count)
-            => CountedWhileUnmounting(PortalsInElementsOfTheirOwn, count, new VisualElement(), () => s_rowHashes, _ => { });
+            => CountedWhileUnmounting(PortalsInElementsOfTheirOwn, count, new VisualElement(), () => s_rowHashes, CountRowLookups);
+
+        // Puts a counting table in place of each one the pass keeps by instance. One made within the pass is not counted.
+        private static void CountRowLookups(MountedTree mounted)
+        {
+            var pass = mounted.Root.Reconciler.Context.Pass;
+            foreach (var owner in new object[] { pass, pass.Turns })
+            {
+                foreach (var field in owner.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+                {
+                    if (!field.FieldType.IsGenericType || field.FieldType.GetGenericArguments()[0] != typeof(HostInstance)) continue;
+                    var kind = field.FieldType.GetGenericTypeDefinition();
+                    if (kind != typeof(HashSet<>) && kind != typeof(Dictionary<,>)) continue;
+                    if (field.GetValue(owner) is not { } table) continue;
+                    field.SetValue(owner, Activator.CreateInstance(field.FieldType, table, new CountedRowLookups()));
+                }
+            }
+        }
 
         // The Portals' records are read through a table keyed by placeholder.
         private static int RecordLookupsWhileUnmounting(int count)
