@@ -5,12 +5,11 @@ namespace Velvet
 {
     // The per-frame tick Hooks.UseFrame subscribes to, on the root context. A subscription ticks while on is
     // attached to whatever the implementation ticks on, in (priority, subscription order), with the frame's delta in
-    // seconds; a request made from inside a tick renders on the next pass (IHostScheduler). The UI Toolkit
-    // implementation is PanelFrameClock.
+    // seconds. The clock runs its ticks inside a bracket of the host's scheduler (IHostScheduler.Enter), which is what
+    // puts a request made from inside one on the next pass. The UI Toolkit implementation is PanelFrameClock.
     internal interface IFrameClock
     {
-        // clock is the host's own, for a mount that was given one.
-        IFrameSubscription Subscribe(HostInstance on, int priority, Action<float> onFrame, object? clock);
+        IFrameSubscription Subscribe(HostInstance on, int priority, Action<float> onFrame);
     }
 
     internal interface IFrameSubscription : IDisposable

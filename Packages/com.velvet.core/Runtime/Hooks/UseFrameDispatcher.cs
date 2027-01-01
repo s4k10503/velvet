@@ -109,7 +109,7 @@ namespace Velvet
             // this item's.
             _tick ??= _panel.visualTree.schedule.Execute((TimerState ts) =>
             {
-                // Bracketed inline rather than through PanelSchedulerCallback.Run, which would allocate a
+                // Bracketed inline rather than through HostSchedulerBracket.Run, which would allocate a
                 // delegate on every tick.
                 var outer = PanelSchedulerCallback.Enter(_panel);
                 try

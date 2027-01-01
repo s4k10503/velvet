@@ -519,7 +519,10 @@ namespace Velvet
 
         // Appends the rendered children at slots [slotStart, end) to into, as OldSlotOccupants reads them.
         internal static void Rows(HostInstance container, int slotStart, int end, List<HostInstance> into)
-            => SyncedIfAny(AsPlaced(container.Element()) ?? ContentOf(container.Element()), -1)?.Rows(slotStart, end, into);
+        {
+            if (container.ElementOrNull() is not { } element) return;
+            SyncedIfAny(AsPlaced(element) ?? ContentOf(element), -1)?.Rows(slotStart, end, into);
+        }
 
         // The rendered children of the element container puts its rows into, the Portals' rows among them.
         internal static void ShownRows(VisualElement container, List<HostInstance> into)
