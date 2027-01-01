@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -85,7 +84,7 @@ namespace Velvet
             foreach (var (row, holdsASlot) in s_read)
             {
                 if (ContainerIn(target, row, holdsASlot) is not { IsNone: false } container) continue;
-                var isPlaceholder = row.Value is PortalPlaceholder;
+                var isPlaceholder = s_pass.Lists.IsPortalPlace(row);
                 if (!isPlaceholder && !s_pass.Placed.Contains(row)) s_open.Remove(container);
                 else if (!isPlaceholder) s_open.Add(container);
                 if (s_open.Contains(container)) s_grouped.Add(row);
@@ -101,7 +100,7 @@ namespace Velvet
                 if (ContainerIn(target, row, holdsASlot) is not { IsNone: false } container) continue;
                 if (!s_grouped.Contains(row))
                 {
-                    if (row.Value is not PortalPlaceholder) s_stays[container] = row;
+                    if (!s_pass.Lists.IsPortalPlace(row)) s_stays[container] = row;
                 }
                 else if (s_stays.TryGetValue(container, out var ahead)) s_ahead.Add((row, ahead));
                 else s_atTheEnd.Add(row);
@@ -147,7 +146,7 @@ namespace Velvet
             {
                 if (rows.KindAt(i) is not (RowKind.Rendered or RowKind.Outside)) continue;
                 var ahead = rows.ElementAt(i);
-                if (ahead.Value is PortalPlaceholder) continue;
+                if (pass.Lists.IsPortalPlace(ahead)) continue;
                 // What another root's parked render has yet to put there.
                 if (!pass.Placed.Contains(ahead) && pass.Lists.LiveParentOf(ahead) != target) continue;
                 if (!pass.Placed.Contains(ahead) || pass.Lists.ContainerOf(ahead) == container

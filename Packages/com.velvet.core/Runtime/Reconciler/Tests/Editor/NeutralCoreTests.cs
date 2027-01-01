@@ -44,6 +44,7 @@ namespace Velvet.Tests
             "Reconciler/FiberAsyncResource", "Reconciler/FiberKeying", "Reconciler/FiberLogger",
             "Reconciler/FiberMemoCache", "Reconciler/HiddenTierQueue", "Reconciler/IReconcilerHost",
             "Reconciler/InstanceTable", "Reconciler/PlacementUnit", "Reconciler/PortalContainer",
+            "Reconciler/PortalRowOrder",
             "Reconciler/ReconcileKeying", "Reconciler/ReconcileState", "Reconciler/RenderedChildrenCache",
             "Reconciler/StagedRows", "Reconciler/TurnAnchor", "Reconciler/UndoLog", "Reconciler/WalkLog",
         };

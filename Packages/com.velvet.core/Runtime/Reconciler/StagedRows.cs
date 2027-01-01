@@ -44,6 +44,8 @@ namespace Velvet
 
         internal HostInstance SlotHolderOf(HostInstance instance) => _host.SlotHolderOf(instance);
 
+        internal bool IsPortalPlace(HostInstance instance) => _host.IsPortalPlace(instance);
+
         internal void Insert(HostInstance parent, int index, HostInstance child, bool own)
         {
             if (parent.Value is not PortalContainer staging)

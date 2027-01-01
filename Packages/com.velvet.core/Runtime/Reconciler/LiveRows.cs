@@ -20,6 +20,8 @@ namespace Velvet
 
         internal override bool IsAttached(HostInstance instance) => instance.Element().panel != null;
 
+        internal override bool IsPortalPlace(HostInstance instance) => instance.Value is PortalPlaceholder;
+
         // Null too where the application wrote a value of its own over the fiber FiberNodeFactory left.
         internal override ComponentFiber? OwnerOf(HostInstance instance) => instance.Element().userData as ComponentFiber;
 

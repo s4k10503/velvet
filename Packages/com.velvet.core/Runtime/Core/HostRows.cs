@@ -23,6 +23,9 @@ namespace Velvet
         // Whether instance is in a tree the host shows.
         internal abstract bool IsAttached(HostInstance instance);
 
+        // Whether instance is what a Portal or a WorldSpace leaves where it is written.
+        internal abstract bool IsPortalPlace(HostInstance instance);
+
         // The fiber that was rendering where the core made the instance, null for one the application made.
         internal abstract ComponentFiber? OwnerOf(HostInstance instance);
 
