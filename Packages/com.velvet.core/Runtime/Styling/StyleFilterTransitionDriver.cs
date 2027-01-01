@@ -37,7 +37,12 @@ namespace Velvet
         // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they compose to.
         public bool Swapping;
         public (List<FilterFunction>? To, bool Deferred) Swapped;
+        // Whether the running tween goes by a WaitingTiming, whatever the element's transition lists say.
+        public bool Waited;
     }
+
+    // The timing of a change no transition list of the element times: what a play replaced ahead of its swap still makes.
+    internal readonly record struct WaitingTiming(float DurationSec, float DelaySec, EasingMode Easing, EaseFunction? Curve);
 
     // Drives filter-* transitions (blur / brightness / contrast / …) via the scheduler tween Velvet already
     // uses for animate-hue, lerping the filter parameters itself and writing a fresh inline list per frame
@@ -112,6 +117,7 @@ namespace Velvet
         {
             if (s_bindings.TryGetValue(element, out var b))
             {
+                b.Swapping = false;
                 Cancel(b);
             }
         }
@@ -144,10 +150,15 @@ namespace Velvet
         }
 
         // Has the element's running tween take the changes made until EndSwap as one, to the last value written. False where
-        // none runs, or one takes them already.
-        internal static bool BeginSwap(VisualElement element)
+        // none runs, or one takes them already. starts: where none runs, one starts then.
+        internal static bool BeginSwap(VisualElement element, bool starts = false)
         {
-            if (!s_bindings.TryGetValue(element, out var b) || b.Scheduled == null || b.Swapping)
+            if (starts) Bind(element);
+            if (!s_bindings.TryGetValue(element, out var b) || b.Swapping)
+            {
+                return false;
+            }
+            if (b.Scheduled == null && !starts)
             {
                 return false;
             }
@@ -155,14 +166,14 @@ namespace Velvet
             return true;
         }
 
-        internal static void EndSwap(VisualElement element)
+        internal static void EndSwap(VisualElement element, WaitingTiming? timing = null)
         {
             if (!s_bindings.TryGetValue(element, out var b) || !b.Swapping)
             {
                 return;
             }
             b.Swapping = false;
-            if (b.Swapped.Deferred && !TryStartOrRedirect(element, b.Swapped.To))
+            if (b.Swapped.Deferred && !TryStartOrRedirect(element, b.Swapped.To, timing))
             {
                 StyleFilterEngineWrite.Write(element, b.Swapped.To);
             }
@@ -171,7 +182,7 @@ namespace Velvet
         // The write hook, called from ApplyCombinedFilter with the freshly composed target list (null = clear).
         // Returns true iff it took ownership of the write (started or redirected a tween); false lets the
         // resolver perform its instant write.
-        internal static bool TryStartOrRedirect(VisualElement element, List<FilterFunction>? to)
+        internal static bool TryStartOrRedirect(VisualElement element, List<FilterFunction>? to, WaitingTiming? waiting = null)
         {
             s_bindings.TryGetValue(element, out var bound);
             if (bound is { Swapping: true })
@@ -203,8 +214,7 @@ namespace Velvet
             // engine animates it on the panel's time.
             var runs = element.panel != null && !StyleAnimateDriver.DrivesFilter(element)
                 && !StyleFilterEngineWrite.TransitionsWithheld
-                && !(clock.StepsOnPanelTime && EngineTimesFilterWrites(element))
-                && TryFindTransition(element, FilterPropertyName, null, out durationMs, out delayMs, out easing);
+                && Times(element, clock, waiting, out durationMs, out delayMs, out easing);
             // Read the CURRENT applied list as the from-side. During an in-flight tween this is last frame's
             // interpolated list, so a redirect starts from where the eye is — not the tween's original start.
             if (!runs || ChangeIsDiscrete(element.style.filter.value, element.resolvedStyle.filter, to)
@@ -247,6 +257,11 @@ namespace Velvet
             b.ReversingFactor = factor;
             b.Clock = clock;
             Time(element, b, durationMs, delayMs, easing);
+            b.Waited = waiting != null;
+            if (waiting is { } given)
+            {
+                (b.DurationSec, b.DelaySec, b.Easing, b.Curve) = given;
+            }
             // Write the start frame now so there is no one-frame flash of the pre-change value.
             ApplyFrame(element, b, Progress(b));
             // Reuse a running tick — resetting StartTime/Channels/Target redirects it in place (the tick reads
@@ -256,6 +271,17 @@ namespace Velvet
                 StartTick(element, b);
             }
             return true;
+        }
+
+        // Whether the tween, rather than the engine or nothing, runs a change of filter, and on what; on waiting where that
+        // is given.
+        private static bool Times(VisualElement element, MotionClock clock, WaitingTiming? waiting, out int durationMs,
+            out int delayMs, out EasingMode easing)
+        {
+            (durationMs, delayMs, easing) = (0, 0, EasingMode.Ease);
+            if (waiting != null) return true;
+            if (clock.StepsOnPanelTime && EngineTimesFilterWrites(element)) return false;
+            return TryFindTransition(element, FilterPropertyName, null, out durationMs, out delayMs, out easing);
         }
 
         private static void Time(VisualElement element, StyleFilterTransitionBinding b, int durationMs, int delayMs,
@@ -442,7 +468,8 @@ namespace Velvet
                 // takes a filter write from that moment, every frame write is taken over by it and restarted from the
                 // painted value, so the paint would crawl behind a target that moves each tick. Hand over by
                 // settling once instead, as where nothing runs for filter any more.
-                if ((b.Clock.StepsOnPanelTime && EngineTimesFilterWrites(element)) || !FilterTransitionRuns(element))
+                // One on a WaitingTiming goes on: no list the element gets times it, and the frames are written past the engine.
+                if (!b.Waited && ((b.Clock.StepsOnPanelTime && EngineTimesFilterWrites(element)) || !FilterTransitionRuns(element)))
                 {
                     Settle(element, b);
                     return;
