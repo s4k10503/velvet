@@ -3018,7 +3018,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.width, Is.LessThan(20f));
         }
 
-        // GREEN_ON_BASE(characterization): the base already moves the one it names. Reading it after the exit has ended reddens it.
+        // GREEN_ON_BASE(characterization): the base already moves the one it names. Reading it once it is off the panel reddens it.
         [Test]
         public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
