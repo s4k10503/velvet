@@ -2522,7 +2522,8 @@ namespace Velvet
         private static OffscreenTurn OffscreenTurnHere(GeneralCommitState commit)
         {
             var turns = commit.OffscreenTurns ??= new();
-            if (turns.Count > 0 && turns[^1].End == ChildListWrites.OpsRecorded) return turns[^1];
+            var last = turns.Count == 0 ? null : turns[^1];
+            if (last != null && last.End == ChildListWrites.OpsRecorded) return last;
             var turn = new OffscreenTurn();
             turns.Add(turn);
             if (!ChildListWrites.IsRecording) return turn;
@@ -2823,7 +2824,7 @@ namespace Velvet
                 foreach (var (_, element, hidden) in turn.Elements)
                 {
                     // Where two hide it, the first does.
-                    if (!hidden || !ends.TryGetValue(element, out var end) || !end.Hidden) ends[element] = (turn, hidden);
+                    if (!hidden || !ends.GetValueOrDefault(element).Hidden) ends[element] = (turn, hidden);
                 }
             }
             var reveals = new List<(int Row, HostInstance Element, bool Hidden)>();
