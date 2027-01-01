@@ -361,11 +361,20 @@ namespace Velvet.Tests
             VelvetStyleUtilities.AttachTo(root);
 
             // Act
-            _mounted = V.Mount(root, V.ErrorBoundary(static error => V.Label(name: "caught", text: error.Message),
-                new VNode[] { V.Component(ThrowingStyleCallbackRender, key: "styled") }), CaughtErrors.Unlogged);
+            string shown;
+            try
+            {
+                _mounted = V.Mount(root, V.ErrorBoundary(static error => V.Label(name: "caught", text: error.Message),
+                    new VNode[] { V.Component(ThrowingStyleCallbackRender, key: "styled") }), CaughtErrors.Unlogged);
+                shown = root.Q<Label>("caught")?.text;
+            }
+            catch (Exception exception)
+            {
+                shown = "left through V.Mount: " + exception.Message;
+            }
 
             // Assert
-            Assert.That(root.Q<Label>("caught")?.text, Is.EqualTo("style callback"));
+            Assert.That(shown, Is.EqualTo("style callback"));
         }
 
         // GREEN_ON_BASE(characterization): the base lays out no panel from an update commit at all.
