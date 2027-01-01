@@ -3881,6 +3881,8 @@ namespace Velvet.Tests
                 });
         }
 
+        // GREEN_ON_BASE(characterization): the base has the child in that slot too. Have FiberNodePatcher claim a second slot
+        // for a Motion it patches where ReconcilerContext.PatchesEveryNode holds and this reddens: the child starts one later.
         [Test]
         public void Given_AKeyHalfWayOutBesideAVariantChild_When_ItIsReAddedAsTheLabelChanges_Then_TheChildStartsInTheNextSlot()
         {

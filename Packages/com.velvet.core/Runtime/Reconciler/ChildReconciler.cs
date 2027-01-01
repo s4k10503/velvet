@@ -27,7 +27,7 @@ namespace Velvet
         private readonly FiberNodeFactory _factory;
         private readonly FiberElementCleaner _cleaner;
         private readonly HostCommitQueue _host;
-        // LIS anchor computation + non-anchor re-placement for the keyed/general commit.
+        // Which elements of the keyed/general commit stay, and the re-placing of the rest.
         private readonly ChildElementPlacement _placement;
         // Identity-key resolution shared with the general path.
         private readonly ReconcileKeying _keying;
@@ -71,14 +71,14 @@ namespace Velvet
         // Tells the context which parent this instance's diff is parked over, if any (ReconcilerContext.ParkedDiffParents).
         private void NoteParkedParent()
         {
-            var parent = _pendingIndexedState?.Parent ?? _pendingKeyedState?.Parent;
-            if (parent == null)
+            var parent = _pendingIndexedState?.Parent ?? _pendingKeyedState?.Parent ?? default;
+            if (parent.IsNone)
             {
                 _ctx.ParkedDiffParents.Remove(this);
             }
             else
             {
-                _ctx.ParkedDiffParents[this] = parent;
+                _ctx.ParkedDiffParents[this] = ChildListWrites.HostOf(parent.Element()).AsInstance();
                 Parked?.Invoke();
             }
         }
@@ -139,19 +139,19 @@ namespace Velvet
             var logicalIndex = slot.SlotStart + slot.Index;
             if (slotExists && ReconcileKeying.CanPatch(oldNode, newNode))
             {
-                _patchWalk.PatchNode(occupants.Resolved(slot.Index)!, oldNode, newNode);
+                _patchWalk.PatchNode(occupants.Resolved(slot.Index), oldNode, newNode);
                 return false;
             }
 
             if (slotExists)
             {
-                _host.Remove(parent, occupants.Occupant(slot.Index)!, turn: occupants.TurnPlace);
+                _host.Remove(parent, occupants.Occupant(slot.Index), turn: occupants.TurnPlace);
             }
             var newElement = _factory.CreateElement(newNode);
             // ToPhysical clamps by construction — a slot past the last rendered child resolves to the
             // position after it and the nodes hosted after it — so the caller no longer chooses between two index
             // formulas.
-            _host.InsertAtSlot(parent, logicalIndex, newElement);
+            _host.InsertAtSlot(parent, logicalIndex, newElement.AsInstance());
             return _ctx.IsAborted;
         }
 
@@ -160,7 +160,7 @@ namespace Velvet
         // addressing the DOM at the sum, so collapsing the two would lose the keying coordinate.
         internal readonly struct ChildSlot
         {
-            internal VisualElement Parent { get; init; }
+            internal HostInstance Parent { get; init; }
             internal int SlotStart { get; init; }
             internal int Index { get; init; }
         }
@@ -174,18 +174,18 @@ namespace Velvet
             internal Dictionary<ChildKey, (int index, VNode? node)> OldKeyMap { get; init; }
             internal HashSet<ChildKey> UsedKeys { get; init; }
             internal HashSet<ChildKey> ReplacedKeys { get; init; }
-            internal List<(VisualElement? element, bool isExisting)> NewElements { get; init; }
+            internal List<(HostInstance element, bool isExisting)> NewElements { get; init; }
             internal OldSlotOccupants OldOccupants { get; init; }
         }
 
-        public void Reconcile(VisualElement? parent, VNode?[] oldChildren, VNode?[] newChildren,
+        public void Reconcile(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren,
             double frameBudgetMs = 0, int slotStart = 0, int slotLimit = int.MaxValue)
         {
             var enclosing = _ctx.ReconcileParent;
             _ctx.ReconcileParent = parent;
             try
             {
-                using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(parent));
+                using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(parent.ElementOrNull()));
                 ReconcileUnder(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
             }
             finally
@@ -194,11 +194,11 @@ namespace Velvet
             }
         }
 
-        private void ReconcileUnder(VisualElement? parent, VNode?[] oldChildren, VNode?[] newChildren,
+        private void ReconcileUnder(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren,
             double frameBudgetMs, int slotStart, int slotLimit)
         {
             if (_ctx.IsAborted) return;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, parent);
+            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, parent.ElementOrNull());
 
             // Slot indices are LOGICAL throughout: a slot counts rendered children only, and the
             // reconciler-invisible ones (a relocated z-* element, a filter bounds spacer, a ring band)
@@ -281,7 +281,7 @@ namespace Velvet
                     // General path: a single live-context walk commits each emitted leaf
                     // (CreateElement / PatchNode) while its ancestor Providers are still pushed, so
                     // element descendants render in-scope without a pre-captured snapshot. Orphan
-                    // effect-cleanup + sweep and the LIS reorder are performed inside.
+                    // effect-cleanup + sweep and the reorder are performed inside.
                     removals = _general.ReconcileGeneral(parent, oldNodes, newChildren, slotStart, in pairing)
                         ? ReconcilerContext.BoundaryRemovalOutcome.Ran
                         : ReconcilerContext.BoundaryRemovalOutcome.Skipped;
@@ -324,8 +324,8 @@ namespace Velvet
         }
 
         // Places what the pass that just applied its writes queued, in the order the walk reached it: the children of each
-        // Portal and WorldSpace it mounted, from their PortalStaging into the target, behind the rows the target holds
-        // (LogicalChildSlots.Count), and each relocated z-* element into its parent. Called only from
+        // Portal and WorldSpace it mounted, from their PortalContainer into the target
+        // (ChildListWrites.PlaceStaged), and each relocated z-* element into its parent. Called only from
         // Reconciler.FinishPass.
         //
         // In the pass of a wave (wave non-null), what a placement throws is filed for the wave, with the component that
@@ -339,36 +339,36 @@ namespace Velvet
                 var (placeholder, relocated) = pending[i];
                 if (relocated == null)
                 {
-                    if (StagingOf(placeholder) is { } staging) FinishStaged(placeholder, staging, wave);
+                    if (StagingOf(placeholder.Element()) is { } staging) FinishStaged(placeholder.Element(), staging, wave);
                 }
-                else if (ChildListWrites.ParentOf(placeholder) != null) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
+                else if (ChildListWrites.ParentOf(placeholder.Element()) != null) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
             }
             pending.Clear();
         }
 
         // React places each child of a Portal at its own turn. Moves the staged rows ahead of the staged slot end, for what runs
         // behind them (TurnPlacements). What a target's host throws is left to PlacePortalMounts, which reports it.
-        internal void PlaceStagedAheadOf(PortalStaging staging, int end)
+        internal void PlaceStagedAheadOf(PortalContainer staging, int end)
         {
-            if (end > staging.Placed && ReadyToPlace(staging)) MoveStaged(staging, end, _ctx.Pass);
+            if (staging.Staged && end > staging.Rows.Count && FindsDestination(staging)) MoveStaged(staging, end, _ctx.Pass);
         }
 
         // As PlaceStagedAheadOf, for the rest of the Portal's children, where its walk ended.
-        internal void PlaceAtTheEndOf(VisualElement placeholder)
+        internal void PlaceAtTheEndOf(HostInstance placeholder)
         {
-            if (StagingOf(placeholder) is { } staging && ReadyToPlace(staging)) FinishStaged(placeholder, staging, _ctx.Pass);
+            if (StagingOf(placeholder.Element()) is { } staging && FindsDestination(staging)) FinishStaged(placeholder.Element(), staging, _ctx.Pass);
         }
 
         // Places the relocated elements whose walk ended ahead of place and whose placeholder stands in its parent. One in a
-        // PortalStaging waits for its row to leave it.
+        // staged PortalContainer waits for its row to leave it.
         internal void PlaceRelocatedAheadOf(long place)
         {
             var pending = _ctx.PendingPortalMounts;
             for (var i = 0; i < pending.Count;)
             {
                 var (placeholder, relocated) = pending[i];
-                if (relocated != null && relocated.Place <= place && placeholder.hierarchy.parent is { } parent and not PortalStaging
-                    && ReferenceEquals(ChildListWrites.ParentOf(placeholder), parent))
+                if (relocated != null && relocated.Place <= place && placeholder.Element().hierarchy.parent is { } parent and not PortalContainer
+                    && ReferenceEquals(ChildListWrites.ParentOf(placeholder.Element()), parent))
                 {
                     pending.RemoveAt(i);
                     PlaceRelocated(placeholder, relocated, _ctx.Pass, relocated.Owner);
@@ -378,33 +378,23 @@ namespace Velvet
             }
         }
 
-        private PortalStaging? StagingOf(VisualElement placeholder)
-            => _ctx.PendingHostPlaceholders.Contains(placeholder) ? _ctx.PortalState[placeholder].Target as PortalStaging : null;
+        private PortalContainer? StagingOf(VisualElement placeholder)
+            => _ctx.PendingHostPlaceholders.Contains(placeholder) ? _ctx.PortalState[placeholder.AsInstance()].Container : null;
 
-        // Two Portals on one target hold ranges that do not cross, so one queued ahead, whose children this one is among,
-        // is placed whole first, as PlacePortalMounts orders them.
-        private bool ReadyToPlace(PortalStaging staging)
+        private bool FindsDestination(PortalContainer staging)
         {
-            if (staging.SlotStart != null) return true;
-            VisualElement target;
             try
             {
-                target = DestinationOf(staging);
+                DestinationOf(staging);
+                return true;
             }
             catch (Exception)
             {
                 return false;
             }
-            var pending = _ctx.PendingPortalMounts;
-            for (var i = 0; i < pending.Count && !ReferenceEquals(pending[i].Placeholder, staging.Placeholder); i++)
-            {
-                if (pending[i].Relocated != null || StagingOf(pending[i].Placeholder) is not { } ahead) continue;
-                if (ReferenceEquals(ahead.Destination ?? ahead.Target, target)) FinishStaged(ahead.Placeholder, ahead, _ctx.Pass);
-            }
-            return true;
         }
 
-        private VisualElement DestinationOf(PortalStaging staging)
+        private VisualElement DestinationOf(PortalContainer staging)
         {
             if (staging.Destination is { } known) return known;
             var placeholder = staging.Placeholder;
@@ -424,35 +414,32 @@ namespace Velvet
             for (VisualElement? at = placeholder; at != null; at = ChildListWrites.ParentOf(at))
             {
                 if (at.panel != null) return at.panel;
-                if (at is PortalStaging enclosing) return DestinationOf(enclosing).panel;
+                if (at is PortalContainer enclosing) return DestinationOf(enclosing).panel;
             }
             return null;
         }
 
-        // Moves the rows from the first still staged up to the staged slot end.
-        private void MoveStaged(PortalStaging staging, int end, ReconcilePass? wave)
+        // Moves the rows from the first still staged up to the slot end.
+        private void MoveStaged(PortalContainer staging, int end, ReconcilePass? wave)
         {
             var target = staging.Destination!;
             var placeholder = staging.Placeholder;
-            if (staging.SlotStart == null)
+            if (staging.Rows.Count == 0)
             {
-                // Logical, the basis every consumer of PortalState.SlotStart shares.
-                staging.SlotStart = LogicalChildSlots.Count(target);
                 SharedRowContainers.NotePlacer(_ctx, target);
                 PointerEventsScope.NoteReconciledInto(_ctx, target);
                 FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target);
             }
-            var declaring = _ctx.PortalState[placeholder].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
-            var rows = new List<VisualElement?>();
-            ChildListWrites.Rows(staging, 0, end == int.MaxValue ? end : end - staging.Placed, rows);
+            var declaring = _ctx.PortalState[placeholder.AsInstance()].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
+            var rows = new List<HostInstance>();
+            ChildListWrites.Rows(staging.AsInstance(), 0, end == int.MaxValue ? end : end - staging.Rows.Count, rows);
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? unfiled = null;
             foreach (var row in rows)
             {
                 try
                 {
-                    ChildListWrites.PutIntoItsStaging(row!);
-                    ChildListWrites.AtOnce(() =>
-                        ChildListWrites.InsertAtSlot(target, staging.SlotStart.Value + staging.Placed++, row!));
+                    ChildListWrites.PutIntoItsStaging(row.Element());
+                    ChildListWrites.AtOnce(() => ChildListWrites.PlaceStaged(_ctx.Pass, staging, row.Element()));
                 }
                 catch (Exception exception)
                 {
@@ -466,7 +453,7 @@ namespace Velvet
             unfiled?.Throw();
         }
 
-        private void FinishStaged(VisualElement placeholder, PortalStaging staging, ReconcilePass? wave)
+        private void FinishStaged(VisualElement placeholder, PortalContainer staging, ReconcilePass? wave)
         {
             _ctx.PendingHostPlaceholders.Remove(placeholder);
             try
@@ -479,7 +466,7 @@ namespace Velvet
                 // pass queued behind this one to the clear that follows.
                 FiberLogger.LogException("Portal", ex);
                 _cleaner.ReleasePortalRangeForRetarget(placeholder);
-                _ctx.PortalState.Remove(placeholder);
+                _ctx.PortalState.Remove(placeholder.AsInstance());
                 return;
             }
             var target = staging.Destination!;
@@ -489,25 +476,20 @@ namespace Velvet
             }
             finally
             {
-                var slotStart = staging.SlotStart!.Value;
-                _ctx.ComponentRegistry.Rehost(staging, target, slotStart);
-                _ctx.FiberMemoCache.Rehost(staging, target);
-                _ctx.RehostBoundaries(staging, target);
-                _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with
-                {
-                    Target = target, SlotStart = slotStart, SlotLength = LogicalChildSlots.Count(target) - slotStart,
-                    First = null, Last = null,
-                };
-                _ctx.PortalState.Anchor(placeholder);
+                staging.Staged = false;
+                ChildListWrites.Drop(staging);
+                // What the pass recorded into it has left the model it counted with.
+                _ctx.Pass.PendingContainers.Remove(staging);
+                _ctx.PortalState[placeholder.AsInstance()] = _ctx.PortalState[placeholder.AsInstance()] with { Target = target.AsInstance() };
                 // The mount half of the structural pass FiberNodePatcher.PatchSelfPost runs for a Portal.
                 _patcher.ApplyStructuralVariants(target);
             }
         }
 
-        private void PlaceRelocated(VisualElement placeholder, ZLayerMountNode node, ReconcilePass? wave,
+        private void PlaceRelocated(HostInstance placeholder, ZLayerMountNode node, ReconcilePass? wave,
             ComponentFiber? owner)
         {
-            void Place() => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder, node);
+            void Place() => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder.Element(), node);
             if (wave == null || owner == null)
             {
                 ChildListWrites.AtOnce(Place);
@@ -519,7 +501,7 @@ namespace Velvet
             }
             catch (Exception exception)
             {
-                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal), owner, exception, node.Real,
+                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal.AsInstance()), owner, exception, node.Real,
                     node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
             }
         }
@@ -538,7 +520,7 @@ namespace Velvet
                 PanelHostFactory.SyncDeclaring(layerHost, layer, panel, _ctx);
             }
             var target = layerHost.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost,
                 layerPortal.FocusOrder, _ctx);
             return target;
@@ -550,7 +532,7 @@ namespace Velvet
             PanelHostFactory.RaiseWorldSpaceHost(record, worldSpaceNode, panel, _ctx);
             _ctx.WorldSpaceBindings[placeholder] = record;
             var target = record.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record,
                 worldSpaceNode.FocusOrder, _ctx);
             return target;
@@ -581,11 +563,11 @@ namespace Velvet
 
         // The structural pass of the Reconciler entry that parked, which ran over the children committed so far
         // and cannot see the rest; a resume that parks again leaves it to the one that finishes.
-        private void ApplyStructuralVariantsOnceSettled(VisualElement? parent)
+        private void ApplyStructuralVariantsOnceSettled(HostInstance parent)
         {
             if (PendingIndexedState == null && PendingKeyedState == null)
             {
-                _patcher.ApplyStructuralVariantsAtCommit(parent!);
+                _patcher.ApplyStructuralVariantsAtCommit(parent.Element());
             }
         }
 
@@ -597,7 +579,7 @@ namespace Velvet
 
             var state = PendingIndexedState.Value;
             PendingIndexedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, state.Parent);
+            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, state.Parent.ElementOrNull());
             // Read only when the resume unwinds, for the reason Reconcile's own initialiser carries.
             // Deriving the outcome inside the finally instead is what this shape rejects: measured, the
             // unwound resume then retires an entry whose slots the unfinished diff never emptied.
@@ -624,7 +606,7 @@ namespace Velvet
 
             var state = PendingKeyedState;
             PendingKeyedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, state.Parent);
+            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, state.Parent.ElementOrNull());
             // Same initialiser discipline as ContinueIndexed.
             var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
             try
@@ -682,23 +664,23 @@ namespace Velvet
         internal void DropBoundaryReproductionsOwedByThisPark() => _boundaryOwedByThisPark.Clear();
 
         // The elements a parked keyed diff created and has yet to record an insert for.
-        internal void CollectParkedCreations(HashSet<VisualElement> into)
+        internal void CollectParkedCreations(HashSet<HostInstance> into)
         {
             if (PendingKeyedState?.NewElements is not { } rows) return;
             foreach (var (element, isExisting) in rows)
             {
-                if (!isExisting && element != null && element.hierarchy.parent == null) into.Add(element);
+                if (!isExisting && !element.IsNone && element.Element().hierarchy.parent == null) into.Add(element);
             }
         }
 
         // ReconcilerContext.NoteSlotOccupantChanged, for the old rows a parked keyed Pass 2 already took.
-        internal void ReplaceParkedRow(VisualElement from, VisualElement to)
+        internal void ReplaceParkedRow(HostInstance from, HostInstance to)
         {
             var rows = _pendingKeyedState?.NewElements;
             if (rows == null) return;
             for (var i = 0; i < rows.Count; i++)
             {
-                if (rows[i].isExisting && ReferenceEquals(rows[i].element, from)) rows[i] = (to, true);
+                if (rows[i].isExisting && rows[i].element == from) rows[i] = (to, true);
             }
         }
 
@@ -717,7 +699,7 @@ namespace Velvet
         // entry visible.
         // Index-based reconciliation. Used when no keys are present.
         // When frameBudgetMs > 0, frame-budget control is enabled and the work suspends on overrun.
-        private void ReconcileIndexed(VisualElement? parent, VNode?[] oldNodes, VNode?[] newNodes,
+        private void ReconcileIndexed(HostInstance parent, VNode?[] oldNodes, VNode?[] newNodes,
             double frameBudgetMs, int slotStart = 0, int slotLimit = int.MaxValue)
         {
             ReconcileIndexedFrom(parent, oldNodes, newNodes,
@@ -740,13 +722,13 @@ namespace Velvet
         // rows past slotLimit are a sibling's), even when trailing siblings would otherwise pad the
         // raw childCount past the baseline.
         private bool TryRebuildDesyncedSlotRange(
-            VisualElement? parent, VNode?[]? oldNodes, VNode?[]? newNodes, int slotStart, int slotLimit)
+            HostInstance parent, VNode?[]? oldNodes, VNode?[]? newNodes, int slotStart, int slotLimit)
         {
-            if (parent == null || oldNodes == null || newNodes == null) return false;
+            if (parent.IsNone || oldNodes == null || newNodes == null) return false;
             // The LOGICAL count, not raw childCount: a filter bounds-spacer on a skewed / shadowed +
             // filtered parent is not a keyed row, so it must not pad `available` (masking a real desync) nor be
             // the first element the removal loop below tears out.
-            var rangeEnd = Math.Min(LogicalChildSlots.Count(parent), slotLimit);
+            var rangeEnd = Math.Min(LogicalChildSlots.Count(parent.Element()), slotLimit);
             var available = rangeEnd - slotStart;
             if (available < 0) available = 0;
             if (oldNodes.Length <= available) return false;
@@ -760,7 +742,7 @@ namespace Velvet
                 for (var i = 0; i < available; i++)
                 {
                     var row = rows.Occupant(i);
-                    if (row != null) _host.Remove(parent, row, turn: rows.TurnPlace);
+                    if (!row.IsNone) _host.Remove(parent, row, turn: rows.TurnPlace);
                     if (_ctx.IsAborted) return true;
                 }
             }
@@ -771,9 +753,9 @@ namespace Velvet
             for (var i = 0; i < newNodes.Length; i++)
             {
                 var element = _factory.CreateElement(newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(element);
+                if (_ctx.IsAborted) ReleaseUnplacedElement(element.AsInstance());
                 if (_ctx.IsAborted) return true;
-                _host.InsertAtSlot(parent, slotStart + i, element);
+                _host.InsertAtSlot(parent, slotStart + i, element.AsInstance());
             }
             return true;
         }
@@ -788,7 +770,7 @@ namespace Velvet
         // IndexedReconcileState while parked.
         private readonly struct IndexedPassInputs
         {
-            public readonly VisualElement Parent;
+            public readonly HostInstance Parent;
             public readonly VNode?[] OldNodes;
             public readonly VNode?[] NewNodes;
             public readonly int SlotStart;
@@ -796,7 +778,7 @@ namespace Velvet
             public readonly OldSlotOccupants OldOccupants;
 
             public IndexedPassInputs(
-                VisualElement parent, VNode?[] oldNodes, VNode?[] newNodes, int slotStart, int slotLimit,
+                HostInstance parent, VNode?[] oldNodes, VNode?[] newNodes, int slotStart, int slotLimit,
                 OldSlotOccupants oldOccupants)
             {
                 Parent = parent;
@@ -816,7 +798,7 @@ namespace Velvet
         // its own method, the successor phase and its start index are assigned here, and a phase that
         // yields has already parked its own resume point.
         private void ReconcileIndexedFrom(
-            VisualElement? parent,
+            HostInstance parent,
             VNode?[] oldNodes,
             VNode?[] newNodes,
             IndexedReconcilePhase startPhase,
@@ -836,7 +818,7 @@ namespace Velvet
                 DiscardPendingKeyedState();
             }
 
-            if (parent == null) return;
+            if (parent.IsNone) return;
 
             var occupants = resumedOccupants;
             if (occupants == null)
@@ -966,7 +948,7 @@ namespace Velvet
                 // One walk answers both "is the slot occupied" and "where is it", where a Count bound
                 // check would scan the whole child list per element on a phase that mutates nothing.
                 var slotExists = slotStart + i < slotLimit
-                    && LogicalChildSlots.TryGetPhysical(parent, slotStart + i, out _);
+                    && LogicalChildSlots.TryGetPhysical(parent.Element(), slotStart + i, out _);
                 var slot = new ChildSlot { Parent = parent, SlotStart = slotStart, Index = i };
                 if (PatchOrReplaceAtSlot(in slot, oldNodes[i], newNodes[i], slotExists, inputs.OldOccupants))
                 {
@@ -998,7 +980,7 @@ namespace Velvet
                 // DOM-desync recovery (see the Common phase): a tail slot that had no old instance when the
                 // container was entered — the live range was shorter than the baseline claims — is skipped.
                 var old = inputs.OldOccupants.Occupant(i);
-                if (old == null)
+                if (old.IsNone)
                 {
                     continue;
                 }
@@ -1034,14 +1016,14 @@ namespace Velvet
                 if (_ctx.IsAborted) return true;
 
                 var newElement = _factory.CreateElement(newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
+                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
                 if (_ctx.IsAborted) return true;
                 // Insert at the absolute slot to avoid colliding with siblings outside this fiber's
                 // range when slotStart > 0. When the range covers the entire children list, this is
                 // equivalent to Add (slotStart + i == parent.childCount at this point). Clamp to childCount so a
                 // DOM-desync resume directly into this phase (the live range shrank since the slice was parked)
                 // appends rather than over-indexing — symmetric with the Common-phase create-on-missing guard.
-                _host.InsertAtSlot(parent, slotStart + i, newElement);
+                _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
 
                 if (budgeted && _stopwatch!.Elapsed.TotalMilliseconds > frameBudgetMs)
                 {
@@ -1070,7 +1052,7 @@ namespace Velvet
         // at the ChildReconciler layer, every VNode within each phase can suspend on a budget check.
         // When frameBudgetMs > 0, the suspendable state-machine path is taken.
         // When 0 or below, execution is fully synchronous as before (no state object allocation).
-        private void ReconcileKeyed(VisualElement? parent, VNode?[] oldNodes, VNode?[] newNodes,
+        private void ReconcileKeyed(HostInstance parent, VNode?[] oldNodes, VNode?[] newNodes,
             List<ChildKey>? oldKeys, double frameBudgetMs, int slotStart = 0, int slotLimit = int.MaxValue)
         {
             if (frameBudgetMs <= 0)
@@ -1099,7 +1081,7 @@ namespace Velvet
         // Fully synchronous version of keyed reconciliation, run when frameBudgetMs == 0: walks the diff to
         // completion inline instead of allocating and driving a KeyedReconcileState, since a zero budget
         // means there is nothing to resume later and the state machine's buffers would be pure overhead.
-        private void ReconcileKeyedSync(VisualElement? parent, VNode?[] oldNodes, VNode?[] newNodes,
+        private void ReconcileKeyedSync(HostInstance parent, VNode?[] oldNodes, VNode?[] newNodes,
             List<ChildKey>? oldKeys, int slotStart = 0, int slotLimit = int.MaxValue)
         {
             // DOM-desync recovery: the keyed diff relies on "oldNodes index == live DOM index" (Pass 1 scans
@@ -1109,7 +1091,7 @@ namespace Velvet
             // authoritative new tree (crash-free, immediately convergent; the next clean reconcile runs the normal
             // keyed diff). See ReconcilerDesyncRecoveryTests for the deterministic guard-contract regression.
             if (TryRebuildDesyncedSlotRange(parent, oldNodes, newNodes, slotStart, slotLimit)) return;
-            if (parent == null) return;
+            if (parent.IsNone) return;
 
             var occupants = _ctx.BufferPool.RentOldSlotOccupants();
             try
@@ -1137,7 +1119,7 @@ namespace Velvet
         // The inputs one synchronous keyed reconcile hands each of its passes.
         private readonly struct KeyedSyncPass
         {
-            internal VisualElement Parent { get; init; }
+            internal HostInstance Parent { get; init; }
             internal VNode?[] OldNodes { get; init; }
             internal VNode?[] NewNodes { get; init; }
             internal List<ChildKey>? OldKeys { get; init; }
@@ -1202,7 +1184,7 @@ namespace Velvet
             if (linearEnd == oldNodes.Length)
             {
                 for (var i = linearEnd; i < newNodes.Length; i++)
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]));
+                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]).AsInstance());
                 return false;
             }
 
@@ -1210,7 +1192,7 @@ namespace Velvet
             if (linearEnd == newNodes.Length)
             {
                 for (var i = linearEnd; i < oldNodes.Length; i++)
-                    _host.Remove(parent, occupants.Occupant(i)!, turn: occupants.TurnPlace);
+                    _host.Remove(parent, occupants.Occupant(i), turn: occupants.TurnPlace);
                 return false;
             }
 
@@ -1220,15 +1202,15 @@ namespace Velvet
         // True when the whole remaining diff was committed here.
         // Symmetric counterpart to the linear head scan: match key-equal, patch-compatible pairs from the
         // TAIL inward (count only — no mutation yet). The win this targets is pure-prepend (and a leading
-        // change with an unchanged tail): the whole map build + LIS reorder is skipped when the
+        // change with an unchanged tail): the whole map build and reorder is skipped when the
         // middle that remains after trimming both ends collapses to a single contiguous insert OR remove.
-        // A reorder (both middles non-empty) genuinely needs the LIS, so it falls through to the remainder
+        // A reorder (both middles non-empty) genuinely needs them, so it falls through to the remainder
         // pass with NO mutation having happened here. Guards baked into the conditions:
         //   - unkeyed parity: ReconcileKey is Positional(index) for an unkeyed node, so an unkeyed tail
         //     matches only when its old and new indices coincide (length unchanged) — never across the
-        //     index shift a prepend introduces, where pure-LIS would remount by position.
+        //     index shift a prepend introduces, where the remainder would remount by position.
         //   - patch-in-place only: a CanPatch=false tail would need remove+insert (shifting absolute DOM
-        //     indices and stranding an AnimatePresence exit timer), so it stops the trim and defers to LIS.
+        //     indices and stranding an AnimatePresence exit timer), so it stops the trim and defers to the remainder.
         //   - the desync rebuild in the caller still runs first (this prepass never sees a short live range).
         private bool TrySuffixTrimFastPath(in KeyedSyncPass pass, int linearEnd)
         {
@@ -1296,7 +1278,7 @@ namespace Velvet
                 occupants.EnsureResolved();
                 for (var i = linearEnd; i < newMidEnd; i++)
                 {
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]));
+                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]).AsInstance());
                     if (_ctx.IsAborted) return;
                 }
             }
@@ -1306,14 +1288,14 @@ namespace Velvet
                 var oi = oldMidEnd + k;
                 var ni = newMidEnd + k;
                 if (ReferenceEquals(oldNodes[oi], newNodes[ni]) && SkipsIdentical(newNodes[ni])) continue;
-                _patchWalk.PatchNode(occupants.Resolved(oi)!, oldNodes[oi], newNodes[ni]);
+                _patchWalk.PatchNode(occupants.Resolved(oi), oldNodes[oi], newNodes[ni]);
                 if (_ctx.IsAborted) return;
             }
 
             // New middle empty → pure remove of old[linearEnd, oldMidEnd), in tree order.
             for (var i = linearEnd; i < oldMidEnd; i++)
             {
-                _host.Remove(parent, occupants.Occupant(i)!, turn: occupants.TurnPlace);
+                _host.Remove(parent, occupants.Occupant(i), turn: occupants.TurnPlace);
                 if (_ctx.IsAborted) return;
             }
         }
@@ -1367,13 +1349,10 @@ namespace Velvet
                 {
                     if (ShouldRemoveOldKeyedEntry(OldKey(oldKeys, oldNodes, i), i, usedKeys, replacedKeys, orphanedOldIndices))
                     {
-                        _host.Remove(parent, pass.OldOccupants.Occupant(i)!, turn: pass.OldOccupants.TurnPlace);
+                        _host.Remove(parent, pass.OldOccupants.Occupant(i), turn: pass.OldOccupants.TurnPlace);
                     }
                 }
 
-                // After the removal phase the DOM holds only the retained isExisting elements (their
-                // element.parent == parent; created/replaced orphans have parent == null). Compute the
-                // LIS over their current positions — the anchors that stay put — then re-place the rest.
                 // The region starts at slotStart + linearEnd (the linear-prefix matches are in place).
                 var range = new ChildElementPlacement.PlacementRange
                 {
@@ -1382,7 +1361,7 @@ namespace Velvet
                     OldLen = oldNodes.Length,
                     LogicalNewLen = newNodes.Length,
                 };
-                if (_placement.ComputeAnchorsAndReorder(parent, newElements, in range) && parent != null)
+                if (_placement.Reorder(parent, newElements, in range) && !parent.IsNone)
                 {
                     _ctx.ComponentRegistry.CommitChildOrderToRows(parent, newElements, placements: null);
                 }
@@ -1480,7 +1459,7 @@ namespace Velvet
             {
                 return;
             }
-            if (state.OldOccupants == null && state.Parent != null)
+            if (state.OldOccupants == null && !state.Parent.IsNone)
             {
                 state.OldOccupants = _ctx.BufferPool.RentOldSlotOccupants();
                 state.OldOccupants.Defer(state.Parent, state.SlotStart, state.OldNodes.Length, state.SlotLimit, _patcher);
@@ -1525,7 +1504,7 @@ namespace Velvet
 
         private bool Pass1Linear(KeyedReconcileState state, double frameBudgetMs)
         {
-            var parent = state.Parent!;
+            var parent = state.Parent;
             var oldNodes = state.OldNodes!;
             var newNodes = state.NewNodes!;
             var slotStart = state.SlotStart;
@@ -1584,7 +1563,7 @@ namespace Velvet
 
         private bool Pass1TailAdd(KeyedReconcileState state, double frameBudgetMs)
         {
-            var parent = state.Parent!;
+            var parent = state.Parent;
             var newNodes = state.NewNodes!;
             var slotStart = state.SlotStart;
             for (var i = state.ResumeIndex; i < newNodes.Length; i++)
@@ -1592,9 +1571,9 @@ namespace Velvet
                 if (AbortIfCanceled(state)) return true;
 
                 var newElement = _factory.CreateElement(newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
+                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
                 if (AbortIfCanceled(state)) return true;
-                _host.InsertAtSlot(parent, slotStart + i, newElement);
+                _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
 
                 var next = i + 1;
                 if (next < newNodes.Length && TryYield(state, next, frameBudgetMs)) return false;
@@ -1605,14 +1584,14 @@ namespace Velvet
 
         private bool Pass1TailRemove(KeyedReconcileState state, double frameBudgetMs)
         {
-            var parent = state.Parent!;
+            var parent = state.Parent;
             var oldLength = state.OldNodes!.Length;
 
             for (var i = state.ResumeIndex; i < oldLength; i++)
             {
                 if (AbortIfCanceled(state)) return true;
 
-                _host.Remove(parent, state.OldOccupants!.Occupant(i)!, turn: state.OldOccupants.TurnPlace);
+                _host.Remove(parent, state.OldOccupants!.Occupant(i), turn: state.OldOccupants.TurnPlace);
 
                 var next = i + 1;
                 if (next < oldLength && TryYield(state, next, frameBudgetMs)) return false;
@@ -1648,7 +1627,7 @@ namespace Velvet
 
         private bool Pass2Process(KeyedReconcileState state, double frameBudgetMs)
         {
-            var parent = state.Parent!;
+            var parent = state.Parent;
             var newNodes = state.NewNodes!;
             var oldKeyMap = state.OldKeyMap!;
             var usedKeys = state.UsedKeys!;
@@ -1687,13 +1666,11 @@ namespace Velvet
             return true;
         }
 
-        // The LIS is computed synchronously right after this pass finishes, not time-sliced alongside it:
-        // ComputeLisAnchors maps each retained element onto its post-removal live DOM position, so every
-        // removal in this pass must have already happened or the mapped indices would reflect elements
-        // still occupying slots they are about to vacate.
+        // FindStaying runs once this pass has finished rather than time-sliced alongside it: it reads each retained
+        // element's place among the rows the removals leave.
         private bool Pass2Remove(KeyedReconcileState state, double frameBudgetMs)
         {
-            var parent = state.Parent!;
+            var parent = state.Parent;
             var oldNodes = state.OldNodes!;
             var orphanedOldIndices = state.OrphanedOldIndices!;
             var usedKeys = state.UsedKeys!;
@@ -1705,26 +1682,25 @@ namespace Velvet
 
                 if (ShouldRemoveOldKeyedEntry(OldKey(state.OldKeys, oldNodes, i), i, usedKeys, replacedKeys, orphanedOldIndices))
                 {
-                    _host.Remove(parent, state.OldOccupants!.Occupant(i)!, turn: state.OldOccupants.TurnPlace);
+                    _host.Remove(parent, state.OldOccupants!.Occupant(i), turn: state.OldOccupants.TurnPlace);
                 }
 
                 var next = i + 1;
                 if (next < oldNodes.Length && TryYield(state, next, frameBudgetMs)) return false;
             }
 
-            // Remove completed → compute the LIS synchronously and store lisIndices in state.
-            ComputeLis(state);
+            FindStaying(state);
             state.Phase = KeyedReconcilePhase.Pass2Reorder;
             state.ResumeIndex = 0;
             return true;
         }
 
-        // Pass 2 Reorder: re-places only the non-LIS-anchor elements, in ONE indivisible slice, via the same
+        // Pass 2 Reorder: re-places only the elements that do not stay, in ONE indivisible slice, via the same
         // order-faithful right→left neighbour-anchored walk the synchronous paths use (ReorderToNewElementOrder).
         //
         // Anchoring each moved element on its already-placed right-neighbour ELEMENT (not an absolute slot) is
-        // what makes a fully ROTATED list reorder correctly: an LIS anchor block stranded at the wrong absolute
-        // slots no longer mis-slots a moved element among the anchors. The old time-sliced reorder used an
+        // what makes a fully ROTATED list reorder correctly: a block that stays, stranded at the wrong absolute
+        // slots, no longer mis-slots a moved element among its rows. The old time-sliced reorder used an
         // absolute parent.Insert(slotStart + LinearEnd + i, e) walk and reproduced that rotation bug under
         // frame pressure.
         //
@@ -1744,9 +1720,9 @@ namespace Velvet
             if (AbortIfCanceled(state)) return true;
 
             var regionStart = state.SlotStart + state.LinearEnd;
-            if (_placement.ReorderToNewElementOrder(state.Parent, state.NewElements!, state.LisIndices!, regionStart))
+            if (_placement.ReorderToNewElementOrder(state.Parent, state.NewElements!, state.StayingIndices!, regionStart))
             {
-                _ctx.ComponentRegistry.CommitChildOrderToRows(state.Parent!, state.NewElements!, placements: null);
+                _ctx.ComponentRegistry.CommitChildOrderToRows(state.Parent, state.NewElements!, placements: null);
             }
 
             state.Phase = KeyedReconcilePhase.Done;
@@ -1757,19 +1733,15 @@ namespace Velvet
 
         #region Buffer Management
 
-        // Computes the LIS synchronously and stores it in state.LisIndices, the only buffer that
-        // outlives this call — it is retained until the Reorder phase and returned by
-        // ReleaseKeyedBuffers. The scan starts after the linear prefix (slotStart + LinearEnd).
-        // One-shot O(N log N) computation; the runtime is short relative to N, so per-VNode yields
-        // are unnecessary. Run as a single batch immediately after Pass2Remove completes to finalize
-        // the input to the Reorder phase.
-        private void ComputeLis(KeyedReconcileState state)
+        // state.StayingIndices outlives this call: it is retained until the Reorder phase and returned by
+        // ReleaseKeyedBuffers. The scan starts after the linear prefix (SlotStart + LinearEnd).
+        private void FindStaying(KeyedReconcileState state)
         {
             var parent = state.Parent;
             var slotStart = state.SlotStart;
 
-            var lisIndices = _ctx.BufferPool.RentIntSet();
-            state.LisIndices = lisIndices;
+            var staying = _ctx.BufferPool.RentIntSet();
+            state.StayingIndices = staying;
 
             var range = new ChildElementPlacement.PlacementRange
             {
@@ -1778,7 +1750,7 @@ namespace Velvet
                 OldLen = state.OldNodes!.Length,
                 LogicalNewLen = state.NewNodes!.Length,
             };
-            _placement.ComputeLisAnchors(parent!, state.NewElements!, in range, lisIndices);
+            _placement.FindStaying(parent, state.NewElements!, in range, staying);
         }
 
 
@@ -1800,19 +1772,19 @@ namespace Velvet
         // Pass 2 places what it built only in its reorder, its last step, so a pass that throws, aborts, or is
         // discarded while parked leaves built elements that no parent holds. Both callers run on completion
         // as well, where the reorder has placed every one of them; the parent test is what leaves those alone.
-        private void ReleaseUnplacedElements(List<(VisualElement? element, bool isExisting)> elements)
+        private void ReleaseUnplacedElements(List<(HostInstance element, bool isExisting)> elements)
         {
             foreach (var (element, isExisting) in elements)
             {
-                if (isExisting || ChildListWrites.ParentOf(element!) != null) continue;
+                if (isExisting || ChildListWrites.ParentOf(element.Element()) != null) continue;
                 ReleaseUnplacedElement(element);
             }
         }
 
-        private void ReleaseUnplacedElement(VisualElement element)
+        private void ReleaseUnplacedElement(HostInstance element)
         {
             _ctx.ComponentRegistry.DisposeFibersUnder(element);
-            _cleaner.ReturnRolledBackOrphan(element);
+            _cleaner.ReturnRolledBackOrphan(element.ElementOrNull());
         }
 
         private void ReleaseKeyedBuffers(KeyedReconcileState state)
@@ -1824,7 +1796,7 @@ namespace Velvet
             if (state.NewElements != null) ReleaseUnplacedElements(state.NewElements);
             if (state.NewElements != null) { pool.Return(state.NewElements); state.NewElements = null; }
             if (state.OrphanedOldIndices != null) { pool.ReturnOrphanedIndexSet(state.OrphanedOldIndices); state.OrphanedOldIndices = null; }
-            if (state.LisIndices != null) { pool.ReturnIntSet(state.LisIndices); state.LisIndices = null; }
+            if (state.StayingIndices != null) { pool.ReturnIntSet(state.StayingIndices); state.StayingIndices = null; }
             if (state.OldOccupants != null) { pool.ReturnOldSlotOccupants(state.OldOccupants); state.OldOccupants = null; }
         }
 
@@ -1883,13 +1855,13 @@ namespace Velvet
         // The bound asks whether a rendered child holds the slot, so an invisible child cannot loosen it and mask a real
         // Pass-1 ordering violation. Conditional as Debug.Assert is, so a player build compiles the call out.
         [Conditional("UNITY_ASSERTIONS")]
-        private static void AssertDomIndexInvariant(int slotStart, int oldIndex, VisualElement parent)
+        private static void AssertDomIndexInvariant(int slotStart, int oldIndex, HostInstance parent)
         {
-            if (!LogicalChildSlots.TryGetPhysical(parent, slotStart + oldIndex, out _))
+            if (!LogicalChildSlots.TryGetPhysical(parent.Element(), slotStart + oldIndex, out _))
             {
                 UnityEngine.Debug.LogAssertion(
                     $"[ChildReconciler] DOM index invariant violated: slotStart + old.index={slotStart + oldIndex} "
-                    + $">= renderedChildCount={LogicalChildSlots.Count(parent)}. "
+                    + $">= renderedChildCount={LogicalChildSlots.Count(parent.Element())}. "
                     + "Pass 1 may have modified parent's child order.");
             }
         }
@@ -1921,7 +1893,7 @@ namespace Velvet
                     // silently dropping a row) or, on a type swap, retroactively remove the element
                     // the first occurrence patched. Mount a fresh element so every declared row commits.
                     var duplicateElement = _factory.CreateElement(newNode);
-                    newElements.Add((duplicateElement, false));
+                    newElements.Add((duplicateElement.AsInstance(), false));
                     if (_ctx.IsAborted) return true;
                     UnityEngine.Debug.Assert(ChildListWrites.ParentOf(duplicateElement) == null,
                         "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
@@ -1929,7 +1901,7 @@ namespace Velvet
                 }
                 AssertDomIndexInvariant(slotStart, old.index, parent);
                 var occupants = tables.OldOccupants;
-                var existingDomElement = occupants.Occupant(old.index)!;
+                var existingDomElement = occupants.Occupant(old.index);
 
                 if (ReconcileKeying.CanPatch(old.node, newNode))
                 {
@@ -1937,7 +1909,7 @@ namespace Velvet
                     // element without patching.
                     if (!ReferenceEquals(old.node, newNode) || !SkipsIdentical(newNode))
                     {
-                        existingDomElement = _patchWalk.PatchNode(occupants.Resolved(old.index)!, old.node, newNode);
+                        existingDomElement = _patchWalk.PatchNode(occupants.Resolved(old.index), old.node, newNode);
                         if (_ctx.IsAborted) return true;
                     }
                     newElements.Add((existingDomElement, true));
@@ -1946,7 +1918,7 @@ namespace Velvet
                 {
                     tables.ReplacedKeys.Add(key);
                     var newElement = _factory.CreateElement(newNode);
-                    newElements.Add((newElement, false));
+                    newElements.Add((newElement.AsInstance(), false));
                     if (_ctx.IsAborted) return true;
                     UnityEngine.Debug.Assert(ChildListWrites.ParentOf(newElement) == null,
                         "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
@@ -1955,7 +1927,7 @@ namespace Velvet
             else
             {
                 var newElement = _factory.CreateElement(newNode);
-                newElements.Add((newElement, false));
+                newElements.Add((newElement.AsInstance(), false));
                 if (_ctx.IsAborted) return true;
                 UnityEngine.Debug.Assert(ChildListWrites.ParentOf(newElement) == null,
                     "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");

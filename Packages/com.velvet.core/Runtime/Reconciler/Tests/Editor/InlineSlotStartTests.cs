@@ -292,7 +292,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,a1,b-1"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b-1,a1"));
         }
 
         [Test]
@@ -309,7 +309,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,a1,b-1"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b-1,a1"));
         }
 
         [Test]
@@ -486,8 +486,7 @@ namespace Velvet.Tests
                 V.Component(GrowingPortalRender, key: "growing"),
             });
 
-        // GREEN_ON_BASE(characterization): the base's Portal patch shifts no component outside its own range.
-        // What it pins is that the components a patch does shift are the ones behind its range.
+        // GREEN_ON_BASE(characterization): the base's Portal patch leaves the row of the Portal ahead alone too.
         [Test]
         public void Given_APortalAheadOfOneThatGrows_When_ItsChildRerenders_Then_ItRewritesItsOwnRow()
         {
@@ -517,8 +516,7 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base's Portal teardown shifts no component's start.
-        // What it pins is that the components a teardown does shift are the ones behind its range.
+        // GREEN_ON_BASE(characterization): the base's Portal teardown leaves the row of the Portal ahead alone too.
         [Test]
         public void Given_APortalAheadOfOneThatUnmounts_When_ItsChildRerenders_Then_ItRewritesItsOwnRow()
         {
@@ -594,7 +592,7 @@ namespace Velvet.Tests
             });
 
         [Test]
-        public void Given_AComponentInAPortalGrewAheadOfAnotherPortal_When_TheSecondPortalIsPatched_Then_ItRewritesItsOwnRange()
+        public void Given_AComponentInAPortalGrewAheadOfAnotherPortal_When_TheSecondPortalIsPatched_Then_ItRewritesItsOwnRows()
         {
             // Arrange
             s_portalTarget = new VisualElement();
@@ -602,12 +600,12 @@ namespace Velvet.Tests
             s_setPortalGrowerRows.Invoke(2);
             mounted.FlushStateForTest();
 
-            // Act — the second Portal's declaring component re-renders, so its patch reconciles its range.
+            // Act — the second Portal's declaring component re-renders.
             s_setDeclaringTick.Invoke(1);
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,a1,b-1"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b-1,a1"));
         }
 
         [Component]
@@ -638,8 +636,8 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base moves no Portal range for a component's own growth.
-        // What it pins is that growth inside an element of a Portal's child leaves that Portal's range alone.
+        // GREEN_ON_BASE(characterization): the base takes only the Portal's own rows too.
+        // What it pins is that growth inside an element of a Portal's child adds no row to that Portal.
         [Test]
         public void Given_AComponentGrewInsideAnElementInAPortal_When_ThatPortalUnmounts_Then_OnlyItsOwnRowLeaves()
         {
@@ -698,8 +696,8 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert — parked is folded in: a g that never parked leaves no drain to ask about.
-            var rows = string.Join(",", Enumerable.Range(0, 20).Select(i => "g" + i));
-            Assert.That((parked, Names(s_portalTarget)), Is.EqualTo((true, "p-1," + rows + ",b-1")));
+            var added = string.Join(",", Enumerable.Range(1, 19).Select(i => "g" + i));
+            Assert.That(parked ? Names(s_portalTarget) : "never parked", Is.EqualTo("p-1,g0,b-1," + added));
         }
 
         #endregion
@@ -1422,10 +1420,8 @@ namespace Velvet.Tests
                 V.Component(RetargetFirstPortalRender, key: "first"),
             });
 
-        // The retargeted Portal is declared ahead and mounts its range at the target's end, so its component
-        // and the empty one share the target's first row while the committed order puts its component first.
         [Test]
-        public void Given_APortalRetargetedOntoTheRowOfAnEmptyComponentDeclaredBehindIt_When_TheEmptyOneGrowsAndTheOtherRerenders_Then_ItRewritesItsOwnRow()
+        public void Given_APortalRetargetedAheadOfAnEmptyOne_When_TheEmptyOneGrowsAndTheOtherRerenders_Then_ItRewritesItsOwnRow()
         {
             // Arrange
             s_portalTarget = new VisualElement();
@@ -1441,7 +1437,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("f0,t-1"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("t-1,f0"));
         }
 
         private static Action<int> s_setAheadOrder;
@@ -1503,7 +1499,7 @@ namespace Velvet.Tests
 
         #endregion
 
-        #region An empty Portal range at the start of the one that changes
+        #region An empty Portal on the target of the one that changes
 
         private static Action<int> s_setAheadPortalRows;
         private static Action<int> s_setSeamGrowerRows;
@@ -1572,7 +1568,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnEmptyPortalAheadOfOneThatUnmounted_When_TheEmptyOneGainsTwoRows_Then_TheyLandAheadOfTheRest()
+        public void Given_AnEmptyPortalAheadOfOneThatUnmounted_When_TheEmptyOneGainsTwoRows_Then_TheyGoToTheEndInTheirOrder()
         {
             // Arrange
             s_portalTarget = new VisualElement();
@@ -1587,15 +1583,13 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,a1,b-0"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("b-0,a0,a1"));
         }
 
-        // GREEN_ON_BASE(characterization): the base moves no Portal range for a component's own growth.
-        // What it pins is that the growth, which moves the ranges behind it now, leaves an empty one ahead.
         [Test]
-        public void Given_AnEmptyPortalAheadOfOneWhoseComponentGrew_When_TheEmptyOneGainsARow_Then_ItLandsAhead()
+        public void Given_AnEmptyPortalAheadOfOneWhoseComponentGrew_When_TheEmptyOneGainsARow_Then_ItGoesToTheEnd()
         {
-            // Arrange — both ranges start at the target's first row; the empty one was mounted first.
+            // Arrange
             s_portalTarget = new VisualElement();
             using var mounted = V.Mount(_root, V.Component(EmptyAheadOfComponentGrowthHostRender, key: "host"));
             s_setSeamGrowerRows.Invoke(2);
@@ -1606,11 +1600,11 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b0,b1"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("b0,b1,a0"));
         }
 
         [Test]
-        public void Given_AnEmptyPortalAheadOfOneWhoseOwnChildrenGrew_When_TheEmptyOneGainsARow_Then_ItLandsAhead()
+        public void Given_AnEmptyPortalAheadOfOneWhoseOwnChildrenGrew_When_TheEmptyOneGainsARow_Then_ItGoesToTheEnd()
         {
             // Arrange
             s_portalTarget = new VisualElement();
@@ -1623,7 +1617,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b0,b1"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("b0,b1,a0"));
         }
 
         private static Action<int> s_setEmptyGrowerRows;
@@ -1720,8 +1714,7 @@ namespace Velvet.Tests
         private static Action<int> s_setLateRangeOnTarget;
         private static Action<int> s_setLateRangeRows;
 
-        // Declared first, and retargeted onto the target after the Portal behind it has mounted there, so its
-        // range sits after that Portal's start although its placeholder comes first.
+        // Declared first, and retargeted onto the target after the Portal behind it has mounted there.
         [Component(Compiler = false)]
         private static VNode LateRangePortalRender()
         {
@@ -1751,7 +1744,7 @@ namespace Velvet.Tests
             });
 
         [Test]
-        public void Given_ARangeHoldingRowsRetargetedOntoAnEmptyOnesRow_When_TheEmptyOnesComponentGrowsAndTheRangeGrows_Then_ItsRowsStayBehind()
+        public void Given_APortalRetargetedAheadOfAnEmptyOne_When_TheEmptyOnesComponentGrowsAndThenItsOwnRows_Then_EachRowGoesToTheEnd()
         {
             // Arrange
             s_portalTarget = new VisualElement();
@@ -1767,11 +1760,10 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("b0,o0,o1"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("o0,b0,o1"));
         }
 
-        // GREEN_ON_BASE(characterization): the base moves every range at or after the growing one's start.
-        // What it pins is that a range at the grown one's end moves, whichever Portal is declared first.
+        // GREEN_ON_BASE(characterization): the base puts the row of a Portal retargeted onto the target's end there too.
         [Test]
         public void Given_AnEmptyRangeRetargetedOntoTheEndOfAnotherRange_When_TheOtherGrowsAndTheEmptyOneGainsARow_Then_ItLandsBehind()
         {
@@ -1794,12 +1786,10 @@ namespace Velvet.Tests
             Assert.That(Names(s_portalTarget), Is.EqualTo("b0,b1,o0"));
         }
 
-        // GREEN_ON_BASE(characterization): the base moves no Portal range for a component's own growth.
-        // What it pins is that the growth leaves an empty range declared ahead where it is.
         [Test]
-        public void Given_TwoEmptyPortalsAndTheSecondsComponentGrew_When_TheFirstGainsARow_Then_ItLandsAhead()
+        public void Given_TwoEmptyPortalsAndTheSecondsComponentGrew_When_TheFirstGainsARow_Then_ItGoesToTheEnd()
         {
-            // Arrange — both ranges are empty at the target's first row; the first is declared ahead.
+            // Arrange
             s_portalTarget = new VisualElement();
             using var mounted = V.Mount(_root, V.Component(EmptyAheadOfEmptyGrowerHostRender, key: "host"));
             s_setEmptyGrowerRows.Invoke(1);
@@ -1810,13 +1800,11 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b0"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("b0,a0"));
         }
 
-        // GREEN_ON_BASE(characterization): the base's Portal patch moves no component's start.
-        // What it pins is that the patch leaves the component of an empty range declared ahead where it is.
         [Test]
-        public void Given_TwoEmptyPortalsAndTheSecondsOwnChildrenGrew_When_TheFirstsComponentGrows_Then_ItsRowLandsAhead()
+        public void Given_TwoEmptyPortalsAndTheSecondsOwnChildrenGrew_When_TheFirstsComponentGrows_Then_ItsRowGoesToTheEnd()
         {
             // Arrange
             s_portalTarget = new VisualElement();
@@ -1829,7 +1817,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b0"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("b0,a0"));
         }
 
         private static Action<int> s_setWrittenAheadShown;
@@ -1874,10 +1862,8 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base's growth moves only siblings in the chain and no range.
-        // What it pins is that the growth order and the Portals' written order agree across two walks.
         [Test]
-        public void Given_AnEmptyPortalWrittenAheadAppearingLater_When_TheOneBehindAndThenItGrow_Then_TheRowsFollowTheWrittenOrder()
+        public void Given_AnEmptyPortalWrittenAheadAppearingLater_When_TheOneBehindAndThenItGrow_Then_TheRowsFollowTheOrderTheyWereAdded()
         {
             // Arrange
             s_portalTarget = new VisualElement();
@@ -1892,7 +1878,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("a0,b0"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("b0,a0"));
         }
 
         #endregion
@@ -1963,7 +1949,7 @@ namespace Velvet.Tests
 
         #endregion
 
-        #region Ties the component-start rule decides within one Portal and against a target's own content
+        #region Empty components of one Portal, and a target's own content
 
         private static Action<int> s_setSamePortalFirstRows;
         private static Action<int> s_setSamePortalSecondRows;
@@ -2036,7 +2022,7 @@ namespace Velvet.Tests
             => V.Portal(s_portalTarget, children: new VNode[] { V.Component(OverContentChildRender, key: "child") });
 
         // The target is an element the host renders, holding an empty component of its own; the Portal is shown
-        // once the target exists, so its empty range and that component share the target's first row.
+        // once the target exists.
         [Component]
         private static VNode PortalOntoOwnContentHostRender()
         {
@@ -2074,10 +2060,8 @@ namespace Velvet.Tests
             Assert.That(Names(s_portalTarget), Is.EqualTo("e0,k0"));
         }
 
-        // GREEN_ON_BASE(characterization): the base's shift never walks back to the target's own content.
-        // What it pins is that content with no Portal stays ahead when a Portal's component grows at its row.
         [Test]
-        public void Given_AnEmptyPortalOverATargetsEmptyContent_When_ThePortalsComponentGrowsAndThenTheContent_Then_TheContentLeads()
+        public void Given_AnEmptyPortalOverATargetsEmptyContent_When_ThePortalsComponentGrowsAndThenTheContent_Then_TheContentsGoesToTheEnd()
         {
             // Arrange
             using var mounted = MountPortalOntoOwnContent();
@@ -2089,7 +2073,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(Names(s_portalTarget), Is.EqualTo("e0,k0"));
+            Assert.That(Names(s_portalTarget), Is.EqualTo("k0,e0"));
         }
 
         #endregion

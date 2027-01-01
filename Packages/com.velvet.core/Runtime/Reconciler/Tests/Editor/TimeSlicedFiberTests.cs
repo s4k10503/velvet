@@ -275,7 +275,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base schedules a next slice each time a resume leaves work pending. Drop
-        // `ScheduleNextSlice(mountPoint, fiber);` and the tick finds nothing registered by the slices before it. A
+        // `ScheduleNextSlice(mountPoint.Element(), fiber);` and the tick finds nothing registered by the slices before it. A
         // slice run by hand stands in for the one the parked pass's own registration would have run, so the case
         // does not also depend on that registration.
         [Test]
@@ -914,7 +914,7 @@ namespace Velvet.Tests
 
         // A rotated keyed list (the second half mounted before the first half) reordered to sorted order is the
         // shape the OLD absolute-index reorder mis-slots: the sorted target's long increasing block (the first
-        // half's keys) is an untouched LIS anchor run that physically sits at the WRONG absolute slots, so an
+        // half's keys) is an untouched run that physically sits at the WRONG absolute slots, so an
         // absolute parent.Insert(slotStart + i, e) drops a moved element among the anchors and transposes a
         // neighbouring pair. The synchronous paths were fixed to anchor on the neighbour element; this exercises
         // the SAME rotation through the time-sliced keyed Pass2Reorder (parked + resumed under a tiny budget).
@@ -1576,7 +1576,7 @@ namespace Velvet.Tests
 
         // A flat fragment of KEYED leaves. When not sorted, the values are rotated RIGHT by two (the last two
         // values lead, then 0,1,2,…): the sorted target's long increasing block (values 0..n-3) is therefore an
-        // untouched LIS anchor run that physically sits at the BACK and must move to the FRONT — the exact
+        // run of rows in order that physically sits at the BACK and must end at the FRONT — the exact
         // (unambiguous) rotation shape the absolute-index reorder mis-slots, transposing the trailing pair. This
         // mirrors ReconcilerKeyedTests' [4,5,0,1,2,3] case, scaled up so it time-slices. Keyed host leaves stay
         // on the time-sliceable fast path, so the reorder runs through the parked/resumed Pass2Reorder.

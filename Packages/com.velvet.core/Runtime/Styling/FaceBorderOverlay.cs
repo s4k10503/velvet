@@ -129,7 +129,7 @@ namespace Velvet
             var check = s_checks.GetValue(panel, static _ => new PanelCheck());
             check.Bindings.Add(binding);
             // Without the recheck, whose repaint would keep a still panel from resting.
-            check.Poll ??= PanelTicker.Start(panel, () => Repaint(check), StyleAnimateDriver.TickMs, onChange: true,
+            check.Poll ??= PanelTicker.Start(panel, () => Repaint(check), everyMs: 0, onChange: true,
                 rechecks: false);
         }
 

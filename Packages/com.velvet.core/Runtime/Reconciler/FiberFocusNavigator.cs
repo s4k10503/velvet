@@ -1214,7 +1214,7 @@ namespace Velvet
             }
             foreach (var ctx in s_attachedContexts)
             {
-                if (ctx.PortalHoldingRow(current, parent) is { } placeholder)
+                if (ctx.PortalHoldingRow(current) is { } placeholder)
                 {
                     return placeholder;
                 }
@@ -1269,7 +1269,7 @@ namespace Velvet
             // a panel an element-valued portal targets.
             foreach (var info in ctx.PortalState.Values)
             {
-                if (info.Target?.panel?.focusController?.focusedElement is VisualElement held)
+                if (info.Target.ElementOrNull()?.panel?.focusController?.focusedElement is VisualElement held)
                 {
                     return held;
                 }
@@ -1533,7 +1533,7 @@ namespace Velvet
             {
                 RestoreTarget = FiberFocusNavigator.FocusedElementAnywhere(ctx),
                 Context = ctx,
-                PortalPlaceholder = ctx.CurrentPortalPlaceholder,
+                PortalPlaceholder = ctx.CurrentPortalPlaceholder.Element(),
             };
             if (element is FocusScopeStart start)
             {

@@ -43,14 +43,14 @@ namespace Velvet
         public VisualElement CreateElement(VNode? node)
         {
             var element = CreateUnownedElement(node);
-            _ctx.RecordElementNode(element, node);
+            _ctx.RecordElementNode(element.AsInstance(), node);
             var owner = _ctx.FiberStack.Current;
 #if UNITY_EDITOR
             _ctx.StrictMounts.NoteCreated(_ctx, element, owner);
 #endif
             if (_ctx.WaveRecords && owner != null)
             {
-                _ctx.Pass.Owners[element] = (owner, _ctx.CurrentPortalPlaceholder, _ctx.Pass.PlaceBehindRecorded);
+                _ctx.Pass.Owners[element] = (owner, _ctx.CurrentPortalPlaceholder.Element(), _ctx.Pass.PlaceBehindRecorded);
             }
             return element;
         }
@@ -167,7 +167,7 @@ namespace Velvet
             {
                 ContainCreationCallbackFailure(element, exception);
             }
-            _ctx.SyncRefCallback(element, elementNode.RefCallback);
+            _ctx.SyncRefCallback(element.AsInstance(), elementNode.RefCallback);
             _patcher.Appliers.ApplyGestureManipulator(element, elementNode.WhileHoverClass, elementNode.WhileTapClass, elementNode.WhileFocusClass);
             _patcher.Appliers.ExpectDragGates(element, elementNode.Props);
             _patcher.ApplyVariantManipulators(element, elementNode.ClassNames);
@@ -315,7 +315,7 @@ namespace Velvet
             // it for the expansion that is emitting this keyed child right now.
             if (ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion))
             {
-                _ctx.PresenceAnchorMotionElement = element;
+                _ctx.PresenceAnchorMotionElement = element.AsInstance();
                 _ctx.PresenceAnchorCreated = true;
             }
             // The same stamp as CreateForElementNode's.
@@ -345,7 +345,7 @@ namespace Velvet
             // inheriting descendants created under it the way a label change orchestrates their swaps.
             var enter = ResolveMountEnter(motionNode, motionAmbient);
             var childOrchestration = ReconcileMotionChildren(element, motionNode, childLabel, writtenClasses, in enter);
-            _ctx.SyncRefCallback(element, motionNode.RefCallback);
+            _ctx.SyncRefCallback(element.AsInstance(), motionNode.RefCallback);
             _patcher.Appliers.ApplyGestureManipulator(element, motionNode.WhileHoverClass, motionNode.WhileTapClass, motionNode.WhileFocusClass);
             _patcher.Appliers.ExpectDragGates(element, motionNode.Props);
             _patcher.ApplyVariantManipulators(element, writtenClasses);
@@ -463,7 +463,7 @@ namespace Velvet
             var serial = _ctx.CleanupSerial;
             ChildListWrites.BeforeTheOps(() =>
             {
-                if (_ctx.CleanedSince(element, serial)) return;
+                if (_ctx.CleanedSince(element.AsInstance(), serial)) return;
                 MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start,
                     measured => PlayMountEnter(element, motionNode, enter, measured, playback, owner));
             });
@@ -481,7 +481,7 @@ namespace Velvet
             var serial = _ctx.CleanupSerial;
             ChildListWrites.RecordWrite(() =>
             {
-                if (!_ctx.CleanedSince(element, serial)) MotionLayoutIdDriver.OnPatched(element, layoutId, timing, _ctx);
+                if (!_ctx.CleanedSince(element.AsInstance(), serial)) MotionLayoutIdDriver.OnPatched(element, layoutId, timing, _ctx);
             });
         }
 
@@ -490,8 +490,8 @@ namespace Velvet
         private bool WantsLayoutIdCorrection(MotionNode motionNode, string[] appliedClasses, bool clipActive)
         {
             if (clipActive || motionNode.LayoutId == null || !MotionLayoutIdDriver.Corrects(appliedClasses)) return false;
-            var parent = _ctx.ReconcileParent is PortalStaging staging ? staging.Target : _ctx.ReconcileParent;
-            return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent, _ctx);
+            var parent = _ctx.ReconcileParent.Value is PortalContainer portal ? portal.Target.AsInstance() : _ctx.ReconcileParent;
+            return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent.ElementOrNull(), _ctx);
         }
 
         // The variant enter a Motion plays as it mounts, from its own labels or inherited ones. Claimed is the
@@ -617,8 +617,8 @@ namespace Velvet
                 {
                     FiberLogger.LogWarning("Portal", $"Target \"{portalNode.TargetId}\" is not registered. Its children mount once an element is registered under that id.");
                     var placeholder = CreateHiddenPlaceholder();
-                    _ctx.PortalState[placeholder] = new PortalSlotInfo(
-                        null, 0, 0, portalNode.TargetId, _ctx.FiberStack.Current);
+                    _ctx.PortalState[placeholder.AsInstance()] = new PortalRecord(
+                        Container: null, Target: default, portalNode.TargetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
                     return placeholder;
                 }
             }
@@ -637,7 +637,7 @@ namespace Velvet
             detachedHost.Capture(_ctx, null);
             var controller = new FiberVirtualListController(
                 scrollView, virtualListNode, bridge, _ctx.FiberStack.Current, detachedHost,
-                _ctx.CurrentPortalPlaceholder);
+                _ctx.CurrentPortalPlaceholder.ElementOrNull());
             _ctx.VirtualListControllers[scrollView] = controller;
             _ctx.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
 
@@ -767,7 +767,7 @@ namespace Velvet
 
         // The invisible stand-in a deferred-host node (Portal / WorldSpace) leaves at its own tree
         // position while its children live elsewhere.
-        private static VisualElement CreateHiddenPlaceholder() => new()
+        private static PortalPlaceholder CreateHiddenPlaceholder() => new()
         {
             style =
             {
@@ -776,18 +776,19 @@ namespace Velvet
         };
 
         // The mount of a Portal or a WorldSpace: a hidden placeholder holds the node's tree position, and the children
-        // render here, in tree order and under the context of that position, into the PortalStaging that
+        // render here, in tree order and under the context of that position, into the PortalContainer that
         // ChildReconciler.PlacePortalMounts empties into the target. Queued ahead of the children's walk, whose own
         // Portals and relocated elements then find their parents on the target.
         private VisualElement StagePortal(VNode node, VNode?[]? children, VisualElement? target, string? targetId)
         {
             var placeholder = CreateHiddenPlaceholder();
-            var staging = new PortalStaging(placeholder, node, target);
+            var staging = new PortalContainer(placeholder, node, target);
             ChildListWrites.MarkCreated(placeholder);
             ChildListWrites.MarkCreated(staging);
-            _ctx.PortalState[placeholder] = new PortalSlotInfo(staging, 0, 0, targetId, _ctx.FiberStack.Current);
+            _ctx.PortalState[placeholder.AsInstance()] = new PortalRecord(
+                staging, Target: default, targetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
             _ctx.PendingHostPlaceholders.Add(placeholder);
-            _ctx.PendingPortalMounts.Add((placeholder, null));
+            _ctx.PendingPortalMounts.Add((placeholder.AsInstance(), default));
             using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target));
             try
             {
@@ -816,7 +817,7 @@ namespace Velvet
             if (_ctx.SuspensePrimaryDepth == 0)
             {
                 if (ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
-                _ctx.ComponentRegistry.DiscardSuspendedMountUnder(childContainer, _ctx.SuspendingReader);
+                _ctx.ComponentRegistry.DiscardSuspendedMountUnder(childContainer.AsInstance(), _ctx.SuspendingReader);
                 return;
             }
             // The attempt it was created in is taken back whole (PassSpan).
@@ -826,7 +827,7 @@ namespace Velvet
             {
                 if (!IsAtOrUnder(placeholder, element)) continue;
                 _ctx.PendingHostPlaceholders.Remove(placeholder);
-                _ctx.PortalState.Remove(placeholder);
+                _ctx.PortalState.Remove(placeholder.AsInstance());
             }
         }
 

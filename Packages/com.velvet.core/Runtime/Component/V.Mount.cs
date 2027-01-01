@@ -52,7 +52,7 @@ namespace Velvet
             var rootFiber = FiberRenderer.CreateRoot(root.Render);
             rootFiber.IsMountRoot = true;
             rootFiber.FallbackFactory = s_renderNothing;
-            FiberRenderer.SetupMount(rootFiber, target, onCaughtError: options.OnCaughtError,
+            FiberRenderer.SetupMount(rootFiber, target.AsInstance(), onCaughtError: options.OnCaughtError,
                 onUncaughtError: options.OnUncaughtError, motionClock: options.MotionClock);
             if (FiberExecutionContext.IsSet)
             {
@@ -212,6 +212,7 @@ namespace Velvet
             if (context != null) FiberExecutionContext.StandDown(context.BatchScheduler);
             FiberExecutionContext.Enter(context?.BatchScheduler, (Tree: this, Context: context), static state =>
             {
+                FiberWorkLoop.InterruptParkedPass(state.Context, urgent: true);
                 FiberRenderer.DisposeWork(state.Tree.Root);
                 StyleThemeTokens.Release(state.Context);
                 // After the unmount, which releases what the tree itself holds.

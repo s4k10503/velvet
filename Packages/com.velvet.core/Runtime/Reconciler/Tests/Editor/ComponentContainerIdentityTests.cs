@@ -329,8 +329,8 @@ namespace Velvet.Tests
                 var identity = type.GetField("Item5")!.GetValue(key);
                 if (identity?.ToString()?.Contains(identityName) != true) continue;
                 rows.Add((type.GetField("Item1")!.GetValue(key),
-                    type.GetField("Item2")!.GetValue(key),
-                    ((VisualElement?)type.GetField("Item3")!.GetValue(key))?.name ?? "<null>",
+                    ((HostInstance)type.GetField("Item2")!.GetValue(key)!).Value,
+                    ((HostInstance)type.GetField("Item3")!.GetValue(key)!).ElementOrNull()?.name ?? "<null>",
                     type.GetField("Item4")!.GetValue(key)));
             }
             return rows;

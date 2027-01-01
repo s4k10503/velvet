@@ -131,14 +131,14 @@ namespace Velvet.Tests
         private static string? ComparePhysicalRange(VisualElement parent, ContainerRows rows)
         {
             var count = parent.childCount;
-            var found = new List<VisualElement>();
+            var found = new List<HostInstance>();
             foreach (var (start, end) in new[] { (0, count), (count / 3, count - count / 4), (count - 1, count + 2), (-2, 2) })
             {
                 found.Clear();
                 rows.PhysicalRange(start, end, found);
                 var expected = new List<VisualElement>();
                 for (var i = Math.Max(start, 0); i < Math.Min(end, count); i++) expected.Add(parent[i]);
-                if (!expected.SequenceEqual(found)) return $"PhysicalRange({start}, {end}) holds {found.Count} children, scan {expected.Count}";
+                if (!expected.SequenceEqual(found.Select(row => row.Element()))) return $"PhysicalRange({start}, {end}) holds {found.Count} children, scan {expected.Count}";
             }
             return null;
         }
@@ -819,7 +819,7 @@ namespace Velvet.Tests
             parent.Add(new VisualElement());
 
             // Act
-            LogicalChildSlots.ToLogical(parent, 0);
+            ChildListWrites.ToLogical(parent, 0);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent), Is.Null);
@@ -959,13 +959,13 @@ namespace Velvet.Tests
             // Arrange
             var elements = Rendered(5);
             var rows = ModelOf(elements);
-            var into = new List<VisualElement?>();
+            var into = new List<HostInstance>();
 
             // Act
             rows.Rows(1, 3, into);
 
             // Assert
-            Assert.That(into, Is.EqualTo(new[] { elements[1], elements[2] }));
+            Assert.That(into, Is.EqualTo(new[] { elements[1].AsInstance(), elements[2].AsInstance() }));
         }
 
         // GREEN_ON_BASE(characterization): a start before the first slot reads each row once.
@@ -974,7 +974,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var rows = ModelOf(Rendered(3));
-            var into = new List<VisualElement?>();
+            var into = new List<HostInstance>();
 
             // Act
             rows.Rows(-2, 2, into);

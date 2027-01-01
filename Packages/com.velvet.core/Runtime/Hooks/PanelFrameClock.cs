@@ -15,8 +15,8 @@ namespace Velvet
         {
         }
 
-        public IFrameSubscription Subscribe(VisualElement host, int priority, Action<float> onFrame, MotionClock? clock)
-            => new PanelSubscription(host, priority, onFrame, clock);
+        public IFrameSubscription Subscribe(HostInstance on, int priority, Action<float> onFrame, object? clock)
+            => new PanelSubscription(on.Element(), priority, onFrame, (MotionClock?)clock);
 
         private sealed class PanelSubscription : IFrameSubscription
         {

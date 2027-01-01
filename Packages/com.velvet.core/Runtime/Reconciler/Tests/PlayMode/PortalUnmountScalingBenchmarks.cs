@@ -12,7 +12,8 @@ namespace Velvet.Tests.Performance
     /// that commits it, after an arrangement outside the window that mounts them: its time, and the GC.Alloc blocks
     /// it charged (<see cref="WindowCost"/>).
     /// <para>
-    /// <c>SiblingPortals</c> unmounts that many Portals beside one another, <c>OnePortalWithInlineChildren</c> one
+    /// <c>SiblingPortals</c> unmounts that many Portals beside one another, <c>SiblingPortalsHoldingAComponent</c> as
+    /// many with a component for their row, <c>OnePortalWithInlineChildren</c> one
     /// Portal holding that many components, and <c>NoPortals</c> the same number of labels where no Portal is
     /// recorded, which is the cost an unmount has with nothing of the Portal's to find. Each is read as the median
     /// divided by the count, and a Portal case is read against its control's change between the two sizes.
@@ -52,6 +53,14 @@ namespace Velvet.Tests.Performance
         // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its tree check holds behaviour the base already has.
         [Test, Performance]
         public void SiblingPortals_1000() => Run(PortalUnmountApp.Siblings, 1000, PortalUnmountApp.PortalRows);
+
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its tree check holds behaviour the base already has.
+        [Test, Performance]
+        public void SiblingPortalsHoldingAComponent_250() => Run(PortalUnmountApp.SiblingsHoldingAComponent, 250, PortalUnmountApp.PortalRows);
+
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its tree check holds behaviour the base already has.
+        [Test, Performance]
+        public void SiblingPortalsHoldingAComponent_1000() => Run(PortalUnmountApp.SiblingsHoldingAComponent, 1000, PortalUnmountApp.PortalRows);
 
         // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its tree check holds behaviour the base already has.
         [Test, Performance]
@@ -140,6 +149,19 @@ namespace Velvet.Tests.Performance
             for (var i = 0; i < count; i++)
             {
                 portals[i] = V.Portal(Target, children: new VNode[] { V.Label(text: "p") }, key: "p" + i);
+            }
+            return V.Div(children: portals);
+        }
+
+        [Component]
+        internal static VNode SiblingsHoldingAComponent()
+        {
+            var (count, set) = Hooks.UseState(0);
+            Set = set;
+            var portals = new VNode[count];
+            for (var i = 0; i < count; i++)
+            {
+                portals[i] = V.Portal(Target, children: new VNode[] { V.Component(Child, key: "c") }, key: "p" + i);
             }
             return V.Div(children: portals);
         }

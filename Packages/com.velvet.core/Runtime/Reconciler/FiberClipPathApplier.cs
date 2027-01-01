@@ -67,7 +67,7 @@ namespace Velvet
                 {
                     return false;
                 }
-                _ctx.HostCommit.WriteAtCommit(element, () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
+                _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
                 UnwrapClipPathInPlace(element, binding);
                 wrapped = false;
             }
@@ -192,7 +192,7 @@ namespace Velvet
             if (live && ChildListWrites.Undoable) UnwrapOnDiscard(element, binding);
             _ctx.ClipPathBindings[element] = binding;
             _ctx.WrapperToInnerMap[wrapper] = element;
-            if (live) _ctx.HostCommit.WriteAtCommit(element, () => ClipPathLayoutBox.Adopt(element, binding));
+            if (live) _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => ClipPathLayoutBox.Adopt(element, binding));
             else ClipPathLayoutBox.Adopt(element, binding);
 
             // Off-panel / pre-layout the size is unknown (NaN) and the sync no-ops; on a patch-time
@@ -265,7 +265,7 @@ namespace Velvet
             }
             _ctx.ClipPathBindings.Remove(element);
             _ctx.WrapperToInnerMap.Remove(wrapper);
-            _ctx.HostCommit.WriteAtCommit(element, () => ClipPathLayoutBox.Release(element, binding));
+            _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => ClipPathLayoutBox.Release(element, binding));
             WrapperInfrastructure.RemoveWrapperRestoreInner(element, wrapper);
         }
 

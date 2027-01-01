@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Runtime.ExceptionServices;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -20,13 +19,14 @@ namespace Velvet
     // waiting. The commit lowers the deferral before it runs any effect, so a drain it starts opens a wave of its own.
     internal static class FiberWave
     {
-        internal static void Open(ReconcilerContext ctx)
+        internal static void Open(ReconcilerContext ctx, ComponentFiber? owner)
         {
             UnityEngine.Debug.Assert(
                 !ChildListWrites.PassIsOpen && ctx.SharedReconcileDepth == 0 && !ctx.DeferDrainLayoutEffects,
                 "A wave opened inside a pass or ahead of another wave's commit.");
             ctx.WaveOpen = true;
             ctx.WaveRecords = true;
+            ctx.PassOwner = owner;
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
             ctx.Pass.Journal.Hold(ctx.NextCaughtErrorSequence);
@@ -42,14 +42,17 @@ namespace Velvet
         {
             ctx.WaveOpen = false;
             ctx.WaveRecords = false;
-            if (ctx.SuspendDiscardsWave)
+            ctx.PassOwner = null;
+            var parks = !force && ctx.Pass.Recording && ctx.HasParkedRender;
+            if (ctx.SuspendDiscardsWave && !(parks && !ctx.GivenUpWaveStops))
             {
                 ctx.SuspendDiscardsWave = false;
+                ctx.GivenUpWaveStops = false;
                 ctx.WaveHasVariantRegions.Clear();
                 FiberWorkLoop.DiscardSuspendedPass(ctx);
                 return;
             }
-            if (!force && ctx.Pass.Recording && ctx.HasParkedRender)
+            if (parks)
             {
                 ctx.SuspendPass();
                 return;
@@ -127,14 +130,14 @@ namespace Velvet
 
         // A flush the wave renders has its has- region refreshed once the wave's writes have applied, ahead of the
         // wave's commit, as a flush outside a wave refreshes its own after its pass applies.
-        internal static void RefreshHasVariants(ReconcilerContext? ctx, VisualElement? region)
+        internal static void RefreshHasVariants(ReconcilerContext? ctx, HostInstance region)
         {
             if (ctx is { WaveOpen: true } or { PassSuspended: true })
             {
-                ctx.WaveHasVariantRegions.Add(region);
+                ctx.WaveHasVariantRegions.Add(region.ElementOrNull());
                 return;
             }
-            FiberNodePatcher.RefreshHasVariants(ctx, region);
+            FiberNodePatcher.RefreshHasVariants(ctx, region.ElementOrNull());
         }
 
         private static void RefreshHasVariantRegions(ReconcilerContext ctx)
