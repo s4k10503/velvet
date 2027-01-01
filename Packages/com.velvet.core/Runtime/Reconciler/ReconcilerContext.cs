@@ -109,7 +109,8 @@ namespace Velvet
 
     // Per-relocated-element bookkeeping: the placeholder standing in its declared slot, the parent both share, and
     // the z (null for auto) and flex order it was last arranged at. Keyed by the REAL element in
-    // ReconcilerContext.ZLayerMembers; the reverse index (placeholder -> real) is ZLayerPlaceholders.
+    // ReconcilerContext.ZLayerMembers; the reverse index (placeholder -> real) is
+    // OccupantState.ZLayerPlaceholders.
     internal readonly record struct ZLayerMember(
         VisualElement Placeholder, VisualElement StackingParent, int? Z, int Order);
 
@@ -399,7 +400,6 @@ namespace Velvet
         public FiberStack FiberStack { get; }
         public ReconcilerBufferPool BufferPool { get; }
 
-        public WalkTable<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
         // The panels this context renders onto, followed for the changes its own passes do not make.
         public RelationalTreeWatch RelationalTreeWatch { get; }
 
@@ -415,15 +415,7 @@ namespace Velvet
         internal void RecordElementNode(HostInstance element, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            ElementNodes[ContentElementOf(element.Element())] = node;
-        }
-
-        // The element itself, under the z-layer placeholder and the wrappers that hold its slot.
-        internal VisualElement ContentElementOf(VisualElement row)
-        {
-            if (ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
-            while (WrapperToInnerMap.TryGetValue(row, out var inner)) row = inner;
-            return row;
+            ElementNodes[HostConfig.NodeInstanceOf(element).Element()] = node;
         }
 
         // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
@@ -443,7 +435,7 @@ namespace Velvet
         // Removes the element's entry from each pure side-table that holds one.
         internal void ClearElementSideTables(VisualElement element)
         {
-            ChildListWrites.Drop(element);
+            ChildListWrites.Drop(element.AsInstance());
             if (ChildListWrites.IsRecording)
             {
                 CleanedElements[element.AsInstance()] = ++CleanupSerial;
@@ -1109,12 +1101,6 @@ namespace Velvet
         // dropped once the parent holds no relocated child.
         public ElementSideTable<ZLayerHostRecord> ZLayerHosts { get; } = new();
 
-        // Placeholder -> real element, for a slot whose element FiberZLayerCoordinator relocated within its parent.
-        // FiberElementCleaner's CleanupZLayerPlaceholder consults this (keyed by the PLACEHOLDER, which is what a
-        // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
-        // an entry here always accompanies retiring the real element.
-        public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
-
         // The elements whose class list FiberZLayerCoordinator.TryClassify last classified, keyed by the element
         // carrying the classes, so a z a custom property supplies can stack one that its patch left unstacked.
         internal System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, object> ZLayerCandidates { get; } = new();
@@ -1229,7 +1215,7 @@ namespace Velvet
         internal Dictionary<object, HostInstance> ParkedDiffParents { get; } = new();
 
         // The containers parked walks have written, still to be compared whole (ChildListWrites.VerifyPass).
-        internal HashSet<VisualElement> ParkedRowChecks { get; } = new();
+        internal HashSet<HostInstance> ParkedRowChecks { get; } = new();
 
         internal bool IsParkedParent(HostInstance parent)
         {
@@ -1342,12 +1328,11 @@ namespace Velvet
                 if (target.IsNone || !SamePanelPortalBridges.ContainsKey(target.Element())) continue;
 
                 _portalRowsRead.Clear();
-                ChildListWrites.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
+                ChildLists.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
                 foreach (var row in _portalRowsRead)
                 {
-                    var occupant = row.Element();
                     // A row FiberZLayerCoordinator relocates keeps only a placeholder in its slot.
-                    _portalRows.Add(ZLayerPlaceholders.TryGetValue(occupant, out var real) ? real : occupant);
+                    _portalRows.Add(HostConfig.SlotOwnerOf(row).Element());
                 }
             }
             _portalRowsRead.Clear();
@@ -1533,6 +1518,9 @@ namespace Velvet
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
 
+        // The child lists of the host this context renders into.
+        internal ChildListWrites ChildLists => Pass.Lists;
+
         // The renders a time slice parked. While one of them has work left, the pass holds what it recorded
         // and nothing of it is committed, as React commits nothing of a tree until the whole of it has rendered.
         internal List<Reconciler> ParkedRenders { get; } = new();
@@ -1562,7 +1550,7 @@ namespace Velvet
 
         internal void SuspendPass()
         {
-            ChildListWrites.Suspend(Pass);
+            ChildLists.Suspend(Pass);
             Pass.Journal.NotePark();
             PassSuspended = true;
             _holdChangesAtThePark = FiberWorkLoop.TransitionHoldChanges;
@@ -2067,7 +2055,7 @@ namespace Velvet
             }
             var entry = (Element: (HostInstance)element, Callback: refCallback,
                 Owner: owner, Pass: CurrentPass);
-            if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element.Element(), entry.Owner);
+            if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element, entry.Owner);
             if (_pendingRefAttachIndex.TryGetValue(element, out var queued))
             {
                 _pendingRefAttachesLog.Writing();
@@ -2162,10 +2150,10 @@ namespace Velvet
 #endif
                 if (!_pendingRefAttachIndex.ContainsKey(element)) SyncRefCallback(element, detached.Callback, detached.Owner);
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element.ElementOrNull()); i++)
+            for (var i = 0; i < ChildLists.HierarchyCount(element); i++)
             {
-                var child = ChildListWrites.HierarchyChild(element.Element(), i);
-                if (!SuspenseHiddenElements.IsHidden(child)) AttachRefsHiddenUnder(child.AsInstance());
+                var child = ChildLists.HierarchyChild(element, i);
+                if (!SuspenseHiddenElements.IsHidden(child.Element())) AttachRefsHiddenUnder(child);
             }
         }
 
@@ -2526,7 +2514,7 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): each boundary in these fixtures records one fallback row per position key.
                 if (entry.Key.Position != positionKey || entry.Key.PortalScope != portalScope
                     || !ReferenceEquals(entry.Value.Node, node)) continue;
-                for (var current = container; !current.IsNone; current = ChildListWrites.ContainerOf(current.Element()).AsInstance())
+                for (var current = container; !current.IsNone; current = ChildLists.ContainerOf(current))
                     if (current == entry.Key.Container) return entry.Value;
             }
             return null;
@@ -2536,7 +2524,7 @@ namespace Velvet
         internal PresenceBoundaryState? PresenceShownOnSpine(
             ComponentFiber boundary, HostInstance container, long presenceKey, AnimatePresenceNode node)
         {
-            for (var current = container; !current.IsNone; current = ChildListWrites.ContainerOf(current.Element()).AsInstance())
+            for (var current = container; !current.IsNone; current = ChildLists.ContainerOf(current))
             {
                 if (PresenceStates.TryGetValue((boundary, current, presenceKey), out var state)
                     && state.WasExpandedFrom(node))
@@ -3025,7 +3013,7 @@ namespace Velvet
         // presence expanding in a deferred mount (no emission around it) takes as its enclosing child.
         internal PresenceChildContext? PresenceChildOf(HostInstance element)
         {
-            for (var ancestor = element; !ancestor.IsNone; ancestor = ChildListWrites.ParentOf(ancestor.Element()).AsInstance())
+            for (var ancestor = element; !ancestor.IsNone; ancestor = ChildLists.ParentOf(ancestor))
             {
                 if (PresenceChildRoots.TryGetValue(ancestor.Element(), out var owner))
                 {
@@ -3542,7 +3530,16 @@ namespace Velvet
         internal readonly List<HostInstance> WaveHasVariantRegions = new();
 
         // Written by the Reconciler that owns this context, as it is built.
-        internal HostConfig HostConfig { get; set; } = null!;
+        internal HostConfig HostConfig
+        {
+            get => _hostConfig;
+            set
+            {
+                _hostConfig = value;
+                Pass.Lists = value.Rows.Writes;
+            }
+        }
+        private HostConfig _hostConfig = null!;
 
         // The Reconciler that owns this context, which ends a wave's pass (FiberWave.End).
         internal Reconciler? Root { get; set; }

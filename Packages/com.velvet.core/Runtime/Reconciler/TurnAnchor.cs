@@ -46,7 +46,7 @@ namespace Velvet
         internal int BeginIndex = int.MaxValue;
 
         // For an op's Ahead: the container whose rows the teardowns take, and what runs behind them ahead of the same op.
-        internal UnityEngine.UIElements.VisualElement? Container;
+        internal HostInstance Container;
         internal TurnAnchor? Next;
         // The unit around that container.
         internal PlacementUnit? Unit;
@@ -54,7 +54,7 @@ namespace Velvet
         internal void Reset()
         {
             Teardowns.Clear();
-            Container = null;
+            Container = default;
             Next = null;
             Unit = null;
             BeginIndex = int.MaxValue;

@@ -103,7 +103,7 @@ namespace Velvet.Tests
             // fails where it is not.
             typeof(WalkTable<VisualElement, VisualElement>)
                 .GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(ctx.ZLayerPlaceholders, new Dictionary<VisualElement, VisualElement>(1, counter));
+                .SetValue(ctx.Host.Occupants.ZLayerPlaceholders, new Dictionary<VisualElement, VisualElement>(1, counter));
             var parent = scope.Root;
             if (shape == Shape.RelativeElementInAnotherParent)
             {
@@ -121,7 +121,7 @@ namespace Velvet.Tests
                 FiberZLayerCoordinator.UnpinGhost(ctx, parent[0]);
             }
             counter.Lookups = 0;
-            ctx.ZLayerPlaceholders.TryGetValue(parent, out _);
+            ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(parent, out _);
             if (counter.Lookups != 1) return LookupNotCounted;
             counter.Lookups = 0;
 

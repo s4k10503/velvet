@@ -153,7 +153,7 @@ namespace Velvet
         private void ShowUnder(VisualElement element, MotionOrchestrationFrame? frame, MotionPlayback? playback, List<Action> plays,
             HashSet<VisualElement> shown)
         {
-            if (_ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) element = real;
+            if (_ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(element, out var real)) element = real;
             if (SuspenseHiddenElements.IsHidden(element)) return;
             if (HiddenActivities.Hide(OwnerOf(element)) || !shown.Add(element)) return;
             MotionLayoutIdDriver.Show(element, _ctx);

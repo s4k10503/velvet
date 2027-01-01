@@ -49,9 +49,39 @@ namespace Velvet
             DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
         }
 
-        internal override HostInstance ParentOf(HostInstance instance) => LiveRows.ParentOf(instance.Element()).AsInstance();
+        internal override HostRows Rows => LiveRows.Instance;
 
-        internal override ComponentFiber? OwnerOf(HostInstance instance) => LiveRows.OwnerOf(instance.Element());
+        internal override HostInstance SlotHolderOf(HostInstance instance)
+            => KeepsInstancesElsewhere
+                ? FiberZLayerCoordinator.PlaceholderOf(_ctx, instance.Element()).AsInstance().Or(instance)
+                : instance;
+
+        internal override HostInstance SlotOwnerOf(HostInstance row)
+            => _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row;
+
+        internal override bool KeepsInstancesElsewhere => _ctx.Host.Occupants.ZLayerPlaceholders.Count > 0;
+
+        internal override HostInstance WrappedIn(HostInstance row)
+            => WrapperInfrastructure.InnerOf(_ctx, row.Element()).AsInstance();
+
+        internal override HostInstance NodeInstanceOf(HostInstance row)
+        {
+            var element = SlotOwnerOf(row).Element();
+            while (_ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var inner)) element = inner;
+            return element.AsInstance();
+        }
+
+        internal override HostInstance RowOf(HostInstance instance)
+        {
+            var element = instance.Element();
+            var outer = WrapperInfrastructure.OuterOf(_ctx, element);
+            while (!ReferenceEquals(outer, element))
+            {
+                element = outer;
+                outer = WrapperInfrastructure.OuterOf(_ctx, element);
+            }
+            return SlotHolderOf(element.AsInstance());
+        }
 
         // Read before the walk so a stylesheet attached since the last one declares its tokens to this one.
         internal override void EnterRender() => _themes.Push(StyleThemeTokens.Pass(_ctx));

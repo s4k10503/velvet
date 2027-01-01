@@ -84,7 +84,7 @@ namespace Velvet.Tests
             var order = new List<string>();
             foreach (var child in parent.Children())
             {
-                order.Add(_reconciler.Context.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
+                order.Add(_reconciler.Context.Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
             }
             Assert.That(string.Join(",", order), Is.EqualTo("c,placeholder,b,a"));
         }
@@ -117,7 +117,7 @@ namespace Velvet.Tests
             var order = new List<string>();
             foreach (var child in parent.Children())
             {
-                order.Add(_reconciler.Context.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
+                order.Add(_reconciler.Context.Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
             }
             Assert.That(string.Join(",", order), Is.EqualTo("x,a"));
         }

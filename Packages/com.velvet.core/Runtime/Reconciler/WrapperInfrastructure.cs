@@ -23,7 +23,7 @@ namespace Velvet
         internal VisualElement ResolveWrapped(VisualElement domElement) => InnerOf(_ctx, domElement);
 
         internal static VisualElement InnerOf(ReconcilerContext ctx, VisualElement domElement)
-            => ctx.WrapperToInnerMap.GetValueOrDefault(domElement, domElement);
+            => ctx.Host.Occupants.WrapperToInnerMap.GetValueOrDefault(domElement, domElement);
 
         // The inverse of ResolveWrapped: the element's current top-level DOM node — its
         // wrapper when it is the inner of one, else itself. Callers that hold a pre-patch element
@@ -35,14 +35,14 @@ namespace Velvet
         {
             var parent = ChildListWrites.ParentOf(element);
             return parent != null
-                && ctx.WrapperToInnerMap.TryGetValue(parent, out var inner)
+                && ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(parent, out var inner)
                 && ReferenceEquals(inner, element)
                 ? parent
                 : element;
         }
 
         // True when element is already the inner of a wrapper (its direct parent maps to
-        // it in ReconcilerContext.WrapperToInnerMap) — e.g. a user wrapElement wrapper.
+        // it in OccupantState.WrapperToInnerMap) — e.g. a user wrapElement wrapper.
         // Used to avoid stacking a className clip wrapper on top of an existing wrapper.
         // Same predicate as ResolveOuter (which returns the wrapper instead of a bool), so it is
         // expressed in those terms to keep the wrapper-identity rule defined in exactly one place.

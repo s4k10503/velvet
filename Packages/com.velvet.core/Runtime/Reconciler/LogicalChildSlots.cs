@@ -17,14 +17,13 @@ namespace Velvet
     /// cannot honour it.
     /// <para>
     /// The replacement is a single rule: every slot index the reconciler computes or stores is LOGICAL, and
-    /// it is converted exactly once, at the point the DOM is touched. <see cref="ToPhysical"/> is that
-    /// conversion for a read, a removal or an insert; <see cref="Count"/> is the logical bound that replaces
+    /// it is converted exactly once, at the point the DOM is touched. <see cref="ChildListWrites.ToPhysical"/> is that
+    /// conversion for a read, a removal or an insert; <c>ChildListWrites.RenderedCount</c> is the logical bound that replaces
     /// the old physical one; <see cref="ChildListWrites.ToLogical"/> is the inverse, for the few places that start from a
     /// physical index.
     /// </para>
     /// <para>
-    /// <see cref="Count"/>, <see cref="ToPhysical"/> and <see cref="TryGetPhysical"/> read
-    /// the container's <c>ContainerRows</c> through <c>ChildListWrites</c>, which builds that model from the child list
+    /// Each reads the container's <c>ContainerRows</c>, which <c>ChildListWrites</c> builds from the child list
     /// once and keeps it beside every write, so a call costs a few block counts and one block rather than the child
     /// list.
     /// </para>
@@ -38,46 +37,6 @@ namespace Velvet
         /// </summary>
         internal static bool IsInvisible(VisualElement child)
             => SilhouetteBoundsSpacer.HasMarkerClass(child) || FiberZLayerCoordinator.HoldsNoLogicalSlot(child);
-
-        /// <summary>
-        /// The number of rendered children — the exclusive upper bound of the logical slot range. Counts
-        /// what the reconciler addresses by slot, not the physical children.
-        /// </summary>
-        internal static int Count(VisualElement container)
-            => container == null ? 0 : ChildListWrites.RenderedCount(container);
-
-        /// <summary>
-        /// Whether a rendered child currently occupies <paramref name="logical"/>, and where.
-        /// <paramref name="physical"/> is the append position when the slot is empty, so a caller that
-        /// inserts on the false branch needs no second call.
-        /// </summary>
-        internal static bool TryGetPhysical(VisualElement container, int logical, out int physical)
-        {
-            if (container == null)
-            {
-                physical = 0;
-                return false;
-            }
-            return ChildListWrites.TryGetPhysical(container, logical, out physical);
-        }
-
-        /// <summary>
-        /// The physical index of the <paramref name="logical"/>-th rendered child.
-        /// </summary>
-        /// <remarks>
-        /// For <paramref name="logical"/> equal to (or past) <see cref="Count"/> this returns the position
-        /// after the last rendered child and the nodes hosted after it (a ring band, a face border) rather than the
-        /// end of the child list, so an append lands before a trailing invisible run instead of after it — the
-        /// placement the filter bounds spacer depends on. An element in the back z band is the exception: an append
-        /// steps over it, so slot 0 of a parent holding nothing else resolves after it.
-        /// Insert semantics follow from the same rule: inserting at a logical slot puts the new child
-        /// immediately before the child currently holding that slot, and so after every invisible child between
-        /// that child and the rendered one before it. One hosted after its rendered child (a ring band) stays
-        /// beside it; one hosted before its rendered child (a backdrop layer) is left before the new child,
-        /// which is why BackdropFilterLayer places its layer again at the reconcile boundary.
-        /// </remarks>
-        internal static int ToPhysical(VisualElement container, int logical)
-            => container == null ? 0 : ChildListWrites.ToPhysical(container, logical);
 
         // Where an append lands is decided by the invisible child's KIND rather than its position. The kinds have
         // opposite contracts: an element in the back z band, a SceneView's camera feed, a Particles element's layers and
