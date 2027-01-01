@@ -358,6 +358,132 @@ namespace Velvet.Tests
             Assert.That(OpacityOf(second), Is.EqualTo(0.25f).Within(1e-3f));
         }
 
+        // The panel prepared in a hidden Activity, opened by the update that changes the label above it.
+        private static VNode Panel(string label, StyleTransitionConfig transition, params VNode[] rows)
+            => V.Motion(name: "box", variants: s_poses, initial: "hidden", animate: label == "dim" ? "visible" : "hidden",
+                transition: transition, children: new VNode[]
+                {
+                    Row(0),
+                    V.Activity(label == "dim" ? ActivityMode.Visible : ActivityMode.Hidden, rows, key: "panel"),
+                });
+
+        [TestCase(0.5f, 0f, TransitionWhen.Together, 0.75f)]
+        [TestCase(0f, 0.5f, TransitionWhen.Together, 0.75f)]
+        [TestCase(0f, 0f, TransitionWhen.BeforeChildren, 1.25f)]
+        public void Given_AHiddenPanel_When_TheUpdateThatShowsItPlaysTheGroupAroundIt_Then_ItsRowWaitsItsTurn(
+            float stagger, float delay, TransitionWhen when, float played)
+        {
+            // Arrange
+            Mount(false, label => Panel(label, Orchestrating(stagger, delay, when), Row(1)));
+            Play(2);
+
+            // Act
+            Set(s_setLabel, "dim");
+            Play(played);
+
+            // Assert
+            Assert.That(OpacityOf("row1"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AHiddenPanelThatHasYetToBeShown_When_TheGroupPlaysAfterItsChildren_Then_ItWaitsForThePanel()
+        {
+            // Arrange
+            Mount(false, label => V.Motion(name: "box", variants: s_poses, initial: "hidden", animate: label == "dim" ? "visible" : "hidden",
+                transition: Orchestrating(when: TransitionWhen.AfterChildren), children: new VNode[]
+                {
+                    V.Activity(label == "dim" ? ActivityMode.Visible : ActivityMode.Hidden, new[] { Row(0) }, key: "panel"),
+                }));
+            Play(2);
+
+            // Act
+            Set(s_setLabel, "dim");
+            Play(1.25);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AHiddenPanelShownBefore_When_TheGroupPlaysAfterItsChildren_Then_ItWaitsForThePanel()
+        {
+            // Arrange
+            Mount(false, label => V.Motion(name: "box", variants: s_poses, initial: "hidden", animate: label == "dim" ? "dim" : "visible",
+                transition: Orchestrating(when: TransitionWhen.AfterChildren), children: new VNode[]
+                {
+                    V.Activity(label == "gone" ? ActivityMode.Hidden : ActivityMode.Visible, new[] { Row(0) }, key: "panel"),
+                }));
+            Play(3);
+            Set(s_setLabel, "gone");
+
+            // Act
+            Set(s_setLabel, "dim");
+            Play(1.25);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.85f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AGroupWithARowInAPortalMountedHidden_When_ItIsShown_Then_TheRowWaitsItsSlot()
+        {
+            // Arrange
+            var target = new VisualElement();
+            Root.Add(target);
+            Mount(true, label => Around(label, Orchestrating(stagger: 0.5f), Row(0), V.Portal(target, new[] { Row(1) })));
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.75);
+
+            // Assert
+            Assert.That(OpacityOf("row1"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReversedGroupBesideAnActivity()
+            => V.Div(children: new VNode[]
+            {
+                V.Activity(ActivityMode.Visible, new VNode[] { V.Div() }),
+                Around("visible", Orchestrating(stagger: 0.5f, direction: -1), Row(0), Row(1)),
+            });
+
+        [Test]
+        public void Given_ATreeThatHoldsAnActivity_When_AReversedGroupOutsideItMounts_Then_ItsFirstRowWaitsItsSlot()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Component(ReversedGroupBesideAnActivity, key: "host"), new MountOptions { MotionClock = _clock! });
+            Settle();
+
+            // Act
+            Play(0.75);
+
+            // Assert
+            Assert.That(OpacityOf("row0"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [TestCase(true, 2)]
+        [TestCase(false, 1)]
+        public void Given_APresetPresenceChildAtRest_When_ItIsHiddenAndShown_Then_ItEntersAgainUnlessItNeverDid(bool initial, int expected)
+        {
+            // Arrange
+            var completed = 0;
+            _clock = null;
+            Mount(false, _ => V.AnimatePresence(new VNode[]
+            {
+                V.Motion(key: "child", duration: 1f, onEnterComplete: () => completed++),
+            }, initial: initial));
+            AdvancePast(1f);
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(1f);
+
+            // Assert
+            Assert.That(completed, Is.EqualTo(expected));
+        }
+
         [Test]
         public void Given_AStaggeredGroupHiddenPartWay_When_ItIsShown_Then_ItsSecondRowWaitsItsSlotAgain()
         {

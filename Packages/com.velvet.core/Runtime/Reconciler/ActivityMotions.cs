@@ -7,7 +7,8 @@ namespace Velvet
 {
     // The plays of the Motions inside a V.Activity, taken as Framer Motion 12.31.3 takes them inside React's: one that
     // mounts hidden enters when it is shown, one under way stops where it is hidden with no completion, and at each show a
-    // Motion with labels of its own, `initial` among them, enters again, where any other goes on from what it showed.
+    // Motion with labels of its own, `initial` among them, enters again, as does one a V.AnimatePresence entered by its
+    // preset, where any other goes on from what it showed.
     internal sealed class ActivityMotions
     {
         internal sealed class Entry
@@ -25,8 +26,16 @@ namespace Velvet
             internal bool Held { get; set; }
             // The pose a stopped play, or the first swap of a hidden Motion, left.
             internal string[]? Left { get; set; }
+            // Where the render that shows the Motion has it start, under a Motion outside the V.Activity.
+            internal OrchestrationStart Claimed { get; set; }
             // What draws the paint layers of a stopped play until the next one takes them over.
             internal List<IMotionPaintLease>? Paint { get; set; }
+
+            internal void Taken(in ShownPlay play)
+            {
+                (NeverShown, Left, Claimed) = (false, null, default);
+                if (play.Enters) LetGoOfPaint();
+            }
 
             internal void LetGoOfPaint()
             {
@@ -37,9 +46,9 @@ namespace Velvet
         }
 
         // What a Motion plays at a show; None where it stays as it is.
-        private readonly record struct ShownPlay(string[] From, string[] To, StyleTransitionConfig? Transition)
+        internal readonly record struct ShownPlay(string[] From, string[] To, StyleTransitionConfig? Transition, bool Enters)
         {
-            internal static readonly ShownPlay None = new(Array.Empty<string>(), Array.Empty<string>(), null);
+            internal static readonly ShownPlay None = new(Array.Empty<string>(), Array.Empty<string>(), null, false);
 
             internal bool Moves => Transition != null && !From.AsSpan().SequenceEqual(To);
         }
@@ -71,6 +80,20 @@ namespace Velvet
             Stop(element, entry);
             entry.Left ??= left;
         }
+
+        // For a Motion the render under way shows, ahead of the commit that plays it.
+        internal void ClaimForTheShow(VisualElement element, OrchestrationStart claimed)
+        {
+            if (ShownByTheRender(element) is { } entry) _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => entry.Claimed = claimed);
+        }
+
+        // old: the pose the render takes the Motion from.
+        internal ShownPlay PlayAtTheShow(VisualElement element, MotionNode node, string[] old)
+            => ShownByTheRender(element) is { } entry ? PlayOf(element, node, entry, entry.Left ?? old) : ShownPlay.None;
+
+        private Entry? ShownByTheRender(VisualElement element)
+            => _ctx.MotionsInActivities.GetValueOrDefault(element) is { Held: true } entry && !HiddenActivities.Hide(OwnerOf(element))
+                ? entry : null;
 
         private void Stop(VisualElement element, Entry entry)
         {
@@ -119,10 +142,12 @@ namespace Velvet
                 if (held) entry!.Classic?.Invoke();
                 return;
             }
-            var claimed = MotionVariantResolver.IsVariantChild(node) && frame != null ? frame.ClaimNextChildDelaySec() : default;
+            var claimed = !MotionVariantResolver.IsVariantChild(node) ? default
+                : frame != null ? frame.ClaimNextChildDelaySec() : entry?.Claimed ?? default;
             if (entry != null) claimed = claimed with { SlotSec = claimed.SlotSec + OrchestrationSec.Of(entry.PresenceDelaySec) };
             playback = MotionVariantResolver.PlaybackForChildren(node, playback);
-            var play = held ? PlayOf(element, node, entry!) : ShownPlay.None;
+            var play = held ? PlayOf(element, node, entry!, entry!.Left) : ShownPlay.None;
+            if (held) entry!.Taken(play);
             var own = _ctx.MotionChildLabel.ContainsKey(element)
                 ? FiberNodePatcher.ResolveChildOrchestration(node, play.Transition, childLabelChanged: true, frame, claimed,
                     play.From, play.To, element, _ctx.StyleAnimationScheduler)
@@ -133,22 +158,19 @@ namespace Velvet
             if (held) plays.Add(() => PlayShown(element, node, entry!, play, start, playback));
         }
 
-        private ShownPlay PlayOf(VisualElement element, MotionNode node, Entry entry)
+        private ShownPlay PlayOf(VisualElement element, MotionNode node, Entry entry, string[]? left)
         {
             var neverShown = entry.NeverShown;
-            var left = entry.Left;
-            (entry.NeverShown, entry.Left) = (false, null);
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
             var label = _ctx.MotionChildLabel.GetValueOrDefault(element);
             var replays = neverShown || (entry.Enters && node.Initial != null && node.Animate != null);
             if (replays && GeneralPathReconciler.TryResolveVariantEnter(node, neverShown ? entry.InitialLabel : node.Initial, label,
                     out var from, out var to, out var transition))
             {
-                entry.LetGoOfPaint();
-                return new ShownPlay(from!, to!, transition);
+                return new ShownPlay(from!, to!, transition, Enters: true);
             }
             MotionVariantResolver.ResolveAppliedAt(node, label, out var pose, out var swap);
-            return new ShownPlay(left ?? pose, pose, swap);
+            return new ShownPlay(left ?? pose, pose, swap, Enters: false);
         }
 
         private void PlayShown(VisualElement element, MotionNode node, Entry entry, ShownPlay play, OrchestrationStart start,

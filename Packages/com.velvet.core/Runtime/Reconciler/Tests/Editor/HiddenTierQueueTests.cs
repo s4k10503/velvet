@@ -147,7 +147,7 @@ namespace Velvet.Tests
 
         private string Log => string.Join(", ", _log);
 
-        private HiddenTierQueue Queue(HostInstance anchor) => new(_host, anchor, () => _otherWork, due =>
+        private HiddenTierQueue Queue(HostInstance anchor) => new(_host, anchor, () => _otherWork, static () => false, due =>
         {
             _log.Add(string.Join("+", due.Select(fiber => ReferenceEquals(fiber, _a) ? "a" : "b")));
             _whileRendering();

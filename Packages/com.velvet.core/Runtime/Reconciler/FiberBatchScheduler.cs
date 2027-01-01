@@ -187,7 +187,7 @@ namespace Velvet
         internal void SetAnchor(HostInstance anchor)
         {
             _anchor = anchor;
-            _hidden = new HiddenTierQueue(Host, anchor, OtherTiersHoldWork, RenderHidden);
+            _hidden = new HiddenTierQueue(Host, anchor, OtherTiersHoldWork, HoldsAHiddenPass, RenderHidden);
         }
 
         // The renders of what a hidden V.Activity holds. Null until the root has mounted.
@@ -201,9 +201,15 @@ namespace Velvet
         // The one a time slice left partway.
         internal HiddenTierPass? ParkedHiddenPass { get; set; }
 
-        // Until the hidden tier has rendered. The pass that replaces one an update threw away is not sliced: a frame runs one
-        // slice, so an update in each frame would throw away every pass of more.
-        internal bool HiddenPassWasInterrupted { get; set; }
+        internal bool HiddenTierWaitsForNoFrame { private get; set; }
+
+        internal bool SlicesHiddenTier => !HiddenTierWaitsForNoFrame && _hidden?.HasExpired != true;
+
+        internal void HiddenPassEnded() => _hidden?.PassEnded();
+
+        internal void HiddenPassDiscarded() => _hidden?.ForgetIfIdle();
+
+        private bool HoldsAHiddenPass() => RendersHiddenTier || ParkedHiddenPass != null;
 
         internal void ScheduleHidden(ComponentFiber fiber) => _hidden?.Enqueue(fiber);
 
@@ -245,6 +251,7 @@ namespace Velvet
             finally
             {
                 _drainsHiddenTier = false;
+                _hidden?.ForgetIfIdle();
             }
             if (_immediateWorkArrivedMidDrain && _immediateOrder.Count > 0) DrainImmediateWork();
         }

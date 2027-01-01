@@ -995,7 +995,7 @@ namespace Velvet
         {
             if (fiber.Reconciler!.Context.BatchScheduler is { RendersHiddenTier: true } scheduler)
             {
-                return (scheduler.HiddenPassWasInterrupted ? FiberLane.FrameBudgetMs : timeSlicedBudgetMs, false, FiberUpdatePriority.Transition);
+                return (scheduler.SlicesHiddenTier ? timeSlicedBudgetMs : FiberLane.FrameBudgetMs, false, FiberUpdatePriority.Transition);
             }
             var flushingLane = fiber.LaneQueue.Min;
             var drainsTransitionWork = flushingLane == FiberUpdatePriority.Transition;
@@ -1522,7 +1522,11 @@ namespace Velvet
         }
 
         private static double ResumeBudget(ComponentFiber fiber)
-            => FiberLane.IsTransitionExpired(fiber) ? FiberLane.FrameBudgetMs : fiber.PendingReconcileBudgetMs;
+        {
+            var scheduler = fiber.Reconciler!.Context.BatchScheduler;
+            var whole = scheduler.RendersHiddenTier ? !scheduler.SlicesHiddenTier : FiberLane.IsTransitionExpired(fiber);
+            return whole ? FiberLane.FrameBudgetMs : fiber.PendingReconcileBudgetMs;
+        }
 
         // Resumes the parked slice and, where the pass completes, settles the transition it landed and renders what that
         // settle owes, ahead of the effect commit. Returns whether the pass completed.

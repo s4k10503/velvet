@@ -65,16 +65,21 @@ namespace Velvet
         // For a caller that waits for no frame.
         internal void GoOn()
         {
-            _scheduler.HiddenPassWasInterrupted = true;
-            _rendering!.PendingReconcileBudgetMs = FiberLane.FrameBudgetMs;
-            FiberWorkLoop.ContinueReconcile(_rendering);
+            _scheduler.HiddenTierWaitsForNoFrame = true;
+            try
+            {
+                FiberWorkLoop.ContinueReconcile(_rendering!);
+            }
+            finally
+            {
+                _scheduler.HiddenTierWaitsForNoFrame = false;
+            }
         }
 
         // Ahead of the discard of the wave, which takes back what the open parts recorded with the rest.
         internal void Interrupt()
         {
             _scheduler.ParkedHiddenPass = null;
-            _scheduler.HiddenPassWasInterrupted = true;
             KeepTheOpenParts();
         }
 
@@ -84,6 +89,7 @@ namespace Velvet
             {
                 if (_due[_at] is { IsMounted: true, IsDirty: true } fiber) FiberWorkLoop.ScheduleAgain(fiber);
             }
+            _scheduler.HiddenPassDiscarded();
         }
 
         private void Rendering(Action render)
@@ -122,7 +128,7 @@ namespace Velvet
                 if (_open.Count == 0) FiberWorkLoop.FlushStateWork(_due[_at++]);
                 else if (!Render(_due[_at++])) return;
             }
-            _scheduler.HiddenPassWasInterrupted = false;
+            _scheduler.HiddenPassEnded();
         }
 
         private void OpenThePartsOf(ComponentFiber fiber)

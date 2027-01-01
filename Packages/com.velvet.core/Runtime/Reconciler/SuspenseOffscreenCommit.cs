@@ -81,18 +81,7 @@ namespace Velvet
             if (_hidden.Count > 0 && Ctx.MayHideAnActivity) Ctx.SettleExitsHiddenByActivities();
             // After the hides: a reveal attaches the refs below it short of an element a Suspense hides, and the walk
             // has just taken those of the elements hidden here off.
-            if (displayChanges != null)
-            {
-                for (var i = 0; i < displayChanges.Count; i++)
-                {
-                    var (_, element, hidden) = displayChanges[i];
-                    if (hidden || _lastEntry[element] != i) continue;
-                    SuspenseHiddenElements.Reveal(element.Element());
-                    Ctx.AttachRefsHiddenUnder(element);
-                    ActivityMotions.Show(Ctx, element.Element());
-                }
-                FocusScopeDriver.FireDeferredAutoFocus(Ctx);
-            }
+            if (displayChanges != null) Show(displayChanges);
             foreach (var (fiber, hidden) in _afterTheWalk)
             {
                 if (hidden)
@@ -102,6 +91,25 @@ namespace Velvet
                 }
                 else FiberEffects.ShowLayoutEffects(fiber, Ctx);
             }
+        }
+
+        private void Show(List<(int Row, HostInstance Element, bool Hidden)> displayChanges)
+        {
+            for (var i = 0; i < displayChanges.Count; i++)
+            {
+                var (_, element, hidden) = displayChanges[i];
+                if (hidden || _lastEntry[element] != i) continue;
+                SuspenseHiddenElements.Reveal(element.Element());
+                Ctx.AttachRefsHiddenUnder(element);
+            }
+            // Behind every reveal, since the walk of one element goes on into a Portal's rows, which have entries of
+            // their own here.
+            for (var i = 0; i < displayChanges.Count; i++)
+            {
+                var (_, element, hidden) = displayChanges[i];
+                if (!hidden && _lastEntry[element] == i) ActivityMotions.Show(Ctx, element.Element());
+            }
+            FocusScopeDriver.FireDeferredAutoFocus(Ctx);
         }
 
         private void Disappear()

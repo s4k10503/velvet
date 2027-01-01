@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace Velvet
 {
@@ -11,28 +12,48 @@ namespace Velvet
         private readonly IHostScheduler _host;
         private readonly HostInstance _anchor;
         private readonly Func<bool> _otherTiersHoldWork;
+        private readonly Func<bool> _holdsAPass;
         private readonly Action<List<ComponentFiber>> _render;
         private List<ComponentFiber> _queued = new();
         private bool _registered;
         private bool _putOff;
+        // When what waits for the tier was first queued, 0 for nothing waiting. Kept through the passes other work throws
+        // away: a frame runs one slice, so an update in each frame would throw away every pass of more.
+        private long _pendingSince;
 
-        internal HiddenTierQueue(IHostScheduler host, HostInstance anchor, Func<bool> otherTiersHoldWork,
+        internal HiddenTierQueue(IHostScheduler host, HostInstance anchor, Func<bool> otherTiersHoldWork, Func<bool> holdsAPass,
             Action<List<ComponentFiber>> render)
         {
             _host = host;
             _anchor = anchor;
             _otherTiersHoldWork = otherTiersHoldWork;
+            _holdsAPass = holdsAPass;
             _render = render;
         }
 
+        internal bool HasExpired => FiberLane.HasExpired(_pendingSince);
+
         internal void Enqueue(ComponentFiber fiber)
         {
+            if (_pendingSince == 0) _pendingSince = Stopwatch.GetTimestamp();
             if (!_queued.Contains(fiber)) _queued.Add(fiber);
             Register();
         }
 
+        // At the end of a pass that rendered everything due.
+        internal void PassEnded() => _pendingSince = _queued.Count == 0 ? 0 : Stopwatch.GetTimestamp();
+
         // For a fiber a render that shows it took up, and one that unmounted.
-        internal void Remove(ComponentFiber fiber) => _queued.Remove(fiber);
+        internal void Remove(ComponentFiber fiber)
+        {
+            _queued.Remove(fiber);
+            ForgetIfIdle();
+        }
+
+        internal void ForgetIfIdle()
+        {
+            if (_queued.Count == 0 && !_holdsAPass()) _pendingSince = 0;
+        }
 
         // At the end of a callback of another tier. A pass put off is behind that callback in the host's next pass too, where
         // each frame brings the other tier an update, so it renders here instead.

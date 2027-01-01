@@ -936,6 +936,7 @@ namespace Velvet
             if (MotionVariantResolver.IsVariantChild(newNode) && ambientOrchestration != null)
             {
                 extraDelay = ambientOrchestration.ClaimNextChildDelaySec();
+                if (_ctx.HoldsAnActivity) _ctx.Motions!.ClaimForTheShow(element, extraDelay);
             }
             // Decided before the class-driven sync rather than beside the play below, because a tween swap
             // changes what that sync may write (ResolveInlineHold), and a zero-duration one what the element's
@@ -1100,9 +1101,20 @@ namespace Velvet
         {
             var motion = patch.Motion;
             var start = MotionOrchestrationWait.PlayStart(motion.ChildOrchestration, motion.ExtraDelay);
-            ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration,
-                motion.PlayedTransition ?? motion.ReturnTransition, start.Sec,
-                motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses);
+            var shown = _ctx.HoldsAnActivity
+                ? _ctx.Motions!.PlayAtTheShow(patch.Self, newNode, motion.OldVariantClasses)
+                : ActivityMotions.ShownPlay.None;
+            if (shown.Moves)
+            {
+                ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration, shown.Transition, start.Sec,
+                    shown.From, shown.To);
+            }
+            else
+            {
+                ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration,
+                    motion.PlayedTransition ?? motion.ReturnTransition, start.Sec,
+                    motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses);
+            }
             if (motion.ReturnsFrom != null)
             {
                 motion.Returns!.Add(patch.Self,

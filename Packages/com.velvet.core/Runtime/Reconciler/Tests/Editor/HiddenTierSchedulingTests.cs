@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 
@@ -148,18 +149,74 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ASlowHiddenRender_When_AVisibleComponentUpdatesEachFrame_Then_TheHiddenRenderStillEnds()
+        public void Given_ASlowHiddenRenderLeftPartway_When_OneUpdateInterruptsIt_Then_EachFrameStillRendersOneRowOfIt()
         {
             // Arrange
             Mount();
             s_whileRendering = Busy;
             s_setHidden.Invoke(1);
+            Tick();
+            s_setVisible.Invoke(1);
+
+            // Act
+            var frames = new List<string>();
+            for (var i = 0; i < 12; i++)
+            {
+                s_log.Clear();
+                Tick();
+                var rows = s_log.FindAll(static entry => entry.StartsWith("row"));
+                if (rows.Count > 0) frames.Add(string.Join(" ", rows));
+            }
+
+            // Assert
+            Assert.That(string.Join(" | ", frames), Is.EqualTo("row0 | row1 | row2 | row3"));
+        }
+
+        [TestCase(3, false)]
+        [TestCase(6, true)]
+        public void Given_ASlowHiddenRenderLeftPartway_When_AVisibleComponentUpdatesEachFrame_Then_ItEndsOnceItHasWaitedAsLongAsATransitionMay(
+            int waitedSeconds, bool ends)
+        {
+            // Arrange
+            Mount();
+            s_whileRendering = Busy;
+            s_setHidden.Invoke(1);
+            Tick();
+            Age(waitedSeconds);
 
             // Act
             Frames(8, static () => s_setVisible.Invoke(static last => last + 1));
 
             // Assert
-            Assert.That(s_log, Does.Contain("row3"));
+            Assert.That(s_log.Contains("row3"), Is.EqualTo(ends));
+        }
+
+        [Test]
+        public void Given_AHiddenUpdateLongAfterTheLastOneEnded_When_ItRenders_Then_ItIsSliced()
+        {
+            // Arrange
+            Mount();
+            s_setHidden.Invoke(1);
+            Age(6);
+            Frames(4);
+            s_log.Clear();
+            s_whileRendering = Busy;
+            s_setHidden.Invoke(2);
+
+            // Act
+            for (var i = 0; i < 4 && s_log.Count == 0; i++) Tick();
+
+            // Assert
+            Assert.That(string.Join(" ", s_log), Is.EqualTo("row0"));
+        }
+
+        // The hidden tier's work reads as queued that many seconds ago.
+        private void Age(int seconds)
+        {
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            var scheduler = _mounted!.Root.Reconciler!.Context.BatchScheduler;
+            var tier = scheduler.GetType().GetField("_hidden", Private)!.GetValue(scheduler)!;
+            tier.GetType().GetField("_pendingSince", Private)!.SetValue(tier, Stopwatch.GetTimestamp() - seconds * Stopwatch.Frequency);
         }
 
         [Test]
