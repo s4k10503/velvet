@@ -21,6 +21,7 @@ namespace Velvet
         // (ReconcilerLazyPartsTests).
         private ChildReconciler? _childReconciler;
         private FiberNodeFactory? _factory;
+        private NodeCreateWalk? _createWalk;
         private FiberNodePatcher? _patcher;
         private NodePatchWalk? _patchWalk;
         private FiberElementCleaner? _cleaner;
@@ -34,7 +35,7 @@ namespace Velvet
             }
         }
 
-        private FiberNodeFactory NodeFactory
+        internal FiberNodeFactory NodeFactory
         {
             get
             {
@@ -49,6 +50,15 @@ namespace Velvet
             {
                 if (_patcher == null) BuildParts();
                 return _patcher!;
+            }
+        }
+
+        private NodeCreateWalk CreateWalk
+        {
+            get
+            {
+                if (_createWalk == null) BuildParts();
+                return _createWalk!;
             }
         }
 
@@ -182,6 +192,9 @@ namespace Velvet
 
         void IHostCallbacks.RunDiscrete(Action handler) => FiberDiscreteEventScope.Run(handler, _ctx.BatchScheduler);
 
+        void IHostCallbacks.Fail(Exception exception)
+            => ComponentBoundarySearch.PropagateFromOwner(_ctx.FiberStack.Current, exception, isRenderError: true);
+
         // The fiber whose output this instance reconciles; FiberRenderer writes it when the fiber mounts.
         internal ComponentFiber? Owner { get; set; }
 
@@ -195,17 +208,19 @@ namespace Velvet
             var cleaner = new FiberElementCleaner(_ctx);
             var patcher = new FiberNodePatcher(_ctx);
             _ctx.Motions ??= new ActivityMotions(_ctx, patcher);
-            var factory = new FiberNodeFactory(_ctx, patcher, cleaner);
+            var factory = new FiberNodeFactory(_ctx, patcher, this);
+            var createWalk = new NodeCreateWalk(_ctx, patcher, cleaner);
             var patchWalk = new NodePatchWalk(_ctx, patcher);
-            var childReconciler = new ChildReconciler(_ctx, patcher, patchWalk, factory, cleaner) { Parked = MarkOwnerParked };
+            var childReconciler = new ChildReconciler(_ctx, patcher, patchWalk, createWalk, cleaner) { Parked = MarkOwnerParked };
 
-            factory.SetHost(this);
+            createWalk.SetHost(this);
             patcher.SetHost(this);
             patchWalk.SetHost(this);
             _cleaner = cleaner;
             _patcher = patcher;
             _patchWalk = patchWalk;
             _factory = factory;
+            _createWalk = createWalk;
             _childReconciler = childReconciler;
         }
 
@@ -543,7 +558,7 @@ namespace Velvet
                 _ctx.CleanedElements.Clear();
                 _ctx.CarriedReads.DisposeDropped();
                 // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,
-                // and each placeholder is queued once, where FiberNodeFactory creates it, so an entry outliving
+                // and each placeholder is queued once, where NodeCreateWalk.StagePortal creates it, so an entry outliving
                 // the queue cleared above is never read again; what keeping it costs is holding the element.
                 _ctx.PendingHostPlaceholders.Clear();
                 _ctx.IsAborted = false;
@@ -734,7 +749,7 @@ namespace Velvet
         // The row is what the controller keeps: the element a placeholder stands for where the creation relocated it.
         VisualElement IReconcilerBridge.CreateElementForController(VNode node)
         {
-            var created = NodeFactory.CreateElement(node);
+            var created = CreateWalk.CreateElement(node).Element();
             return _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
         }
 
@@ -1093,7 +1108,7 @@ namespace Velvet
             {
                 LeadingLengthProbe.Detach(_ctx, element, probe);
             }
-            foreach (var element in new List<VisualElement>(_ctx.Host.Styling.TextShownWatches.Keys))
+            foreach (var (element, _) in new List<KeyValuePair<VisualElement, TextShownWatch>>(_ctx.Host.Styling.TextShownWatches))
             {
                 TextShownWatch.Detach(_ctx, element);
             }
@@ -1181,7 +1196,7 @@ namespace Velvet
             // state, moving a gate token signals the variant re-sync, which re-derives an element's passes
             // into the paint and driver tables — and those were emptied before this method ran, so the
             // re-derivation re-runs the whole pass tail against those tables; the paint and driver ones
-            // are the cost that lasts, nothing sweeping them again.
+            // are the cost that lasts, nothing detaching what they hold again.
             // Emptying it here makes every turn-off below inert on that path. A width token still re-derives
             // the layout manipulators through the re-sync's other trigger, which the loops at the end of this
             // method sweep.
@@ -1284,7 +1299,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent): a disposed context runs no pass that walks the table, and a second
             // Release of a scope still listed drops nothing.
             _ctx.Host.Styling.PointerEventsScopes.Clear();
-            // Empties every pure side-table in one call, mirroring the per-element ClearElementSideTables
+            // Empties every enrolled side-table in one call, mirroring the per-element ClearElementSideTables
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
             // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and

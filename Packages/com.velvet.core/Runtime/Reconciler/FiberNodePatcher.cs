@@ -1346,45 +1346,8 @@ namespace Velvet
                 : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds);
         }
 
-        internal readonly struct MotionChildScope
-        {
-            internal MotionNode Node { get; init; }
-            internal VisualElement Element { get; init; }
-            internal string? ChildLabel { get; init; }
-            internal string? InitialLabel { get; init; }
-            internal MotionPlayback? Playback { get; init; }
-            internal StyleTransitionConfig? Transition { get; init; }
-            internal bool Orchestrates { get; init; }
-            internal MotionOrchestrationFrame? Ambient { get; init; }
-            internal OrchestrationStart Claimed { get; init; }
-            internal string[]? From { get; init; }
-            internal string[]? To { get; init; }
-        }
-
-        // Runs body, which reconciles a Motion's children, under the labels and the orchestration the Motion hands
-        // them, and returns the frame its inheriting children claimed from. A Motion that plays no mount enter
-        // withholds the enters of the Motions below it as well. The body is a static lambda over a value state so
-        // that the create path allocates no closure; a patch opens the same scope from the walk
-        // (EnterMotionChildren), around children whose frame its first half resolved.
-        internal MotionOrchestrationFrame? ReconcileUnderMotion<TState>(in MotionChildScope scope, TState state,
-            Action<TState> body)
-        {
-            var childOrchestration = scope.ChildLabel != null
-                ? ResolveChildOrchestration(scope.Node, scope.Transition, scope.Orchestrates, scope.Ambient, scope.Claimed,
-                    scope.From, scope.To, scope.Element, _ctx.StyleAnimationScheduler)
-                : null;
-            EnterMotionChildren(scope.Node, scope.ChildLabel, scope.InitialLabel, childOrchestration, scope.Playback);
-            try
-            {
-                body(state);
-            }
-            finally
-            {
-                ExitMotionChildren(scope.Node, scope.ChildLabel);
-            }
-            return childOrchestration;
-        }
-
+        // The labels and the orchestration a Motion hands its children, around the walk of them. A Motion that plays no
+        // mount enter withholds the enters of the Motions below it as well.
         internal void EnterMotionChildren(MotionNode node, string? childLabel, string? initialLabel,
             MotionOrchestrationFrame? orchestration, MotionPlayback? playback)
         {
@@ -2492,7 +2455,7 @@ namespace Velvet
         // or (gap, grid, divide) to claim the children it writes to.
         private interface IManipulatorOp<TManip> where TManip : Manipulator
         {
-            Dictionary<VisualElement, TManip> Table(ReconcilerContext ctx);
+            ElementSideTable<TManip> Table(ReconcilerContext ctx);
             TManip Create(ReconcilerContext ctx);
             void Update(TManip manipulator);
         }
@@ -2550,7 +2513,7 @@ namespace Velvet
                 _declarations = declarations;
             }
 
-            public Dictionary<VisualElement, StyleVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.VariantManipulators;
 
             public StyleVariantManipulator Create(ReconcilerContext ctx)
@@ -2577,7 +2540,7 @@ namespace Velvet
                 _darkDeclarations = darkDeclarations;
             }
 
-            public Dictionary<VisualElement, StyleConditionalVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleConditionalVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.ConditionalVariantManipulators;
 
             public StyleConditionalVariantManipulator Create(ReconcilerContext ctx)
@@ -2597,7 +2560,7 @@ namespace Velvet
                 _bindings = bindings;
             }
 
-            public Dictionary<VisualElement, StyleContainerVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleContainerVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.ContainerVariantManipulators;
 
             public StyleContainerVariantManipulator Create(ReconcilerContext ctx)
@@ -2616,7 +2579,7 @@ namespace Velvet
                 _configs = configs;
             }
 
-            public Dictionary<VisualElement, StyleRelationalVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleRelationalVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.RelationalVariantManipulators;
 
             public StyleRelationalVariantManipulator Create(ReconcilerContext ctx)
@@ -2642,7 +2605,7 @@ namespace Velvet
                 _focusDeclarations = focusDeclarations;
             }
 
-            public Dictionary<VisualElement, StyleHasVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleHasVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.HasVariantManipulators;
 
             public StyleHasVariantManipulator Create(ReconcilerContext ctx)
@@ -2666,7 +2629,7 @@ namespace Velvet
                 _inputBoxOnly = inputBoxOnly;
             }
 
-            public Dictionary<VisualElement, StyleChildVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleChildVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.ChildVariantManipulators;
 
             public StyleChildVariantManipulator Create(ReconcilerContext ctx)
@@ -2685,7 +2648,7 @@ namespace Velvet
                 _spec = spec;
             }
 
-            public Dictionary<VisualElement, StyleGapManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleGapManipulator> Table(ReconcilerContext ctx)
                 => ctx.GapManipulators;
 
             public StyleGapManipulator Create(ReconcilerContext ctx)
@@ -2697,7 +2660,7 @@ namespace Velvet
 
         private readonly struct CompositeFlowOp : IManipulatorOp<StyleCompositeFlowManipulator>
         {
-            public Dictionary<VisualElement, StyleCompositeFlowManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleCompositeFlowManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.CompositeFlowManipulators;
 
             public StyleCompositeFlowManipulator Create(ReconcilerContext ctx)
@@ -2716,7 +2679,7 @@ namespace Velvet
                 _spec = spec;
             }
 
-            public Dictionary<VisualElement, StyleDivideManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleDivideManipulator> Table(ReconcilerContext ctx)
                 => ctx.DivideManipulators;
 
             public StyleDivideManipulator Create(ReconcilerContext ctx)
@@ -2735,7 +2698,7 @@ namespace Velvet
                 _spec = spec;
             }
 
-            public Dictionary<VisualElement, StyleGridManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleGridManipulator> Table(ReconcilerContext ctx)
                 => ctx.GridManipulators;
 
             public StyleGridManipulator Create(ReconcilerContext ctx)
