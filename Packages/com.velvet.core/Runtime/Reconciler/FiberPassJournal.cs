@@ -360,7 +360,7 @@ namespace Velvet
         {
             var lanes = default(FiberLaneSet);
             lanes.Add(FiberUpdatePriority.Normal);
-            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, new TransitionBefore(PendingSince: 0, IsAnUpdate: false, HoldsOnlyUpdates: true),
+            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionBefore.Of(lanes: null),
                 RetryLanes: default, RetryBodyLanes: default, SuspendedPrimary.StopsThenRendersOn);
         }
 
