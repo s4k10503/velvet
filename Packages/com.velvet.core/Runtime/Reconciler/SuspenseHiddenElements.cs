@@ -43,7 +43,7 @@ namespace Velvet
 
         internal static bool IsAtOrUnderHidden(VisualElement? element)
         {
-            for (var ve = element; ve != null; ve = ChildListWrites.Above(ve))
+            for (var ve = element; ve != null; ve = ElementLists.Above(ve))
             {
                 if (IsHidden(ve)) return true;
             }

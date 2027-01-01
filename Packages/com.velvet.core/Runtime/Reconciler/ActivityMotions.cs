@@ -240,7 +240,7 @@ namespace Velvet
 
         private MotionPlayback? PlaybackAbove(VisualElement element)
         {
-            for (var at = ChildListWrites.Above(element); at != null; at = ChildListWrites.Above(at))
+            for (var at = ElementLists.Above(element); at != null; at = ElementLists.Above(at))
             {
                 if (_ctx.Host.Motion.MotionNodes.TryGetValue(at, out var above))
                 {

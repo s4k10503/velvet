@@ -20,6 +20,9 @@ namespace Velvet
         // None for an instance that is a child of nothing.
         internal abstract HostInstance ParentOf(HostInstance instance);
 
+        // Whether instance is in a tree the host shows.
+        internal abstract bool IsAttached(HostInstance instance);
+
         // The fiber that was rendering where the core made the instance, null for one the application made.
         internal abstract ComponentFiber? OwnerOf(HostInstance instance);
 

@@ -29,6 +29,9 @@ namespace Velvet
             return StagingOf(instance) is { } staging ? staging.AsInstance() : _host.ParentOf(instance);
         }
 
+        internal bool IsAttached(HostInstance instance)
+            => instance is { IsNone: false, Value: not PortalContainer } && _host.IsAttached(instance);
+
         internal ComponentFiber? OwnerOf(HostInstance instance) => _host.OwnerOf(instance);
 
         internal int IndexOf(HostInstance container, HostInstance child)

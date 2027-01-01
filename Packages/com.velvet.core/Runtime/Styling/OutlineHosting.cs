@@ -143,10 +143,10 @@ namespace Velvet
 
         internal static void Remove(RingBinding binding)
         {
-            ChildListWrites.RemoveFromHierarchy(binding.OutlineOverlay);
+            ElementLists.RemoveFromHierarchy(binding.OutlineOverlay);
             foreach (var proxy in binding.OutlineClips)
             {
-                ChildListWrites.RemoveFromHierarchy(proxy);
+                ElementLists.RemoveFromHierarchy(proxy);
             }
             binding.OutlineClips.Clear();
         }
@@ -186,7 +186,7 @@ namespace Velvet
                 var proxy = binding.OutlineClips[i];
                 if (chain.parent != proxy)
                 {
-                    ChildListWrites.Add(proxy, chain);
+                    ElementLists.Add(proxy, chain);
                 }
                 chain = proxy;
             }
@@ -230,7 +230,7 @@ namespace Velvet
             while (binding.OutlineClips.Count > count)
             {
                 var last = binding.OutlineClips[binding.OutlineClips.Count - 1];
-                ChildListWrites.RemoveFromHierarchy(last);
+                ElementLists.RemoveFromHierarchy(last);
                 binding.OutlineClips.RemoveAt(binding.OutlineClips.Count - 1);
             }
             while (binding.OutlineClips.Count < count)
@@ -247,13 +247,13 @@ namespace Velvet
             }
             if (count > 0 && binding.OutlineOverlay.parent != null && !binding.OutlineClips.Contains(binding.OutlineOverlay.parent))
             {
-                ChildListWrites.RemoveFromHierarchy(binding.OutlineOverlay);
+                ElementLists.RemoveFromHierarchy(binding.OutlineOverlay);
             }
             for (var i = 1; i < count; i++)
             {
                 if (binding.OutlineClips[i].parent != binding.OutlineClips[i - 1])
                 {
-                    ChildListWrites.RemoveFromHierarchy(binding.OutlineClips[i]);
+                    ElementLists.RemoveFromHierarchy(binding.OutlineClips[i]);
                 }
             }
         }
@@ -303,12 +303,12 @@ namespace Velvet
         // elements come before element in tree order and before those whose elements come after it.
         private static void PlaceInTreeOrder(VisualElement host, VisualElement top, VisualElement element)
         {
-            var count = ChildListWrites.ChildCount(host);
+            var count = ElementLists.ChildCount(host);
             var index = count;
             // MUTANT_SURVIVES(equivalent, boundary): the child of host on the way down to element is never an outline node, so the walk stops at its index at the latest, and index 0 either is that child or is not reached.
             for (var i = count - 1; i >= 0; i--)
             {
-                var child = ChildListWrites.ElementAtPhysical(host, i)!;
+                var child = ElementLists.ElementAtPhysical(host, i)!;
                 if (child == top)
                 {
                     continue;
@@ -320,14 +320,14 @@ namespace Velvet
                 }
                 index = i;
             }
-            var current = ChildListWrites.ParentOf(top) == host ? ChildListWrites.PhysicalIndexOf(host, top) : -1;
+            var current = ElementLists.ParentOf(top) == host ? ElementLists.PhysicalIndexOf(host, top) : -1;
             var target = current >= 0 && current < index ? index - 1 : index;
             if (current != target)
             {
                 // MUTANT_SURVIVES(equivalent, line removed): UI Toolkit's Hierarchy.Insert detaches a child already in a parent first,
                 // which ChildListWrites.InsertCore mirrors in the old parent's rows, so the removal ahead of it writes nothing the Insert does not.
-                ChildListWrites.RemoveFromHierarchy(top);
-                ChildListWrites.Insert(host, Math.Min(target, ChildListWrites.ChildCount(host)), top);
+                ElementLists.RemoveFromHierarchy(top);
+                ElementLists.Insert(host, Math.Min(target, ElementLists.ChildCount(host)), top);
             }
         }
 
@@ -353,14 +353,14 @@ namespace Velvet
             {
                 return 1;
             }
-            var parent = ChildListWrites.ParentOf(pathA[i]);
-            return parent == null ? 0 : ChildListWrites.PhysicalIndexOf(parent, pathA[i]).CompareTo(ChildListWrites.PhysicalIndexOf(parent, pathB[i]));
+            var parent = ElementLists.ParentOf(pathA[i]);
+            return parent == null ? 0 : ElementLists.PhysicalIndexOf(parent, pathA[i]).CompareTo(ElementLists.PhysicalIndexOf(parent, pathB[i]));
         }
 
         private static List<VisualElement> PathOf(VisualElement e)
         {
             var path = new List<VisualElement>();
-            for (var a = e; a != null; a = ChildListWrites.ParentOf(a))
+            for (var a = e; a != null; a = ElementLists.ParentOf(a))
             {
                 path.Insert(0, a);
             }

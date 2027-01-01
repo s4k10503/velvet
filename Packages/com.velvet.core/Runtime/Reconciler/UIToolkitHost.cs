@@ -34,7 +34,7 @@ namespace Velvet
             if (container != null)
             {
                 ReadThemeFrom(container);
-                SharedRowContainers.NotePlacer(this, _ctx, container);
+                SharedRowContainers.NotePlacer(this, _ctx, Container);
             }
             if (motionClock != null) _ctx.Host.Motion.StyleAnimationScheduler.MountOn(motionClock);
         }
@@ -234,7 +234,9 @@ namespace Velvet
         }
 
         internal override void BeforeFirstPortalRow(HostInstance target)
-            => SharedRowContainers.NotePlacer(this, _ctx, target.Element());
+        {
+            if (!target.IsNone) SharedRowContainers.NotePlacer(this, _ctx, target);
+        }
 
         internal override void RowsReconciled(HostInstance container)
         {

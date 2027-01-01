@@ -79,14 +79,14 @@ namespace Velvet
             if (field == null) return;
 
             var container = FiberNodePatcher.GetChildContainer(field);
-            for (var i = ChildListWrites.ChildCount(container) - 1; i >= 0; i--)
+            for (var i = ElementLists.ChildCount(container) - 1; i >= 0; i--)
             {
-                var child = ChildListWrites.ElementAtPhysical(container, i)!;
+                var child = ElementLists.ElementAtPhysical(container, i)!;
                 if (child.ClassListContains(inputUssClass) || child.ClassListContains(labelUssClass))
                 {
                     continue;
                 }
-                ChildListWrites.RemoveAt(container, i);
+                ElementLists.RemoveAt(container, i);
             }
         }
 

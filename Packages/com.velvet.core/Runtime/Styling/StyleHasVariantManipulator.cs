@@ -208,10 +208,10 @@ namespace Velvet
         private static void CollectControls(VisualElement root, System.Collections.Generic.List<INotifyValueChanged<bool>> into)
         {
             var content = root.contentContainer;
-            var count = ChildListWrites.HierarchyCount(content);
+            var count = ElementLists.HierarchyCount(content);
             for (var i = 0; i < count; i++)
             {
-                var child = ChildListWrites.HierarchyChild(content, i);
+                var child = ElementLists.HierarchyChild(content, i);
                 if (!FiberZLayerCoordinator.IsReadByHas(child, out var unplaced)) continue;
                 CollectFrom(child, into);
                 if (unplaced != null) CollectFrom(unplaced, into);

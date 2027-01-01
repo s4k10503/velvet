@@ -446,10 +446,10 @@ namespace Velvet.Tests
             LogDetachOf(_container, "a", "b", "c");
             var pass = new ReconcilePass();
             ChildListWrites.BeginRecording(pass);
-            using (ChildListWrites.QueueWrite()) ChildListWrites.Insert(_container, 3, new VisualElement());
+            using (ChildListWrites.QueueWrite()) ElementLists.Insert(_container, 3, new VisualElement());
 
             // Act
-            ChildListWrites.Clear(_container);
+            ElementLists.Clear(_container);
             ChildListWrites.EndRecording(pass);
 
             // Assert
@@ -516,9 +516,9 @@ namespace Velvet.Tests
             var state = ThrowOnFirstRemovalsAnnouncement();
             var pass = new ReconcilePass();
             ChildListWrites.BeginRecording(pass);
-            using (ChildListWrites.QueueWrite()) ChildListWrites.Insert(_container, 4, new VisualElement());
-            ChildListWrites.RemoveAt(_container, 0);
-            ChildListWrites.RemoveAt(_container, 1);
+            using (ChildListWrites.QueueWrite()) ElementLists.Insert(_container, 4, new VisualElement());
+            ElementLists.RemoveAt(_container, 0);
+            ElementLists.RemoveAt(_container, 1);
 
             // Act
             try { ChildListWrites.EndRecording(pass); }

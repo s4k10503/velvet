@@ -30,9 +30,9 @@ namespace Velvet.Tests
             _source = new VisualElement();
             _destination = new VisualElement();
             _moving = new VisualElement();
-            ChildListWrites.Add(root, _source);
-            ChildListWrites.Add(root, _destination);
-            ChildListWrites.Add(_source, _moving);
+            ElementLists.Add(root, _source);
+            ElementLists.Add(root, _destination);
+            ElementLists.Add(_source, _moving);
         }
 
         public override void TearDown()
@@ -57,7 +57,7 @@ namespace Velvet.Tests
         private void RecordTheMove()
         {
             ChildListWrites.BeginRecording(_pass);
-            using (ChildListWrites.QueueWrite()) ChildListWrites.Insert(_destination, 0, _moving);
+            using (ChildListWrites.QueueWrite()) ElementLists.Insert(_destination, 0, _moving);
         }
 
         // GREEN_ON_BASE(refactor): only the fixture's teardown changes here, ending a pass that still records; the base takes out a child a handler removes while the recorded writes apply.
@@ -67,11 +67,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var doomed = new VisualElement();
-            ChildListWrites.Add(_destination, doomed);
+            ElementLists.Add(_destination, doomed);
             // The window closing in TearDown detaches the moved child again, so the handler acts only while doomed is still held.
             _moving.RegisterCallback<DetachFromPanelEvent>(_ =>
             {
-                if (doomed.hierarchy.parent == _destination) ChildListWrites.Remove(_destination, doomed);
+                if (doomed.hierarchy.parent == _destination) ElementLists.Remove(_destination, doomed);
             });
             RecordTheMove();
 
@@ -89,7 +89,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var bystander = new VisualElement();
-            ChildListWrites.Add(bystander, new VisualElement());
+            ElementLists.Add(bystander, new VisualElement());
             bystander.Add(new VisualElement());
             var foreign = bystander[1];
             var counted = -1;
@@ -97,8 +97,8 @@ namespace Velvet.Tests
             _moving.RegisterCallback<DetachFromPanelEvent>(_ =>
             {
                 if (foreign.hierarchy.parent != bystander) return;
-                ChildListWrites.Remove(bystander, foreign);
-                counted = ChildListWrites.ChildCount(bystander);
+                ElementLists.Remove(bystander, foreign);
+                counted = ElementLists.ChildCount(bystander);
             });
             RecordTheMove();
 
@@ -113,12 +113,12 @@ namespace Velvet.Tests
         {
             var bystander = new VisualElement();
             var middle = new VisualElement();
-            ChildListWrites.Add(bystander, new VisualElement());
-            ChildListWrites.Add(bystander, new VisualElement());
-            ChildListWrites.Add(bystander, middle);
-            ChildListWrites.Add(bystander, new VisualElement());
+            ElementLists.Add(bystander, new VisualElement());
+            ElementLists.Add(bystander, new VisualElement());
+            ElementLists.Add(bystander, middle);
+            ElementLists.Add(bystander, new VisualElement());
             bystander.hierarchy.Insert(1, middle);
-            _moving.RegisterCallback<DetachFromPanelEvent>(_ => ChildListWrites.NoteHierarchyChange(bystander));
+            _moving.RegisterCallback<DetachFromPanelEvent>(_ => ElementLists.NoteHierarchyChange(bystander));
             return bystander;
         }
 

@@ -83,7 +83,7 @@ namespace Velvet
             unplaced = null;
             if (!s_held.TryGetValue(child, out var held)) return true;
             if (held.Role is Role.Anchor or Role.Dead) return false;
-            if (held.Role == Role.Slot && held.Partner is { } real && ChildListWrites.ParentOf(real) == null)
+            if (held.Role == Role.Slot && held.Partner is { } real && ElementLists.ParentOf(real) == null)
             {
                 unplaced = real;
             }
@@ -129,7 +129,7 @@ namespace Velvet
         // a `:last-child` selector matches. Null when container holds no declared child.
         internal static VisualElement? LastDeclaredChild(VisualElement container)
         {
-            var last = ChildListWrites.LastShownRow(container);
+            var last = ElementLists.LastShownRow(container);
             if (last != null)
             {
                 return s_held.TryGetValue(last, out var held) && held.Role == Role.Slot && held.Partner != null
@@ -345,7 +345,7 @@ namespace Velvet
         // element whose facts changed before the drain (a custom property that stopped resolving) takes its slot.
         internal static void ResolveQueuedMount(ReconcilerContext ctx, VisualElement placeholder, VisualElement real)
         {
-            var parent = ChildListWrites.ParentOf(placeholder);
+            var parent = ElementLists.ParentOf(placeholder);
             // The parent alone cannot say the pair was torn down: a placeholder inside an element whose creation
             // failed is still parented by that element when this drains. The mapping can, since TakeReal removes it
             // before the real element is pooled.
@@ -356,18 +356,18 @@ namespace Velvet
             Realign(ctx, parent);
             if (!IsExplicit(ctx, real, ctx.StackingFacts.TryGetValue(real, out var facts) ? facts : null, parent))
             {
-                ChildListWrites.HierarchyInsert(parent, ChildListWrites.HierarchyIndexOf(parent, placeholder), real);
+                ElementLists.HierarchyInsert(parent, ElementLists.HierarchyIndexOf(parent, placeholder), real);
                 ctx.Host.Occupants.ZLayerPlaceholders.Remove(placeholder);
                 Release(placeholder);
                 Release(real);
-                ChildListWrites.PassPortalSlot(placeholder, real);
-                ChildListWrites.HierarchyRemove(parent, placeholder);
+                ElementLists.PassPortalSlot(placeholder, real);
+                ElementLists.HierarchyRemove(parent, placeholder);
                 MarkPending(ctx, parent);
                 return;
             }
             Hold(real, RoleFor(facts.Z), null, placeholder);
             ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
-            ChildListWrites.HierarchyAdd(parent, real);
+            ElementLists.HierarchyAdd(parent, real);
             MarkPending(ctx, parent);
         }
 
@@ -548,11 +548,11 @@ namespace Velvet
             }
             var placeholder = PlaceholderOf(ctx, real);
             // Still queued: the drain reads the facts again.
-            if (placeholder != null && ChildListWrites.ParentOf(real) == null)
+            if (placeholder != null && ElementLists.ParentOf(real) == null)
             {
                 return;
             }
-            var parent = placeholder != null ? ChildListWrites.ParentOf(placeholder) : ChildListWrites.ParentOf(real);
+            var parent = placeholder != null ? ElementLists.ParentOf(placeholder) : ElementLists.ParentOf(real);
             if (parent == null)
             {
                 return;
@@ -601,7 +601,7 @@ namespace Velvet
         private static void MarkGhostParent(ReconcilerContext ctx, VisualElement ghost)
         {
             var ghostPlaceholder = PlaceholderOf(ctx, ghost);
-            var parent = ghostPlaceholder != null ? ChildListWrites.ParentOf(ghostPlaceholder) : ChildListWrites.ParentOf(ghost);
+            var parent = ghostPlaceholder != null ? ElementLists.ParentOf(ghostPlaceholder) : ElementLists.ParentOf(ghost);
             if (parent != null)
             {
                 MarkPending(ctx, parent);
@@ -619,22 +619,22 @@ namespace Velvet
                 : null;
 
         private static VisualElement? ParentOf(ReconcilerContext ctx, VisualElement real)
-            => ctx.ZLayerMembers.TryGetValue(real, out var member) ? member.StackingParent : ChildListWrites.ParentOf(real);
+            => ctx.ZLayerMembers.TryGetValue(real, out var member) ? member.StackingParent : ElementLists.ParentOf(real);
 
         // Relocates real, still at its declared slot, out of it: a fresh placeholder takes the slot at the same
         // physical index (real becomes invisible to the slot arithmetic in the same step, so the placeholder holds
         // the slot). Nothing leaves the panel; Arrange sorts real into its band.
         private static void RelocateFromOrdinarySlot(ReconcilerContext ctx, VisualElement real, StackingFacts facts)
         {
-            var parent = ChildListWrites.ParentOf(real)!;
+            var parent = ElementLists.ParentOf(real)!;
             var placeholder = CreatePlaceholder();
             Hold(placeholder, Role.Slot, real);
             Hold(real, RoleFor(facts.Z), null, placeholder);
             ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = real;
             ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
-            ChildListWrites.HierarchyInsert(parent, ChildListWrites.HierarchyIndexOf(parent, real), placeholder);
+            ElementLists.HierarchyInsert(parent, ElementLists.HierarchyIndexOf(parent, real), placeholder);
             ctx.NoteSlotOccupantChanged(real, placeholder);
-            ChildListWrites.PassPortalSlot(real, placeholder);
+            ElementLists.PassPortalSlot(real, placeholder);
             MarkPending(ctx, parent);
         }
 
@@ -643,10 +643,10 @@ namespace Velvet
         // is over.
         private static void RelocateToOrdinarySlot(ReconcilerContext ctx, VisualElement placeholder, VisualElement real)
         {
-            var parent = ChildListWrites.ParentOf(placeholder)!;
+            var parent = ElementLists.ParentOf(placeholder)!;
             Exchange(parent, placeholder, real);
             ctx.NoteSlotOccupantChanged(placeholder, real);
-            ChildListWrites.PassPortalSlot(placeholder, real);
+            ElementLists.PassPortalSlot(placeholder, real);
             Retire(ctx, placeholder);
             RetireAnchorOf(ctx, real);
             Release(real);
@@ -675,7 +675,7 @@ namespace Velvet
             ctx.PinnedGhosts.Remove(real);
             Release(placeholder);
             ctx.ZLayerMembers.Remove(real);
-            var parent = ChildListWrites.ParentOf(real);
+            var parent = ElementLists.ParentOf(real);
             if (parent == null)
             {
                 Release(real);
@@ -699,11 +699,11 @@ namespace Velvet
             if (ctx.ZLayerMembers.TryGetValue(element, out var member))
             {
                 parent = member.StackingParent;
-                index = ChildListWrites.PhysicalIndexOf(parent, member.Placeholder);
+                index = ElementLists.PhysicalIndexOf(parent, member.Placeholder);
                 return index >= 0;
             }
-            parent = ChildListWrites.ParentOf(element);
-            index = parent == null ? -1 : ChildListWrites.PhysicalIndexOf(parent, element);
+            parent = ElementLists.ParentOf(element);
+            index = parent == null ? -1 : ElementLists.PhysicalIndexOf(parent, element);
             return parent != null && index >= 0;
         }
 
@@ -717,10 +717,10 @@ namespace Velvet
             }
             foreach (var retired in ctx.PendingZLayerRemovals)
             {
-                if (ChildListWrites.ParentOf(retired) is { } parent)
+                if (ElementLists.ParentOf(retired) is { } parent)
                 {
                     Realign(ctx, parent);
-                    ChildListWrites.RemoveFromHierarchy(retired);
+                    ElementLists.RemoveFromHierarchy(retired);
                     MarkPending(ctx, parent);
                 }
                 Release(retired);
@@ -777,7 +777,7 @@ namespace Velvet
             foreach (var real in ctx.StackingArrivals.Keys) s_arrivals.Add(real);
             foreach (var real in s_arrivals)
             {
-                var parent = ChildListWrites.ParentOf(PlaceholderOf(ctx, real) ?? real);
+                var parent = ElementLists.ParentOf(PlaceholderOf(ctx, real) ?? real);
                 if (parent != null)
                 {
                     ctx.StackingParents.TryAdd(parent, default);
@@ -799,14 +799,14 @@ namespace Velvet
             {
                 s_held.Add(element, new Held { Role = role, Partner = partner, Slot = slot });
             }
-            ChildListWrites.Reclassify(element);
+            ElementLists.Reclassify(element);
         }
 
         // The other flip of what HostRows.Classify answers for an element: it holds no role any more.
         private static void Release(VisualElement element)
         {
             s_held.Remove(element);
-            ChildListWrites.Reclassify(element);
+            ElementLists.Reclassify(element);
         }
 
         private static Role RoleFor(int? z) => z switch
@@ -848,7 +848,7 @@ namespace Velvet
         // commit; the sort below is for a settle outside any pass.
         private static void Exchange(VisualElement parent, VisualElement a, VisualElement b)
         {
-            if (ChildListWrites.RecordSwap(parent, a, b)) return;
+            if (ElementLists.RecordSwap(parent, a, b)) return;
             var rank = new Dictionary<VisualElement, int>(parent.hierarchy.childCount);
             for (var i = 0; i < parent.hierarchy.childCount; i++)
             {
@@ -1014,7 +1014,7 @@ namespace Velvet
                 entry.Reset(child, real, entries.Count);
                 entries.Add(entry);
                 // A placeholder whose element never joined the parent (a drain an abort cut short) keeps it.
-                if (!ReferenceEquals(real, child) && !ReferenceEquals(ChildListWrites.ParentOf(real), parent))
+                if (!ReferenceEquals(real, child) && !ReferenceEquals(ElementLists.ParentOf(real), parent))
                 {
                     entry.Detached = true;
                     continue;
@@ -1144,8 +1144,8 @@ namespace Velvet
                 var placeholder = CreatePlaceholder();
                 Hold(placeholder, Role.Slot, entry.Real);
                 ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = entry.Real;
-                ChildListWrites.HierarchyAdd(parent, placeholder);
-                ChildListWrites.PassPortalSlot(entry.Real, placeholder);
+                ElementLists.HierarchyAdd(parent, placeholder);
+                ElementLists.PassPortalSlot(entry.Real, placeholder);
                 entry.Slot = placeholder;
                 // MUTANT_SURVIVES(equivalent, literal): where SortToDesiredOrder then moves no child, the slots already stand in declared order, so FlowChildren, which each walker reads, gives the sequence the walkers last applied to.
                 changed = true;
@@ -1157,7 +1157,7 @@ namespace Velvet
                 Release(entry.Real);
                 ctx.Host.Occupants.ZLayerPlaceholders.Remove(entry.Slot);
                 ctx.ZLayerMembers.Remove(entry.Real);
-                ChildListWrites.PassPortalSlot(entry.Slot, entry.Real);
+                ElementLists.PassPortalSlot(entry.Slot, entry.Real);
                 entry.Slot = entry.Real;
                 changed = true;
             }
@@ -1270,7 +1270,7 @@ namespace Velvet
         {
             var anchor = CreateAnchor();
             Hold(anchor, Role.Anchor, real);
-            ChildListWrites.HierarchyAdd(parent, anchor);
+            ElementLists.HierarchyAdd(parent, anchor);
             return anchor;
         }
 
@@ -1451,14 +1451,14 @@ namespace Velvet
             s_retiredHere.Clear();
             foreach (var retired in ctx.PendingZLayerRemovals)
             {
-                if (ReferenceEquals(ChildListWrites.ParentOf(retired), parent))
+                if (ReferenceEquals(ElementLists.ParentOf(retired), parent))
                 {
                     s_retiredHere.Add(retired);
                 }
             }
             foreach (var retired in s_retiredHere)
             {
-                ChildListWrites.RemoveFromHierarchy(retired);
+                ElementLists.RemoveFromHierarchy(retired);
                 Release(retired);
                 ctx.PendingZLayerRemovals.Remove(retired);
             }

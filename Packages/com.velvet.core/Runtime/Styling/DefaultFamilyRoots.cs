@@ -195,10 +195,10 @@ namespace Velvet
         private static void CollectHeldAtOrUnder(VisualElement element)
         {
             if (s_roots.TryGetValue(element, out var root)) s_scoped.Add(root);
-            var count = ChildListWrites.HierarchyCount(element);
+            var count = ElementLists.HierarchyCount(element);
             for (var i = 0; i < count; i++)
             {
-                CollectHeldAtOrUnder(ChildListWrites.HierarchyChild(element, i));
+                CollectHeldAtOrUnder(ElementLists.HierarchyChild(element, i));
             }
         }
 

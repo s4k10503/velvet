@@ -167,7 +167,7 @@ namespace Velvet
                 style = { position = Position.Absolute },
             };
             band.generateVisualContent += paint;
-            ChildListWrites.Add(overlay, band);
+            ElementLists.Add(overlay, band);
             return band;
         }
 
@@ -286,7 +286,7 @@ namespace Velvet
             var overlay = binding.Overlay;
             overlay.EnableInClassList(MarkerClass, !inside);
             overlay.EnableInClassList(InsetMarkerClass, inside);
-            ChildListWrites.Reclassify(overlay);
+            ElementLists.Reclassify(overlay);
             if (!inside)
             {
                 return;
@@ -314,7 +314,7 @@ namespace Velvet
             binding.StatePoll?.Stop();
             // The overlays live in the element's PARENT and in the outline's host rather than in its own subtree,
             // so they do not leave with it — a detach that skipped this would strand a live band.
-            ChildListWrites.RemoveFromHierarchy(binding.Overlay);
+            ElementLists.RemoveFromHierarchy(binding.Overlay);
             OutlineHosting.Remove(binding);
             s_byElement.Remove(element);
         }
@@ -450,12 +450,12 @@ namespace Velvet
             // the element without notifying this binding.
             // A face border overlay (FaceBorderOverlay) sits between the element and its band.
             var after = FaceBorderOverlay.HasOverlay(element) ? 2 : 1;
-            if (ChildListWrites.PhysicalIndexOf(host, binding.Overlay) != ChildListWrites.PhysicalIndexOf(host, element) + after)
+            if (ElementLists.PhysicalIndexOf(host, binding.Overlay) != ElementLists.PhysicalIndexOf(host, element) + after)
             {
                 // Re-read the element's index AFTER the removal — an overlay currently sitting before it
                 // shifts the element down one when it leaves.
-                ChildListWrites.RemoveFromHierarchy(binding.Overlay);
-                ChildListWrites.Insert(host, Mathf.Min(ChildListWrites.PhysicalIndexOf(host, element) + after, ChildListWrites.ChildCount(host)), binding.Overlay);
+                ElementLists.RemoveFromHierarchy(binding.Overlay);
+                ElementLists.Insert(host, Mathf.Min(ElementLists.PhysicalIndexOf(host, element) + after, ElementLists.ChildCount(host)), binding.Overlay);
             }
 
             SyncGeometry(element, binding, host);
@@ -473,8 +473,8 @@ namespace Velvet
             {
                 // MUTANT_SURVIVES(equivalent, line removed): UI Toolkit's Hierarchy.Insert detaches a child already in a parent
                 // first, which ChildListWrites.InsertCore mirrors in the old parent's rows, so the removal ahead of it writes nothing the Insert does not.
-                ChildListWrites.RemoveFromHierarchy(overlay);
-                ChildListWrites.HierarchyInsert(element, 0, overlay);
+                ElementLists.RemoveFromHierarchy(overlay);
+                ElementLists.HierarchyInsert(element, 0, overlay);
             }
 
             Stretch(overlay);

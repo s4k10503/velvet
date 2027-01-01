@@ -51,7 +51,7 @@ namespace Velvet.Tests
         public void Given_AHierarchyRemoveMadeWhileTheRecordedWritesApply_When_TheCallbackReadsTheList_Then_TheChildIsStillThere()
         {
             // Arrange
-            System.Action<VisualElement, VisualElement> write = (host, label) => ChildListWrites.HierarchyRemove(host, label);
+            System.Action<VisualElement, VisualElement> write = (host, label) => ElementLists.HierarchyRemove(host, label);
 
             // Act
             var seen = ChildCountAfterTheWriteInTheApply(write, out _);
@@ -65,7 +65,7 @@ namespace Velvet.Tests
         public void Given_AHierarchyRemoveMadeWhileTheRecordedWritesApply_When_TheApplyEnds_Then_TheChildIsGone()
         {
             // Arrange
-            System.Action<VisualElement, VisualElement> write = (host, label) => ChildListWrites.HierarchyRemove(host, label);
+            System.Action<VisualElement, VisualElement> write = (host, label) => ElementLists.HierarchyRemove(host, label);
 
             // Act
             ChildCountAfterTheWriteInTheApply(write, out var host);
@@ -78,7 +78,7 @@ namespace Velvet.Tests
         public void Given_AClearMadeWhileTheRecordedWritesApply_When_TheCallbackReadsTheList_Then_TheChildIsStillThere()
         {
             // Arrange
-            System.Action<VisualElement, VisualElement> write = (host, _) => ChildListWrites.Clear(host);
+            System.Action<VisualElement, VisualElement> write = (host, _) => ElementLists.Clear(host);
 
             // Act
             var seen = ChildCountAfterTheWriteInTheApply(write, out _);
@@ -92,7 +92,7 @@ namespace Velvet.Tests
         public void Given_AClearMadeWhileTheRecordedWritesApply_When_TheApplyEnds_Then_TheListIsEmpty()
         {
             // Arrange
-            System.Action<VisualElement, VisualElement> write = (host, _) => ChildListWrites.Clear(host);
+            System.Action<VisualElement, VisualElement> write = (host, _) => ElementLists.Clear(host);
 
             // Act
             ChildCountAfterTheWriteInTheApply(write, out var host);

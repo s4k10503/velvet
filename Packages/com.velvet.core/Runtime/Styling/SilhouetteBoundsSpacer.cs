@@ -71,9 +71,9 @@ namespace Velvet
             {
                 if (spacer.parent == caster)
                 {
-                    ChildListWrites.Remove(caster, spacer);
+                    ElementLists.Remove(caster, spacer);
                 }
-                ChildListWrites.Add(caster, spacer);
+                ElementLists.Add(caster, spacer);
             }
 
             if (aabbLocal.width > 0f && aabbLocal.height > 0f
@@ -117,8 +117,8 @@ namespace Velvet
         // invariant that keeps it outside the child reconciler's [0, renderedChildCount) index range.
         private static bool IsAfterAllRenderedChildren(VisualElement caster, VisualElement spacer)
         {
-            var idx = ChildListWrites.PhysicalIndexOf(caster, spacer);
-            return idx >= 0 && (ChildListWrites.LastShownRow(caster) is not { } last || ChildListWrites.PhysicalIndexOf(caster, last) < idx);
+            var idx = ElementLists.PhysicalIndexOf(caster, spacer);
+            return idx >= 0 && (ElementLists.LastShownRow(caster) is not { } last || ElementLists.PhysicalIndexOf(caster, last) < idx);
         }
 
         internal static void Remove(VisualElement caster, ref VisualElement? spacer)
@@ -129,7 +129,7 @@ namespace Velvet
             }
             if (ReferenceEquals(spacer.parent, caster))
             {
-                ChildListWrites.Remove(caster, spacer);
+                ElementLists.Remove(caster, spacer);
             }
             spacer = null;
         }

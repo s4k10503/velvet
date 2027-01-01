@@ -113,7 +113,7 @@ namespace Velvet.Tests
             using var targetTree = V.Mount(_targetRoot,
                 V.Div(name: "target", children: new VNode[] { V.Div(name: "own", className: "nth-4:bg-mark") }));
             using var reconciler = new Reconciler();
-            SharedRowContainers.NotePlacer(reconciler.Context.HostConfig, reconciler.Context, Target);
+            SharedRowContainers.NotePlacer(reconciler.Context.HostConfig, reconciler.Context, Target.AsInstance());
             reconciler.Reconcile(Target, Array.Empty<VNode>(), new VNode[] { V.Div(), V.Div(), V.Div() }, frameBudgetMs: 0.001);
             var parked = reconciler.HasPendingWork;
 

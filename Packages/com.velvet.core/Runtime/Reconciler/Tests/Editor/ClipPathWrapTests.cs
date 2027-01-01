@@ -501,7 +501,7 @@ namespace Velvet.Tests
 
             Mount(scope, new VNode[] { V.Div(className: "ring-2", name: "card") });
 
-            Assert.That((scope.Root.childCount, ChildListWrites.RenderedCount(scope.Root)),
+            Assert.That((scope.Root.childCount, ElementLists.RenderedCount(scope.Root)),
                 Is.EqualTo((2, 1)));
         }
 
@@ -702,7 +702,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_TwoRingedSiblings_When_Reconciled_Then_NeitherBandIsCountedAsARenderedChild()
         {
-            // ChildListWrites.RenderedCount, not a physical count: the bands sit
+            // ElementLists.RenderedCount, not a physical count: the bands sit
             // ADJACENT to their elements rather than in a trailing run — which is what gives each band its
             // own element's paint position — and a count that only trims a trailing run reports 3 here.
             // Same control as the single-element case next door: the two discounted children.
@@ -714,14 +714,14 @@ namespace Velvet.Tests
                 V.Div(className: "ring-2", name: "b", key: "b"),
             });
 
-            Assert.That((scope.Root.childCount, ChildListWrites.RenderedCount(scope.Root)), Is.EqualTo((4, 2)));
+            Assert.That((scope.Root.childCount, ElementLists.RenderedCount(scope.Root)), Is.EqualTo((4, 2)));
         }
 
         [Test]
         public void Given_ThreeRingedSiblings_When_TheMiddleOneIsRemoved_Then_TheSurvivorsKeepTheirSlotsAndBands()
         {
             // A keyed removal is where a miscounted invisible child surfaces: the reconciler addresses slots
-            // [0, ChildListWrites.RenderedCount), so a band counted as a rendered child mis-pairs the survivors —
+            // [0, ElementLists.RenderedCount), so a band counted as a rendered child mis-pairs the survivors —
             // measured, an adjacent-placement build left slot 1 holding "c" instead of a band. Pins the
             // surviving children AND the band count together, since either can be right while the other is not.
             using var scope = new ReconcilerScope();
@@ -800,7 +800,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the wrapped inner before it reaches the pool. Drop
-        // `ChildListWrites.RemoveFromHierarchy(poolable);` and the inner is still the dead wrapper's child.
+        // `ElementLists.RemoveFromHierarchy(poolable);` and the inner is still the dead wrapper's child.
         [Test]
         public void Given_AClippedButton_When_Unmounted_Then_TheInnerButtonLeavesTheDeadWrapper()
         {
@@ -820,7 +820,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the inner of a wrapper that has no parent. Drop
-        // `ChildListWrites.RemoveFromHierarchy(element);` in the branch for a wrapper without a parent and the inner
+        // `ElementLists.RemoveFromHierarchy(element);` in the branch for a wrapper without a parent and the inner
         // stays inside it.
         [Test]
         public void Given_AClipWrapperWithNoParent_When_ItsInnerIsRestored_Then_TheInnerLeavesTheWrapper()

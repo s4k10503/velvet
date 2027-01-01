@@ -134,6 +134,8 @@ namespace Velvet
         /// </summary>
         public Func<VisualElement, VisualElement>? WrapElement { get; init; }
 
+        internal bool IsWrapped => WrapElement != null;
+
         // Whether anything below this element can be rendered by a fiber: every node other than an ElementNode or a
         // TextNode holds one or may, a Fragment, a Motion or a Portal included whatever it holds. Cached on the
         // instance; ChildReconciler asks it of a node handed back by instance while the reconciling fiber is marked.
