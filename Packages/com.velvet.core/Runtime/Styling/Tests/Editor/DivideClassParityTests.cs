@@ -1349,7 +1349,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, before, new VNode[] { DividerRowWithColoredChild(row, "border-dashed") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.BorderStyleBindings[child].BorderColor, Is.EqualTo(Color.red));
+            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings[child].BorderColor, Is.EqualTo(Color.red));
         }
 
         [Test]

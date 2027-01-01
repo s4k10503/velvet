@@ -105,7 +105,7 @@ namespace Velvet
     }
 
     // Reconciler-side bookkeeping for one Particles element, keyed in
-    // ReconcilerContext.ParticlesBindings by the element itself. Holds the current settings, the
+    // SceneState.ParticlesBindings by the element itself. Holds the current settings, the
     // hidden framework-owned simulation host cloned from the source effect (plus the source's
     // instance id, so a swap is detected even after the old source object dies), every particle
     // system inside that host, the registered callbacks (so they can be unregistered on detach), and

@@ -516,7 +516,7 @@ namespace Velvet
         {
             new StyleTransitionInterpolation.Held(element, moved.Properties()).EndReversals();
             if (moved.Filter) StyleFilterTransitionDriver.EndReversal(element);
-            if (moved.Backdrop) context?.BackdropBindings.GetValueOrDefault(element)?.Layer.EndReversal();
+            if (moved.Backdrop) context?.Host.Paint.BackdropBindings.GetValueOrDefault(element)?.Layer.EndReversal();
         }
 
         // element: attached to a panel.
@@ -599,7 +599,7 @@ namespace Velvet
         }
 
         private BackdropFilterLayer? Layer
-            => _context?.BackdropBindings.GetValueOrDefault(_element)?.Layer;
+            => _context?.Host.Paint.BackdropBindings.GetValueOrDefault(_element)?.Layer;
 
         // A keyed reorder takes the element off the panel and puts it back, which ends the transitions it had.
         private void OnAttached(AttachToPanelEvent evt)

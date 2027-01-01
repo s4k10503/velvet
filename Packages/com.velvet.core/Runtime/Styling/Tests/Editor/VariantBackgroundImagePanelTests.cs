@@ -368,7 +368,7 @@ namespace Velvet.Tests
         {
             // Arrange
             Mount(Gradient + " animate-gradient hover:bg-[addr:variant-lit]");
-            var bindings = _mounted.Root.Reconciler.Context.AnimationBindings;
+            var bindings = _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings;
             var panned = bindings.ContainsKey(Leaf);
 
             // Act
@@ -510,7 +510,7 @@ namespace Velvet.Tests
             // Arrange
             Mount(own + "bg-[addr:variant-base]");
             var rest = Shown(Leaf);
-            var lease = _mounted.Root.Reconciler.Context.PaintLeases.Open(Leaf,
+            var lease = _mounted.Root.Reconciler.Context.Host.Paint.PaintLeases.Open(Leaf,
                 new[] { "bg-gradient-to-r", "from-green-500", "to-blue-500" }, Array.Empty<string>(), isExit: false);
             var played = Shown(Leaf);
 

@@ -21,7 +21,7 @@ namespace Velvet
             _appliers = new FiberWrapperElementAppliers(ctx, _wrappers);
             // Let the variant manipulators (via StyleVariantPayload) re-resolve a clip-path mask when a
             // hover:/focus:/dark: clip payload toggles — the class toggle alone does nothing in UITK.
-            _ctx.ClipPathReResolve ??= _appliers.ReResolveClipPathLive;
+            _ctx.Host.Paint.ClipPathReResolve ??= _appliers.ReResolveClipPathLive;
             // Same seam for every other class-driven pass a variant can change — the layout manipulators and
             // the paint layers (gradient / animate / shadow / border-style) and the skew. A variant that toggles
             // one of their gate tokens changes what the element should carry, and that toggle never reaches
@@ -552,13 +552,13 @@ namespace Velvet
         // for the play to apply when it lets go (FiberPaintLeases).
         private bool NoteHeldZ(VisualElement classElement, string[] resolved)
         {
-            if (!_ctx.PaintLeases!.Holds(classElement, FiberPaintLeases.Layer.Z))
+            if (!_ctx.Host.Paint.PaintLeases!.Holds(classElement, FiberPaintLeases.Layer.Z))
             {
                 return false;
             }
             var classified = FiberZLayerCoordinator.TryClassify(resolved, out var z);
             var stacked = FiberZLayerCoordinator.Stacks(_ctx, classElement, classified, ref z);
-            _ctx.PaintLeases.NoteZ(classElement, stacked, z);
+            _ctx.Host.Paint.PaintLeases.NoteZ(classElement, stacked, z);
             return true;
         }
 
@@ -699,7 +699,7 @@ namespace Velvet
                 StyleAnimateDriver.NotifySubtreeStyleChanged(element);
                 _ctx.StyleAnimationScheduler.ResyncTransitions(element);
             }
-            _ctx.PaintLeases!.Note(element, classNames);
+            _ctx.Host.Paint.PaintLeases!.Note(element, classNames);
             _appliers.ApplyGradientOnPatch(element, classNames);
             _appliers.ApplyAnimateOnPatch(element, classNames);
             _appliers.ApplyFilterTransitionOnPatch(element, classNames);
@@ -872,7 +872,7 @@ namespace Velvet
         // lays out (MotionLayoutIdDriver.Box), so the swap hands them to the driver first.
         private void ReconcileLayoutIdCorrection(VisualElement element, MotionNode node, string[] appliedClasses)
         {
-            var clipped = _ctx.ClipPathBindings.TryGetValue(element, out var clip) && !clip.Correction;
+            var clipped = _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var clip) && !clip.Correction;
             var wants = !clipped && node.LayoutId != null && MotionLayoutIdDriver.Corrects(appliedClasses)
                 && MotionLayoutIdDriver.HasLayoutIdAncestor(ChildListWrites.ParentOf(element), _ctx);
             if (wants == _appliers.HasLayoutIdCorrection(element))
@@ -1154,7 +1154,7 @@ namespace Velvet
             // FIRST time state.Exiting.Add(key) succeeds): IsExiting catches exactly that window.
             // The play below starts ahead of the class pass that names the pose it ends on; the paint leases are told
             // so, since a play started anywhere else has no such pass to wait for.
-            _ctx.PaintLeases!.PassFollows = true;
+            _ctx.Host.Paint.PaintLeases!.PassFollows = true;
             try
             {
                 if (playedTransition != null)
@@ -1177,7 +1177,7 @@ namespace Velvet
             }
             finally
             {
-                _ctx.PaintLeases.PassFollows = false;
+                _ctx.Host.Paint.PaintLeases.PassFollows = false;
             }
 
             // Shared-element layout animation (layoutId): independent of the variant swap
@@ -4537,7 +4537,7 @@ namespace Velvet
             {
                 StyleTextEffectResolver.Apply(_ctx, element, resolved);
                 FiberZLayerCoordinator.OnResolved(_ctx, FiberZLayerCoordinator.SlotOf(_ctx, element), element,
-                    reconciled, resolved, _ctx.AnchoredBindings.ContainsKey(element));
+                    reconciled, resolved, _ctx.Host.Scene.AnchoredBindings.ContainsKey(element));
             }
             if (state == null || !(state.PaintTail || isTextNode))
             {

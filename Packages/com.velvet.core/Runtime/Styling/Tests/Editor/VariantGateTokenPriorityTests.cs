@@ -56,7 +56,7 @@ namespace Velvet.Tests
         // The front layer's blur, read by name so this fixture builds against a binding holding one `Spec` as
         // well as one holding `Layers`.
         private static float BlurOf(ReconcilerScope scope, VisualElement element)
-            => scope.Reconciler.Context.ShadowBindings.TryGetValue(element, out var binding)
+            => scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(element, out var binding)
                 ? (typeof(BoxShadowBinding).GetField("Layers")?.GetValue(binding) is ShadowSpec[] layers
                     ? layers[0].Blur
                     : ((ShadowSpec)typeof(BoxShadowBinding).GetField("Spec").GetValue(binding)).Blur)

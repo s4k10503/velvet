@@ -23,12 +23,12 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.BackdropBindings[element] = BackdropFilterLayer.Attach(element, spec!);
+            _ctx.Host.Paint.BackdropBindings[element] = BackdropFilterLayer.Attach(element, spec!);
         }
 
         internal void ApplyBackdropOnPatch(VisualElement element, string[] classNames)
         {
-            var bound = _ctx.BackdropBindings.TryGetValue(element, out var binding);
+            var bound = _ctx.Host.Paint.BackdropBindings.TryGetValue(element, out var binding);
             if (!bound && !StyleBackdropClass.HasBackdropClass(classNames))
             {
                 return;
@@ -50,7 +50,7 @@ namespace Velvet
                 BackdropFilterLayer.Sync(element, binding, spec);
                 return;
             }
-            _ctx.BackdropBindings[element] = BackdropFilterLayer.Attach(element, spec);
+            _ctx.Host.Paint.BackdropBindings[element] = BackdropFilterLayer.Attach(element, spec);
         }
 
         // No class declares a backdrop-filter any more, which leaves it at none: a transition to none plays out
@@ -69,9 +69,9 @@ namespace Velvet
         private void Detach(VisualElement element, BackdropBinding binding)
         {
             BackdropFilterLayer.Detach(element, binding);
-            if (_ctx.BackdropBindings.TryGetValue(element, out var held) && held == binding)
+            if (_ctx.Host.Paint.BackdropBindings.TryGetValue(element, out var held) && held == binding)
             {
-                _ctx.BackdropBindings.Remove(element);
+                _ctx.Host.Paint.BackdropBindings.Remove(element);
             }
         }
     }

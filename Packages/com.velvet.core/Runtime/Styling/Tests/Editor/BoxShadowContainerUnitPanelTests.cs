@@ -23,7 +23,7 @@ namespace Velvet.Tests
 
         // The first layer of the card's box-shadow as it measures it, or NaN spread and alpha where it paints none.
         private (float Spread, float Alpha) Layer(VisualElement card)
-            => _mounted.Root.Reconciler.Context.ShadowBindings.TryGetValue(card, out var binding)
+            => _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(card, out var binding)
                 ? (binding.Layers[0].MeasuredOn(card).Spread, binding.Layers[0].MeasuredOn(card).Color.a)
                 : (float.NaN, float.NaN);
 

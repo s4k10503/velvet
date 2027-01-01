@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -277,6 +278,67 @@ namespace Velvet.Tests
             // holds
             var x = root.Q<Label>("x");
             Assert.That(s_xRef, Is.SameAs(s_swaps == 1 && x != null ? x : new Label()));
+        }
+
+        // GREEN_ON_BASE(characterization): the base stops putting commits in the tree's order once the reveal has
+        // committed. Turn `stack.Count == 0` in FiberEffects.TakeBatch into `stack.Count != 0` and the note stays.
+        [Test]
+        public void Given_ADeferredStackNotedToHoldAReveal_When_ACommitEmptiesIt_Then_TheNoteIsGone()
+        {
+            // Arrange
+            using var mounted = V.Mount(new VisualElement(), V.Label(text: "x"));
+            var context = mounted.Root.Reconciler.Context;
+            context.DeferredStackHoldsAReveal = true;
+
+            // Act
+            FiberExecutionContextTestAccess.RunAsEntryForTest(() => FiberEffects.CommitSubtreeEffects(mounted.Root));
+
+            // Assert
+            Assert.That(context.DeferredStackHoldsAReveal, Is.False);
+        }
+
+        private sealed record LoggedProps(string Name, Dictionary<string, ComponentFiber> Fibers, List<string> Log);
+
+        [Component(Compiler = false)]
+        private static VNode Logged(LoggedProps props)
+        {
+            props.Fibers[props.Name] = FiberAmbientStack.Current;
+            Hooks.UseLayoutEffect(() =>
+            {
+                props.Log.Add(props.Name);
+                return (Action)null;
+            }, Array.Empty<object>());
+            return V.Label(text: props.Name);
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts revealed fibers with no fiber of the commit above them in the
+        // tree's order. Drop `SortByTree(byTree, roots, fiberOf);` from FiberEffects and the later sibling comes first.
+        [Test]
+        public void Given_TwoHiddenSiblings_When_TheLaterOneIsRevealedFirst_Then_TheirLayoutEffectsRunInTheTreesOrder()
+        {
+            // Arrange
+            var fibers = new Dictionary<string, ComponentFiber>();
+            var log = new List<string>();
+            using var mounted = V.Mount(new VisualElement(), V.Div(children: new VNode[]
+            {
+                V.Component(Logged, new LoggedProps("first", fibers, log), key: "first"),
+                V.Component(Logged, new LoggedProps("second", fibers, log), key: "second"),
+            }));
+            var context = mounted.Root.Reconciler.Context;
+            log.Clear();
+
+            // Act
+            FiberExecutionContextTestAccess.RunAsEntryForTest(() =>
+            {
+                FiberEffects.HideLayoutEffects(fibers["first"]);
+                FiberEffects.HideLayoutEffects(fibers["second"]);
+                FiberEffects.ShowLayoutEffects(fibers["second"], context);
+                FiberEffects.ShowLayoutEffects(fibers["first"], context);
+                FiberEffects.CommitStrandedLayoutWork(context);
+            });
+
+            // Assert
+            Assert.That(log, Is.EqualTo(new[] { "first", "second" }));
         }
     }
 }
