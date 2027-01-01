@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 
 namespace Velvet
 {
@@ -17,9 +16,9 @@ namespace Velvet
         private List<ComponentFiber> _queued = new();
         private bool _registered;
         private bool _putOff;
-        // When what waits for the tier was first queued, 0 for nothing waiting. Kept through the passes other work throws
+        // When what waits for the tier was first queued, null for nothing waiting. Kept through the passes other work throws
         // away: a frame runs one slice, so an update in each frame would throw away every pass of more.
-        private long _pendingSince;
+        private double? _pendingSince;
         private bool _rendering;
 
         internal HiddenTierQueue(IHostScheduler host, HostInstance anchor, Func<bool> otherTiersHoldWork, Func<bool> holdsAPass,
@@ -32,17 +31,17 @@ namespace Velvet
             _render = render;
         }
 
-        internal bool HasExpired => FiberLane.HasExpired(_pendingSince);
+        internal bool HasExpired => FiberLane.HasExpired(_host, _pendingSince);
 
         internal void Enqueue(ComponentFiber fiber)
         {
-            if (_pendingSince == 0) _pendingSince = Stopwatch.GetTimestamp();
+            _pendingSince ??= _host.Now;
             if (!_queued.Contains(fiber)) _queued.Add(fiber);
             Register();
         }
 
         // At the end of a pass that rendered everything due.
-        internal void PassEnded() => _pendingSince = _queued.Count == 0 ? 0 : Stopwatch.GetTimestamp();
+        internal void PassEnded() => _pendingSince = _queued.Count == 0 ? null : _host.Now;
 
         // For a fiber a render that shows it took up, and one that unmounted.
         internal void Remove(ComponentFiber fiber)
@@ -53,7 +52,7 @@ namespace Velvet
 
         internal void ForgetIfIdle()
         {
-            if (_queued.Count == 0 && !_rendering && !_holdsAPass()) _pendingSince = 0;
+            if (_queued.Count == 0 && !_rendering && !_holdsAPass()) _pendingSince = null;
         }
 
         // At the end of a callback of another tier. A pass put off is behind that callback in the host's next pass too, where

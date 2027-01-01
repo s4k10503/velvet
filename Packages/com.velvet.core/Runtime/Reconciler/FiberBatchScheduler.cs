@@ -179,8 +179,9 @@ namespace Velvet
             _flushHeldPassiveEffects = FlushPendingPassiveEffects;
         }
 
-        // The scheduler every callback of this context runs on: the root context's host scheduler.
-        internal IHostScheduler Host { get; } = PanelHostScheduler.Instance;
+        // The scheduler every callback of this context runs on: the root context's host scheduler. Written by the
+        // Reconciler that owns the context, as it is built.
+        internal IHostScheduler Host { get; set; } = null!;
 
         // Records the tree-stable element on which drain callbacks are registered. Called once when the
         // root fiber that owns this context mounts.

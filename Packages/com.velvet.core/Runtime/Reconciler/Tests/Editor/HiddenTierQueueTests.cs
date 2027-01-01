@@ -1,9 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Reflection;
 using NUnit.Framework;
 
 namespace Velvet.Tests
@@ -153,8 +151,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _queue.Enqueue(_a);
-            typeof(HiddenTierQueue).GetField("_pendingSince", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(_queue, Stopwatch.GetTimestamp() - 6 * Stopwatch.Frequency);
+            _host.Now = 6000;
             _whileRendering = () =>
             {
                 _queue.Remove(_a);
@@ -189,6 +186,10 @@ namespace Velvet.Tests
             }
 
             public void Schedule(HostInstance on, Action callback) => _next.Add(callback);
+
+            public double Now { get; set; }
+
+            public bool ShouldYield(double sliceStart, double budget) => false;
 
             public int CurrentPass => 0;
 

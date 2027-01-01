@@ -218,7 +218,7 @@ namespace Velvet.Tests
             const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
             var scheduler = _mounted!.Root.Reconciler!.Context.BatchScheduler;
             var tier = scheduler.GetType().GetField("_hidden", Private)!.GetValue(scheduler)!;
-            tier.GetType().GetField("_pendingSince", Private)!.SetValue(tier, Stopwatch.GetTimestamp() - seconds * Stopwatch.Frequency);
+            tier.GetType().GetField("_pendingSince", Private)!.SetValue(tier, scheduler.Host.Now - seconds * 1000.0);
         }
 
         [Test]
