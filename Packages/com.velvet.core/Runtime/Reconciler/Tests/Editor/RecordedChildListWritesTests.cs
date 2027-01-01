@@ -203,8 +203,8 @@ namespace Velvet.Tests
             Assert.That(parent, Is.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base lets go of the containers a pass created when it ends, so none is
-        // held after it. Drop `pass.Created.Clear();` from EndRecording and the set still holds the container.
+        // GREEN_ON_BASE(refactor): only the call that marks the container changed; the base lets go of it as well.
+        // Drop `pass.Created.Clear();` from EndRecording and the set still holds the container.
         [Test]
         public void Given_AContainerAPassCreated_When_ThePassEnds_Then_NoCreatedContainerIsHeld()
         {
