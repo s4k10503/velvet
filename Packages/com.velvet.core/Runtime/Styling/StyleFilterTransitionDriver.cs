@@ -269,6 +269,12 @@ namespace Velvet
             b.StartTime = b.Clock.NowSec;
         }
 
+        // As StyleTransitionInterpolation.Held.EndReversals.
+        internal static void EndReversal(VisualElement element)
+        {
+            if (s_bindings.TryGetValue(element, out var b)) b.AdjustedStart = b.Target;
+        }
+
         // As StyleTransitionInterpolation.Held.Restart.
         internal static void Restart(VisualElement element)
         {

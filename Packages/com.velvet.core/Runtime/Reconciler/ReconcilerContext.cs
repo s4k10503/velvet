@@ -2930,6 +2930,34 @@ namespace Velvet
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
 
+        // What the keyed child being emitted records its Motions' returns in, where it is back from an exit under way;
+        // null for any other. Same set/restore discipline as PresenceAnchorMotion.
+        internal PresenceReturnPlays? PresenceReturns;
+
+        // Whether the walk leaves out no node for being the one the render before it had, nor what a component that did
+        // not render last returned. In a child re-added mid-exit each Motion plays back, and takes its slot among its
+        // siblings, as it is patched.
+        internal bool PatchesEveryNode => PresenceReturns != null;
+
+        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
+        // patches them, and played where the commit cancels each one's exit.
+        internal sealed class PresenceReturnPlays
+        {
+            private Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
+
+            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
+
+            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
+            {
+                if (element == null) return null;
+                return _plays.TryGetValue(element, out var play) ? play : null;
+            }
+
+            internal Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> Copy() => new(_plays);
+
+            internal void PutBack(Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> plays) => _plays = plays;
+        }
+
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and
@@ -3040,8 +3068,22 @@ namespace Velvet
 
             internal DescendantStatus StatusOf(int index) => _statuses[index];
 
+            // The variant exit the child's anchor plays, null where it plays none.
+            internal StyleTransitionConfig? AnchorExit { private get; init; }
+
+            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
+
+            // The variant exit of a descendant that has completed.
+            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            {
+                var index = IndexOf(element);
+                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
+                    ? Descendants[index].Config : null;
+            }
+
             internal void CompleteAnchor()
             {
+                CompletedAnchorExit = AnchorExit;
                 if (Settles() && TrySettle()) _onSettled();
             }
 
