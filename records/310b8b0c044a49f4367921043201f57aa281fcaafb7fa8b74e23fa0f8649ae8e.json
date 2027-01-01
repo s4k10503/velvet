@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed: Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains, Given_ATransitionOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+ "file": "2e92b3620c3f87235124bbdf80af18c1a4356d6832f43b7729238f1fe0485245",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SuspendedRenderDiscardTests.Given_ATransitionOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "b1f3f8b4e11d97a0f7a4de707f88650c3ee872dc8e3102f9a0b6bfd69d5a4afc",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "c87b6a05f2625bad1c666bae141ceacfff2ee4d091c9b77b097440da350a1855",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SuspendedRenderDiscardTests.Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "b1f3f8b4e11d97a0f7a4de707f88650c3ee872dc8e3102f9a0b6bfd69d5a4afc",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "c87b6a05f2625bad1c666bae141ceacfff2ee4d091c9b77b097440da350a1855",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": ";",
+  "before": "foreach (var read in Dependencies) (_keptDependencies ??= new()).Add(read);",
+  "column": 12,
+  "line": 1596,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "killed"
+}

@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 4 case(s) that ran the site: Given_APanelRootCarryingADurationUtility_When_ALayerPortalMounts_Then_TheHostRootIsMarkedForItsStylePasses",
+ "file": "123f13f463dc87b60491cd3e810dc462b788dad006c336e96f550adbbe393f12",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalHostCarryTests.Given_APanelRootCarryingADurationUtility_When_ALayerPortalMounts_Then_TheHostRootIsMarkedForItsStylePasses",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PortalHostCarryTests.cs": "6d60c832b316cbb1e21950eb9e7a8ad670f611d35f24e7a768b76b993bd70214",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelPollProbe.cs": "05218e839522b693e91d0b93b3bebb16c253bb0434bc7640635a0ac773c695ef"
+   }
+  }
+ ],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": ";",
+  "before": "StyleTransitionBehavior.TrackClass(hostRoot, name);",
+  "column": 16,
+  "line": 240,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/VelvetStyleUtilities.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "killed"
+}

@@ -1,0 +1,25 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "d018a47da59a6fb70afa58c062e3a2f737328706a508cfcb0130b77e8056d23e",
+ "killers": [],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": "",
+  "before": " || !start.IsMounted",
+  "column": 30,
+  "line": 1278,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs",
+  "shadowed": [
+   "clause removed",
+   "guard removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "survived"
+}

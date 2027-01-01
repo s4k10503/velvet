@@ -1,8 +1,16 @@
 {
- "detail": "EditMode survived; PlayMode: -",
+ "detail": "EditMode: 1 failed: Given_AHundredLiveClassArrays_When_EachHasBeenRead_Then_TheTableStillHoldsMostOfThem",
  "file": "95b851db29f75f68b65171b27730d2204528a67b22b1ba4a7e3e6812de3b75b8",
- "killers": [],
- "measured_by": "53022604807",
+ "killers": [
+  {
+   "case": "Velvet.Tests.StyleClassFamiliesTests.Given_AHundredLiveClassArrays_When_EachHasBeenRead_Then_TheTableStillHoldsMostOfThem",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/StyleClassFamiliesTests.cs": "8e31ac1a5363ed7a420bb9085933cee65b08cc825da1ed9288d8e355e071c614",
+    "Packages/com.velvet.core/TestUtilities/StyleUtilityTableProbe.cs": "58593d5382fa23d3309ac2c37e52681c1ac9f00e9cc3f7b201711b900e539707"
+   }
+  }
+ ],
+ "measured_by": "53084373900",
  "mutant": {
   "after": "!=",
   "before": "==",
@@ -13,9 +21,9 @@
   "shadowed": []
  },
  "mutator": 10,
- "platform": "PlayMode",
+ "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
- "verdict": "survived"
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "killed"
 }

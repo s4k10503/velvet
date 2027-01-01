@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "ef05b81664262cfcb2a5de75c268ecf0eac5356bca633a314581ccbb99a84958",
+ "killers": [],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": ";",
+  "before": "if (ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);",
+  "column": 16,
+  "line": 819,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodeFactory.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "survived"
+}

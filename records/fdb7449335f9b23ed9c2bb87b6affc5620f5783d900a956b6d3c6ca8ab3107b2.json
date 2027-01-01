@@ -1,0 +1,24 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "aea9b205e63bf913d8983f8d2ad6fc0dfdfee4638145d6ac74a51f2cf6fa3cff",
+ "killers": [],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": "",
+  "before": " && !rendered.DeferredWork",
+  "column": 42,
+  "line": 63,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberPendingWork.cs",
+  "shadowed": [
+   "line removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "survived"
+}

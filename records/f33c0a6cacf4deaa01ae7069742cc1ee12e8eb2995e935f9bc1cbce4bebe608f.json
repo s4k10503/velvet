@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "da09fc23a87d40a81b7f4384e89659f9ea99bc7e31284fcacfe5ca7fa48d819b",
+ "killers": [],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": "",
+  "before": " && ReferenceEquals(stacked.target?.panel, watch._sweeping)",
+  "column": 37,
+  "line": 303,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/RelationalTreeWatch.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "survived"
+}

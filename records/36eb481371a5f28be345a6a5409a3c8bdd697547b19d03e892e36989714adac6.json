@@ -1,0 +1,39 @@
+{
+ "detail": "EditMode: 1 failed: Given_AReaderHoldingOnlyAnElement_When_ItAsksOutsideAPass_Then_ItReadsTheElementsMountScope",
+ "file": "bd35d7c0b9c72d2426f1d0f4e12d31725b8c0a98fe8b1cafb4bd62f9b2cdf008",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ThemeTokenClassTests.Given_AReaderHoldingOnlyAnElement_When_ItAsksOutsideAPass_Then_ItReadsTheElementsMountScope",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RemSheetImport.cs": "c418b5208957f8ec41af73a0276f76473ade1a90c483d1cad18b2bae5ad46569",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ThemeTokenClassTests.cs": "c81bad075d3b40d0df4cac1044205ff55f0134431dd20ad63880f419ab2d433a",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationCanary.cs": "fc61cead251d89e031e7591ac080a706d0568f2f3427cd7cda1ec3c93b965e58",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelPollProbe.cs": "05218e839522b693e91d0b93b3bebb16c253bb0434bc7640635a0ac773c695ef",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/RenderedTextProbe.cs": "1eb2072fc3aef248a139379b3ca65d395e5e267af058df5603edf70feaab20f8",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": ";",
+  "before": "StyleThemeTokens.RegisterMount(mountPoint.Element(), fiber.Reconciler.Context);",
+  "column": 16,
+  "line": 299,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRenderer.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "killed"
+}

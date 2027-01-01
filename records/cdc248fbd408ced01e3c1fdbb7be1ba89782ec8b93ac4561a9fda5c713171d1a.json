@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "554dc12d725e1ff75cc160d0d33fc4043d8a389d5e6a63fb734b2d2aefbc7b5a",
+ "killers": [],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 114,
+  "line": 2703,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "survived"
+}

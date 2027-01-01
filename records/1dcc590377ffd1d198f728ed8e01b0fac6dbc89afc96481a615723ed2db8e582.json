@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 21 case(s) that ran the site: Given_ASpringNoStylePassHasReached_When_APlayWaitsForIt_Then_ItWaitsOutTheDistanceTheClassAboveGivesIt(\"children leaving behind a spring\")",
+ "file": "eaeeb6487b802e2c7943312b9673c7f51ceb1f5dca0ea2005c307b1b4df9b90d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionUnstyledSpanTests.Given_ASpringNoStylePassHasReached_When_APlayWaitsForIt_Then_ItWaitsOutTheDistanceTheClassAboveGivesIt(\"children leaving behind a spring\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionUnstyledSpanTests.cs": "6ede85fa967e9f975776cdffcec0741732b1ec559aaaecae9172f2397aafc80a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 29,
+  "line": 35,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/MotionOrchestrationWait.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "killed"
+}

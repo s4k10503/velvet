@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 1 failed: Given_AHandlerThatWritesTheDestinationFromTheChildsDetach_When_TheChildIsMovedThere_Then_TheModelHoldsBothChildren",
+ "file": "95b851db29f75f68b65171b27730d2204528a67b22b1ba4a7e3e6812de3b75b8",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ContainerRowsPanelTests.Given_AHandlerThatWritesTheDestinationFromTheChildsDetach_When_TheChildIsMovedThere_Then_TheModelHoldsBothChildren",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContainerRowsPanelTests.cs": "34b809058706dbe81886a3a3fede7fdbce6ad7b5d44fbd945ab1d1ffcf9dfa4f",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContainerRowsTests.cs": "b0b3932e65ffa1563223bccda1bbefd02ae25afa3f1e7e7305f9f756af89982a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowModelAccess.cs": "c9281ca1bc8930756e7b643acf56772495143054fc02c02792727059325b4674",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 72,
+  "line": 60,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "killed"
+}

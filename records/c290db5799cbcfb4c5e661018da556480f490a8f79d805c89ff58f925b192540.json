@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed: Given_APlainChildBuiltInACachedScope_When_TheParentRendersAgain_Then_TheChildDoesNotRenderAgain, Given_APlainChildInATreeTheParentsBodyGateReturns_When_TheGrandparentRendersAgain_Then_TheChildDoesNotRenderAgain",
+ "file": "aea9b205e63bf913d8983f8d2ad6fc0dfdfee4638145d6ac74a51f2cf6fa3cff",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CachedChildNodeBailTests.Given_APlainChildBuiltInACachedScope_When_TheParentRendersAgain_Then_TheChildDoesNotRenderAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/CachedChildNodeBailTests.cs": "3e5527145d3f9df6d4ae7c034b2040aff098fe4917f96750935d4340afba1ff8",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.CachedChildNodeBailTests.Given_APlainChildInATreeTheParentsBodyGateReturns_When_TheGrandparentRendersAgain_Then_TheChildDoesNotRenderAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/CachedChildNodeBailTests.cs": "3e5527145d3f9df6d4ae7c034b2040aff098fe4917f96750935d4340afba1ff8",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 47,
+  "line": 12,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberPendingWork.cs",
+  "shadowed": [
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "killed"
+}

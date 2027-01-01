@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "36c4e89da8197a799ec1f89dd2b06f348e9b56e5b0da02d0c657789ab5b54875",
+ "killers": [],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": ";",
+  "before": "_pass = recording;",
+  "column": 16,
+  "line": 46,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/WalkLog.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "survived"
+}

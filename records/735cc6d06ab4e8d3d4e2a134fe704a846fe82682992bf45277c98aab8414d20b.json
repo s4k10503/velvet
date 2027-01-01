@@ -1,0 +1,24 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "a1cbfd6de7042c2be48482e341fbb71264725e36f0141b6f6f2bf3ee587fae91",
+ "killers": [],
+ "measured_by": "53084373900",
+ "mutant": {
+  "after": "",
+  "before": " && fiber.IsMounted",
+  "column": 37,
+  "line": 96,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/HeldUpdates.cs",
+  "shadowed": [
+   "line removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "bd875a625554e2bbe8d5022979ac510102a9a806992e156a6e2050b1976e8c63",
+ "verdict": "survived"
+}
