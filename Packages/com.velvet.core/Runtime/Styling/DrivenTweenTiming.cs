@@ -151,8 +151,8 @@ namespace Velvet
         internal static StyleLonghandSet Named(string property)
             => s_named.TryGetValue(property, out var named) ? named : StyleLonghandSet.Empty;
 
-        // The shorthands naming a longhand a driven channel writes. DrivenTweenShorthandTests pins each against the
-        // longhands UI Toolkit's own transition runs under that name.
+        // Shorthands a transition can name. DrivenTweenShorthandTests pins each against the longhands UI Toolkit's own
+        // transition runs under that name.
         internal static readonly IReadOnlyDictionary<string, StyleLonghandSet> Shorthands =
             new Dictionary<string, StyleLonghandSet>(StringComparer.Ordinal)
             {
@@ -161,7 +161,9 @@ namespace Velvet
                 ["border-width"] = Of(StyleLonghand.BorderTopWidth, StyleLonghand.BorderRightWidth, StyleLonghand.BorderBottomWidth, StyleLonghand.BorderLeftWidth),
                 ["border-color"] = Of(StyleLonghand.BorderTopColor, StyleLonghand.BorderRightColor, StyleLonghand.BorderBottomColor, StyleLonghand.BorderLeftColor),
                 ["border-radius"] = Of(StyleLonghand.BorderTopLeftRadius, StyleLonghand.BorderTopRightRadius, StyleLonghand.BorderBottomRightRadius, StyleLonghand.BorderBottomLeftRadius),
-                ["flex"] = Of(StyleLonghand.FlexBasis),
+                ["flex"] = Of(StyleLonghand.FlexGrow, StyleLonghand.FlexShrink, StyleLonghand.FlexBasis),
+                ["background-position"] = Of(StyleLonghand.BackgroundPositionX, StyleLonghand.BackgroundPositionY),
+                ["-unity-text-outline"] = Of(StyleLonghand.UnityTextOutlineColor, StyleLonghand.UnityTextOutlineWidth),
             };
 
         // Every name a transition-property entry can give a driven channel: each longhand's, the shorthands above,
