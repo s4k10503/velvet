@@ -306,7 +306,7 @@ namespace Velvet.Tests
                 + "ChildrenReconciled:outer AfterChildren:outer Tail:outer"));
         }
 
-        // Finishing the instance ahead of RenderInto in NodeCreateWalk.CreateNode reddens it.
+        // Finishing the instance ahead of RenderInto in NodeCreateWalk.CreateElement reddens it.
         [Test]
         public void Given_AnElementInsideAnother_When_TheyAreCreated_Then_TheHostFinishesEachBehindItsChildren()
         {

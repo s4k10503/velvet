@@ -748,7 +748,7 @@ namespace Velvet
         // The row is what the controller keeps: the element a placeholder stands for where the creation relocated it.
         VisualElement IReconcilerBridge.CreateElementForController(VNode node)
         {
-            var created = CreateWalk.CreateNode(node).Element();
+            var created = CreateWalk.CreateElement(node).Element();
             return _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
         }
 

@@ -37,7 +37,7 @@ namespace Velvet.Tests
             }
         }
 
-        // GREEN_ON_BASE(refactor): its host forwards one more facade member, which the walk it wraps never calls.
+        // Reconciling the children of a leaf as well in NodeCreateWalk.RenderElement reddens it.
         [Test]
         public void Given_ElementsWithAndWithoutChildren_When_TheyAreCreated_Then_OnlyTheOneWithChildrenHasThemReconciled()
         {

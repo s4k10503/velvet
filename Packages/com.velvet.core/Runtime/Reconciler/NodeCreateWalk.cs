@@ -35,7 +35,7 @@ namespace Velvet
         // The component is read where the instance is created rather than where its insert is recorded: the general walk
         // records the insert once its container's walk has emitted every leaf (GeneralPathReconciler.FinalizeGeneralCommit),
         // after the component that rendered the instance has come off the stack.
-        public HostInstance CreateNode(VNode? node)
+        public HostInstance CreateElement(VNode? node)
         {
             if (node == null)
             {

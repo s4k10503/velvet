@@ -419,13 +419,13 @@ namespace Velvet
                 }
                 else
                 {
-                    commit.NewElements.Add((_createWalk.CreateNode(node), false));
+                    commit.NewElements.Add((_createWalk.CreateElement(node), false));
                 }
                 commit.UsedOldIndices.Add(oldIndex);
             }
             else
             {
-                var newElement = _createWalk.CreateNode(node);
+                var newElement = _createWalk.CreateElement(node);
                 commit.NewElements.Add((newElement, false));
             }
             // Claimed with the Committed entry rather than at the check above, because RollbackCommitTo takes back
@@ -4545,7 +4545,7 @@ namespace Velvet
         // Wraps EmitPresenceChild with ReconcilerContext.PresenceAnchorMotion bookkeeping: anchorMotion is
         // whichever MotionNode this keyed child's enter/exit is dispatched against (this method's caller's own
         // FindFirstMotionDescendant resolution — null when the child has none, e.g. a plain Div wrapper), and
-        // recording it for the exact dynamic extent of the expansion below lets NodeCreateWalk.CreateNode
+        // recording it for the exact dynamic extent of the expansion below lets NodeCreateWalk.CreateElement
         // tell that ONE node apart from every OTHER Motion the expansion creates (nested deeper, sitting under
         // a non-anchor wrapper, or a later sibling keyed child) — only the anchor must skip its own standalone
         // enter (this class already plays it explicitly), everything else keeps its normal mount behavior.

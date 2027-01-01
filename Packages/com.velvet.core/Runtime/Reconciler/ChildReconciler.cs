@@ -147,7 +147,7 @@ namespace Velvet
             {
                 _host.Remove(parent, occupants.Occupant(slot.Index), turn: occupants.TurnPlace);
             }
-            var newElement = _createWalk.CreateNode(newNode);
+            var newElement = _createWalk.CreateElement(newNode);
             // ToPhysical clamps by construction — a slot past the last rendered child resolves to the
             // position after it and the nodes hosted after it — so the caller no longer chooses between two index
             // formulas.
@@ -752,7 +752,7 @@ namespace Velvet
             }
             for (var i = 0; i < newNodes.Length; i++)
             {
-                var element = _createWalk.CreateNode(newNodes[i]);
+                var element = _createWalk.CreateElement(newNodes[i]);
                 if (_ctx.IsAborted) ReleaseUnplacedElement(element);
                 if (_ctx.IsAborted) return true;
                 _host.InsertAtSlot(parent, slotStart + i, element);
@@ -1014,7 +1014,7 @@ namespace Velvet
             {
                 if (_ctx.IsAborted) return true;
 
-                var newElement = _createWalk.CreateNode(newNodes[i]);
+                var newElement = _createWalk.CreateElement(newNodes[i]);
                 if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
                 if (_ctx.IsAborted) return true;
                 // Insert at the absolute slot to avoid colliding with siblings outside this fiber's
@@ -1183,7 +1183,7 @@ namespace Velvet
             if (linearEnd == oldNodes.Length)
             {
                 for (var i = linearEnd; i < newNodes.Length; i++)
-                    _host.InsertAtSlot(parent, slotStart + i, _createWalk.CreateNode(newNodes[i]));
+                    _host.InsertAtSlot(parent, slotStart + i, _createWalk.CreateElement(newNodes[i]));
                 return false;
             }
 
@@ -1277,7 +1277,7 @@ namespace Velvet
                 occupants.EnsureResolved();
                 for (var i = linearEnd; i < newMidEnd; i++)
                 {
-                    _host.InsertAtSlot(parent, slotStart + i, _createWalk.CreateNode(newNodes[i]));
+                    _host.InsertAtSlot(parent, slotStart + i, _createWalk.CreateElement(newNodes[i]));
                     if (_ctx.IsAborted) return;
                 }
             }
@@ -1567,7 +1567,7 @@ namespace Velvet
             {
                 if (AbortIfCanceled(state)) return true;
 
-                var newElement = _createWalk.CreateNode(newNodes[i]);
+                var newElement = _createWalk.CreateElement(newNodes[i]);
                 if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
                 if (AbortIfCanceled(state)) return true;
                 _host.InsertAtSlot(parent, slotStart + i, newElement);
@@ -1861,11 +1861,11 @@ namespace Velvet
                     // two logical rows onto one element (the reorder pass then collapses them,
                     // silently dropping a row) or, on a type swap, retroactively remove the element
                     // the first occurrence patched. Mount a fresh element so every declared row commits.
-                    var duplicateElement = _createWalk.CreateNode(newNode);
+                    var duplicateElement = _createWalk.CreateElement(newNode);
                     newElements.Add((duplicateElement, false));
                     if (_ctx.IsAborted) return true;
                     UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(duplicateElement).IsNone,
-                        "[ChildReconciler] NodeCreateWalk.CreateNode must return an orphaned row (no parent).");
+                        "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
                     return false;
                 }
                 var occupants = tables.OldOccupants;
@@ -1885,20 +1885,20 @@ namespace Velvet
                 else
                 {
                     tables.ReplacedKeys.Add(key);
-                    var newElement = _createWalk.CreateNode(newNode);
+                    var newElement = _createWalk.CreateElement(newNode);
                     newElements.Add((newElement, false));
                     if (_ctx.IsAborted) return true;
                     UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement).IsNone,
-                        "[ChildReconciler] NodeCreateWalk.CreateNode must return an orphaned row (no parent).");
+                        "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
                 }
             }
             else
             {
-                var newElement = _createWalk.CreateNode(newNode);
+                var newElement = _createWalk.CreateElement(newNode);
                 newElements.Add((newElement, false));
                 if (_ctx.IsAborted) return true;
                 UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement).IsNone,
-                    "[ChildReconciler] NodeCreateWalk.CreateNode must return an orphaned row (no parent).");
+                    "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
             }
 
             return false;
