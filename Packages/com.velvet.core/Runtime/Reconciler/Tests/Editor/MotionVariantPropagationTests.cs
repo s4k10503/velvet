@@ -162,7 +162,7 @@ namespace Velvet.Tests
             MotionNode motion = V.Motion(variants: Fade, animate: "visible", exit: "hidden", enterOnMount: false, transition: StyleTransition.Fade);
 
             // Act
-            var cfg = GeneralPathReconciler.TryResolveVariantExit(motion);
+            var cfg = PresenceMotions.TryResolveVariantExit(motion);
 
             // Assert — it leaves the resting variants[animate] and animates to variants[exit].
             Assert.That((cfg.ExitFromClass, cfg.ExitToClass), Is.EqualTo(("opacity-100", "opacity-0")));
@@ -182,7 +182,7 @@ namespace Velvet.Tests
             };
 
             // Act
-            var cfg = GeneralPathReconciler.TryResolveVariantExit(motion);
+            var cfg = PresenceMotions.TryResolveVariantExit(motion);
 
             // Assert — null is what sends the caller to the classic exit, rather than a config built over a
             // timing that is not there.

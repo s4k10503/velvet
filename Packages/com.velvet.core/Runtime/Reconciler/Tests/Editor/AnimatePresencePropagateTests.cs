@@ -661,7 +661,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base waits for the key added too. Have
-        // GeneralPathReconciler.StandsAtExit answer true and this reddens: every exit is over as it starts.
+        // PresenceMotions.StandsAtExit answer true and this reddens: every exit is over as it starts.
         [TestCase("wrapper")]
         [TestCase("top")]
         public void Given_AnInnerKeyAddedWhileTheOuterChildLeaves_When_ItsExitOutlastsTheOthers_Then_TheOuterChildWaitsForItAndEachCallbackRunsOnce(
