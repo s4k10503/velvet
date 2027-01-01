@@ -525,7 +525,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_window.rootVisualElement, V.Div(className: className, name: "card"));
             var card = _window.rootVisualElement.Q<VisualElement>("card");
             ForcePanelUpdate(card.panel);
-            _mounted.Root.Reconciler.Context.ClipPathBindings.TryGetValue(card, out var binding);
+            _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings.TryGetValue(card, out var binding);
             return (card, binding);
         }
 

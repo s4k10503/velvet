@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // Reconciler-side bookkeeping for one SceneView element, keyed in
-    // ReconcilerContext.SceneViewBindings by the element itself. Holds the current settings (camera +
+    // SceneState.SceneViewBindings by the element itself. Holds the current settings (camera +
     // resolution scale), the framework-owned RenderTexture the camera renders into, the child that shows
     // it, the registered geometry callback (so it can be unregistered on detach), and the recurring tick
     // (see SyncRepaintTick) so it can be paused whenever the texture is released.

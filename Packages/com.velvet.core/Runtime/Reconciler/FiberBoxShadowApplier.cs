@@ -34,7 +34,7 @@ namespace Velvet
                 return;
             }
             var shadowBinding = BoxShadowSilhouette.Attach(element, spec, classNames);
-            _ctx.ShadowBindings[element] = shadowBinding;
+            _ctx.Host.Paint.ShadowBindings[element] = shadowBinding;
             BoxShadowSilhouette.SetWantSpacer(element, shadowBinding, WrapperInfrastructure.CarriesFilter(_ctx, element, classNames), classNames);
         }
 
@@ -51,7 +51,7 @@ namespace Velvet
             // Before the fast path: an element declaring only a colour paints nothing, and its children's -inherit
             // reads what it declares.
             BoxShadowSilhouette.RecordDeclaredColours(element, classNames);
-            var bound = _ctx.ShadowBindings.TryGetValue(element, out var binding);
+            var bound = _ctx.Host.Paint.ShadowBindings.TryGetValue(element, out var binding);
             // Fast path: no shadow anywhere near this element.
             if (!bound && !StyleShadowClass.HasShadowClass(classNames))
             {
@@ -73,13 +73,13 @@ namespace Velvet
             else if (want)
             {
                 var fresh = BoxShadowSilhouette.Attach(element, spec, classNames);
-                _ctx.ShadowBindings[element] = fresh;
+                _ctx.Host.Paint.ShadowBindings[element] = fresh;
                 BoxShadowSilhouette.SetWantSpacer(element, fresh, WrapperInfrastructure.CarriesFilter(_ctx, element, classNames), classNames);
             }
             else if (bound)
             {
                 BoxShadowSilhouette.Detach(element, binding);
-                _ctx.ShadowBindings.Remove(element);
+                _ctx.Host.Paint.ShadowBindings.Remove(element);
             }
         }
     }

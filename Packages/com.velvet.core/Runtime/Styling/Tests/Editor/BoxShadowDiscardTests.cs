@@ -154,7 +154,7 @@ namespace Velvet.Tests
         {
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), new VNode[] { V.Div(className: classes) });
-            return scope.Reconciler.Context.ShadowBindings.TryGetValue(scope.Root[0], out var binding)
+            return scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(scope.Root[0], out var binding)
                 ? ColorUtility.ToHtmlStringRGBA(binding.Layers[0].Color)
                 : "unbound";
         }
@@ -192,7 +192,7 @@ namespace Velvet.Tests
             {
                 element.SimulateEvent(over);
             }
-            var bound = scope.Reconciler.Context.ShadowBindings.TryGetValue(element, out var binding);
+            var bound = scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(element, out var binding);
 
             // Assert
             Assert.That(bound ? ColorUtility.ToHtmlStringRGBA(binding.Layers[0].Color) : "unbound",
@@ -343,7 +343,7 @@ namespace Velvet.Tests
             {
                 element.SimulateEvent(over);
             }
-            var bound = scope.Reconciler.Context.ShadowBindings.TryGetValue(element, out var binding);
+            var bound = scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(element, out var binding);
 
             // Assert — shadow-lg's own colour, black at 10%.
             Assert.That(bound ? ColorUtility.ToHtmlStringRGBA(binding.Layers[0].Color) : "unbound", Is.EqualTo("0000001A"));

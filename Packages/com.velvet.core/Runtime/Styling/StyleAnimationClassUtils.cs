@@ -383,7 +383,7 @@ namespace Velvet
                 Settle(_control, ctx, _controlGate);
                 if (_clip)
                 {
-                    ctx?.ClipPathReResolve?.Invoke(_control);
+                    ctx?.Host.Paint.ClipPathReResolve?.Invoke(_control);
                 }
                 if (_box != null)
                 {
