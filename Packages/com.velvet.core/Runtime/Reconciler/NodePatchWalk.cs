@@ -75,12 +75,13 @@ namespace Velvet
 
         // A list handed back by instance does not ask its renderer for new rows, as React bails an element it is handed
         // again. With nothing owed below it renders no row: a row that reads a changed context is scheduled as every
-        // consumer is (GeneralPathReconciler.NotifyContextValueChange). With work owed below, its rows are patched with
-        // the nodes they were rendered from, so that a row owed a render that no flush gives it is reached.
+        // consumer is (GeneralPathReconciler.NotifyContextValueChange). With work owed below, or where
+        // the walk patches every node (ReconcilerContext.PatchesEveryNode), its rows are patched with the nodes they were rendered from, so that a
+        // row owed a render that no flush gives it, or a Motion's play back, is reached.
         private void PatchList(FiberVirtualListController list, VNode? oldNode, VirtualListNode newNode)
         {
             if (!ReferenceEquals(oldNode, newNode)) list.Update(newNode);
-            else if (!_host.NothingOwedBelow()) list.Revisit();
+            else if (_ctx.PatchesEveryNode || !_host.NothingOwedBelow()) list.Revisit();
         }
 
         // BaseElementNode children are inline-expanded by both the initial CreateElement chain (which routes through
@@ -135,7 +136,7 @@ namespace Velvet
             // within this call, and what the outer one mounts after that returns is still the outer one's.
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
             _ctx.CurrentPortalPlaceholder = placeholder.AsInstance();
-            var around = _ctx.Pass.EnterPortal(placeholder);
+            var around = _ctx.Pass.EnterPortal(placeholder.AsInstance());
             var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder.AsInstance());
             _patcher.OpenPortalRows(ref patch);
             var detachedHost = DetachedHost.OfPlaceholder(placeholder.AsInstance(), _ctx.FiberStack.Current);
@@ -144,7 +145,7 @@ namespace Velvet
             var mounted = false;
             try
             {
-                PointerEventsScope.NoteReconciledInto(_ctx, ChildListWrites.HostOf(container)!);
+                PointerEventsScope.NoteReconciledInto(_ctx, _ctx.ChildLists.HostOf(container.AsInstance()).Element());
                 _host.ReconcileChildren(container, patch.OldChildren, patch.NewChildren);
                 mounted = true;
             }

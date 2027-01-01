@@ -443,7 +443,7 @@ namespace Velvet
         // Removes the element's entry from each pure side-table that holds one.
         internal void ClearElementSideTables(VisualElement element)
         {
-            ChildListWrites.Drop(element);
+            ChildListWrites.Drop(element.AsInstance());
             if (ChildListWrites.IsRecording)
             {
                 CleanedElements[element.AsInstance()] = ++CleanupSerial;
@@ -1227,7 +1227,7 @@ namespace Velvet
         internal Dictionary<object, HostInstance> ParkedDiffParents { get; } = new();
 
         // The containers parked walks have written, still to be compared whole (ChildListWrites.VerifyPass).
-        internal HashSet<VisualElement> ParkedRowChecks { get; } = new();
+        internal HashSet<HostInstance> ParkedRowChecks { get; } = new();
 
         internal bool IsParkedParent(HostInstance parent)
         {
@@ -1340,7 +1340,7 @@ namespace Velvet
                 if (target.IsNone || !SamePanelPortalBridges.ContainsKey(target.Element())) continue;
 
                 _portalRowsRead.Clear();
-                ChildListWrites.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
+                ChildLists.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
                 foreach (var row in _portalRowsRead)
                 {
                     var occupant = row.Element();
@@ -1529,6 +1529,9 @@ namespace Velvet
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
 
+        // The child lists of the host this context renders into.
+        internal ChildListWrites ChildLists => Pass.Lists;
+
         // The renders a time slice parked. While one of them has work left, the pass holds what it recorded
         // and nothing of it is committed, as React commits nothing of a tree until the whole of it has rendered.
         internal List<Reconciler> ParkedRenders { get; } = new();
@@ -1558,7 +1561,7 @@ namespace Velvet
 
         internal void SuspendPass()
         {
-            ChildListWrites.Suspend(Pass);
+            ChildLists.Suspend(Pass);
             Pass.Journal.NotePark();
             PassSuspended = true;
             _holdChangesAtThePark = FiberWorkLoop.TransitionHoldChanges;
@@ -2037,7 +2040,7 @@ namespace Velvet
             }
             var entry = (Element: (HostInstance)element, Callback: refCallback,
                 Owner: owner, Pass: CurrentPass);
-            if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element.Element(), entry.Owner);
+            if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element, entry.Owner);
             if (_pendingRefAttachIndex.TryGetValue(element, out var queued))
             {
                 _pendingRefAttachesLog.Writing();
@@ -2124,10 +2127,10 @@ namespace Velvet
             {
                 SyncRefCallback(element, detached.Callback, detached.Owner);
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element.ElementOrNull()); i++)
+            for (var i = 0; i < ChildLists.HierarchyCount(element); i++)
             {
-                var child = ChildListWrites.HierarchyChild(element.Element(), i);
-                if (!SuspenseHiddenElements.IsHidden(child)) AttachRefsHiddenUnder(child.AsInstance());
+                var child = ChildLists.HierarchyChild(element, i);
+                if (!SuspenseHiddenElements.IsHidden(child.Element())) AttachRefsHiddenUnder(child);
             }
         }
 
@@ -2482,7 +2485,7 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): each boundary in these fixtures records one fallback row per position key.
                 if (entry.Key.Position != positionKey || entry.Key.PortalScope != portalScope
                     || !ReferenceEquals(entry.Value.Node, node)) continue;
-                for (var current = container; !current.IsNone; current = ChildListWrites.ContainerOf(current.Element()).AsInstance())
+                for (var current = container; !current.IsNone; current = ChildLists.ContainerOf(current))
                     if (current == entry.Key.Container) return entry.Value;
             }
             return null;
@@ -2492,7 +2495,7 @@ namespace Velvet
         internal PresenceBoundaryState? PresenceShownOnSpine(
             ComponentFiber boundary, HostInstance container, long presenceKey, AnimatePresenceNode node)
         {
-            for (var current = container; !current.IsNone; current = ChildListWrites.ContainerOf(current.Element()).AsInstance())
+            for (var current = container; !current.IsNone; current = ChildLists.ContainerOf(current))
             {
                 if (PresenceStates.TryGetValue((boundary, current, presenceKey), out var state)
                     && state.WasExpandedFrom(node))
@@ -2942,6 +2945,34 @@ namespace Velvet
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
 
+        // What the keyed child being emitted records its Motions' returns in, where it is back from an exit under way;
+        // null for any other. Same set/restore discipline as PresenceAnchorMotion.
+        internal PresenceReturnPlays? PresenceReturns;
+
+        // Whether the walk leaves out no node for being the one the render before it had, nor what a component that did
+        // not render last returned. In a child re-added mid-exit each Motion plays back, and takes its slot among its
+        // siblings, as it is patched.
+        internal bool PatchesEveryNode => PresenceReturns != null;
+
+        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
+        // patches them, and played where the commit cancels each one's exit.
+        internal sealed class PresenceReturnPlays
+        {
+            private Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
+
+            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
+
+            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
+            {
+                if (element == null) return null;
+                return _plays.TryGetValue(element, out var play) ? play : null;
+            }
+
+            internal Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> Copy() => new(_plays);
+
+            internal void PutBack(Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> plays) => _plays = plays;
+        }
+
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and
@@ -2953,7 +2984,7 @@ namespace Velvet
         // presence expanding in a deferred mount (no emission around it) takes as its enclosing child.
         internal PresenceChildContext? PresenceChildOf(HostInstance element)
         {
-            for (var ancestor = element; !ancestor.IsNone; ancestor = ChildListWrites.ParentOf(ancestor.Element()).AsInstance())
+            for (var ancestor = element; !ancestor.IsNone; ancestor = ChildLists.ParentOf(ancestor))
             {
                 if (PresenceChildRoots.TryGetValue(ancestor.Element(), out var owner))
                 {
@@ -3052,8 +3083,22 @@ namespace Velvet
 
             internal DescendantStatus StatusOf(int index) => _statuses[index];
 
+            // The variant exit the child's anchor plays, null where it plays none.
+            internal StyleTransitionConfig? AnchorExit { private get; init; }
+
+            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
+
+            // The variant exit of a descendant that has completed.
+            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            {
+                var index = IndexOf(element);
+                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
+                    ? Descendants[index].Config : null;
+            }
+
             internal void CompleteAnchor()
             {
+                CompletedAnchorExit = AnchorExit;
                 if (Settles() && TrySettle()) _onSettled();
             }
 
@@ -3438,7 +3483,16 @@ namespace Velvet
         internal readonly List<HostInstance> WaveHasVariantRegions = new();
 
         // Written by the Reconciler that owns this context, as it is built.
-        internal HostConfig HostConfig { get; set; } = null!;
+        internal HostConfig HostConfig
+        {
+            get => _hostConfig;
+            set
+            {
+                _hostConfig = value;
+                Pass.Lists = value.Rows.Writes;
+            }
+        }
+        private HostConfig _hostConfig = null!;
 
         // The Reconciler that owns this context, which ends a wave's pass (FiberWave.End).
         internal Reconciler? Root { get; set; }

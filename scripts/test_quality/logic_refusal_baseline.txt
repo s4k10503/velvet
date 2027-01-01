@@ -24,7 +24,7 @@ Packages/com.velvet.core/Runtime/Hooks/StateUpdater.cs	1
 Packages/com.velvet.core/Runtime/Hooks/TransitionStarter.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/CarriedReads.cs	3
 Packages/com.velvet.core/Runtime/Reconciler/ChildElementPlacement.cs	1
-Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	22
+Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	21
 Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs	3
 Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/FiberAnimateMotionApplier.cs	1
@@ -44,7 +44,7 @@ Packages/com.velvet.core/Runtime/Reconciler/FiberGradientApplier.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberKeying.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberLane.cs	2
 Packages/com.velvet.core/Runtime/Reconciler/FiberLayoutReflow.cs	2
-Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs	17
+Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs	19
 Packages/com.velvet.core/Runtime/Reconciler/FiberOutletScope.cs	2
 Packages/com.velvet.core/Runtime/Reconciler/FiberPaintLeases.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/FiberPropApplier.cs	1
@@ -57,6 +57,7 @@ Packages/com.velvet.core/Runtime/Reconciler/FiberWrapperElementAppliers.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberZLayerCoordinator.cs	20
 Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs	8
 Packages/com.velvet.core/Runtime/Reconciler/HeldPatches.cs	1
+Packages/com.velvet.core/Runtime/Reconciler/LiveRows.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/PanelFocusMemory.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/PanelHostFactory.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/ReconcileState.cs	1
@@ -82,7 +83,7 @@ Packages/com.velvet.core/Runtime/Styling/MotionLayoutIdDriver.cs	13
 Packages/com.velvet.core/Runtime/Styling/MotionNativeTransitionGuard.cs	7
 Packages/com.velvet.core/Runtime/Styling/MotionPropertyClassParser.cs	1
 Packages/com.velvet.core/Runtime/Styling/MotionSlotContext.cs	16
-Packages/com.velvet.core/Runtime/Styling/MotionSpringClassParser.cs	12
+Packages/com.velvet.core/Runtime/Styling/MotionSpringClassParser.cs	11
 Packages/com.velvet.core/Runtime/Styling/MotionSpringDriver.cs	6
 Packages/com.velvet.core/Runtime/Styling/NativeTransitionVelocity.cs	2
 Packages/com.velvet.core/Runtime/Styling/OutlineHosting.cs	9

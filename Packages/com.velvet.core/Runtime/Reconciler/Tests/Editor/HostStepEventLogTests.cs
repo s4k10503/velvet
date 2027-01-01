@@ -37,9 +37,9 @@ namespace Velvet.Tests
 
             public override void Dispose() => _inner.Dispose();
 
-            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+            internal override HostRows Rows => _inner.Rows;
 
-            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
+            internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override void EnterRender()
             {
@@ -81,9 +81,9 @@ namespace Velvet.Tests
 
             public override void Dispose() => _inner.Dispose();
 
-            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+            internal override HostRows Rows => _inner.Rows;
 
-            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
+            internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override void EnterRender() => _inner.EnterRender();
 

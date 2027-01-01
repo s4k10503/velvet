@@ -72,7 +72,7 @@ namespace Velvet.Tests
             ChildListWrites.BeginPass();
 
             // Assert
-            Assert.That(RowModelAccess.Peek(container)!.ElementAt(0), Is.SameAs(container[0]));
+            Assert.That(RowModelAccess.Peek(container)!.ElementAt(0).Value, Is.SameAs(container[0]));
         }
 
         [Test]
@@ -90,7 +90,7 @@ namespace Velvet.Tests
             ChildListWrites.VerifyTouched();
 
             // Assert
-            Assert.That(RowModelAccess.Peek(container)!.ElementAt(0), Is.SameAs(container[0]));
+            Assert.That(RowModelAccess.Peek(container)!.ElementAt(0).Value, Is.SameAs(container[0]));
         }
 
         // GREEN_ON_BASE(characterization): the base watches the panel a pass reconciles onto. Drop
@@ -276,7 +276,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base empties a model before it fills it from the sorted list. Delete
-        // `rows.Clear();` from ChildListWrites.HierarchySort and a sort nested in another write leaves the model
+        // `rows.Clear();` from ChildListWrites.Refill and a sort nested in another write leaves the model
         // holding each child twice until the outer write ends.
         [Test]
         public void Given_AHandlerThatSortsAContainerFromAChildsDetach_When_TheChildIsRemoved_Then_AReadInTheHandlerCountsEachSortedChildOnce()
@@ -290,7 +290,7 @@ namespace Velvet.Tests
             var counted = -1;
             child.RegisterCallback<DetachFromPanelEvent>(_ =>
             {
-                ChildListWrites.HierarchySort(sorted, (x, y) => string.CompareOrdinal(x.name, y.name));
+                LiveRows.HierarchySort(sorted, (x, y) => string.CompareOrdinal(x.name, y.name));
                 counted = ChildListWrites.RenderedCount(sorted);
             });
 

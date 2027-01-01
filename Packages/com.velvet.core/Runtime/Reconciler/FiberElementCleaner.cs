@@ -27,7 +27,7 @@ namespace Velvet
             if (ChildListWrites.Undoable)
             {
                 MarkFibersLeaving(element);
-                ChildListWrites.RecordTeardownAt(new TurnTeardown(this, element, poolable, plan), parent, turn);
+                ChildListWrites.RecordTeardownAt(new TurnTeardown(this, element, poolable, plan), parent.AsInstance(), turn);
                 RemoveCleaned(parent, element);
                 return;
             }
@@ -73,7 +73,7 @@ namespace Velvet
         {
             ExceptionDispatchInfo? first = null;
             var ordered = observedWithin || _ctx.PendingZLayerDeadReals.Count > 0 || _ctx.ZLayerPlaceholders.Count > 0;
-            if (ChildListWrites.RemoveTornDown(row, ordered, ref first))
+            if (_ctx.ChildLists.RemoveTornDown(row.AsInstance(), ordered, ref first))
             {
                 ReleaseRetiredZLayerReals(static (cleaner, real, poolable) => cleaner.ReturnOccupantToPool(real, poolable), ref first);
             }
@@ -781,7 +781,7 @@ namespace Velvet
             ForgetPortalPlaceholder(instance);
 
             // Read before any is cleaned: the cleanup of one row can take the rows of a Portal inside it.
-            var rows = ChildListWrites.RowsOf(portalInfo.Container);
+            var rows = _ctx.ChildLists.RowsOf(portalInfo.Container);
             foreach (var row in rows)
             {
                 var child = row.Element();
@@ -968,13 +968,13 @@ namespace Velvet
                 if (ChildListWrites.RemovalThrewAbove(real) && DetachBegan(real)) continue;
                 try
                 {
-                    ChildListWrites.AtOnce(() => ChildListWrites.RemoveFromHierarchy(real));
+                    _ctx.ChildLists.AtOnce(() => ChildListWrites.RemoveFromHierarchy(real));
                 }
                 catch (Exception exception)
                 {
                     var filed = owner != null
                         ? ChildListWrites.FileUnderTheOwner(owner, exception)
-                        : ChildListWrites.FileUnderTheRun(_ctx.Pass, root, null, exception);
+                        : ChildListWrites.FileUnderTheRun(_ctx.Pass, root, default, exception);
                     if (!filed) first ??= ExceptionDispatchInfo.Capture(exception);
                 }
                 release(this, real, poolable);

@@ -309,6 +309,9 @@ namespace Velvet
         /// property holds on the element <paramref name="context"/> reads, which a theme change moves; false off a
         /// panel, where the element resolves none.
         /// </summary>
+        internal static bool IsThemeColor(string className)
+            => s_themeColors.ContainsKey(StyleArbitraryValueResolver.StripImportant(className, out _));
+
         internal static bool TryParseThemeColor(string className, MotionSlotContext context, out ArbitraryStyle style)
         {
             style = default;

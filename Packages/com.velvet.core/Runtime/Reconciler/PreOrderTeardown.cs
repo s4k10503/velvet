@@ -107,8 +107,8 @@ namespace Velvet
         // takes down (DeletionCommit.TakeDownLeaving).
         private HostInstance RowAt(HostInstance container, int slot)
         {
-            if (PlansTakeDowns) return ChildListWrites.RowAt(container.Element(), slot).AsInstance();
-            var rendered = _rendered.Of(container);
+            if (PlansTakeDowns) return Ctx.ChildLists.RowAt(container, slot);
+            var rendered = _rendered.Of(Ctx.ChildLists, container);
             return slot >= 0 && slot < rendered.Count ? rendered[slot] : default;
         }
 
@@ -178,9 +178,8 @@ namespace Velvet
             try
             {
                 // Copied first: a cleanup can change the children.
-                var host = element.Element();
-                var count = ChildListWrites.HierarchyCount(host);
-                for (var i = 0; i < count; i++) children.Add(ChildListWrites.HierarchyChild(host, i).AsInstance());
+                var count = Ctx.ChildLists.HierarchyCount(element);
+                for (var i = 0; i < count; i++) children.Add(Ctx.ChildLists.HierarchyChild(element, i));
                 foreach (var child in children)
                 {
                     var childElement = child.Element();
@@ -217,7 +216,7 @@ namespace Velvet
         private void VisitPortalRows(HostInstance placeholder)
         {
             if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Container == null) return;
-            foreach (var row in _rendered.Of(portal.Container.AsInstance()))
+            foreach (var row in _rendered.Of(Ctx.ChildLists, portal.Container.AsInstance()))
             {
                 Visit(Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row);
                 if (PlansTakeDowns) Steps.Add(new Step { Left = row, Element = placeholder });

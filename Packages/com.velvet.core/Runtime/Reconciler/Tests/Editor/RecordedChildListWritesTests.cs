@@ -54,7 +54,7 @@ namespace Velvet.Tests
 
         private static void RecordedRemoveAt(VisualElement container, int index)
         {
-            using (ChildListWrites.QueueWrite()) ChildListWrites.RemoveAtForMove(container, index);
+            using (ChildListWrites.QueueWrite()) RowModelAccess.RemoveAtForMove(container, index);
         }
 
         // GREEN_ON_BASE(characterization): the base applies a removal behind the insert recorded into the container ahead of it.
@@ -160,7 +160,7 @@ namespace Velvet.Tests
             var container = Holding(new VisualElement());
 
             // Act
-            ChildListWrites.RemoveAtForMove(container, 0);
+            RowModelAccess.RemoveAtForMove(container, 0);
 
             // Assert
             Assert.That(container.hierarchy.childCount, Is.EqualTo(0));
