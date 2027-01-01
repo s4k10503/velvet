@@ -6,11 +6,15 @@ namespace Velvet
     // implementation is UIToolkitHost.
     internal abstract class HostConfig
     {
-        // None for an instance that is a child of nothing.
-        internal abstract HostInstance ParentOf(HostInstance instance);
+        // The child lists of the host's kind, one object to every tree on it.
+        internal abstract HostRows Rows { get; }
 
-        // The fiber that was rendering where the core made the instance, null for one the application made.
-        internal abstract ComponentFiber? OwnerOf(HostInstance instance);
+        internal HostInstance ParentOf(HostInstance instance) => Rows.ParentOf(instance);
+
+        internal ComponentFiber? OwnerOf(HostInstance instance) => Rows.OwnerOf(instance);
+
+        // As HostRows.SlotHolderOf, for an instance this tree keeps somewhere else.
+        internal virtual HostInstance SlotHolderOf(HostInstance instance) => instance;
 
         // Around one component's render and the walk of its output. Always paired, and nested where a render runs
         // inside another.

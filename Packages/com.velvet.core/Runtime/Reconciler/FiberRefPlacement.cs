@@ -233,7 +233,7 @@ namespace Velvet
             var mount = fiber.MountPoint;
             if (mount.IsNone) return default;
             var container = RowParentOf(fiber);
-            var rows = _rendered.Of(mount);
+            var rows = _rendered.Of(_ctx.ChildLists, mount);
             var slot = fiber.MountSlotStart;
             if (slot >= 0 && slot < rows.Count && ParentOf(rows[slot]) == container) return rows[slot];
             behindLast = true;
@@ -289,10 +289,10 @@ namespace Velvet
         // for.
         private bool SiblingPrecedes(HostInstance a, HostInstance b)
         {
-            var parent = ChildListWrites.ContainerOf(a.Element());
+            var parent = _ctx.ChildLists.ContainerOf(a);
             // MUTANT_SURVIVES(equivalent, boundary): a and b are two distinct branches under their lowest common
             // ancestor, where the loop in Precedes stops once the chains differ, so their indices never tie.
-            return _rendered.IndexIn(parent.AsInstance(), a) < _rendered.IndexIn(parent.AsInstance(), b);
+            return _rendered.IndexIn(_ctx.ChildLists, parent, a) < _rendered.IndexIn(_ctx.ChildLists, parent, b);
         }
 
         // The element and each parent it has in this tree, up to the root.
@@ -305,12 +305,12 @@ namespace Velvet
 
         internal HostInstance ParentOf(HostInstance element)
         {
-            var physical = ChildListWrites.ParentOf(element.Element());
-            if (physical == null) return default;
+            var physical = _ctx.ChildLists.ParentOf(element);
+            if (physical.IsNone) return default;
             if (_standInOf.TryGetValue(element, out var standIn)) return standIn;
-            return ChildListWrites.ContainerOf(element.Element()) is PortalContainer portal ? portal.Placeholder.AsInstance() : physical.AsInstance();
+            return _ctx.ChildLists.ContainerOf(element) is { Value: PortalContainer portal } ? portal.Placeholder.AsInstance() : physical;
         }
 
-        private int LogicalSlotOf(HostInstance element) => _rendered.SlotIn(ChildListWrites.ContainerOf(element.Element()).AsInstance(), element);
+        private int LogicalSlotOf(HostInstance element) => _rendered.SlotIn(_ctx.ChildLists, _ctx.ChildLists.ContainerOf(element), element);
     }
 }

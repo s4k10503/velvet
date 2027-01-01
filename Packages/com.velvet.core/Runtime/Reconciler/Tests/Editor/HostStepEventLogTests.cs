@@ -29,9 +29,9 @@ namespace Velvet.Tests
                 _failing = failing;
             }
 
-            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+            internal override HostRows Rows => _inner.Rows;
 
-            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
+            internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override void EnterRender()
             {
@@ -65,9 +65,9 @@ namespace Velvet.Tests
 
             internal LayoutFailingHost(HostConfig inner) => _inner = inner;
 
-            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+            internal override HostRows Rows => _inner.Rows;
 
-            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
+            internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override void EnterRender() => _inner.EnterRender();
 

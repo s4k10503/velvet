@@ -14,7 +14,7 @@ namespace Velvet.Tests
     /// what it calls and not by its spelling, and only for the runtime assembly: <c>Velvet.Editor</c> and user code
     /// write child lists too. <c>PrivateSubtrees</c> names the types that write only into an element they built and
     /// own, which no walk addresses by slot. The control case reads the same scan over a type of this assembly that
-    /// writes six ways, so a scan that stopped finding calls fails it. A second scan fails when a method of
+    /// writes seven ways, so a scan that stopped finding calls fails it. A second scan fails when a method of
     /// <c>MovedReaders</c> searches the live child list (<c>IndexOf</c>, or <see cref="LogicalChildSlots.IsInvisible"/>
     /// over each child) rather than reading the row model; its control reads a type that does both.
     /// </summary>
@@ -25,6 +25,12 @@ namespace Velvet.Tests
         {
             "Add", "Insert", "Remove", "RemoveAt", "RemoveFromHierarchy", "Clear", "Sort",
             "PlaceBehind", "PlaceInFront", "BringToFront", "SendToBack",
+        };
+
+        private static readonly HashSet<string> HostWriters = new()
+        {
+            nameof(HostRows.Insert), nameof(HostRows.Remove), nameof(HostRows.RemoveAt), nameof(HostRows.TakeOut),
+            nameof(HostRows.ClearEmpty), nameof(HostRows.Exchange),
         };
 
         // Types that build a subtree of their own and write only into elements of it.
@@ -66,6 +72,11 @@ namespace Velvet.Tests
                 .OrderBy(line => line)
                 .ToList();
 
+        private static bool IsHostWrite(MethodReference callee)
+            => callee.DeclaringType.FullName is var type
+                && (type == typeof(HostRows).FullName || type == typeof(LiveRows).FullName)
+                && HostWriters.Contains(callee.Name);
+
         // Resolved through the loaded assemblies, which Cecil's own resolver cannot reach for engine types.
         private static bool IsVisualElementType(TypeReference? type)
         {
@@ -93,15 +104,15 @@ namespace Velvet.Tests
                 .SelectMany(method => method.Body.Instructions
                     // Any operand, so a method group made a delegate is read as well as a call.
                     .Select(instruction => instruction.Operand as MethodReference)
-                    .Where(callee => callee != null && ChildListWriters.Contains(callee.Name)
-                        && IsVisualElementType(callee.DeclaringType))
+                    .Where(callee => callee != null && ((ChildListWriters.Contains(callee.Name)
+                        && IsVisualElementType(callee.DeclaringType)) || IsHostWrite(callee)))
                     .Select(callee => $"{method.DeclaringType.FullName}.{method.Name} calls "
                         + $"{callee!.DeclaringType.Name}.{callee.Name}"))
                 .Distinct()
                 .OrderBy(line => line)
                 .ToList();
 
-        // Six ways to write a child list, none through ChildListWrites.
+        // Seven ways to write a child list, none through ChildListWrites.
         private static class Offender
         {
             internal static void Add(VisualElement parent, VisualElement child) => parent.Add(child);
@@ -110,6 +121,7 @@ namespace Velvet.Tests
             internal static void Detach(VisualElement child) => child.RemoveFromHierarchy();
             internal static void Reorder(VisualElement child) => child.BringToFront();
             internal static Action<VisualElement> MethodGroup(VisualElement parent) => parent.Add;
+            internal static void ThroughTheHost(HostInstance child) => LiveRows.Instance.TakeOut(child);
         }
 
         // Two list searches, one of each kind the scan reads.
@@ -154,7 +166,10 @@ namespace Velvet.Tests
         {
             // Arrange — a host's content puts itself into its document's root, which no walk addresses by slot.
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
-            var exempt = new HashSet<string>(PrivateSubtrees) { typeof(ChildListWrites).FullName!, "Velvet.PanelHostContent" };
+            var exempt = new HashSet<string>(PrivateSubtrees) 
+            {
+                typeof(ChildListWrites).FullName!, typeof(LiveRows).FullName!, "Velvet.PanelHostContent",
+            };
 
             // Act
             var offenders = OffendersIn(runtime, type => !exempt.Contains(OuterName(type)!));
@@ -164,7 +179,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATypeThatWritesAChildListSixWays_When_TheScanReadsIt_Then_ItFindsEveryWay()
+        public void Given_ATypeThatWritesAChildListSevenWays_When_TheScanReadsIt_Then_ItFindsEveryWay()
         {
             // Arrange
             using var tests = ModuleDefinition.ReadModule(typeof(RowModelRoutingTests).Assembly.Location);
@@ -174,7 +189,7 @@ namespace Velvet.Tests
                 && type.Name.StartsWith("Offender", StringComparison.Ordinal));
 
             // Assert
-            Assert.That(offenders, Has.Count.EqualTo(6));
+            Assert.That(offenders, Has.Count.EqualTo(7));
         }
     }
 }

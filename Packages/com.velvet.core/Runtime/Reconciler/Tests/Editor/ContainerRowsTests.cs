@@ -600,7 +600,7 @@ namespace Velvet.Tests
         private static ContainerRows ModelOf(List<VisualElement> elements)
         {
             var rows = new ContainerRows();
-            for (var i = 0; i < elements.Count; i++) rows.Insert(i, elements[i], RowKind.Rendered);
+            for (var i = 0; i < elements.Count; i++) rows.Insert(i, elements[i].AsInstance(), RowKind.Rendered);
             return rows;
         }
 
@@ -876,7 +876,7 @@ namespace Velvet.Tests
             var rows = ModelOf(elements);
 
             // Act
-            rows.Remove(elements[0]);
+            rows.Remove(elements[0].AsInstance());
 
             // Assert
             Assert.That(RowModelAccess.FirstBlockElements(rows)[2], Is.Null);
@@ -903,7 +903,7 @@ namespace Velvet.Tests
             // Arrange
             var elements = Rendered(ContainerRows.BlockMax + 1);
             var rows = ModelOf(elements);
-            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i]);
+            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i].AsInstance());
 
             // Act
             var first = rows.ElementAt(0);
@@ -921,7 +921,7 @@ namespace Velvet.Tests
             var rows = ModelOf(elements);
 
             // Act
-            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i]);
+            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i].AsInstance());
 
             // Assert
             Assert.That(RowModelAccess.HasElementTable(rows), Is.False);
@@ -946,7 +946,7 @@ namespace Velvet.Tests
             var rows = ModelOf(Rendered(ContainerRows.BlockMax + 1));
 
             // Act
-            var contained = rows.Contains(new VisualElement());
+            var contained = rows.Contains(new VisualElement().AsInstance());
 
             // Assert
             Assert.That(contained, Is.False);

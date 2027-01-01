@@ -18,9 +18,10 @@ namespace Velvet
             _cleaner = cleaner;
         }
 
-        internal override HostInstance ParentOf(HostInstance instance) => LiveRows.ParentOf(instance.Element()).AsInstance();
+        internal override HostRows Rows => LiveRows.Instance;
 
-        internal override ComponentFiber? OwnerOf(HostInstance instance) => LiveRows.OwnerOf(instance.Element());
+        internal override HostInstance SlotHolderOf(HostInstance instance)
+            => FiberZLayerCoordinator.PlaceholderOf(_ctx, instance.Element()).AsInstance().Or(instance);
 
         // Read before the walk so a stylesheet attached since the last one declares its tokens to this one.
         internal override void EnterRender() => _themes.Push(StyleThemeTokens.Pass(_ctx));

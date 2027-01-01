@@ -796,7 +796,7 @@ namespace Velvet
         // ChildReconciler.PlaceStagedAheadOf, for the pass that is applying (TurnPlacements).
         internal void PlaceStagedAheadOf(PortalContainer staging, int end) => ChildPass.PlaceStagedAheadOf(staging, end);
 
-        internal void PlaceAtTheEndOf(VisualElement placeholder) => ChildPass.PlaceAtTheEndOf(placeholder.AsInstance());
+        internal void PlaceAtTheEndOf(HostInstance placeholder) => ChildPass.PlaceAtTheEndOf(placeholder);
 
         internal void PlaceRelocatedAheadOf(long place) => ChildPass.PlaceRelocatedAheadOf(place);
 

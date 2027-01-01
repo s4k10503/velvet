@@ -1392,7 +1392,7 @@ namespace Velvet
             context.PendingZLayerResorts.Clear();
             var created = new HashSet<HostInstance>();
             foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
-            created.UnionWith(ChildListWrites.Abandon(pass));
+            created.UnionWith(context.ChildLists.Abandon(pass));
             context.ParkedRenders.Clear();
             var lanes = pass.Journal.Discard();
             context.PendingCaughtErrorReports.RemoveAll(report => pass.Journal.IsCatchOfThisPass(report.Sequence));

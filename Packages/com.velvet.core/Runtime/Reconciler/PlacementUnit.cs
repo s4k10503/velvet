@@ -12,15 +12,15 @@ namespace Velvet
         internal PlacementUnit? Outer;
         // The one the same walk opened ahead of this one.
         internal PlacementUnit? Earlier;
-        internal VisualElement? Container;
+        internal HostInstance Container;
         // The component, or the one whose output a construct is part of.
         internal ComponentFiber? Fiber;
         // The row the walk reached last ahead of the unit; null where it had reached none.
-        internal VisualElement? Behind;
+        internal HostInstance Behind;
         internal bool IsNew;
         // Written where the walk places its rows (ChildElementPlacement).
         internal bool IsMoved;
-        internal VisualElement? Portal;
+        internal HostInstance Portal;
         // Whether Fiber rendered on its own, in no walk of its container, which leaves what stands around it to be found
         // once every walk of the wave has run (TurnPlacements.Plan). No unit of its own.
         internal bool IsRun;
@@ -37,12 +37,12 @@ namespace Velvet
         {
             Outer = null;
             Earlier = null;
-            Container = null;
+            Container = default;
             Fiber = null;
-            Behind = null;
+            Behind = default;
             IsNew = false;
             IsMoved = false;
-            Portal = null;
+            Portal = default;
             IsRun = false;
             IsConstruct = false;
             FirstRow = 0;

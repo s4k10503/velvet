@@ -445,7 +445,7 @@ namespace Velvet
         // walk). The slot check degrades a stale oldNodes/DOM mismatch (e.g. after a prior aborted/suspended
         // commit) to a fresh create instead of throwing IndexOutOfRange — the time-sliced keyed path asserts
         // this invariant; the general path can be re-entered mid-suspend so it guards defensively.
-        private static int MatchOldLeaf(GeneralCommitState commit, ChildKey key, int ordinal, bool linear)
+        private int MatchOldLeaf(GeneralCommitState commit, ChildKey key, int ordinal, bool linear)
         {
             int oldIndex;
             if (linear && ordinal < commit.OldKeys.Count && commit.OldKeys[ordinal].Equals(key)
@@ -461,7 +461,7 @@ namespace Velvet
             {
                 return -1;
             }
-            return LogicalChildSlots.TryGetPhysical(commit.Parent.Element(), commit.SlotStart + oldIndex, out _) ? oldIndex : -1;
+            return _ctx.ChildLists.TryGetPhysical(commit.Parent, commit.SlotStart + oldIndex, out _) ? oldIndex : -1;
         }
 
         // The position a node at position was walked at, which names the construct it sits in; zero where position is the
@@ -595,11 +595,11 @@ namespace Velvet
             return orphanContainers;
         }
 
-        private static bool IsInsideOrphan(
+        private bool IsInsideOrphan(
             HostInstance mountPoint,
             HashSet<HostInstance> orphanContainers)
         {
-            for (var ve = mountPoint; !ve.IsNone; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (var ve = mountPoint; !ve.IsNone; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (orphanContainers.Contains(ve)) return true;
             }
@@ -840,7 +840,7 @@ namespace Velvet
             GeneralCommitState commit, ComponentFiber? fiber, long turn, HostInstance container = default)
         {
             if (!commit.RecordsTurns) return null;
-            var anchor = ChildListWrites.RecordTurnBegin(turn == 0 && container.IsNone ? fiber : null, container.ElementOrNull());
+            var anchor = ChildListWrites.RecordTurnBegin(turn == 0 && container.IsNone ? fiber : null, container);
             if (anchor != null) commit.Anchors[new TurnKey(fiber, turn)] = anchor;
             return anchor;
         }
@@ -1754,18 +1754,18 @@ namespace Velvet
         {
             if (walk.Commit is not { } commit || walk.Parent.IsNone || !_ctx.WaveRecords || !ChildListWrites.IsRecording) return null;
             var parent = walk.Parent;
-            if (ChildListWrites.HostOf(parent.Element()) is { } host and not PortalContainer && ChildListWrites.IsCreatedByThePass(host)) return null;
+            if (_ctx.ChildLists.HostOf(parent) is { IsNone: false, Value: not PortalContainer } host && ChildListWrites.IsCreatedByThePass(host)) return null;
             var pass = _ctx.Pass;
             var unit = pass.RentUnit();
             unit.Outer = pass.Around;
-            unit.Container = ChildListWrites.ContentOf(parent.Element());
+            unit.Container = _ctx.ChildLists.ContentOf(parent);
             unit.Fiber = fiber;
             unit.IsNew = isNew;
             unit.IsConstruct = isConstruct;
             unit.OldFirstRow = old?.FirstRow ?? -1;
             unit.OldOrder = old?.Order ?? -1;
             unit.FirstRow = commit.NewElements.Count;
-            unit.Behind = unit.FirstRow > 0 ? commit.NewElements[unit.FirstRow - 1].element.Element() : null;
+            unit.Behind = unit.FirstRow > 0 ? commit.NewElements[unit.FirstRow - 1].element : default;
             unit.Earlier = commit.LastUnit;
             commit.LastUnit = unit;
             pass.Around = unit;
@@ -2554,10 +2554,10 @@ namespace Velvet
                     _met.Add(element);
                     if (slots.Container != null) (under ??= new List<HostInstance>()).Add(element);
                 }
-                var count = ChildListWrites.HierarchyCount(element.ElementOrNull());
+                var count = _ctx.ChildLists.HierarchyCount(element);
                 for (var i = 0; i < count; i++)
                 {
-                    Meet(ChildListWrites.HierarchyChild(element.Element(), i).AsInstance(), ref under);
+                    Meet(_ctx.ChildLists.HierarchyChild(element, i), ref under);
                 }
             }
         }
@@ -2575,7 +2575,7 @@ namespace Velvet
             foreach (var placeholder in candidates)
             {
                 if (HolderOf(placeholder, roots) != element) continue;
-                foreach (var held in ChildListWrites.RowsOf(_ctx.PortalState[placeholder].Container))
+                foreach (var held in _ctx.ChildLists.RowsOf(_ctx.PortalState[placeholder].Container))
                 {
                     var portalRow = held.Element();
                     // A relocated row is hidden or revealed as the element it stands for, as SetPrimaryHidden takes a
@@ -2608,9 +2608,9 @@ namespace Velvet
         // host element's own reconcile below them decided its hide when that reconcile ended. Told by element
         // rather than by boundary fiber, since one component can render both Suspenses.
         // The walk up meets one of roots: the only caller passes rows CollectWrapperFibersUnder found under them.
-        private static bool HiddenByANestedSuspense(InlineWalk walk, HostInstance mount, HashSet<HostInstance> roots)
+        private bool HiddenByANestedSuspense(InlineWalk walk, HostInstance mount, HashSet<HostInstance> roots)
         {
-            for (var ve = mount; ; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (var ve = mount; ; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (roots.Contains(ve)) return walk.HiddenPrimaryElements.Contains(ve);
                 if (SuspenseHiddenElements.IsHiddenInTheWalk(ve.Element())) return true;
@@ -2655,7 +2655,7 @@ namespace Velvet
 
         // The element a reveal of these roots finds the fiber by. A fiber mounted at a Portal's target is not inside
         // any element of the portal, so its holder is the one the portal's placeholder sits under.
-        private static HostInstance HolderFor(ComponentFiber fiber, HostInstance placeholder, HashSet<HostInstance> roots)
+        private HostInstance HolderFor(ComponentFiber fiber, HostInstance placeholder, HashSet<HostInstance> roots)
         {
             var holder = HolderOf(fiber.MountHost, roots);
             return holder.IsNone && !placeholder.IsNone ? HolderOf(placeholder, roots) : holder;
@@ -2710,12 +2710,12 @@ namespace Velvet
             return elements;
         }
 
-        private static bool IsAtOrUnder(HostInstance element, HashSet<HostInstance> roots)
+        private bool IsAtOrUnder(HostInstance element, HashSet<HostInstance> roots)
             => !HolderOf(element, roots).IsNone;
 
-        private static HostInstance HolderOf(HostInstance element, HashSet<HostInstance> roots)
+        private HostInstance HolderOf(HostInstance element, HashSet<HostInstance> roots)
         {
-            for (var ve = element; !ve.IsNone; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (var ve = element; !ve.IsNone; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (roots.Contains(ve)) return ve;
             }
@@ -2732,7 +2732,7 @@ namespace Velvet
             }
             commit.OffscreenAt.Applies(_ctx.HostCommit, display, offscreen);
             if (display == null) return;
-            foreach (var (_, element, hidden) in display) _ctx.Pass.HidesDecided[element.Element()] = hidden;
+            foreach (var (_, element, hidden) in display) _ctx.Pass.HidesDecided[element] = hidden;
         }
 
         // Walks what the boundary's record says is in the container — the fallback, behind the primary where that
@@ -3318,17 +3318,17 @@ namespace Velvet
             if (owner != null && !ReferenceEquals(owner, roots)) return false;
             if (_ctx.PortalState.TryGetValue(element, out var portal)) return HoldsAMotionInPortal(portal, roots);
             if (_ctx.MotionNodes.ContainsKey(element.Element())) return true;
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element.ElementOrNull()); i++)
+            for (var i = 0; i < _ctx.ChildLists.HierarchyCount(element); i++)
             {
-                var child = ChildListWrites.HierarchyChild(element.Element(), i);
-                if (!FiberZLayerCoordinator.IsRelocatedReal(child) && HoldsAMotionUnder(child.AsInstance(), roots)) return true;
+                var child = _ctx.ChildLists.HierarchyChild(element, i);
+                if (!FiberZLayerCoordinator.IsRelocatedReal(child.Element()) && HoldsAMotionUnder(child, roots)) return true;
             }
             return false;
         }
 
         private bool HoldsAMotionInPortal(PortalRecord portal, List<HostInstance> roots)
         {
-            foreach (var row in ChildListWrites.RowsOf(portal.Container))
+            foreach (var row in _ctx.ChildLists.RowsOf(portal.Container))
             {
                 if (HoldsAMotionUnder(row, roots)) return true;
             }
@@ -3504,12 +3504,12 @@ namespace Velvet
             {
                 count += CollectOwnExit(element, motion, ref inheritedExit, ref frame, in walk, out own);
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element.ElementOrNull()); i++)
+            for (var i = 0; i < _ctx.ChildLists.HierarchyCount(element); i++)
             {
                 // A relocated element is reached through its placeholder, which the walk follows already.
-                var child = ChildListWrites.HierarchyChild(element.Element(), i);
-                if (FiberZLayerCoordinator.IsRelocatedReal(child)) continue;
-                count += CollectDescendantExitsUnder(child.AsInstance(), inheritedExit, frame, in walk);
+                var child = _ctx.ChildLists.HierarchyChild(element, i);
+                if (FiberZLayerCoordinator.IsRelocatedReal(child.Element())) continue;
+                count += CollectDescendantExitsUnder(child, inheritedExit, frame, in walk);
             }
             FinishOwnExit(in own, ambientFrame, frame, in walk);
             return count;
@@ -3560,7 +3560,7 @@ namespace Velvet
             in DescendantExitWalk walk)
         {
             var count = 0;
-            foreach (var row in ChildListWrites.RowsOf(portal.Container))
+            foreach (var row in _ctx.ChildLists.RowsOf(portal.Container))
             {
                 count += CollectDescendantExitsUnder(row, inheritedExit, frame, in walk);
             }
@@ -4124,7 +4124,7 @@ namespace Velvet
             }
             // A ghost that left the tree is not the element this re-entry mounts.
             if (!state.ExitAnchors.TryGetValue(key, out var ghost)) return null;
-            if (ChildListWrites.ParentOf(ghost.Element()) == null) return null;
+            if (_ctx.ChildLists.ParentOf(ghost).IsNone) return null;
             var restore = new PinnedRestore(ghost);
             var classNames = (node as BaseElementNode)?.ClassNames;
             var motionElement = state.MotionElements.GetValueOrDefault(key);

@@ -135,7 +135,7 @@ namespace Velvet
             // within this call, and what the outer one mounts after that returns is still the outer one's.
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
             _ctx.CurrentPortalPlaceholder = placeholder.AsInstance();
-            var around = _ctx.Pass.EnterPortal(placeholder);
+            var around = _ctx.Pass.EnterPortal(placeholder.AsInstance());
             var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder.AsInstance());
             _patcher.OpenPortalRows(ref patch);
             var detachedHost = DetachedHost.OfPlaceholder(placeholder.AsInstance(), _ctx.FiberStack.Current);
@@ -144,7 +144,7 @@ namespace Velvet
             var mounted = false;
             try
             {
-                PointerEventsScope.NoteReconciledInto(_ctx, ChildListWrites.HostOf(container)!);
+                PointerEventsScope.NoteReconciledInto(_ctx, _ctx.ChildLists.HostOf(container.AsInstance()).Element());
                 _host.ReconcileChildren(container, patch.OldChildren, patch.NewChildren);
                 mounted = true;
             }

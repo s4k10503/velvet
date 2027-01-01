@@ -47,8 +47,8 @@ namespace Velvet
         // The mount point's rendered child count, in LOGICAL slots — the basis every stored slotStart
         // shares, so an invisible child appearing or disappearing anywhere in the list cancels out of a
         // before/after delta instead of being read as a rendered child arriving or leaving.
-        internal static int LogicalMountPointChildCount(HostInstance mountPoint)
-            => !mountPoint.IsNone ? LogicalChildSlots.Count(mountPoint.Element()) : 0;
+        internal static int LogicalMountPointChildCount(ChildListWrites lists, HostInstance mountPoint)
+            => !mountPoint.IsNone ? lists.RenderedCount(mountPoint) : 0;
 
         // Commits an inline-mount fiber's child-count change: its own count and the counts of the fibers
         // whose rows hold its rows, then the recorded starts the change moves — each fiber on the same
@@ -105,6 +105,7 @@ namespace Velvet
         // move twice.
         internal readonly struct RowCountWindow
         {
+            private readonly ChildListWrites _lists;
             private readonly HostInstance _mountPoint;
             private readonly InlineTenancy? _tenancy;
             private readonly int _rowsBefore;
@@ -112,14 +113,15 @@ namespace Velvet
 
             internal RowCountWindow(ComponentFiber fiber)
             {
+                _lists = fiber.Reconciler!.Context.ChildLists;
                 _mountPoint = fiber.MountPoint;
                 _tenancy = TenancyOf(fiber);
-                _rowsBefore = LogicalMountPointChildCount(_mountPoint);
+                _rowsBefore = LogicalMountPointChildCount(_lists, _mountPoint);
                 _shiftedBefore = _tenancy?.ShiftedRows ?? 0;
             }
 
             internal int UnshiftedChange
-                => LogicalMountPointChildCount(_mountPoint) - _rowsBefore
+                => LogicalMountPointChildCount(_lists, _mountPoint) - _rowsBefore
                    - ((_tenancy?.ShiftedRows ?? 0) - _shiftedBefore);
         }
 

@@ -207,6 +207,10 @@ namespace Velvet.Tests
             (typeof(FiberZLayerCoordinator), "RelocateToOrdinarySlot"),
         };
 
+        // ChildListWrites' calls for code that holds an element, each of which makes the call of the same name on an instance.
+        private static bool IsForElements(MethodDefinition method)
+            => method.IsStatic && method.DeclaringType.FullName == typeof(ChildListWrites).FullName;
+
         private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort" };
 
         // GREEN_ON_BASE(characterization): on the base none of the model sites, now including the clip-path wrapper sites and the two z-layer relocators, calls an applier name the set keeps in its own body.
@@ -216,7 +220,7 @@ namespace Velvet.Tests
             // Arrange
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
             var sites = ModelSites.Select(site => (Site: site, Method: runtime.GetType(site.Type.FullName)
-                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody))).ToList();
+                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody && !IsForElements(method)))).ToList();
 
             // Act
             var missing = sites.Where(site => site.Method == null).Select(site => "missing: " + site.Site.Type.Name + "." + site.Site.Method);

@@ -14,6 +14,9 @@ namespace Velvet
         private readonly FiberWrapperElementAppliers _appliers;
         private IReconcilerHost _host = null!;
 
+        // The child lists of the host it patches on.
+        internal ChildListWrites ChildLists => _ctx.ChildLists;
+
         public FiberNodePatcher(ReconcilerContext ctx)
         {
             _ctx = ctx;
@@ -1834,7 +1837,7 @@ namespace Velvet
         {
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
             _ctx.CurrentPortalPlaceholder = placeholder.AsInstance();
-            var around = _ctx.Pass.EnterPortal(placeholder);
+            var around = _ctx.Pass.EnterPortal(placeholder.AsInstance());
             var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder.AsInstance());
             var declaringFiber = CaptureDeclaringChildFibers(out var appendedFrom);
             var detachedHost = DetachedHost.OfPlaceholder(placeholder.AsInstance(), declaringFiber);

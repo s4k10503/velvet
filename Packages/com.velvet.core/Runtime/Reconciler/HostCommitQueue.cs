@@ -21,17 +21,19 @@ namespace Velvet
             _cleaner = new FiberElementCleaner(ctx);
         }
 
+        internal ChildListWrites ChildLists => _ctx.ChildLists;
+
         internal void Insert(HostInstance parent, int physical, HostInstance child)
         {
             using var queued = ChildListWrites.QueueWrite();
-            ChildListWrites.Insert(parent.Element(), physical, child.Element());
+            _ctx.ChildLists.Insert(parent, physical, child);
         }
 
         // Where LogicalChildSlots.ToPhysical puts a child at the slot.
         internal void InsertAtSlot(HostInstance parent, int slot, HostInstance child)
         {
             using var queued = ChildListWrites.QueueWrite();
-            ChildListWrites.InsertAtSlot(parent.Element(), slot, child.Element());
+            _ctx.ChildLists.InsertAtSlot(parent, slot, child);
         }
 
         // Where the walk placed the rows of a container: which new or moved unit each stands in. The units of a walk are
@@ -44,7 +46,7 @@ namespace Velvet
                 if (!unit.IsNew && !unit.IsMoved) continue;
                 for (var i = unit.FirstRow; i < unit.FirstRow + unit.Rows; i++)
                 {
-                    if (newElements[i].element.ElementOrNull() is { } row) _ctx.Pass.PlaceIn(row, unit);
+                    if (newElements[i].element is { IsNone: false } row) _ctx.Pass.PlaceIn(row, unit);
                 }
             }
         }
@@ -55,7 +57,7 @@ namespace Velvet
         internal void Remove(HostInstance parent, HostInstance element, DeletionPlan? plan = null,
             ComponentFiber? owner = null, long turn = ReconcilePass.NoPlace)
         {
-            if (!ChildListWrites.HoldsOrLost(parent.Element(), element.Element())) return;
+            if (!_ctx.ChildLists.HoldsOrLost(parent, element)) return;
             using var removing = new ChildListWrites.RemovalOwnerScope(OwnerOfARemoval(owner));
             _cleaner.RemoveElement(parent.Element(), element.Element(), plan, turn);
         }
@@ -66,7 +68,7 @@ namespace Velvet
         {
             using var queued = ChildListWrites.QueueWrite();
             using var removing = new ChildListWrites.RemovalOwnerScope(OwnerOfARemoval(owner));
-            ChildListWrites.RemoveRow(parent.Element(), element.Element());
+            _ctx.ChildLists.RemoveRow(parent, element);
         }
 
         // The owner a caller names, else the one an enclosing removal names, else the component whose walk is on the
@@ -130,16 +132,16 @@ namespace Velvet
             var liveCount = 0;
             foreach (var (element, _) in newElements)
             {
-                if (!element.IsNone && ChildListWrites.ContainerOf(element.Element()).AsInstance() == parent) liveCount++;
+                if (!element.IsNone && _ctx.ChildLists.ContainerOf(element) == parent) liveCount++;
             }
             // The first element PAST this range, by logical slot: the anchor everything in the range is
             // inserted before. Converted, because a leading z-container or an invisible child inside the
             // range shifts the physical position of that slot — reading it physically picked the range's own
             // last element as its anchor and inserted the tail before it, inverting the declared order.
             var afterLogical = slotStart + liveCount;
-            var afterIndex = LogicalChildSlots.ToPhysical(parent.Element(), afterLogical);
-            var afterRangeAnchor = afterLogical < LogicalChildSlots.Count(parent.Element())
-                ? ChildListWrites.ElementAtPhysical(parent.Element(), afterIndex).AsInstance()
+            var afterIndex = _ctx.ChildLists.ToPhysical(parent, afterLogical);
+            var afterRangeAnchor = afterLogical < _ctx.ChildLists.RenderedCount(parent)
+                ? _ctx.ChildLists.ElementAtPhysical(parent, afterIndex)
                 : default;
 
             for (var i = newElements.Count - 1; i >= 0; i--)
@@ -150,17 +152,17 @@ namespace Velvet
                 if (element.IsNone) continue;
                 using var moving = MoveScope(element, isExisting, rows, i);
                 RowKind? kind = null;
-                if (isExisting && ChildListWrites.ContainerOf(element.Element()).AsInstance() == parent)
+                if (isExisting && _ctx.ChildLists.ContainerOf(element) == parent)
                 {
-                    var removeAt = ChildListWrites.PhysicalIndexOf(parent.Element(), element.Element());
+                    var removeAt = _ctx.ChildLists.PhysicalIndexOf(parent, element);
                     if (removeAt >= 0)
                     {
-                        kind = ChildListWrites.RemoveAtForMove(parent.Element(), removeAt);
+                        kind = _ctx.ChildLists.RemoveAtForMove(parent, removeAt);
                     }
                     else
                     {
                         // MUTANT_SURVIVES(equivalent, line removed): PhysicalIndexOf misses only an element outside the content list the insertion below indexes, and InsertCore takes the child out of wherever it stands.
-                        ChildListWrites.RemoveFromHierarchy(element.Element());
+                        _ctx.ChildLists.RemoveFromHierarchy(element);
                     }
                 }
 
@@ -169,23 +171,23 @@ namespace Velvet
                 // on malformed input (e.g. a duplicate key orphaned the neighbour). Appending to the absolute end
                 // would drop it past a following tenant's rows; fall back to the range's right boundary so it
                 // stays within this fiber's slot range.
-                if (!nextSibling.IsNone && ChildListWrites.ContainerOf(nextSibling.Element()).AsInstance() != parent)
+                if (!nextSibling.IsNone && _ctx.ChildLists.ContainerOf(nextSibling) != parent)
                 {
-                    nextSibling = !afterRangeAnchor.IsNone && ChildListWrites.ContainerOf(afterRangeAnchor.Element()).AsInstance() == parent
+                    nextSibling = !afterRangeAnchor.IsNone && _ctx.ChildLists.ContainerOf(afterRangeAnchor) == parent
                         ? afterRangeAnchor : default;
                 }
 
                 if (!nextSibling.IsNone)
                 {
-                    ChildListWrites.Insert(parent.Element(), ChildListWrites.PhysicalIndexOf(parent.Element(), nextSibling.Element()), element.Element(), kind);
+                    _ctx.ChildLists.Insert(parent, _ctx.ChildLists.PhysicalIndexOf(parent, nextSibling), element, kind);
                 }
                 else
                 {
                     // The physical position after the last rendered child and the nodes hosted after it, so a
                     // trailing invisible child (a filter bounds spacer) stays last through the reorder — parent.Add
                     // would append past it.
-                    var end = LogicalChildSlots.ToPhysical(parent.Element(), LogicalChildSlots.Count(parent.Element()));
-                    ChildListWrites.Insert(parent.Element(), end, element.Element(), kind);
+                    var end = _ctx.ChildLists.ToPhysical(parent, _ctx.ChildLists.RenderedCount(parent));
+                    _ctx.ChildLists.Insert(parent, end, element, kind);
                 }
             }
         }
@@ -197,7 +199,7 @@ namespace Velvet
             if (owner == null) return new ChildListWrites.RemovalOwnerScope(ChildListWrites.RemovalOwner);
             if (_ctx.WaveRecords)
             {
-                _ctx.Pass.Owners[element.Element()] = (owner, _ctx.CurrentPortalPlaceholder.Element(), _ctx.Pass.PlaceBehindRecorded);
+                _ctx.Pass.Owners[element] = (owner, _ctx.CurrentPortalPlaceholder, _ctx.Pass.PlaceBehindRecorded);
             }
             return new ChildListWrites.RemovalOwnerScope(owner);
         }
@@ -212,26 +214,26 @@ namespace Velvet
         internal void RemoveListRow(HostInstance container, HostInstance row)
         {
             using var queued = QueueListWrite();
-            ChildListWrites.RemoveChild(container.Element(), row.Element());
+            _ctx.ChildLists.RemoveChild(container, row);
         }
 
         internal void InsertListRow(HostInstance container, int slot, HostInstance row)
         {
             using var queued = QueueListWrite();
-            ChildListWrites.InsertAtSlot(container.Element(), slot, row.Element());
+            _ctx.ChildLists.InsertAtSlot(container, slot, row);
         }
 
         internal void ClearListRows(HostInstance container)
         {
             using var queued = QueueListWrite();
-            ChildListWrites.ClearQueued(container.Element());
+            _ctx.ChildLists.ClearQueued(container);
         }
 
         // Puts parent's layout list back in its live list's order: recorded behind the pass's writes where the
         // gate above has it recorded, since those writes decide that order, and made at once otherwise.
         internal void Realign(HostInstance parent)
         {
-            if (_ctx.DeferDrainLayoutEffects && ChildListWrites.RecordRealign(parent.Element())) return;
+            if (_ctx.DeferDrainLayoutEffects && _ctx.ChildLists.RecordRealign(parent)) return;
             ChildLayoutOrder.RebuildInLiveOrder(parent.Element());
         }
 

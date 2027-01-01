@@ -1,24 +1,100 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // The row reads of a UIToolkitHost, for the row model too: ChildListWrites is written on elements and is one for every
-    // tree, since two trees can place rows into one container. Core code that has a context asks its HostConfig.
-    internal static class LiveRows
+    // One for every tree mounted on UI Toolkit, since two of them can place rows into one container.
+    internal sealed class LiveRows : HostRows
     {
-        internal static int Count(VisualElement container) => container.hierarchy.childCount;
+        internal static readonly LiveRows Instance = new();
 
-        internal static VisualElement At(VisualElement container, int index) => container.hierarchy[index];
+        private LiveRows() { }
 
-        internal static VisualElement? ParentOf(VisualElement element) => element.hierarchy.parent;
+        internal override int Count(HostInstance container) => container.Element().hierarchy.childCount;
+
+        internal override HostInstance At(HostInstance container, int index) => container.Element().hierarchy[index].AsInstance();
+
+        internal override HostInstance ParentOf(HostInstance instance) => instance.Element().hierarchy.parent.AsInstance();
 
         // Null too where the application wrote a value of its own over the fiber FiberNodeFactory left.
-        internal static ComponentFiber? OwnerOf(VisualElement element) => element.userData as ComponentFiber;
+        internal override ComponentFiber? OwnerOf(HostInstance instance) => instance.Element().userData as ComponentFiber;
 
-        internal static int IndexOf(VisualElement container, VisualElement element) => container.hierarchy.IndexOf(element);
+        internal override int IndexOf(HostInstance container, HostInstance child)
+            => container.Element().hierarchy.IndexOf(child.Element());
 
-        internal static IEnumerable<VisualElement> Of(VisualElement container) => container.hierarchy.Children();
+        // The element UI Toolkit's own child-list calls on parent write into: parent itself, or the content container
+        // it forwards to.
+        internal override HostInstance ContentOf(HostInstance parent)
+        {
+            var content = parent.Element();
+            for (var hops = 0; hops < 8 && content.contentContainer is { } next && !ReferenceEquals(next, content); hops++)
+            {
+                content = next;
+            }
+            return content.AsInstance();
+        }
+
+        internal override RowKind Classify(HostInstance instance)
+        {
+            var element = instance.Element();
+            if (!LogicalChildSlots.IsInvisible(element)) return RowKind.Rendered;
+            if (LogicalChildSlots.StaysFirst(element)) return RowKind.LeadingInvisible;
+            return LogicalChildSlots.IsHostedAfterItsRow(element) ? RowKind.Hosted : RowKind.Invisible;
+        }
+
+        internal override HostInstance SlotHolderOf(HostInstance instance)
+            => FiberZLayerCoordinator.SlotOccupantOf(instance.Element()).AsInstance();
+
+        internal override void Insert(HostInstance parent, int index, HostInstance child, bool own = false)
+        {
+            if (own) parent.Element().hierarchy.Insert(index, child.Element());
+            else parent.Element().Insert(index, child.Element());
+        }
+
+        internal override void Remove(HostInstance parent, HostInstance child, bool own = false)
+        {
+            if (own) parent.Element().hierarchy.Remove(child.Element());
+            else parent.Element().Remove(child.Element());
+        }
+
+        internal override void RemoveAt(HostInstance parent, int index, bool own = false)
+        {
+            if (own) parent.Element().hierarchy.RemoveAt(index);
+            else parent.Element().RemoveAt(index);
+        }
+
+        internal override void TakeOut(HostInstance child) => child.Element().RemoveFromHierarchy();
+
+        internal override void ClearEmpty(HostInstance parent) => parent.Element().Clear();
+
+        private static readonly Dictionary<VisualElement, int> s_exchangeRank = new();
+        private static readonly Comparison<VisualElement> s_compareExchange = CompareExchange;
+
+        private static int CompareExchange(VisualElement x, VisualElement y) => s_exchangeRank[x].CompareTo(s_exchangeRank[y]);
+
+        // The sort is the detach-free reorder: taking a child out and putting it back fires its panel detach, which
+        // ZIndexStackingTests pins against. The ranks are read from the pooled table rather than the live
+        // list, whose order the sort itself is changing.
+        internal override void Exchange(HostInstance container, int atA, int atB)
+        {
+            var children = container.Element().hierarchy;
+            try
+            {
+                for (var i = 0; i < children.childCount; i++) s_exchangeRank[children[i]] = i;
+                (s_exchangeRank[children[atA]], s_exchangeRank[children[atB]]) = (atB, atA);
+                children.Sort(s_compareExchange);
+            }
+            finally
+            {
+                s_exchangeRank.Clear();
+            }
+        }
+
+        internal override void Realign(HostInstance container) => ChildLayoutOrder.RebuildInLiveOrder(container.Element());
+
+        internal override string Describe(HostInstance instance)
+            => $"{instance.Value!.GetType().Name} '{instance.Element().name}'";
     }
 }

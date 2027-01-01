@@ -432,7 +432,7 @@ namespace Velvet
             var newCount = newLast - newFirst + 1;
 
             // React deletes the children a parent lets go ahead of the work of those it keeps.
-            var turn = ChildListWrites.RecordTurnBegin(container: _visibleContainer);
+            var turn = ChildListWrites.RecordTurnBegin(container: _visibleContainer.AsInstance());
             IndexOldRenderedItems();
 
             AllocateRenderBuffers(newCount, out var newNodes, out var newKeys, out var newElements);
@@ -761,7 +761,7 @@ namespace Velvet
             _reconciler.BeginRowPlacementForController(_visibleContainer);
             // MUTANT_SURVIVES(unreachable, line removed): _slotRows is read and written only in this method and the Clear after the removal loop empties it on every exit but an exception out of that loop, so it enters empty, and ChildListWrites.Rows appends rather than clears.
             _slotRows.Clear();
-            ChildListWrites.Rows(_visibleContainer.AsInstance(), 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
+            ChildListWrites.Rows(_visibleContainer, 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
             _oldSlotOf.Clear();
             for (var i = 0; i < _slotRows.Count; i++)
             {

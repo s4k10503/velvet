@@ -171,7 +171,7 @@ namespace Velvet
                     return tree.PlaceOf(op.Fiber!, out atEnd);
                 case ReconcilePass.OpKind.FiberBegin:
                 case ReconcilePass.OpKind.Realign:
-                    return op.Container.AsInstance();
+                    return op.Container;
                 case ReconcilePass.OpKind.PatchPre:
                     return pass.Patches[op.Index].Element.AsInstance();
             }
@@ -183,13 +183,13 @@ namespace Velvet
                     return pass.Patches[op.Index].Element.AsInstance();
                 case ReconcilePass.OpKind.RefDetach:
                 case ReconcilePass.OpKind.PortalEnd:
-                    return op.Child.AsInstance();
+                    return op.Child;
                 case ReconcilePass.OpKind.Insert:
                 case ReconcilePass.OpKind.Swap:
-                    return tree.ParentOf(op.Child.AsInstance()).Or(op.Container.AsInstance());
+                    return tree.ParentOf(op.Child).Or(op.Container);
                 case ReconcilePass.OpKind.RemoveAt:
                 case ReconcilePass.OpKind.RemoveChild:
-                    return op.Container.AsInstance();
+                    return op.Container;
                 default:
                     return default;
             }
@@ -229,7 +229,7 @@ namespace Velvet
         private static void Rewrite(ReconcilerContext ctx, ReconcilePass pass, List<Placed> arranged)
         {
             var places = new Places(pass, arranged);
-            foreach (var element in new List<VisualElement>(pass.Owners.Keys))
+            foreach (var element in new List<HostInstance>(pass.Owners.Keys))
             {
                 var rendered = pass.Owners[element];
                 pass.Owners[element] = rendered with { Place = places.Of(rendered.Place, rendered.Owner) };
@@ -243,7 +243,7 @@ namespace Velvet
             {
                 if (isParked) parked.Add(root!);
             }
-            var writer = new Dictionary<VisualElement, ComponentFiber>();
+            var writer = new Dictionary<HostInstance, ComponentFiber>();
             pass.Ops.Clear();
             pass.Segments.Clear();
             foreach (var placed in arranged)

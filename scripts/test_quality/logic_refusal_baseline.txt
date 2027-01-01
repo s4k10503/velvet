@@ -24,7 +24,7 @@ Packages/com.velvet.core/Runtime/Hooks/StateUpdater.cs	1
 Packages/com.velvet.core/Runtime/Hooks/TransitionStarter.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/CarriedReads.cs	3
 Packages/com.velvet.core/Runtime/Reconciler/ChildElementPlacement.cs	1
-Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	22
+Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	21
 Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs	3
 Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/FiberAnimateMotionApplier.cs	1
@@ -53,6 +53,7 @@ Packages/com.velvet.core/Runtime/Reconciler/FiberWrapperElementAppliers.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberZLayerCoordinator.cs	20
 Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs	8
 Packages/com.velvet.core/Runtime/Reconciler/HeldPatches.cs	1
+Packages/com.velvet.core/Runtime/Reconciler/LiveRows.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/PanelFocusMemory.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/PanelHostFactory.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/ReconcileState.cs	1

@@ -31,7 +31,7 @@ namespace Velvet
 
         private sealed class Block
         {
-            internal VisualElement[] Elements;
+            internal HostInstance[] Elements;
             internal RowKind[] Kinds;
             internal int Length;
             internal int Rendered;
@@ -40,17 +40,17 @@ namespace Velvet
 
             internal Block(int capacity)
             {
-                Elements = capacity == 0 ? Array.Empty<VisualElement>() : new VisualElement[capacity];
+                Elements = capacity == 0 ? Array.Empty<HostInstance>() : new HostInstance[capacity];
                 Kinds = capacity == 0 ? Array.Empty<RowKind>() : new RowKind[capacity];
             }
 
-            internal int IndexOf(VisualElement element)
+            internal int IndexOf(HostInstance element)
             {
                 var elements = Elements;
                 var length = Length;
                 for (var i = 0; i < length; i++)
                 {
-                    if (ReferenceEquals(elements[i], element)) return i;
+                    if (elements[i] == element) return i;
                 }
                 return -1;
             }
@@ -66,7 +66,7 @@ namespace Velvet
                 Array.Resize(ref Kinds, capacity);
             }
 
-            internal void Insert(int at, VisualElement element, RowKind kind)
+            internal void Insert(int at, HostInstance element, RowKind kind)
             {
                 if (Length == Elements.Length) Reserve(Math.Min(Math.Max(Length * 2, 4), BlockMax + 1));
                 if (at < Length)
@@ -91,7 +91,7 @@ namespace Velvet
                     Array.Copy(Elements, at + 1, Elements, at, Length - at);
                     Array.Copy(Kinds, at + 1, Kinds, at, Length - at);
                 }
-                Elements[Length] = null!;
+                Elements[Length] = default;
             }
 
             internal void Empty()
@@ -118,7 +118,7 @@ namespace Velvet
 
         private Block _first = new(0);
         private List<Block>? _blocks;
-        private Dictionary<VisualElement, Block>? _owner;
+        private Dictionary<HostInstance, Block>? _owner;
         private int _total;
         private int _rendered;
 
@@ -128,6 +128,8 @@ namespace Velvet
         // The recorded writes that have changed this model and not the live list (ChildListWrites.EndRecording).
         internal int Pending;
 
+        // The lists this is the model of one of.
+        internal ChildListWrites? Lists;
         // The passes parked with some of those recorded.
         internal List<ReconcilePass>? ParkedWriters;
 
@@ -156,7 +158,7 @@ namespace Velvet
 
         internal bool HoldsRowsOfOthers => ShownCount > _rendered;
 
-        internal VisualElement? LastShownRow
+        internal HostInstance LastShownRow
         {
             get
             {
@@ -164,12 +166,12 @@ namespace Velvet
                 {
                     if (IsShown(KindAt(i))) return ElementAt(i);
                 }
-                return null;
+                return default;
             }
         }
 
         // How many of them stand ahead of element, or -1 where it is not among them.
-        internal int ShownIndexOf(VisualElement element)
+        internal int ShownIndexOf(HostInstance element)
         {
             if (!TryFind(element, out var block, out var at) || !IsShown(block!.Kinds[at])) return -1;
             var shown = 0;
@@ -188,13 +190,13 @@ namespace Velvet
                 var block = BlockAt(b);
                 for (var i = 0; i < block.Length; i++)
                 {
-                    if (IsShown(block.Kinds[i])) into.Add(block.Elements[i].AsInstance());
+                    if (IsShown(block.Kinds[i])) into.Add(block.Elements[i]);
                 }
             }
         }
 
         // ShownRows, each with whether it holds a slot here.
-        internal void ShownRows(List<(VisualElement Row, bool HoldsASlot)> into)
+        internal void ShownRows(List<(HostInstance Row, bool HoldsASlot)> into)
         {
             for (var b = 0; b < BlockCount; b++)
             {
@@ -208,26 +210,26 @@ namespace Velvet
 
         private static bool IsShown(RowKind kind) => kind is RowKind.Rendered or RowKind.Outside;
 
-        internal VisualElement? FirstElement => _total == 0 ? null : BlockAt(0).Elements[0];
+        internal HostInstance FirstElement => _total == 0 ? default : BlockAt(0).Elements[0];
 
-        internal VisualElement? LastElement
+        internal HostInstance LastElement
         {
             get
             {
-                if (_total == 0) return null;
+                if (_total == 0) return default;
                 var block = BlockAt(BlockCount - 1);
                 return block.Elements[block.Length - 1];
             }
         }
 
-        internal VisualElement ElementAt(int physical)
+        internal HostInstance ElementAt(int physical)
         {
             var block = BlockAtPhysical(physical, out var inBlock);
             return block.Elements[inBlock];
         }
 
         // One walk over the blocks, where ElementAt walks them again for each row.
-        internal void CopyTo(VisualElement[] rows)
+        internal void CopyTo(HostInstance[] rows)
         {
             var at = 0;
             for (var b = 0; b < BlockCount; b++)
@@ -245,7 +247,7 @@ namespace Velvet
         }
 
         // The first index whose child or kind is not the live list's, or -1, for a list of as many children as the model.
-        internal int FirstDifference(VisualElement container)
+        internal int FirstDifference(ChildListWrites lists, HostInstance container)
         {
             var at = 0;
             for (var b = 0; b < BlockCount; b++)
@@ -253,14 +255,14 @@ namespace Velvet
                 var block = BlockAt(b);
                 for (var i = 0; i < block.Length; i++, at++)
                 {
-                    var live = ChildListWrites.LiveChild(container, at);
-                    if (!ReferenceEquals(block.Elements[i], live) || block.Kinds[i] != ChildListWrites.ClassifyIn(container, live)) return at;
+                    var live = lists.LiveChild(container, at);
+                    if (block.Elements[i] != live || block.Kinds[i] != lists.ClassifyIn(container, live)) return at;
                 }
             }
             return -1;
         }
 
-        internal bool Contains(VisualElement element) => TryFind(element, out _, out _);
+        internal bool Contains(HostInstance element) => TryFind(element, out _, out _);
 
         // LogicalChildSlots.ToPhysical, over the model.
         internal int ToPhysical(int logical)
@@ -332,15 +334,15 @@ namespace Velvet
                         skip--;
                         continue;
                     }
-                    into.Add(block.Elements[i].AsInstance());
+                    into.Add(block.Elements[i]);
                     want--;
                 }
             }
         }
 
         // The rendered child holding the slot, or null where none does.
-        internal VisualElement? RowAt(int logical)
-            => TryGetPhysical(logical, out var physical) ? ElementAt(physical) : null;
+        internal HostInstance RowAt(int logical)
+            => TryGetPhysical(logical, out var physical) ? ElementAt(physical) : default;
 
         // Appends the children at physical indices [start, end) to into, fewer where the container holds fewer.
         internal void PhysicalRange(int start, int end, List<HostInstance> into)
@@ -354,7 +356,7 @@ namespace Velvet
             for (var want = end - start; want > 0; b++, at = 0)
             {
                 block = BlockAt(b);
-                for (; at < block.Length && want > 0; at++, want--) into.Add(block.Elements[at].AsInstance());
+                for (; at < block.Length && want > 0; at++, want--) into.Add(block.Elements[at]);
             }
         }
 
@@ -385,7 +387,7 @@ namespace Velvet
             return rendered;
         }
 
-        internal int PhysicalIndexOf(VisualElement element)
+        internal int PhysicalIndexOf(HostInstance element)
         {
             if (!TryFind(element, out var block, out var at)) return -1;
             var start = 0;
@@ -394,7 +396,7 @@ namespace Velvet
         }
 
         // The slot a Rendered element holds, or -1.
-        private int SlotOf(VisualElement element)
+        private int SlotOf(HostInstance element)
         {
             if (!TryFind(element, out var block, out var at) || block!.Kinds[at] != RowKind.Rendered) return -1;
             var rendered = 0;
@@ -407,7 +409,7 @@ namespace Velvet
             return rendered;
         }
 
-        internal void CopyTo(HashSet<VisualElement> rows)
+        internal void CopyTo(HashSet<HostInstance> rows)
         {
             for (var b = 0; b < BlockCount; b++)
             {
@@ -422,7 +424,7 @@ namespace Velvet
             if (_blocks == null) _first.Reserve(Math.Min(count, BlockMax + 1));
         }
 
-        internal void Insert(int physical, VisualElement element, RowKind kind)
+        internal void Insert(int physical, HostInstance element, RowKind kind)
         {
             Block block;
             int at;
@@ -442,13 +444,13 @@ namespace Velvet
             if (block.Length > BlockMax) Split(block);
         }
 
-        internal void Remove(VisualElement element)
+        internal void Remove(HostInstance element)
         {
             if (TryFind(element, out var block, out var at)) RemoveFrom(block!, at);
         }
 
         // Takes out the child at a physical index the container holds, and returns it with the kind it was held as.
-        internal (VisualElement Element, RowKind Kind) RemoveAt(int physical)
+        internal (HostInstance Element, RowKind Kind) RemoveAt(int physical)
         {
             var block = BlockAtPhysical(physical, out var at);
             var removed = (block.Elements[at], block.Kinds[at]);
@@ -472,7 +474,7 @@ namespace Velvet
             }
         }
 
-        internal void Reclassify(VisualElement element, RowKind kind)
+        internal void Reclassify(HostInstance element, RowKind kind)
         {
             if (!TryFind(element, out var block, out var at)) return;
             var old = block!.Kinds[at];
@@ -508,7 +510,7 @@ namespace Velvet
             _blocks.Insert(index + 1, tail);
             if (_owner == null)
             {
-                _owner = new Dictionary<VisualElement, Block>(_total * 2);
+                _owner = new Dictionary<HostInstance, Block>(_total * 2);
                 foreach (var each in _blocks)
                 {
                     for (var i = 0; i < each.Length; i++) _owner[each.Elements[i]] = each;
@@ -533,7 +535,7 @@ namespace Velvet
             throw new ArgumentOutOfRangeException(nameof(physical));
         }
 
-        private bool TryFind(VisualElement element, out Block? block, out int at)
+        private bool TryFind(HostInstance element, out Block? block, out int at)
         {
             block = null;
             at = -1;

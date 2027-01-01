@@ -28,20 +28,20 @@ namespace Velvet
 
         private readonly ReconcilePass _pass;
         private bool _planned;
-        private readonly Dictionary<(VisualElement Container, VisualElement? Portal), Pending> _pending = new();
+        private readonly Dictionary<(HostInstance Container, HostInstance Portal), Pending> _pending = new();
         private readonly Stack<Pending> _freePending = new();
-        private readonly HashSet<VisualElement> _containers = new();
-        private readonly Dictionary<VisualElement, int> _lastInsert = new();
-        private readonly Dictionary<VisualElement, int> _staged = new();
+        private readonly HashSet<HostInstance> _containers = new();
+        private readonly Dictionary<HostInstance, int> _lastInsert = new();
+        private readonly Dictionary<HostInstance, int> _staged = new();
         // The recorded writes of a row the pass moves ahead of its last insert, latest first through the second table.
-        private readonly Dictionary<VisualElement, int> _earlier = new();
+        private readonly Dictionary<HostInstance, int> _earlier = new();
         private readonly Dictionary<int, int> _earlierStill = new();
         private readonly Dictionary<ComponentFiber, PlacementUnit> _walked = new();
 
         internal TurnPlacements(ReconcilePass pass) => _pass = pass;
 
         // The rows whose inserts have yet to apply.
-        internal HashSet<VisualElement> Unplaced { get; } = new();
+        internal HashSet<HostInstance> Unplaced { get; } = new();
 
         internal void Clear()
         {
@@ -70,11 +70,11 @@ namespace Velvet
             for (var i = 0; i < ops.Count; i++)
             {
                 var op = ops[i];
-                if (op.Child == null) continue;
+                if (op.Child.IsNone) continue;
                 if (op.Kind == ReconcilePass.OpKind.Insert)
                 {
                     if (i >= _pass.ApplyingAt) Unplaced.Add(op.Child);
-                    if (op.Container is PortalContainer) _staged[op.Child] = i;
+                    if (op.Container.Value is PortalContainer) _staged[op.Child] = i;
                     else
                     {
                         if (_lastInsert.TryGetValue(op.Child, out var superseded)) NoteEarlier(op.Child, superseded);
@@ -86,7 +86,7 @@ namespace Velvet
             foreach (var (row, i) in _lastInsert)
             {
                 if (i < _pass.ApplyingAt) continue;
-                var key = (ops[i].Container, ChildListWrites.PortalOf(row)?.Placeholder);
+                var key = (ops[i].Container, _pass.Lists.PortalOf(row)?.Placeholder.AsInstance() ?? default);
                 if (!_pending.TryGetValue(key, out var pending))
                 {
                     _pending[key] = pending = _freePending.Count > 0 ? _freePending.Pop() : new Pending();
@@ -123,24 +123,24 @@ namespace Velvet
         }
 
         // The model of container has taken a row in among those it held.
-        internal void NoteRenumbered(VisualElement container)
+        internal void NoteRenumbered(HostInstance container)
         {
             foreach (var (key, pending) in _pending)
             {
-                if (!ReferenceEquals(key.Container, container)) continue;
+                if (key.Container != container) continue;
                 pending.Ordered = false;
                 pending.Next = 0;
             }
         }
 
-        private void NoteEarlier(VisualElement row, int i)
+        private void NoteEarlier(HostInstance row, int i)
         {
             if (_earlier.TryGetValue(row, out var before)) _earlierStill[i] = before;
             _earlier[row] = i;
         }
 
         // The index of the insert that puts a row into its staged PortalContainer, null where it has applied.
-        internal int? StagedInsertOf(VisualElement row)
+        internal int? StagedInsertOf(HostInstance row)
         {
             Plan();
             return _staged.TryGetValue(row, out var i) && i >= _pass.ApplyingAt
@@ -157,10 +157,10 @@ namespace Velvet
                 case ReconcilePass.OpKind.RefDetach:
                     PlaceAbove(op.Child, through: true, op.Unit, ref first);
                     break;
-                case ReconcilePass.OpKind.FiberBegin when op.Container != null:
+                case ReconcilePass.OpKind.FiberBegin when !op.Container.IsNone:
                     PlaceAheadOfAWalkOf(op.Container, op.Unit, ref first);
                     break;
-                case ReconcilePass.OpKind.FiberBegin when op.Unit is { Container: not null } unit:
+                case ReconcilePass.OpKind.FiberBegin when op.Unit is { Container: { IsNone: false } } unit:
                     Plan();
                     Place(unit.Container!, StartOf(unit, unit.Container!), PortalAround(unit), unit, self: null, ref first);
                     break;
@@ -169,11 +169,11 @@ namespace Velvet
 
         // For what runs where the walk of a container's children begins. The walk of a component that rendered on its own is
         // of its rows alone, which the container's other rows come ahead of; any other comes ahead of every row.
-        internal void PlaceAheadOfAWalkOf(VisualElement container, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
+        internal void PlaceAheadOfAWalkOf(HostInstance container, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
         {
-            var rows = ChildListWrites.ContentOf(container);
+            var rows = _pass.Lists.ContentOf(container);
             if (unit is not { IsRun: true, Fiber: { IsInlineMounted: true, MountPoint: { IsNone: false } mount } fiber }
-                || !ReferenceEquals(ChildListWrites.ContentOf(mount.Element()), rows))
+                || _pass.Lists.ContentOf(mount) != rows)
             {
                 PlaceAbove(container, through: false, unit, ref first);
                 return;
@@ -191,67 +191,67 @@ namespace Velvet
             Plan();
             // Null where no walk reached the component, unit then being one around a component above it.
             var walked = OutOfRuns(unit);
-            var self = walked is { IsRun: false, IsConstruct: false } && ReferenceEquals(walked.Fiber, fiber) ? walked : null;
+            var self = walked is { IsRun: false, IsConstruct: false } && walked.Fiber == fiber ? walked : null;
             if (!fiber.IsInlineMounted)
             {
-                PlaceAbove(fiber.MountPoint.Element(), through: true, unit, ref first);
+                PlaceAbove(fiber.MountPoint, through: true, unit, ref first);
                 return;
             }
-            var container = ChildListWrites.ContentOf(fiber.MountPoint.Element());
+            var container = _pass.Lists.ContentOf(fiber.MountPoint);
             var end = fiber.MountSlotCount > 0
                 ? SpotOfSlot(fiber.MountPoint, fiber.MountSlotStart + fiber.MountSlotCount - 1) + 1
                 : SpotOfSlot(fiber.MountPoint, fiber.MountSlotStart);
             Place(container, end, PortalAround(unit), unit, self, ref first);
         }
 
-        private void PlaceAbove(VisualElement row, bool through, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
+        private void PlaceAbove(HostInstance row, bool through, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
         {
             Plan();
             if (Context is not { } ctx) return;
-            row = FiberZLayerCoordinator.PlaceholderOf(ctx, row) ?? row;
-            if (ChildListWrites.ParentOf(row) is not { } container) return;
+            row = ctx.HostConfig.SlotHolderOf(row);
+            if (_pass.Lists.ParentOf(row) is not { IsNone: false } container) return;
             Place(container, SpotOf(container, row) + (through ? 1 : 0), PortalAround(unit), unit, self: null, ref first);
         }
 
         // Places what is due in container ahead of limit, then in each container above, where what is due ends at the row
         // that holds this one. The rows of a Portal are followed by its placeholder rather than by its target.
-        private void Place(VisualElement container, int limit, VisualElement? portal, PlacementUnit? unit,
+        private void Place(HostInstance container, int limit, HostInstance portal, PlacementUnit? unit,
             PlacementUnit? self, ref ExceptionDispatchInfo? first)
         {
             if (Context is not { } ctx) return;
             while (true)
             {
-                for (; unit is { Portal: null } && (unit.IsRun || IsOf(unit, container)); unit = unit.Outer)
+                for (; unit is { Portal: { IsNone: true } } && (unit.IsRun || IsOf(unit, container)); unit = unit.Outer)
                 {
-                    if (!ReferenceEquals(unit, self) && (unit.IsNew || unit.IsMoved))
+                    if (unit != self && (unit.IsNew || unit.IsMoved))
                     {
                         limit = System.Math.Min(limit, StartOf(unit, container));
                     }
                 }
-                var inPortal = portal != null && IsTargetOf(ctx, portal, container);
-                var staging = container as PortalContainer;
+                var inPortal = !portal.IsNone && IsTargetOf(ctx, portal, container);
+                var staging = container.Value as PortalContainer;
                 if (staging != null) ctx.Root!.PlaceStagedAheadOf(staging, limit);
-                else if (_pending.TryGetValue((container, inPortal ? portal : null), out var pending))
+                else if (_pending.TryGetValue((container, inPortal ? portal : default), out var pending))
                 {
                     Take(container, pending, limit, ref first);
                 }
                 var row = container;
                 if (inPortal || staging != null)
                 {
-                    row = inPortal ? portal! : staging!.Placeholder;
-                    while (unit is { Portal: null }) unit = unit.Outer;
+                    row = inPortal ? portal : staging!.Placeholder.AsInstance();
+                    while (unit is { Portal: { IsNone: true } }) unit = unit.Outer;
                     portal = unit?.Outer != null ? PortalAround(unit.Outer)
-                        : ctx.PortalState.TryGetValue(row.AsInstance(), out var left) ? FiberCommitWork.EnclosingPortalOf(left.DeclaringFiber).Element() : null;
+                        : ctx.PortalState.TryGetValue(row, out var left) ? FiberCommitWork.EnclosingPortalOf(left.DeclaringFiber) : default;
                     unit = unit?.Outer;
                 }
-                row = FiberZLayerCoordinator.PlaceholderOf(ctx, row) ?? row;
-                if (ChildListWrites.ParentOf(row) is not { } above) return;
+                row = ctx.HostConfig.SlotHolderOf(row);
+                if (_pass.Lists.ParentOf(row) is not { IsNone: false } above) return;
                 container = above;
                 limit = SpotOf(container, row);
             }
         }
 
-        private void Take(VisualElement container, Pending pending, int limit, ref ExceptionDispatchInfo? first)
+        private void Take(HostInstance container, Pending pending, int limit, ref ExceptionDispatchInfo? first)
         {
             while (true)
             {
@@ -261,13 +261,13 @@ namespace Velvet
                 var i = pending.Inserts[pending.Next++].Op;
                 if (!IsToCome(i)) continue;
                 TakeOutOfItsOldPlace(_pass.Ops[i].Child, ref first);
-                ChildListWrites.WriteOutOfOrder(_pass, i, ref first);
+                _pass.Lists.WriteOutOfOrder(_pass, i, ref first);
             }
         }
 
         // The first removal still to come is the one that takes the row out of where it stands. The writes between that one
         // and the last insert put it where a later render of the wave moved it on from.
-        private void TakeOutOfItsOldPlace(VisualElement row, ref ExceptionDispatchInfo? first)
+        private void TakeOutOfItsOldPlace(HostInstance row, ref ExceptionDispatchInfo? first)
         {
             if (!_earlier.TryGetValue(row, out var i)) return;
             var removal = -1;
@@ -279,16 +279,16 @@ namespace Velvet
             }
             if (removal < 0) return;
             if (_pass.Ops[removal].Kind == ReconcilePass.OpKind.Insert) ChildListWrites.HoldBack(_pass, removal);
-            else ChildListWrites.WriteOutOfOrder(_pass, removal, ref first);
+            else _pass.Lists.WriteOutOfOrder(_pass, removal, ref first);
         }
 
         private bool IsToCome(int i) => i >= _pass.ApplyingAt && _pass.Ops[i].Kind != ReconcilePass.OpKind.Held;
 
         // A row a later write of the pass took out again has no place in the model.
-        private void Order(VisualElement container, Pending pending)
+        private void Order(HostInstance container, Pending pending)
         {
             pending.Ordered = true;
-            var anchors = ChildListWrites.AnchorsFor(_pass, container);
+            var anchors = _pass.Lists.AnchorsFor(_pass, container);
             var inserts = pending.Inserts;
             for (var i = 0; i < inserts.Count; i++)
             {
@@ -298,58 +298,58 @@ namespace Velvet
             inserts.Sort(static (a, b) => a.Spot.CompareTo(b.Spot));
         }
 
-        private static bool IsOf(PlacementUnit unit, VisualElement container)
-            => ReferenceEquals(unit.Container, container)
-                || (unit.Container is PortalContainer { Destination: { } target } && ReferenceEquals(ChildListWrites.ContentOf(target), container));
+        private bool IsOf(PlacementUnit unit, HostInstance container)
+            => unit.Container == container
+                || (unit.Container.Value is PortalContainer { Destination: { } target } && _pass.Lists.ContentOf(target.AsInstance()) == container);
 
-        private static bool IsTargetOf(ReconcilerContext ctx, VisualElement portal, VisualElement container)
+        private bool IsTargetOf(ReconcilerContext ctx, HostInstance portal, HostInstance container)
         {
-            if (!ctx.PortalState.TryGetValue(portal.AsInstance(), out var placed) || placed.Container?.Destination is not { } target) return false;
-            return ReferenceEquals(ChildListWrites.ContentOf(target), container);
+            if (!ctx.PortalState.TryGetValue(portal, out var placed) || placed.Container?.Destination is not { } target) return false;
+            return _pass.Lists.ContentOf(target.AsInstance()) == container;
         }
 
-        private VisualElement? PortalAround(PlacementUnit? unit)
+        private HostInstance PortalAround(PlacementUnit? unit)
         {
             for (; unit != null; unit = unit.Outer)
             {
-                if (unit.Portal != null) return unit.Portal;
-                if (unit is { IsRun: true, Outer: null }) return FiberCommitWork.EnclosingPortalOf(unit.Fiber).Element();
+                if (!unit.Portal.IsNone) return unit.Portal;
+                if (unit is { IsRun: true, Outer: null }) return FiberCommitWork.EnclosingPortalOf(unit.Fiber);
             }
-            return null;
+            return default;
         }
 
         // Where the unit's rows begin, whether or not it has any.
-        private int StartOf(PlacementUnit unit, VisualElement container)
+        private int StartOf(PlacementUnit unit, HostInstance container)
         {
-            var behind = unit.Behind != null ? SpotOf(container, unit.Behind) : -1;
+            var behind = !unit.Behind.IsNone ? SpotOf(container, unit.Behind) : -1;
             if (behind >= 0) return behind + 1;
-            return unit.Fiber is { MountPoint: { IsNone: false } mount } fiber && ReferenceEquals(ChildListWrites.ContentOf(mount.Element()), container)
+            return unit.Fiber is { MountPoint: { IsNone: false } mount } fiber && _pass.Lists.ContentOf(mount) == container
                 ? SpotOfSlot(mount, fiber.MountSlotStart)
                 : 0;
         }
 
         // A row's place in the model: among the rows of a staged PortalContainer, and among the children otherwise.
         // Below zero for a row that is no longer there. Only a container with rows pending is asked for one.
-        private int SpotOf(VisualElement container, VisualElement row)
+        private int SpotOf(HostInstance container, HostInstance row)
         {
-            if (container is PortalContainer staging)
+            if (container.Value is PortalContainer staging)
             {
-                var rows = ChildListWrites.Synced(container, -1);
+                var rows = _pass.Lists.Synced(container, -1);
                 return rows.Contains(row) ? staging.Rows.Count + rows.ToLogical(rows.PhysicalIndexOf(row)) : -1;
             }
-            return HasPending(container) ? ChildListWrites.AnchorsFor(_pass, container).PositionOf(row) : -1;
+            return HasPending(container) ? _pass.Lists.AnchorsFor(_pass, container).PositionOf(row) : -1;
         }
 
         private int SpotOfSlot(HostInstance mount, int slot)
         {
-            var container = ChildListWrites.ContentOf(mount.Element());
-            if (container is PortalContainer) return slot;
+            var container = _pass.Lists.ContentOf(mount);
+            if (container.Value is PortalContainer) return slot;
             if (!HasPending(container)) return 0;
-            var row = ChildListWrites.RowAt(mount.Element(), slot);
-            var spot = row == null ? -1 : ChildListWrites.AnchorsFor(_pass, container).PositionOf(row);
-            return spot >= 0 ? spot : ChildListWrites.ChildCount(container);
+            var row = _pass.Lists.RowAt(mount, slot);
+            var spot = row.IsNone ? -1 : _pass.Lists.AnchorsFor(_pass, container).PositionOf(row);
+            return spot >= 0 ? spot : _pass.Lists.ChildCount(container);
         }
 
-        private bool HasPending(VisualElement container) => _containers.Contains(container);
+        private bool HasPending(HostInstance container) => _containers.Contains(container);
     }
 }
