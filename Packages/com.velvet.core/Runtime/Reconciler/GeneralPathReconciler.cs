@@ -405,7 +405,7 @@ namespace Velvet
             {
                 var oldNode = oldNodes[oldIndex];
                 var existingDom = commit.OldOccupants.Occupant(oldIndex);
-                if (reusedByOwner && ReferenceEquals(oldNode, node) && node is ElementNode
+                if (reusedByOwner && !_ctx.PatchesEveryNode && ReferenceEquals(oldNode, node) && node is ElementNode
                     && !_ctx.ZLayerPlaceholders.ContainsKey(existingDom.Element())
                     && !_ctx.StackingFacts.ContainsKey(existingDom.Element()))
                 {
@@ -2033,7 +2033,11 @@ namespace Velvet
                     TakeRenderedPrimary(in primary, suspended);
                 }
                 if (suspended) OweARetry(in primary, stopped);
-                if (suspended) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
+                if (suspended)
+                {
+                    primary.Claimed.GiveBack();
+                    ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
+                }
             }
             finally
             {
@@ -2105,6 +2109,7 @@ namespace Velvet
             internal ReconcilerContext.SuspenseFallbackRecord Waited { get; init; }
             internal bool Declines { get; init; }
             internal readonly int Rows, Reports, Ops, RetriesOwed, DeferredRendersAsked;
+            internal readonly PlaysClaimed Claimed;
 
             internal OpenPrimary(ReconcilerContext ctx, InlineWalk walk, ComponentFiber? boundary,
                 ReconcilerContext.CommittedPrimary? committed, HashSet<ComponentFiber> fibersBefore)
@@ -2117,6 +2122,31 @@ namespace Velvet
                 Ops = ChildListWrites.OpsRecorded;
                 RetriesOwed = ctx.RetriesOwed.Count;
                 DeferredRendersAsked = FiberWorkLoop.DeferredRendersAsked;
+                Claimed = new PlaysClaimed(ctx);
+            }
+        }
+
+        // What a primary's Motions claim of the plays around it: their returns from an exit, and their slots and ends in the
+        // stagger they take part in.
+        private readonly struct PlaysClaimed
+        {
+            private readonly ReconcilerContext _ctx;
+            private readonly Dictionary<VisualElement, FiberNodePatcher.ReturnPlay>? _returns;
+            private readonly MotionOrchestrationFrame? _stagger;
+            private readonly MotionOrchestrationFrame.Mark _staggerAt;
+
+            internal PlaysClaimed(ReconcilerContext ctx)
+            {
+                _ctx = ctx;
+                _returns = ctx.PresenceReturns?.Copy();
+                _stagger = ctx.ComponentContextStack.Get(MotionContext.Orchestration);
+                _staggerAt = _stagger?.Here ?? default;
+            }
+
+            internal void GiveBack()
+            {
+                if (_returns != null) _ctx.PresenceReturns!.PutBack(_returns);
+                _stagger?.BackTo(in _staggerAt);
             }
         }
 
@@ -3834,7 +3864,10 @@ namespace Velvet
             // Every exit is counted before the first play starts, so a completion one of them fires
             // synchronously cannot settle the wait while the rest are still to start.
             var exitWait = new ReconcilerContext.PresenceExitWait(anchorPlays, descendants, inners, Settled,
-                tornDown => SettleExitWaitByTeardown(state, wait!, ghostAnchor, runExitComplete, tornDown.AsInstance()));
+                tornDown => SettleExitWaitByTeardown(state, wait!, ghostAnchor, runExitComplete, tornDown.AsInstance()))
+            {
+                AnchorExit = variantExit,
+            };
             wait = exitWait;
             state.ExitWaits[key] = exitWait;
             foreach (var exit in descendants)
@@ -4013,14 +4046,17 @@ namespace Velvet
                     state.ExitAnchors.Remove(key!);
                 }
                 // A cancelled exit's reversal returns the same element to rest; a new one enters.
-                var returning = new PresenceReturn(wasExiting && !anchorEmission.Created);
+                var returning = new PresenceReturn(wasExiting && !anchorEmission.Created)
+                {
+                    Play = site.Returns?.Of(motionElement.ElementOrNull()),
+                };
                 if (wasExiting)
                 {
                     // Behind the patches of this emission, whose classes a cancelled exit's reversal returns to.
                     _ctx.HostCommit.WritePresence(pass.BoundaryFiber, anchor, () =>
                     {
                         returning.Shown = _ctx.StyleAnimationScheduler.DrawnByExit(ClassicTarget(anchor.Element(), motionElement.ElementOrNull()));
-                        CancelInterruptedPresenceExit(anchor, motionElement, motion);
+                        CancelInterruptedPresenceExit(anchor, motionElement, motion, returning);
                     });
                     ChildListWrites.BeforeTheOps(() => MotionLayoutIdDriver.Present(anchor.Element(), _ctx));
                 }
@@ -4030,7 +4066,7 @@ namespace Velvet
                 }
                 if (wasExiting || wasExitComplete)
                 {
-                    ReleaseDescendantExits(pass.BoundaryFiber, state, key);
+                    ReleaseDescendantExits(pass.BoundaryFiber, state, key, site.Returns);
                 }
 
                 var isEnter = wasExiting || wasExitComplete || Remounted(anchorEmission, state, key)
@@ -4093,6 +4129,7 @@ namespace Velvet
                 State = pass.State,
                 SuppressInitial = pass.State.InitialBlocked.Contains(key),
                 AnchorEnterDelaySec = pass.Presence.StaggerDelaySec(pass.Tally.VisualIndex, pass.NewKeyed.Count),
+                Returns = pass.State.Exiting.Contains(key) ? new ReconcilerContext.PresenceReturnPlays() : null,
             };
         }
 
@@ -4173,7 +4210,8 @@ namespace Velvet
         // cancel. Either way the resting inline values are written back over the exit's. A descendant that left
         // the tree is not touched.
         private void ReleaseDescendantExits(
-            ComponentFiber? boundary, ReconcilerContext.PresenceBoundaryState state, string key)
+            ComponentFiber? boundary, ReconcilerContext.PresenceBoundaryState state, string key,
+            ReconcilerContext.PresenceReturnPlays? returns)
         {
             if (!state.ExitWaits.Remove(key, out var wait)) return;
             foreach (var registration in wait.Registrations) registration.Release();
@@ -4182,11 +4220,12 @@ namespace Velvet
                 var index = i;
                 var element = wait.Descendants[i].Element;
                 if (wait.StatusOf(i) == ReconcilerContext.PresenceExitWait.DescendantStatus.Gone) continue;
-                _ctx.HostCommit.WritePresence(boundary, element.AsInstance(), () => ReleaseDescendantExit(wait, index));
+                _ctx.HostCommit.WritePresence(boundary, element.AsInstance(), () => ReleaseDescendantExit(boundary, wait, index, returns));
             }
         }
 
-        private void ReleaseDescendantExit(ReconcilerContext.PresenceExitWait wait, int index)
+        private void ReleaseDescendantExit(ComponentFiber? boundary, ReconcilerContext.PresenceExitWait wait, int index,
+            ReconcilerContext.PresenceReturnPlays? returns)
         {
             var exit = wait.Descendants[index];
             var element = exit.Element;
@@ -4204,6 +4243,7 @@ namespace Velvet
                     var resting = _patcher.RestingClassSet(element, baseClasses);
                     _ctx.StyleAnimationScheduler.CancelExit(element, resting.VariantClasses, resting.Merged);
                     _patcher.RestoreInlineAfterExit(element, baseClasses);
+                    PlayDescendantReturn(boundary, element, returns);
                     break;
                 default:
                     StyleAnimationClassUtils.RemoveClasses(element, exit.Config.ExitToClasses, ctx: _ctx);
@@ -4212,8 +4252,16 @@ namespace Velvet
                         : Array.Empty<string>();
                     StyleAnimationClassUtils.AddClasses(element, restored, ctx: _ctx);
                     _patcher.RestoreInlineAfterExit(element, baseClasses);
+                    PlayDescendantReturn(boundary, element, returns);
                     break;
             }
+        }
+
+        private void PlayDescendantReturn(ComponentFiber? boundary, VisualElement element,
+            ReconcilerContext.PresenceReturnPlays? returns)
+        {
+            if (returns?.Of(element) is not { } play) return;
+            _patcher.PlayReturn(element, play, _ctx.EnterCompletion(_ctx.MotionNodes[element], boundary));
         }
 
         // Everything the presence keeps per key besides its committed entry.
@@ -4228,7 +4276,8 @@ namespace Velvet
         private void CancelInterruptedPresenceExit(
             HostInstance anchor,
             HostInstance motionElement,
-            MotionNode? motion)
+            MotionNode? motion,
+            PresenceReturn returning)
         {
             // The re-added node was reconciled onto the element before this runs, so the variant exit's cancel
             // restores the resting classes that reconcile recorded rather than the ones the exit started from.
@@ -4259,6 +4308,10 @@ namespace Velvet
                 _patcher.RestoreInlineAfterExit(motionElement.Element(), motion?.ClassNames);
             }
             if (completed) RestoreAfterCompletedPresenceExit(anchor, motionElement, motion);
+            if (returning.Play is { } play)
+            {
+                _patcher.PlayReturn(motionElement.Element(), play, returning.OnComplete);
+            }
         }
 
         // A COMPLETED exit's re-entry (the drop render was preempted, or the wait still held for descendants)
@@ -4305,6 +4358,10 @@ namespace Velvet
 
             internal bool Interrupted { get; }
             internal MotionDrawnValues? Shown { get; set; }
+
+            // The variant Motion's return from its exit pose, and what completes with it.
+            internal FiberNodePatcher.ReturnPlay? Play { get; init; }
+            internal Action? OnComplete { get; set; }
         }
 
         private void PlayPresenceEnter(
@@ -4369,9 +4426,8 @@ namespace Velvet
         // path is unavailable and the classic enter plays on the anchor.
         //
         // A cancelled exit reproduces the SAME still-attached element — not a first mount — so `initial` does
-        // not reapply: CancelExit already reverses the element toward its resting variant with the transition
-        // kept alive, and replaying initial→animate here would re-seed the declared initial pose (a jump) and
-        // restart the full enter duration from it. A classic enter does replay, without that jump (PlayEnter).
+        // not reapply, which would re-seed the declared initial pose (a jump): the Motion goes from the pose its exit
+        // showed to its animate one (PlayReturn). A classic enter does replay, without that jump (PlayEnter).
         private void DispatchPresenceEnter(
             in PresenceExpansion pass,
             MotionNode motion,
@@ -4409,9 +4465,13 @@ namespace Velvet
                             waitSec: measured.WaitSec);
                     }));
             }
+            else if (isVariantMotion && returning.Play != null)
+            {
+                returning.OnComplete = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
+            }
             else if (isVariantMotion)
             {
-                // Variant Motion without `initial`, or one whose exit was cancelled: rest at the animate pose.
+                // Variant Motion without `initial`, or one whose exit had not moved it: rest at the animate pose.
                 _ctx.CompleteEnterAfterThePass(motion, pass.BoundaryFiber);
             }
             else
@@ -4577,6 +4637,8 @@ namespace Velvet
             var previousEnclosing = _ctx.EnclosingPresenceChild;
             var previousMountsLeaving = _ctx.PresenceMountsLeaving;
             _ctx.PresenceMountsLeaving = site.MountsLeaving;
+            var previousReturns = _ctx.PresenceReturns;
+            _ctx.PresenceReturns = site.Absent ? null : site.Returns ?? previousReturns;
             if (site.State != null && key != null)
             {
                 _ctx.EnclosingPresenceChild = new ReconcilerContext.PresenceChildContext(site.State, key, !site.Absent);
@@ -4585,7 +4647,7 @@ namespace Velvet
             _ctx.PresenceAnchorMotionElement = default;
             _ctx.ComponentContextStack.Push(MotionContext.EntersBlocked, site.SuppressInitial);
             _ctx.PresenceAnchorEnterDelaySec = site.AnchorEnterDelaySec;
-            _ctx.PresenceAnchorEnterStart = new OrchestrationStart(default, site.AnchorEnterDelaySec);
+            _ctx.PresenceAnchorEnterStart = new OrchestrationStart(default, OrchestrationSec.Of(site.AnchorEnterDelaySec));
             _ctx.PresenceAnchorEnterHandled = false;
             _ctx.PresenceAnchorCreated = false;
             try
@@ -4611,6 +4673,7 @@ namespace Velvet
                 _ctx.PresenceAnchorCreated = previousAnchorCreated;
                 _ctx.EnclosingPresenceChild = previousEnclosing;
                 _ctx.PresenceMountsLeaving = previousMountsLeaving;
+                _ctx.PresenceReturns = previousReturns;
             }
         }
 
@@ -4646,6 +4709,9 @@ namespace Velvet
             // The key is leaving: a presence expanding inside its subtree reads that as its enclosing child
             // not being present.
             internal bool Absent { get; init; }
+
+            // Where a key back from an exit under way records its Motions' returns; null for any other.
+            internal ReconcilerContext.PresenceReturnPlays? Returns { get; init; }
 
             // The key was mounted already leaving, so its Motions rest at their initial pose.
             internal bool MountsLeaving { get; init; }
