@@ -260,16 +260,23 @@ namespace Velvet
                 if (pending.Next >= pending.Inserts.Count || pending.Inserts[pending.Next].Spot >= limit) return;
                 var i = pending.Inserts[pending.Next++].Op;
                 if (!IsToCome(i)) continue;
-                TakeOutOfItsOldPlace(_pass.Ops[i].Child, ref first);
+                var removal = RemovalFromItsOldPlace(_pass.Ops[i].Child);
+                if (removal >= 0 && ChildListWrites.IsMove(_pass, removal, i))
+                {
+                    ChildListWrites.MoveOutOfOrder(_pass, removal, i, ref first);
+                    continue;
+                }
+                if (removal >= 0) ChildListWrites.WriteOutOfOrder(_pass, removal, ref first);
                 ChildListWrites.WriteOutOfOrder(_pass, i, ref first);
             }
         }
 
-        // The first removal still to come is the one that takes the row out of where it stands. The writes between that one
-        // and the last insert put it where a later render of the wave moved it on from.
-        private void TakeOutOfItsOldPlace(VisualElement row, ref ExceptionDispatchInfo? first)
+        // The first removal still to come is the one that takes the row out of where it stands, below zero where there is
+        // none. The writes between that one and the last insert, which put it where a later render of the wave moved it on
+        // from, are held back.
+        private int RemovalFromItsOldPlace(VisualElement row)
         {
-            if (!_earlier.TryGetValue(row, out var i)) return;
+            if (!_earlier.TryGetValue(row, out var i)) return -1;
             var removal = -1;
             for (var more = true; more; more = _earlierStill.TryGetValue(i, out i))
             {
@@ -277,9 +284,9 @@ namespace Velvet
                 if (removal >= 0) ChildListWrites.HoldBack(_pass, removal);
                 removal = i;
             }
-            if (removal < 0) return;
-            if (_pass.Ops[removal].Kind == ReconcilePass.OpKind.Insert) ChildListWrites.HoldBack(_pass, removal);
-            else ChildListWrites.WriteOutOfOrder(_pass, removal, ref first);
+            if (removal < 0 || _pass.Ops[removal].Kind != ReconcilePass.OpKind.Insert) return removal;
+            ChildListWrites.HoldBack(_pass, removal);
+            return -1;
         }
 
         private bool IsToCome(int i) => i >= _pass.ApplyingAt && _pass.Ops[i].Kind != ReconcilePass.OpKind.Held;

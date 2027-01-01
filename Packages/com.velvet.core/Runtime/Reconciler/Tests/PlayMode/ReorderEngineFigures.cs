@@ -103,6 +103,12 @@ namespace Velvet.Tests.Performance
             list.hierarchy.Insert(998, low);
         }
 
+        private static void TwoInFront(VisualElement list, List<VisualElement> order, List<VisualElement> next)
+        {
+            order[998].PlaceBehind(order[2]);
+            order[1].PlaceInFront(order[997]);
+        }
+
         // Every moved row out from the end, then each in at its place.
         private static void Batch(VisualElement list, List<VisualElement> order, List<VisualElement> next)
         {
@@ -118,7 +124,79 @@ namespace Velvet.Tests.Performance
         }
 
         private static readonly (string Name, Action<VisualElement, List<VisualElement>, List<VisualElement>> Move)[] s_ways =
-            { ("each", Each), ("infront", InFront), ("sort", Sort), ("batch", Batch), ("two", Two) };
+            { ("each", Each), ("infront", InFront), ("sort", Sort), ("batch", Batch), ("two", Two), ("twofront", TwoInFront) };
+
+        // moved of the rows put at random places, by a move each and by one sort.
+        [UnityTest]
+        public IEnumerator Sweep([Values(1, 2, 10, 100, 250, 500, 750, 900, 1000)] int moved, [Values] bool inAPanel)
+        {
+            VisualElement host = new();
+            if (inAPanel)
+            {
+                _gameObject = new GameObject("ReorderFigures");
+                var document = _gameObject.AddComponent<UIDocument>();
+                _panelSettings = TestPanelSettings.Create();
+                _panelSettings.name = PanelName;
+                document.panelSettings = _panelSettings;
+                yield return null;
+                host = document.rootVisualElement;
+                BenchmarkPanelRoot.Prepare(host);
+            }
+            var list = Rowed(host);
+            for (var i = 0; i < 5; i++) yield return null;
+            var frame = inAPanel ? new PanelFrameRecorder(PanelName) : null;
+            frame?.Start();
+            yield return null;
+            var random = new System.Random(1);
+            for (var round = -1; round < Rounds * 2; round++)
+            {
+                var order = list.hierarchy.Children().ToList();
+                var picked = order.OrderBy(_ => random.Next()).Take(moved).ToList();
+                var behind = picked.Select(_ => order[random.Next(order.Count)]).ToList();
+                var sorts = round % 2 == 0;
+                var next = order.ToList();
+                for (var i = 0; i < moved; i++)
+                {
+                    if (picked[i] == behind[i]) continue;
+                    next.Remove(picked[i]);
+                    next.Insert(next.IndexOf(behind[i]), picked[i]);
+                }
+                var watch = Stopwatch.StartNew();
+                if (sorts) Sort(list, order, next);
+                else
+                {
+                    for (var i = 0; i < moved; i++)
+                    {
+                        if (picked[i] != behind[i]) picked[i].PlaceBehind(behind[i]);
+                    }
+                }
+                watch.Stop();
+                if (!list.hierarchy.Children().SequenceEqual(next)) throw new InvalidOperationException("sweep");
+                yield return null;
+                frame?.Capture();
+                var line = $"FIG {moved} {(inAPanel ? "panel" : "none")} {(sorts ? "sort" : "moves")} {round} {watch.Elapsed.TotalMilliseconds:F3}";
+                for (var p = 1; frame != null && p < PanelFrameRecorder.Phases.Length; p++) line += $" {frame.Milliseconds(p):F3}";
+                TestContext.WriteLine(line);
+                for (var i = 0; i < 3; i++) yield return null;
+            }
+            frame?.Stop();
+        }
+
+        private static VisualElement Rowed(VisualElement host)
+        {
+            var list = new VisualElement();
+            host.Add(list);
+            for (var i = 0; i < Rows; i++)
+            {
+                var row = new VisualElement { focusable = true };
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.backgroundColor = Color.gray;
+                row.Add(new Label("row " + i));
+                row.Add(new Label("value " + i));
+                list.Add(row);
+            }
+            return list;
+        }
 
         [UnityTest]
         public IEnumerator Figures([Values("swap", "reverse", "nearby")] string shape, [Values] bool inAPanel)
@@ -137,17 +215,7 @@ namespace Velvet.Tests.Performance
                 host = document.rootVisualElement;
                 BenchmarkPanelRoot.Prepare(host);
             }
-            var list = new VisualElement();
-            host.Add(list);
-            for (var i = 0; i < Rows; i++)
-            {
-                var row = new VisualElement { focusable = true };
-                row.style.flexDirection = FlexDirection.Row;
-                row.style.backgroundColor = Color.gray;
-                row.Add(new Label("row " + i));
-                row.Add(new Label("value " + i));
-                list.Add(row);
-            }
+            var list = Rowed(host);
             for (var i = 0; i < 5; i++) yield return null;
             var frame = inAPanel ? new PanelFrameRecorder(PanelName) : null;
             frame?.Start();
@@ -156,7 +224,7 @@ namespace Velvet.Tests.Performance
             {
                 foreach (var (name, move) in s_ways)
                 {
-                    if (name == "two" && shape != "swap") continue;
+                    if (name.StartsWith("two") && shape != "swap") continue;
                     var order = list.hierarchy.Children().ToList();
                     var next = reorder(order);
                     var watch = Stopwatch.StartNew();
@@ -182,7 +250,7 @@ namespace Velvet.Tests.Performance
         {
             foreach (var (name, move) in s_ways)
             {
-                if (name == "two" && shape != "swap") continue;
+                if (name.StartsWith("two") && shape != "swap") continue;
                 var order = list.hierarchy.Children().ToList();
                 var next = reorder(order);
                 var row = Moved(order, next)[0];

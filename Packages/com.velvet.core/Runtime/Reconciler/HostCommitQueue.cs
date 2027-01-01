@@ -111,7 +111,7 @@ namespace Velvet
         // Both lookups are by ELEMENT and are answered by the container's row model rather than by a scan of its
         // children (KeyedReorderRowReadScalingTests).
         //
-        // What a move's detach or attach throws is captured from the component that rendered the moved row, as React
+        // What a move throws is captured from the component that rendered the moved row, as React
         // captures a placement's error from above the fiber it places: rows names it where the walk expanded components
         // into one container, and the component on the stack otherwise.
         internal void Reorder(
