@@ -50,7 +50,7 @@ namespace Velvet.Tests
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderGroup));
             var root = _window.rootVisualElement;
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var built = new HashSet<StyleStackedVariantManipulator>();
 
             // Act — each render rebuilds the binding; the group is hovered again so the new one opens its gate.
@@ -75,7 +75,7 @@ namespace Velvet.Tests
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderGroup));
             var root = _window.rootVisualElement;
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var leaf = root.Q<VisualElement>("leaf");
             var built = new HashSet<StyleStackedVariantManipulator>();
 
@@ -102,7 +102,7 @@ namespace Velvet.Tests
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderGroup));
             var root = _window.rootVisualElement;
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var group = root.Q<VisualElement>("group");
             var leaf = root.Q<VisualElement>("leaf");
             var built = new HashSet<StyleStackedVariantManipulator>();
@@ -129,7 +129,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderLeaf));
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
             var built = new HashSet<StyleStackedVariantManipulator>();
             using (var over = PointerOverEvent.GetPooled()) leaf.SimulateEvent(over);

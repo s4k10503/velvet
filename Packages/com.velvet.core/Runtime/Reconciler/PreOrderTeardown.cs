@@ -9,7 +9,7 @@ namespace Velvet
     // FiberZLayerCoordinator relocated are reached where they are declared.
     internal abstract class PreOrderTeardown
     {
-        protected ReconcilerContext Ctx = null!;
+        protected RuntimeContext Ctx = null!;
         // Each place the walk takes fibers down at maps to the first and last of them, chained through _placed, so a
         // walk placing one fiber at each of many rows takes no list per row.
         private readonly Dictionary<HostInstance, (int Head, int Tail)> _startingAt = new();

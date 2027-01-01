@@ -36,7 +36,7 @@ namespace Velvet.Tests
         public void Given_EveryStyleOverridesMemberSet_When_Mounted_Then_EachLandsInItsInlineSlot()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var problems = new List<string>();
             var overrides = Populated(problems);
@@ -55,7 +55,7 @@ namespace Velvet.Tests
         public void Given_EveryStyleOverridesMemberAddedByAPatch_When_Reconciled_Then_EachLandsInItsInlineSlot()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var problems = new List<string>();
             var overrides = Populated(problems);
@@ -77,7 +77,7 @@ namespace Velvet.Tests
         {
             // Arrange — the slots are read once written as well, so a member that never landed cannot pass for
             // one that was cleared.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var problems = new List<string>();
             var overrides = Populated(problems);
@@ -100,7 +100,7 @@ namespace Velvet.Tests
         public void Given_EveryStyleOverridesMemberSetToAKeyword_When_Mounted_Then_EachSlotCarriesTheKeyword()
         {
             // Arrange — a keyword reaches each slot through the keyword arm of its write, not the value's.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var overrides = new StyleOverrides();
             foreach (var member in Members())
@@ -158,7 +158,7 @@ namespace Velvet.Tests
             // Arrange — a gradient under the image, so an image override that never landed leaves its bake showing.
             // An initial repeat and the zero value its keyword arm would otherwise write resolve alike, so of the
             // repeat this asks only that it was written.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var overrides = new StyleOverrides
             {
@@ -174,7 +174,7 @@ namespace Velvet.Tests
 
             // Assert — the bake exists, so a hidden image is the override's doing.
             var element = root.ElementAt(0);
-            var baked = reconciler.Context.Host.Paint.GradientBackgrounds.TryGetValue(element, out var gradient)
+            var baked = reconciler.HostContext().Host.Paint.GradientBackgrounds.TryGetValue(element, out var gradient)
                 && gradient.Texture != null;
             Assert.That((baked, element.resolvedStyle.backgroundImage.texture == null,
                     element.style.backgroundRepeat.keyword != StyleKeyword.Null),
@@ -185,7 +185,7 @@ namespace Velvet.Tests
         public void Given_SliceOverrides_When_TheSliceUtilitiesBesideThemChange_Then_TheOverridesKeepTheirSlots()
         {
             // Arrange — the same overrides on both sides, so the patch writes the utilities and not the overrides.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var styles = new StyleOverrides { UnitySliceTop = 12, UnitySliceScale = 3f };
             var oldTree = new VNode[] { V.Div(className: "slice-[4] slice-scale-[1]", styles: styles) };

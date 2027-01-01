@@ -245,7 +245,7 @@ namespace Velvet
         private readonly List<(List<Mounted> Down, List<Mounted> Up)> _placed = new();
 
         // A ref sits on the element itself, which a z-* placeholder or a clip-path wrapper stands in the slot for.
-        internal void NoteCreated(ReconcilerContext ctx, HostInstance element, ComponentFiber? owner)
+        internal void NoteCreated(RuntimeContext ctx, HostInstance element, ComponentFiber? owner)
         {
             if (!FiberStrictMode.Enabled) return;
             _created[element] = owner;
@@ -273,13 +273,13 @@ namespace Velvet
 
         // Groups what a layout commit reached since mark by the subtree it was placed with, while the tree still reads
         // as that commit left it.
-        internal void Gather(ReconcilerContext ctx, int mark, bool nothingWaits)
+        internal void Gather(RuntimeContext ctx, int mark, bool nothingWaits)
         {
             if (_reached.Count > mark) Group(ctx, mark);
             if (nothingWaits) _created.Clear();
         }
 
-        private void Group(ReconcilerContext ctx, int mark)
+        private void Group(RuntimeContext ctx, int mark)
         {
             var mounted = new HashSet<ComponentFiber>();
             var members = new HashSet<object>();
@@ -364,7 +364,7 @@ namespace Velvet
             return result;
         }
 
-        internal void Run(ReconcilerContext ctx)
+        internal void Run(RuntimeContext ctx)
         {
             if (_placed.Count == 0) return;
             var placed = _placed.ToArray();
@@ -380,7 +380,7 @@ namespace Velvet
             }
         }
 
-        private static void Run(ReconcilerContext ctx, List<Mounted> down, List<Mounted> up)
+        private static void Run(RuntimeContext ctx, List<Mounted> down, List<Mounted> up)
         {
             var refs = new Dictionary<HostInstance, (System.Delegate Callback, ComponentFiber? Owner)>();
             foreach (var (fiber, element, layout, _) in down)

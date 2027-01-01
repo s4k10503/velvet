@@ -107,7 +107,7 @@ namespace Velvet.Tests
             // Assert
             var watched = (System.Collections.IDictionary)typeof(RelationalTreeWatch)
                 .GetField("_watched", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .GetValue(mounted.Root.Reconciler.Context.Host.Styling.RelationalTreeWatch);
+                .GetValue(mounted.Root.Reconciler.HostContext().Host.Styling.RelationalTreeWatch);
             Assert.That(watched.Contains(panel), Is.True);
         }
 

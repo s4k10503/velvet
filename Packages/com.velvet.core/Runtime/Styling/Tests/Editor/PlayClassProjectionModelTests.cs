@@ -93,10 +93,10 @@ namespace Velvet.Tests
 
             // Act
             StyleAnimationClassUtils.AddClasses(inner, new[] { "clip-path-[inset(10%)]" }, StyleLayerPriority.Animation,
-                scope.Reconciler.Context);
+                scope.Reconciler.HostContext());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Spec.Kind, Is.EqualTo(ClipPathKind.Inset));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ClipPathBindings[inner].Spec.Kind, Is.EqualTo(ClipPathKind.Inset));
         }
     }
 }

@@ -12,10 +12,10 @@ namespace Velvet
     // called.
     internal sealed class HostCommitQueue
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly FiberElementCleaner _cleaner;
 
-        internal HostCommitQueue(ReconcilerContext ctx)
+        internal HostCommitQueue(RuntimeContext ctx)
         {
             _ctx = ctx;
             _cleaner = new FiberElementCleaner(ctx);

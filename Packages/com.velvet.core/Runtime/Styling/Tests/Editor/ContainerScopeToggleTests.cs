@@ -438,7 +438,7 @@ namespace Velvet.Tests
             // edge-based, kept when its gate closes.
             using var store = new ScopeStore(string.Empty, "@container w-[600px] shrink-[0]", "@md:hover:bg-wide");
             var leaf = MountScope(store, "@container");
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var stackedWhileDeclared = context.Host.StackedVariants.HasStackedVariantsOn(leaf);
 
             // Act
@@ -456,7 +456,7 @@ namespace Velvet.Tests
             // teardown skipped does not.
             var before = ScopeSubscribers();
             _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "anchor"));
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var stray = new Label("x");
             StyleContainerQuery.TryParse("@md", out var query);
             var manipulator = new StyleContainerVariantManipulator(context,

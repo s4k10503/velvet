@@ -42,7 +42,7 @@ namespace Velvet.Tests
             {
                 labels[i] = V.Label(text: "row " + i);
             }
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             reconciler.Reconcile(box, Array.Empty<VNode>(), labels);
             box.Reads = 0;
             var answer = call(box, reconciler);

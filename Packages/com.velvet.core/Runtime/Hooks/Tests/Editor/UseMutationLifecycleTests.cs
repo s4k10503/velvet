@@ -620,10 +620,10 @@ namespace Velvet.Tests
             var fiber = FiberRenderer.CreateRoot(ContextMutationRender);
             try
             {
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
                 var inFlight = s_captured!.MutateAsync(1, CallOptions());
                 FiberRenderer.Unmount(fiber);
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
 
                 // Act
                 gate.TrySetResult(10);
@@ -650,9 +650,9 @@ namespace Velvet.Tests
             var fiber = FiberRenderer.CreateRoot(ContextMutationRender);
             try
             {
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
                 FiberRenderer.Unmount(fiber);
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
 
                 // Act
                 await s_captured!.MutateAsync(3);
@@ -678,7 +678,7 @@ namespace Velvet.Tests
             var fiber = FiberRenderer.CreateRoot(CleanupMutatesRender);
             try
             {
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
                 var handle = s_captured!;
                 FiberEffects.FlushPendingPassiveEffects(fiber);
 
@@ -702,10 +702,10 @@ namespace Velvet.Tests
             var fiber = FiberRenderer.CreateRoot(ContextMutationRender);
             try
             {
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
                 var stale = s_captured!;
                 FiberRenderer.Unmount(fiber);
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
                 FiberWorkLoop.FlushState(fiber);
                 var rendersBefore = s_renderCount;
 

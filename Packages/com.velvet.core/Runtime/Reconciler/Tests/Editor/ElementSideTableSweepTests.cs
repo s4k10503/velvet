@@ -45,7 +45,7 @@ namespace Velvet.Tests
                     && !ReferenceEquals(entry.Item2, _context.Host.Styling.RelationalVariantSources));
 
         private ElementSideTables Enrolled()
-            => (ElementSideTables)typeof(ReconcilerContext).GetField("_elementSideTables", Instance)!.GetValue(_context)!;
+            => (ElementSideTables)typeof(RuntimeContext).GetField("_elementSideTables", Instance)!.GetValue(_context)!;
 
         private List<object> Released()
             => ((List<(IElementSideTable Table, TeardownStage Stage)>)typeof(ElementSideTables).GetField("_tables", Instance)!
@@ -240,7 +240,8 @@ namespace Velvet.Tests
             nameof(FocusState.FocusScopeBindings), nameof(FocusState.ChainedPlaceholders), nameof(FocusState.ChainedHostRoots),
             nameof(FocusState.AppendedPlaceholders), nameof(FocusState.NavigatorAttachments), "_stackedVariantsByTarget",
             nameof(PanelState.WorldSpaceBindings), nameof(PanelState.SamePanelPortalBridges), "_portalRowFamilies",
-            nameof(ZLayerState.ZLayerCandidates),
+            nameof(ZLayerState.ZLayerCandidates), nameof(ElementsState.VirtualListControllers),
+            nameof(MotionState.PresenceDescendantExitPlans),
         };
 
         // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.

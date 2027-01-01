@@ -981,7 +981,7 @@ namespace Velvet.Tests
 
         private int RunningOn()
         {
-            var scheduler = _mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler;
+            var scheduler = _mounted!.Root.Reconciler!.HostContext().Host.Motion.StyleAnimationScheduler;
             return ((System.Collections.IDictionary)scheduler.GetType()
                 .GetField("_runningOn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
                 .GetValue(scheduler)!).Count;
@@ -1023,7 +1023,7 @@ namespace Velvet.Tests
             Set(s_setHidden, true);
 
             // Assert
-            Assert.That(_mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+            Assert.That(_mounted!.Root.Reconciler!.HostContext().Host.Motion.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
         }
 
         [Test]
@@ -1041,7 +1041,7 @@ namespace Velvet.Tests
             Set(s_setHidden, true);
 
             // Assert
-            Assert.That(_mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+            Assert.That(_mounted!.Root.Reconciler!.HostContext().Host.Motion.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
         }
 
         // A child that leaves in a second, with a box taking its labels in an Activity of its own. slow: beside a row that
@@ -1067,7 +1067,7 @@ namespace Velvet.Tests
 
         private bool Plays()
         {
-            var scheduler = _mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler;
+            var scheduler = _mounted!.Root.Reconciler!.HostContext().Host.Motion.StyleAnimationScheduler;
             var box = Root.Q<VisualElement>("box")!;
             return scheduler.IsEntering(box) || scheduler.IsExiting(box);
         }

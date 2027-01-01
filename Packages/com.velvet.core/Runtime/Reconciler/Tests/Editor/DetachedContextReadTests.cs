@@ -1095,7 +1095,7 @@ namespace Velvet.Tests
         }
 
         private void RenderRange(MountedTree mounted)
-            => mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()]
+            => mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
         private const int NoNewCapture = -1;
@@ -1135,7 +1135,7 @@ namespace Velvet.Tests
         private static void LayOutViewport(MountedTree mounted, ScrollView scrollView)
             => typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[scrollView], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView], 200f);
 
         #region Components
 
@@ -1970,7 +1970,7 @@ namespace Velvet.Tests
         {
             // Arrange — the row is created under the Provider's first value, which changes while the child is present.
             using var mounted = V.Mount(Root, V.Component(OuterOverLeavingListMidRender, key: "outer"));
-            mounted.Root.Reconciler.Context.VirtualListControllers[Root.Q<ScrollView>()]
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[Root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             s_setInner.Invoke("inner-second");
             mounted.FlushStateForTest();
@@ -2013,7 +2013,7 @@ namespace Velvet.Tests
             // flip's pass after the exit aborts on an error raised in its walk, once both presences expanded.
             using var mounted = V.Mount(Root, V.Component(OuterOverAbortingPresencesRender, key: "outer"),
                 CaughtErrors.Unlogged);
-            mounted.Root.Reconciler.Context.VirtualListControllers[Root.Q<ScrollView>()]
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[Root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             s_setInner.Invoke("inner-second");
             mounted.FlushStateForTest();
@@ -2039,7 +2039,7 @@ namespace Velvet.Tests
             // Arrange — the flip's pass aborts as above, then the host puts a new value around the list.
             using var mounted = V.Mount(Root, V.Component(OuterOverAbortingValuedPresencesRender, key: "outer"),
                 CaughtErrors.Unlogged);
-            mounted.Root.Reconciler.Context.VirtualListControllers[Root.Q<ScrollView>()]
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[Root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             s_setPresent.Invoke(false);
             mounted.FlushStateForTest();
@@ -2069,7 +2069,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(Root, V.Component(PresenceListHostRender, key: "host"));
 
             // Act
-            mounted.Root.Reconciler.Context.VirtualListControllers[Root.Q<ScrollView>()]
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[Root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
             // Assert — at rest from the start rather than at its initial pose.
@@ -2131,7 +2131,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Act
-            mounted.Root.Reconciler.Context.VirtualListControllers[Root.Q<ScrollView>()]
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[Root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
             // Assert — null where no row rendered.

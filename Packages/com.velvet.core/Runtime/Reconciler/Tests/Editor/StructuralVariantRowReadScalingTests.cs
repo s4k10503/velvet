@@ -35,7 +35,7 @@ namespace Velvet.Tests
 
         private static int BoxReadsDuringOneApplication(int rows)
         {
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var host = new VisualElement();
             var children = Enumerable.Range(0, rows)
                 .Select(i => (VNode?)V.Div(name: "row" + i, className: "first:w-[10px] last:w-[30px]")).ToArray();

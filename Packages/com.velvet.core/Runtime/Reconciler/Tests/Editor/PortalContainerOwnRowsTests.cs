@@ -711,7 +711,7 @@ namespace Velvet.Tests
         public void Given_APortalHandedAnElement_When_ThatElementsContentContainerChanges_Then_TheChildrenMoveToTheNewOne()
         {
             // Arrange
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var holder = new SwitchableContent();
             var first = new VisualElement();
             var second = new VisualElement();

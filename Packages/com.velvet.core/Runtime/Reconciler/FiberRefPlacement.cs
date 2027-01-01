@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
-    // A host ref setup a layout commit took from the context's queue (ReconcilerContext.TakeRefAttaches).
+    // A host ref setup a layout commit took from the context's queue (RuntimeContext.TakeRefAttaches).
     internal readonly record struct PendingRefAttach(HostInstance Element, ComponentFiber? Owner);
 
     // One step of a layout commit's setup pass: the fiber at FiberIndex of the commit's ordered batch, or a ref
@@ -44,7 +44,7 @@ namespace Velvet
     internal static class FiberRefPlacement
     {
         internal static List<LayoutStep> Interleave(
-            ReconcilerContext ctx, List<ComponentFiber> ordered, List<PendingRefAttach> refs)
+            RuntimeContext ctx, List<ComponentFiber> ordered, List<PendingRefAttach> refs)
         {
             var tree = LogicalElementTree.Rent(ctx);
             try
@@ -169,18 +169,18 @@ namespace Velvet
         // An instance per holder on the stack, so a commit nested in another takes one of its own.
         private static readonly Stack<LogicalElementTree> s_pool = new();
 
-        private ReconcilerContext _ctx = null!;
+        private RuntimeContext _ctx = null!;
         private readonly List<HostInstance> _chainA = new();
         private readonly List<HostInstance> _chainB = new();
         private readonly RenderedChildrenCache _rendered = new();
 
-        internal LogicalElementTree(ReconcilerContext ctx) => Fill(ctx);
+        internal LogicalElementTree(RuntimeContext ctx) => Fill(ctx);
 
         private LogicalElementTree()
         {
         }
 
-        internal static LogicalElementTree Rent(ReconcilerContext ctx)
+        internal static LogicalElementTree Rent(RuntimeContext ctx)
         {
             var tree = s_pool.Count > 0 ? s_pool.Pop() : new LogicalElementTree();
             tree.Fill(ctx);
@@ -196,7 +196,7 @@ namespace Velvet
             s_pool.Push(this);
         }
 
-        private void Fill(ReconcilerContext ctx)
+        private void Fill(RuntimeContext ctx)
         {
             _ctx = ctx;
         }

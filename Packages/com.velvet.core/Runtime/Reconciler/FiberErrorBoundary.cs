@@ -179,7 +179,7 @@ namespace Velvet
             fiber.PreviousTree = Array.Empty<VNode>();
             // What the shown rows recorded against the boundary itself, for a Suspense or an AnimatePresence it
             // rendered directly, and the primaries the reconcile above reproduced for a new side to read. Inside an
-            // enclosing pass, the retirement at that pass's end (ReconcilerContext.RetireBoundaryStatesNotReRendered)
+            // enclosing pass, the retirement at that pass's end (RuntimeContext.RetireBoundaryStatesNotReRendered)
             // would come after the fallback had read them.
             ctx.ForgetRecordsOf(fiber);
             ctx.ComponentRegistry.PutBackHeldFallback(fiber);
@@ -390,7 +390,7 @@ namespace Velvet
                 // Only a pass on the stack has sibling work left for the abort to stop. Set outside one, the flag
                 // outlives the catch, and a pass starting while it is still set discards its whole reconcile —
                 // CommitPhaseCatchAbortLeakTests holds that. A VirtualList range's bracket adds a depth that is no pass
-                // here (ReconcilerContext.RangeBracketDepth).
+                // here (RuntimeContext.RangeBracketDepth).
                 if (ctx.SharedReconcileDepth > ctx.RangeBracketDepth) fiber.Reconciler!.SetAborted();
                 if (reportOwed) return true;
                 RecordCatch(ctx, fiber, exception, info!);
@@ -427,14 +427,14 @@ namespace Velvet
 
         // Where a takedown starts among what is captured: the sequence the next capture the boundaries take is given
         // (CommitErrors.Take), and how many a wave holds (ReconcilePass.HeldCaptures).
-        internal static (long Sequence, int Held) CapturesSoFar(ReconcilerContext ctx)
+        internal static (long Sequence, int Held) CapturesSoFar(RuntimeContext ctx)
             => (ctx.NextCaptureSequence, ctx.Pass.HeldCaptures.Count);
 
         // What was captured on the boundary since from, held by a wave or taken (CommitErrors.Capture). A swap no wave owns applies its takedown before the fallback
         // renders, and a deletion that cannot wait for the writes to apply runs where it is decided, so what either
         // throws reaches the boundary before the fallback has failed (CaptureAgain owns why it is taken back).
         private static List<(Exception Error, ErrorInfo Info)>? TakeTheSwapsCaptures(
-            ReconcilerContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
+            RuntimeContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
         {
             List<(Exception Error, ErrorInfo Info)>? taken = null;
             var held = ctx.Pass.HeldCaptures;
@@ -492,7 +492,7 @@ namespace Velvet
         // boundary it would not reach the one that caught: a walk that catches leaves the old fibers of the failed
         // output standing until its own deletion, which drops what they hold (CommitErrors.DropUnmounted).
         internal static void HandTheSwapsCapturesTo(
-            BoundaryCaughtSignal above, ReconcilerContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
+            BoundaryCaughtSignal above, RuntimeContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
         {
             var captured = TakeTheSwapsCaptures(ctx, boundary, from);
             if (captured != null) above.Carry(captured);
@@ -536,7 +536,7 @@ namespace Velvet
             throw new BoundaryCaughtSignal(fiber, new[] { fallback }, throwingFiber, exception, info!);
         }
 
-        internal static void RecordCatch(ReconcilerContext ctx, ComponentFiber fiber, Exception exception, ErrorInfo info)
+        internal static void RecordCatch(RuntimeContext ctx, ComponentFiber fiber, Exception exception, ErrorInfo info)
         {
             fiber.CaughtError = (exception, info);
             fiber.CatchReportedFromCarry = false;
@@ -656,7 +656,7 @@ namespace Velvet
         }
 
         // A throw out of the handler would escape the commit delivering the report.
-        internal static void ReportCaughtError(ReconcilerContext ctx, ComponentFiber boundary, Exception exception, ErrorInfo info)
+        internal static void ReportCaughtError(RuntimeContext ctx, ComponentFiber boundary, Exception exception, ErrorInfo info)
         {
             if (boundary.IsMountRoot)
             {
@@ -673,7 +673,7 @@ namespace Velvet
             }
         }
 
-        internal static void ReportErrorsDuringDisposal(ReconcilerContext ctx)
+        internal static void ReportErrorsDuringDisposal(RuntimeContext ctx)
         {
             var thrown = ctx.ErrorsDuringRootDisposal;
             for (var i = 0; i < thrown.Count; i++)
@@ -683,7 +683,7 @@ namespace Velvet
             thrown.Clear();
         }
 
-        internal static void ReportUncaughtError(ReconcilerContext ctx, Exception exception, ErrorInfo info)
+        internal static void ReportUncaughtError(RuntimeContext ctx, Exception exception, ErrorInfo info)
         {
             try
             {

@@ -86,7 +86,7 @@ namespace Velvet.Tests
             _mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdMembers.ContainsKey("shared-box"), Is.False);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdMembers.ContainsKey("shared-box"), Is.False);
         }
 
         // A holder torn down outside a render, as a recycled virtual-list row is, leaves its box and no entry naming it.
@@ -177,14 +177,14 @@ namespace Velvet.Tests
             _mounted = V.Mount(Root, V.Component(RotatedGainingAClipRender, key: "root"));
             Tick();
             var inner = Root.Q<VisualElement>("inner");
-            var correctedFirst = _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Correction;
+            var correctedFirst = _mounted.Root.Reconciler.HostContext().Host.Paint.ClipPathBindings[inner].Correction;
 
             // Act
             s_setStep.Invoke(1);
             _mounted.FlushStateForTest();
 
             // Assert — an inner Motion that held no correction wrapper at step 0 reads null, which the expected value is not.
-            Assert.That(correctedFirst ? _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Spec?.Source : null,
+            Assert.That(correctedFirst ? _mounted.Root.Reconciler.HostContext().Host.Paint.ClipPathBindings[inner].Spec?.Source : null,
                 Is.EqualTo("clip-path-[circle(50%)]"));
         }
 
@@ -261,7 +261,7 @@ namespace Velvet.Tests
             _mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdRegistry.Count, Is.EqualTo(256));
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdRegistry.Count, Is.EqualTo(256));
         }
 
         [Test]
@@ -271,7 +271,7 @@ namespace Velvet.Tests
             s_boxMounted = true;
             _mounted = V.Mount(Root, V.Component(RemovableBoxRender, key: "root"));
             Tick();
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
 
             // Act — the cleanup a virtual list gives a row it recycles, with no render in progress, and the row taken out
             // of the tree as the list takes it.
@@ -312,7 +312,7 @@ namespace Velvet.Tests
             controller.UpdateVisibleRange(scrollY: 50f, viewportHeight: 100f);
 
             // Assert
-            Assert.That(_reconciler.Context.Host.LayoutId.ElementToLayoutId.TryGetValue(row, out var id) ? id : null, Is.EqualTo("sel"));
+            Assert.That(_reconciler.HostContext().Host.LayoutId.ElementToLayoutId.TryGetValue(row, out var id) ? id : null, Is.EqualTo("sel"));
         }
 
         private static float TranslateX(VisualElement element) =>
@@ -363,7 +363,7 @@ namespace Velvet.Tests
             AdvancePast(3f);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdFrames, Is.Empty);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdFrames, Is.Empty);
         }
     }
 }

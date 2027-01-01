@@ -83,7 +83,7 @@ namespace Velvet.Tests
         {
             // Arrange — two elements defer a class each; the first is torn down as a pool return would, the second
             // is the control that shows an attach does send a probe out.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var pooled = new VisualElement();
             var kept = new VisualElement();
             StyleUserClassProperties.TryGet(pooled, "app-pooled", out _);

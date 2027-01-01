@@ -18,9 +18,10 @@ namespace Velvet
         private readonly Stack<(bool Entered, int EnclosingLayoutIds)> _newPortals = new();
 
         // A Reconciler built on its own has no container: it is handed one with each reconcile.
-        internal UIToolkitHost(Reconciler core, VisualElement? container = null, MotionClock? motionClock = null)
+        internal UIToolkitHost(Reconciler core, ReconcilerContext context, VisualElement? container = null,
+            MotionClock? motionClock = null)
         {
-            _ctx = core.Context;
+            _ctx = context;
             _patcher = new FiberNodePatcher(_ctx);
             _ctx.Host.Motion.Motions = new ActivityMotions(_ctx, _patcher);
             _factory = new FiberNodeFactory(_ctx, _patcher, core);
@@ -156,7 +157,7 @@ namespace Velvet
 
         internal override void RenderOwnRows(in HostUpdate update, OwnRows which)
         {
-            var list = _ctx.VirtualListControllers[update.Instance.Element()];
+            var list = _ctx.Host.Elements.VirtualListControllers[update.Instance.Element()];
             // Ahead of the rows, which render under it, and for the same node too, whose next rows a scroll renders.
             list.DetachedHost?.Capture(_ctx, null);
             if (which == OwnRows.Render) list.Update((VirtualListNode)update.NewNode!);

@@ -63,7 +63,7 @@ namespace Velvet.Tests
         private static int BoxReadsDuring(int rows, bool keyed, double budgetMs)
         {
             var box = new CountingBox();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var before = Labels(rows, keyed, "a");
             var after = Retexted(rows, keyed);
             reconciler.Reconcile(box, Array.Empty<VNode>(), before);

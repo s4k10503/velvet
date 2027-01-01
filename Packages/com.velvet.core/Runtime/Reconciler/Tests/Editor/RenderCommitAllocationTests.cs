@@ -41,7 +41,7 @@ namespace Velvet.Tests
             {
                 V.Component(Parent, key: "parent"),
             }));
-            _context = _mounted.Root.Reconciler!.Context;
+            _context = _mounted.Root.Reconciler!.HostContext();
             var scheduler = _mounted.GetSchedulerForTest();
             var callback = typeof(FiberBatchScheduler).GetMethod(
                 "RunImmediateCallback", BindingFlags.Instance | BindingFlags.NonPublic)

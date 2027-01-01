@@ -872,7 +872,7 @@ namespace Velvet.Tests
             Hover(child, true);
 
             // Assert
-            Assert.That(Painted(_mounted.Root.Reconciler.Context, child, paint), Is.True);
+            Assert.That(Painted(_mounted.Root.Reconciler.HostContext(), child, paint), Is.True);
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's painted-skew cases were deleted and its shared probe stopped consulting the painted-skew bindings.
@@ -888,13 +888,13 @@ namespace Velvet.Tests
             var (child, _) = Mount("", "bg-white", hover: hover);
             Hover(child, true);
             // Whether the paint bound while hovered, since a paint never bound has nothing to go.
-            var shown = Painted(_mounted.Root.Reconciler.Context, child, paint);
+            var shown = Painted(_mounted.Root.Reconciler.HostContext(), child, paint);
 
             // Act
             Hover(child, false);
 
             // Assert — read as null where the paint never bound, which is not false.
-            Assert.That(shown ? Painted(_mounted.Root.Reconciler.Context, child, paint) : (bool?)null, Is.False);
+            Assert.That(shown ? Painted(_mounted.Root.Reconciler.HostContext(), child, paint) : (bool?)null, Is.False);
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's painted-skew cases were deleted and its shared probe stopped consulting the painted-skew bindings.
@@ -912,7 +912,7 @@ namespace Velvet.Tests
             ForcePanelUpdate(child.panel);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(child), Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(child), Is.True);
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's painted-skew cases were deleted and its shared probe stopped consulting the painted-skew bindings.
@@ -930,7 +930,7 @@ namespace Velvet.Tests
             ForcePanelUpdate(child.panel);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(child), Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(child), Is.True);
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's painted-skew cases were deleted and its shared probe stopped consulting the painted-skew bindings.
@@ -1104,7 +1104,7 @@ namespace Velvet.Tests
         }
 
         private Color ShadowFace(VisualElement card)
-            => _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings[card].Face.CurrentBg;
+            => _mounted.Root.Reconciler.HostContext().Host.Paint.ShadowBindings[card].Face.CurrentBg;
 
         private const string IdRuleSheet = "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ShadowFaceIdRule.uss";
 
@@ -1119,7 +1119,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var (card, _) = Mount("bg-blue-500 shadow-md", "");
-            var face = _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings[card].Face;
+            var face = _mounted.Root.Reconciler.HostContext().Host.Paint.ShadowBindings[card].Face;
             // A read first, which reads the rules this pass resolved; a colour then written over the carried one.
             _ = face.CurrentBg;
             ((ColorCarry[])s_carries.GetValue(face))[0].Land(Color.magenta);
@@ -1238,7 +1238,7 @@ namespace Velvet.Tests
             Hover(card);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(card), Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(card), Is.True);
         }
 
     }

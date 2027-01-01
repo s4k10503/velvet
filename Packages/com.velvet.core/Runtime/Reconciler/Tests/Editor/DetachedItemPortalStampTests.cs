@@ -41,7 +41,7 @@ namespace Velvet.Tests
         public void Given_AListInAPortalRenderedOutsideAPass_When_AListNoComponentHostsRendersAfterIt_Then_ItsRowNamesNoPortal()
         {
             // Arrange — a reconciler no component roots mounts a hosted list in a Portal and a list beside the Portal
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var target = new VisualElement();
             reconciler.Reconcile(root, Array.Empty<VNode>(), new VNode[]
@@ -54,7 +54,7 @@ namespace Velvet.Tests
                     renderer: _ => V.Component(HostlessRow, key: "row"),
                     overscan: 0),
             });
-            var lists = reconciler.Context.VirtualListControllers;
+            var lists = reconciler.HostContext().Host.Elements.VirtualListControllers;
             lists[target.Q<ScrollView>()].UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
 
             // Act

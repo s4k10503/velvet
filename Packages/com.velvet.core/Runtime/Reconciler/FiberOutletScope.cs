@@ -3,7 +3,7 @@
 namespace Velvet
 {
     // The route scope an Outlet holds, and where it is kept: on the Outlet's own ComponentFiber, in
-    // ReconcilerContext.OutletScopes. The entry pairs the scope with the identity of the route element it
+    // RuntimeContext.OutletScopes. The entry pairs the scope with the identity of the route element it
     // was built for, which is what decides a route change here.
     internal static class FiberOutletScope
     {
@@ -63,7 +63,7 @@ namespace Velvet
         }
 
         // The route on screen keeps its scope until the render that leaves it is committed.
-        private static void ReleaseWithTheRender(ReconcilerContext ctx, ComponentFiber fiber, Entry held)
+        private static void ReleaseWithTheRender(RuntimeContext ctx, ComponentFiber fiber, Entry held)
         {
             var recorded = ctx.Pass.Journal.RecordBodyWrite(
                 kept: () => Dispose(held),
@@ -86,7 +86,7 @@ namespace Velvet
             }
         }
 
-        private static void Release(ReconcilerContext ctx, ComponentFiber fiber, Entry held)
+        private static void Release(RuntimeContext ctx, ComponentFiber fiber, Entry held)
         {
             ctx.OutletScopes.Remove(fiber);
             Dispose(held);
@@ -113,7 +113,7 @@ namespace Velvet
         // render reads the factory, so a boundary reaches the failure as it reaches a render error, and an
         // application that wants a scope-less route refused still gets to refuse it. A drop-and-log -- what
         // Release above does with the departing scope's Dispose -- would have decided that for it.
-        private static System.IDisposable? CreateOutletScope<TState>(ReconcilerContext ctx, TState state,
+        private static System.IDisposable? CreateOutletScope<TState>(RuntimeContext ctx, TState state,
             System.Func<TState, System.IDisposable?> createScope)
         {
             try

@@ -93,7 +93,7 @@ namespace Velvet.Tests
             yield return null;
         }
 
-        private ReconcilerContext Context => _mounted.Root.Reconciler.Context;
+        private ReconcilerContext Context => _mounted.Root.Reconciler.HostContext();
 
         private UIDocument LayerDocument => Context.Host.Panels.LayerHosts[UILayer.Overlay].Document;
 

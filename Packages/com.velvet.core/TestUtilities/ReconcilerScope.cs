@@ -18,7 +18,7 @@ namespace Velvet.TestUtilities
 
         public ReconcilerScope()
         {
-            Reconciler = new Reconciler();
+            Reconciler = HostReconciler.Create();
             Root = new VisualElement();
         }
 
@@ -40,7 +40,7 @@ namespace Velvet.TestUtilities
         [SetUp]
         public virtual void SetUp()
         {
-            Reconciler = new Reconciler();
+            Reconciler = HostReconciler.Create();
             Root = new VisualElement();
         }
 

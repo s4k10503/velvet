@@ -139,14 +139,6 @@ namespace Velvet
             return null;
         }
 
-        // Whether the classes give a z other than auto, and which. Kept for the callers that only ask whether an
-        // element stacks at all (FiberNodeFactory.FindFirstMotionDescendant).
-        internal static bool TryClassify(string[] classNames, out int resolvedZ)
-        {
-            resolvedZ = 0;
-            return StyleZIndexClass.HasZIndexClass(classNames) && StyleZIndexClass.TryExtract(classNames, out resolvedZ);
-        }
-
         private static readonly object s_candidate = new();
 
         // Whether an element whose class list classified it (TryClassify, passed as classified) is stacked, and at
@@ -258,7 +250,7 @@ namespace Velvet
                 }
                 return null;
             }
-            var classified = TryClassify(resolved, out var z);
+            var classified = StyleZIndexClass.TryClassify(resolved, out var z);
             int? stackedZ = Stacks(ctx, classElement, classified, ref z) ? z : null;
             var order = 0;
             if (StyleOrderClass.HasOrderClass(resolved) && StyleOrderClass.TryExtract(resolved, out var declaredOrder, out _))

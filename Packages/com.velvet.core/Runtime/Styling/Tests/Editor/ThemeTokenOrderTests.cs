@@ -45,7 +45,7 @@ namespace Velvet.Tests
         private T InTheme<T>(string declarations, Func<T> read)
         {
             Mount(declarations, "");
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 return read();
             }
@@ -221,7 +221,7 @@ namespace Velvet.Tests
             var leaf = Mount("--color-gradient-to-r: #00ff00;", "bg-gradient-to-r from-red-500 to-blue-500");
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.GradientBackgrounds.ContainsKey(leaf), Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Paint.GradientBackgrounds.ContainsKey(leaf), Is.True);
         }
 
         [TestCase("leading-none")]

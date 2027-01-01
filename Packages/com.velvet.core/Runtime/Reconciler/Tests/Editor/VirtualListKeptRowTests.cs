@@ -62,7 +62,7 @@ namespace Velvet.Tests
         private void Mount() => _mounted = V.Mount(_host.Root, V.Component(ListHost, key: "host"));
 
         private FiberVirtualListController Controller
-            => _mounted.Root.Reconciler.Context.VirtualListControllers[_host.Root.Q<ScrollView>()];
+            => _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_host.Root.Q<ScrollView>()];
 
         private VisualElement Rows => _host.Root.Q<ScrollView>().contentContainer.ElementAt(1);
 

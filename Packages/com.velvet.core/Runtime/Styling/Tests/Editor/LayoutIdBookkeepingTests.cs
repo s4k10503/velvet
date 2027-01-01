@@ -39,7 +39,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             _mounted = V.Mount(root, Card());
             var card = root.Q<VisualElement>("card");
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             var waited = ctx.Host.LayoutId.LayoutIdPendingSettles.ContainsKey(card);
 
             // Act
@@ -57,7 +57,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             _mounted = V.Mount(root, Card());
             var card = root.Q<VisualElement>("card");
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             var waited = ctx.Host.LayoutId.LayoutIdPendingSettles.ContainsKey(card);
 
             // Act
@@ -75,7 +75,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             _mounted = V.Mount(root, Card());
             var card = root.Q<VisualElement>("card");
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             var waitedOnItself = ctx.Host.LayoutId.LayoutIdPendingSettles.TryGetValue(card, out var first) && ReferenceEquals(first.Target, card);
             MotionLayoutIdDriver.BeforeReseat(card, ctx);
             var newBox = new VisualElement();
@@ -104,7 +104,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(new VisualElement(), V.Div());
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             var (first, second) = (new VisualElement(), new VisualElement());
             s_setEntry.Invoke(null, new object[] { ctx, "card", null, (LayoutIdBox?)BoxUnder(first) });
             s_setEntry.Invoke(null, new object[] { ctx, "card", null, (LayoutIdBox?)BoxUnder(second) });

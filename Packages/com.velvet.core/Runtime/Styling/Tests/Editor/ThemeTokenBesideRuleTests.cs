@@ -189,7 +189,7 @@ namespace Velvet.Tests
             var leaf = MountLeaf(ClearedTheme, "shadow-md");
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(leaf), Is.False);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(leaf), Is.False);
         }
 
         [TestCase("font-bold", "font-[family-name:var(--font-bold)]")]
@@ -207,7 +207,7 @@ namespace Velvet.Tests
 
             // Act
             string? read;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 read = StyleThemeClass.Normalize(className);
             }

@@ -356,7 +356,7 @@ namespace Velvet.Tests
             // Arrange — the settle a reverted containment landing receives.
             var target = MountDetachedThenAttach();
             PressOn(target);
-            VariantSettleSweep.ForEach(target, _mounted.Root.Reconciler.Context, static settler => settler.SettleFocusLoss());
+            VariantSettleSweep.ForEach(target, _mounted.Root.Reconciler.HostContext(), static settler => settler.SettleFocusLoss());
 
             // Act
             PressKeyOn(target, KeyCode.A);

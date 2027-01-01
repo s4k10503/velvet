@@ -33,7 +33,7 @@ namespace Velvet.Tests
         public override void SetUp()
         {
             base.SetUp();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
             _window.rootVisualElement.Add(_root);
         }

@@ -517,7 +517,7 @@ namespace Velvet.Tests
             var root = FiberRenderer.CreateRoot(BoundaryOverAThrowingPortal);
 
             // Act
-            FiberRenderer.Mount(root, _mountPoint,
+            HostReconciler.Mount(root, _mountPoint,
                 onCaughtError: (error, info) => s_reports.Add("caught:" + info.ErrorBoundary + ":" + error.Message));
             var reports = string.Join(" ", s_reports);
             FiberRenderer.Dispose(root);

@@ -575,7 +575,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(ListThenRefHost, key: "host"));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 50f);
             s_log.Clear();
             s_setters["host"].Invoke(1);
 
@@ -588,7 +588,7 @@ namespace Velvet.Tests
 
         private static int QueuedRefSetupCount(ReconcilerContext context)
         {
-            var field = typeof(ReconcilerContext)
+            var field = typeof(RuntimeContext)
                 .GetField("_pendingRefAttaches", BindingFlags.NonPublic | BindingFlags.Instance);
             if (field == null) return -1;
             return ((ICollection)field.GetValue(context)).Count;
@@ -604,7 +604,7 @@ namespace Velvet.Tests
 
             // Assert — the attach is read beside the count, because a mount that queued nothing reads the same
             // empty queue with nothing about the compaction measured.
-            Assert.That((s_watched.Current != null, QueuedRefSetupCount(mounted.Root.Reconciler.Context)),
+            Assert.That((s_watched.Current != null, QueuedRefSetupCount(mounted.Root.Reconciler.HostContext())),
                 Is.EqualTo((true, 0)));
         }
 
@@ -742,7 +742,7 @@ namespace Velvet.Tests
             // Arrange
             using var mounted = V.Mount(_root, V.Component(DrainHost, key: "host"));
             using var parkedPass = new Velvet.Reconciler(mounted.Root.Reconciler.Context);
-            var parked = ParkAPassWithASetupQueued(parkedPass, mounted.Root.Reconciler.Context);
+            var parked = ParkAPassWithASetupQueued(parkedPass, mounted.Root.Reconciler.HostContext());
             s_log.Clear();
             s_setters["a"].Invoke(1);
 
@@ -1037,7 +1037,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(ListHostReadingARowRef, key: "host"));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 50f);
             var host = s_siblingFiber;
             s_setTick.Invoke(1);
             s_log.Clear();
@@ -1073,7 +1073,7 @@ namespace Velvet.Tests
                 itemHeight: 50f,
                 renderer: item => V.Component(RowProbe, item, key: item),
                 overscan: 0));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
 
             // Act
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);
@@ -1090,7 +1090,7 @@ namespace Velvet.Tests
             var parent = new VisualElement();
             var child = new VisualElement();
             parent.Add(child);
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var tree = new LogicalElementTree(reconciler.Context);
 
             // Act
@@ -1108,7 +1108,7 @@ namespace Velvet.Tests
             var parent = new VisualElement();
             var child = new VisualElement();
             parent.Add(child);
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var tree = new LogicalElementTree(reconciler.Context);
 
             // Act

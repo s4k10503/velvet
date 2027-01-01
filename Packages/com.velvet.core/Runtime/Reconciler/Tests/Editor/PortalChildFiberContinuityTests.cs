@@ -855,7 +855,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(new VisualElement(), V.Component(VirtualListPortalHost, key: "host"));
             _mounted.FlushEffectsForTest();
             var scrollView = target.Q<ScrollView>();
-            var controller = _mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .SetValue(controller, 200f);

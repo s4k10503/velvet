@@ -6,7 +6,7 @@ namespace Velvet
 {
     // What one context's pass owns while it runs: the child-list writes it has recorded and not applied, the model
     // state those writes leave pending, and the journal of the renders it makes tentative. A context holds one
-    // (ReconcilerContext.Pass) and reuses it for every top-level pass it runs.
+    // (RuntimeContext.Pass) and reuses it for every top-level pass it runs.
     //
     // ChildListWrites owns what the recorded writes mean and how they apply; the fields here are its state.
     // FiberRenderer owns the journal's ends: the render that opens it completes the pass, or drops it when a suspend
@@ -195,7 +195,7 @@ namespace Velvet
             Logs.Clear();
         }
         // What came due while the pass was parked and changes an object it holds a checkpoint of; it runs once the pass has
-        // been committed or discarded (ReconcilerContext.WaitsForTheParkedPass).
+        // been committed or discarded (RuntimeContext.WaitsForTheParkedPass).
         internal readonly List<Action> BehindThePass = new();
         // The components the pass mounted, and the elements whose children a suspend left unfinished, which no op inserts.
         internal readonly List<MountedInPass> Mounted = new();

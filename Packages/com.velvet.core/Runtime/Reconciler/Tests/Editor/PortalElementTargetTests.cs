@@ -30,7 +30,7 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
         }
 
@@ -140,7 +140,7 @@ namespace Velvet.Tests
             var container = new VisualElement();
             var tree = Tree(container, "hello");
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), tree);
-            var attachedWhileMounted = _reconciler.Context.Host.Panels.SamePanelPortalBridges.Count;
+            var attachedWhileMounted = _reconciler.HostContext().Host.Panels.SamePanelPortalBridges.Count;
 
             // Act
             _reconciler.Reconcile(_root, tree, Array.Empty<VNode>());
@@ -148,7 +148,7 @@ namespace Velvet.Tests
             // Assert — the mounted count is folded in, since a bridge that never attached would otherwise
             // satisfy the release reading on its own.
             Assert.That(
-                (attachedWhileMounted, _reconciler.Context.Host.Panels.SamePanelPortalBridges.Count),
+                (attachedWhileMounted, _reconciler.HostContext().Host.Panels.SamePanelPortalBridges.Count),
                 Is.EqualTo((1, 0)));
         }
 
@@ -159,14 +159,14 @@ namespace Velvet.Tests
             var container = new VisualElement();
             var tree = Tree(container, "hello");
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), tree);
-            var bridgedWhileMounted = _reconciler.Context.Host.Elements.EventManager.IsBridgeAnchor(container);
+            var bridgedWhileMounted = _reconciler.HostContext().Host.Elements.EventManager.IsBridgeAnchor(container);
 
             // Act
             _reconciler.Reconcile(_root, tree, Array.Empty<VNode>());
 
             // Assert — the mounted reading is folded in, as in the bridge-table case above.
             Assert.That(
-                (bridgedWhileMounted, _reconciler.Context.Host.Elements.EventManager.IsBridgeAnchor(container)),
+                (bridgedWhileMounted, _reconciler.HostContext().Host.Elements.EventManager.IsBridgeAnchor(container)),
                 Is.EqualTo((true, false)));
         }
 

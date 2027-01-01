@@ -39,7 +39,7 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
         }
 

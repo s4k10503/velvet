@@ -19,7 +19,7 @@ namespace Velvet.Tests
         public void Given_ABackgroundColorOverride_When_TheUtilityBesideItChanges_Then_TheOverrideStillPaints()
         {
             // Arrange — the same override on both sides, so the patch writes the utility and not the override.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var styles = new StyleOverrides { BackgroundColor = Color.blue };
             var oldTree = new VNode[] { V.Div(className: "bg-[#ff0000]", styles: styles) };
@@ -37,7 +37,7 @@ namespace Velvet.Tests
         public void Given_AKeywordBackgroundColorOverride_When_TheUtilityBesideItChanges_Then_TheKeywordStands()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var styles = new StyleOverrides { BackgroundColor = new StyleColor(StyleKeyword.Initial) };
             var oldTree = new VNode[] { V.Div(className: "bg-[#ff0000]", styles: styles) };
@@ -55,7 +55,7 @@ namespace Velvet.Tests
         public void Given_ATextColorOverride_When_AHoverUtilityTurnsOn_Then_TheOverrideStillPaints()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             reconciler.Reconcile(root, Array.Empty<VNode>(), new VNode[]
             {
@@ -77,7 +77,7 @@ namespace Velvet.Tests
         public void Given_ABackgroundColorOverride_When_AnImportantUtilityWritesTheSameSlot_Then_TheUtilityPaints()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -94,7 +94,7 @@ namespace Velvet.Tests
         public void Given_ABackgroundColorOverrideOverAUtility_When_TheOverrideIsRemoved_Then_TheUtilityPaintsAgain()
         {
             // Arrange — the override is read while present, so a utility that never yielded cannot pass.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[]
             {

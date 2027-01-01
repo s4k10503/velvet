@@ -389,7 +389,7 @@ namespace Velvet.Tests
             // Arrange — the same variants map, on a Motion outside any AnimatePresence: the mount enter is
             // dispatched from the element-creation path rather than the presence expansion, and each resolves
             // its own timing.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
 
             // Act
             reconciler.Reconcile(Root, System.Array.Empty<VNode>(), new VNode[]
@@ -562,7 +562,7 @@ namespace Velvet.Tests
             {
                 V.Motion(key: "m", name: "m", variants: poses, animate: label, transition: s_nodeDefault, enterOnMount: false),
             };
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             reconciler.Reconcile(Root, System.Array.Empty<VNode>(), Tree("hidden"));
 
             // Act
@@ -578,7 +578,7 @@ namespace Velvet.Tests
         public void Given_APoseApplyingNoClassButCarryingATransition_When_TheMotionMounts_Then_TheEnterRidesThatPosesDuration()
         {
             // Arrange — the same pose reached by the mount enter rather than a label change.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
 
             // Act
             reconciler.Reconcile(Root, System.Array.Empty<VNode>(), new VNode[]
@@ -791,7 +791,7 @@ namespace Velvet.Tests
         {
             // Arrange — the node carries no transition at all, which `V.Motion` cannot build (it falls back
             // to the Fade preset), so the node is constructed directly. The only timing is the target pose's.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
 
             // Act
             reconciler.Reconcile(Root, System.Array.Empty<VNode>(), new VNode[]

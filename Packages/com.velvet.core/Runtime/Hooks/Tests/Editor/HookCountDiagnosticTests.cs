@@ -349,12 +349,12 @@ namespace Velvet.Tests
             var fiber = FiberRenderer.CreateRoot(RemountRender);
             try
             {
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
                 FiberRenderer.Unmount(fiber);
                 s_remountExtraHook = true;
 
                 // Act
-                FiberRenderer.Mount(fiber, _root);
+                HostReconciler.Mount(fiber, _root);
 
                 // Assert
                 Assert.That(_root.Q<Label>("remounted")?.text, Is.EqualTo("two hooks"));

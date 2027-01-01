@@ -166,7 +166,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(mounted.Root.Reconciler.Context.Host.Panels.SamePanelPortalBridges.Keys, Is.EqualTo(new[] { s_target }));
+            Assert.That(mounted.Root.Reconciler.HostContext().Host.Panels.SamePanelPortalBridges.Keys, Is.EqualTo(new[] { s_target }));
         }
 
         [Test]
@@ -176,7 +176,7 @@ namespace Velvet.Tests
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = Mount(scene, suspends: true);
-            var context = mounted.Root.Reconciler.Context;
+            var context = mounted.Root.Reconciler.HostContext();
             var snapshot = new ContextSnapshot(SuspendedRenderDiscardTests.s_waiting);
             var before = Read(snapshot, context);
 

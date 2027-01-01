@@ -94,7 +94,7 @@ namespace Velvet.Tests
         private static void SeedViewport(MountedTree mounted)
             => typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers.Values.Single(), 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers.Values.Single(), 50f);
 
         private static void Show(MountedTree mounted, string key)
         {

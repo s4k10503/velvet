@@ -25,7 +25,7 @@ namespace Velvet.Tests
     {
 
         private static BoxShadowBinding Binding(ReconcilerScope scope, VisualElement element)
-            => scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(element, out var b) ? b : null;
+            => scope.Reconciler.HostContext().Host.Paint.ShadowBindings.TryGetValue(element, out var b) ? b : null;
 
         private static void Mount(ReconcilerScope scope, VNode[] tree)
             => scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
@@ -57,7 +57,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Div(className: "shadow-lg", name: "card") });
 
             // Assert: exactly one shadow paint binding, keyed by the element itself.
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's skew cases, constants and skew-angle helper were deleted, and none of them is read here.
@@ -73,7 +73,7 @@ namespace Velvet.Tests
             // resolved list, so the pass re-attaches into the table TreeRelease.ReleasePaint emptied a few
             // lines earlier. Emptying the gate table first is what stops it.
             var scope = new ReconcilerScope();
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             var wasDark = VelvetTheme.IsDark;
             try
             {
@@ -301,13 +301,13 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: "shadow-lg", name: "card") };
             Mount(scope, before);
-            Assume.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
+            Assume.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before, new VNode[] { V.Div(className: "", name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count, Is.EqualTo(0));
         }
 
         // Unmount
@@ -320,13 +320,13 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: "shadow-lg", name: "card") };
             Mount(scope, before);
-            Assume.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
+            Assume.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before, Array.Empty<VNode>());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count, Is.EqualTo(0));
         }
 
         // User wrapElement composition: a paint composes with a user wrapper (no opt-out needed).
@@ -349,7 +349,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Button(className: "shadow-lg", wrapElement: wrap, key: "b") });
 
             // Assert: exactly one shadow paint binding exists (on the inner button) — composes, not double-wraps.
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
         }
     }
 }

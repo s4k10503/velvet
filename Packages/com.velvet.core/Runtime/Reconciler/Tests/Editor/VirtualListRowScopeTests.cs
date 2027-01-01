@@ -215,7 +215,7 @@ namespace Velvet.Tests
             });
 
         private FiberVirtualListController Controller(MountedTree mounted)
-            => mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            => mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
 
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base builds a scrolled range's rows with no pass around them.

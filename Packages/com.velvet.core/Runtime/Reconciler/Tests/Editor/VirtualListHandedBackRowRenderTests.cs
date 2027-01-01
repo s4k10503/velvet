@@ -131,7 +131,7 @@ namespace Velvet.Tests
         // left.
         private void RenderRangeAndLayOut(MountedTree mounted)
         {
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: ViewportHeight);
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!

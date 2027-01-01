@@ -7,14 +7,14 @@ namespace Velvet
 {
     /// <summary>
     /// VNode diffing engine.
-    /// Compares the old and new VNode arrays and updates the VisualElement tree with minimal mutations.
+    /// Compares the old and new VNode arrays and updates the host's tree with minimal mutations.
     /// </summary>
     internal sealed class Reconciler : IDisposable, IReconcilerBridge, IReconcilerHost, IHostCallbacks
     {
         private static readonly ProfilerMarker s_reconcileMarker = new("Velvet.Reconcile");
         private static readonly ProfilerMarker s_continueReconcileMarker = new("Velvet.ContinueReconcile");
 
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         // Built by the first member that needs them (BuildParts) for a Reconciler that does not own its context:
         // a component mounted inline, whose render its parent's pass reconciles, reaches none of them
         // (ReconcilerLazyPartsTests).
@@ -80,22 +80,12 @@ namespace Velvet
 
         internal void ForgetAbortReading() => LastTopLevelWasAborted = false;
 
-        internal ReconcilerContext Context => _ctx;
+        internal RuntimeContext Context => _ctx;
 
         internal bool OwnsContext => _ownsContext;
 
-        public Reconciler()
-            : this(static callbacks => new UIToolkitHost((Reconciler)callbacks))
-        {
-        }
-
-        internal Reconciler(Func<IHostCallbacks, HostConfig> makeHost)
-            : this(new ReconcilerContext(), makeHost)
-        {
-        }
-
         /// <summary>
-        /// Inline-mounted descendants share the root Reconciler's <see cref="ReconcilerContext"/>
+        /// Inline-mounted descendants share the root Reconciler's <see cref="RuntimeContext"/>
         /// so that <see cref="ComponentRegistry"/> lookups resolve to the same fiber instance
         /// regardless of which fiber's Reconciler is currently
         /// running. Each fiber still has its own Reconciler (and ChildReconciler) so per-fiber
@@ -103,13 +93,13 @@ namespace Velvet
         /// (ComponentRegistry / FiberStack / ComponentContextStack / BufferPool / element-keyed
         /// side maps) are unified at the root.
         /// </summary>
-        internal Reconciler(ReconcilerContext sharedContext)
+        internal Reconciler(RuntimeContext sharedContext)
             : this(sharedContext ?? throw new ArgumentNullException(nameof(sharedContext)), makeHost: null)
         {
         }
 
         // makeHost: null where the context is another Reconciler's.
-        private Reconciler(ReconcilerContext ctx, Func<IHostCallbacks, HostConfig>? makeHost)
+        internal Reconciler(RuntimeContext ctx, Func<IHostCallbacks, HostConfig>? makeHost)
         {
             _ctx = ctx;
             _ownsContext = makeHost != null;
@@ -409,7 +399,7 @@ namespace Velvet
         }
 
         // Called once a Reconcile or a resume that is not top-level has put its own depth back, which is then the depth
-        // it was entered at (ReconcilerContext.RangeBracketDepth).
+        // it was entered at (RuntimeContext.RangeBracketDepth).
         private void TakeAbortAtTheRangeBracket()
         {
             if (_ctx.SharedReconcileDepth == _ctx.RangeBracketDepth) TakeAbort();
@@ -667,7 +657,7 @@ namespace Velvet
                 // Mirrors Reconcile's own top-level finally (see FinishTopLevelPass for why IsAborted
                 // must be consumed before the drain it runs). Left unset (false) on a nested resume —
                 // the ancestor's own eventual top-level finally is what consumes it — except on one entered at a
-                // VirtualList range's bracket (ReconcilerContext.RangeBracketDepth).
+                // VirtualList range's bracket (RuntimeContext.RangeBracketDepth).
                 try
                 {
                     if (isTopLevel)
@@ -866,7 +856,7 @@ namespace Velvet
             scope.EnclosingFrame = stack.EnterFrame(detachedHost);
             if (host == null) return scope;
             // Item fibers created during the scope AppendChild onto FiberStack.Current; making it the host
-            // links them under the host (so they share the host's ReconcilerContext / context cursor) and
+            // links them under the host (so they share the host's RuntimeContext / context cursor) and
             // lets the spine's parent-walk reach the host on an isolated re-render.
             _ctx.FiberStack.Push(host);
             // Opened per call so End can identify the item fibers added by this scope, which supports nested

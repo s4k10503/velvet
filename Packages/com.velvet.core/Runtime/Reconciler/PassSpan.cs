@@ -9,7 +9,7 @@ namespace Velvet
     // the pass had recorded ahead of it; Keep makes it the pass's own. Spans nest, as Suspenses do.
     internal sealed class PassSpan
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly ReconcilePass _pass;
         private readonly PassSpan? _enclosing;
         private readonly FiberPassJournal.SpanStart _journal;
@@ -25,7 +25,7 @@ namespace Velvet
         private readonly int _ops, _patches, _teardowns, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
         private readonly int _layoutFibers, _drainFibers, _reports, _regions, _portals, _hostMark, _poolReturns;
 
-        internal PassSpan(ReconcilerContext ctx)
+        internal PassSpan(RuntimeContext ctx)
         {
             UnityEngine.Debug.Assert(ChildListWrites.UndoablePass == ctx.Pass,
                 "A span was opened outside a recording pass.");

@@ -70,7 +70,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            var stray = mounted.Root.Reconciler.Context.Host.Styling.FlexMinSizeManipulators.Count(entry => !root.Contains(entry.Key));
+            var stray = mounted.Root.Reconciler.HostContext().Host.Styling.FlexMinSizeManipulators.Count(entry => !root.Contains(entry.Key));
             Assert.That(stray, Is.Zero);
         }
     }

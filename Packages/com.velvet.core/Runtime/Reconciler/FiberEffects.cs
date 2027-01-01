@@ -7,7 +7,7 @@ namespace Velvet
     // commits the host tree, this runs UseInsertionEffect -> UseLayoutEffect synchronously and schedules
     // UseEffect for the next frame boundary, in post-order (children before parents). Also owns effect
     // cleanup on unmount / orphaning and the deferred-inline / passive drains. Self-contained over
-    // ComponentFiber + ReconcilerContext state; the imperative-handle commit it shares lives in
+    // ComponentFiber + RuntimeContext state; the imperative-handle commit it shares lives in
     // FiberHookCommit and is called back into here.
     internal static class FiberEffects
     {
@@ -51,7 +51,7 @@ namespace Velvet
             CommitAsRoot(ctx, fiber);
         }
 
-        private static void CommitAsRoot(ReconcilerContext ctx, ComponentFiber fiber)
+        private static void CommitAsRoot(RuntimeContext ctx, ComponentFiber fiber)
         {
             var roots = ctx.BufferPool.RentCommitEntryList();
             roots.Add(fiber);
@@ -69,7 +69,7 @@ namespace Velvet
         // rendered, as one commit, so the layout cleanups of every fiber the wave rendered run before any of their
         // setups. Called where the wave commits (FiberWave). The defer flag is cleared first so a layout effect that
         // triggers further work commits inline.
-        internal static void FlushDeferredDrainLayoutEffects(ReconcilerContext ctx)
+        internal static void FlushDeferredDrainLayoutEffects(RuntimeContext ctx)
         {
             ctx.DeferDrainLayoutEffects = false;
             CommitDeferred(ctx, ctx.PendingDrainLayoutEffects);
@@ -80,12 +80,12 @@ namespace Velvet
         // refs it has not attached yet. A row a failed or disposed range discarded is unmounted, which cleared its
         // pending lists, and CommitLayoutBatch runs no setup of an unmounted fiber, so it runs nothing. The range's
         // caller commits the stranded work after.
-        internal static void CommitHeldRowLayoutEffects(ReconcilerContext ctx, List<ComponentFiber> held)
+        internal static void CommitHeldRowLayoutEffects(RuntimeContext ctx, List<ComponentFiber> held)
         {
             for (var i = 0; i < held.Count; i++) CommitAsRoot(ctx, held[i]);
         }
 
-        private static void CommitDeferred(ReconcilerContext ctx, List<ComponentFiber> pending)
+        private static void CommitDeferred(RuntimeContext ctx, List<ComponentFiber> pending)
         {
             // Clear in a finally so an exception leaving the commit does not leave entries to accumulate / re-run on
             // the next drain.
@@ -126,7 +126,7 @@ namespace Velvet
         // commit create every imperative handle again — from the last committed factory where the reveal does not
         // render the fiber — as React calls create() on reconnect. The passive work held while hidden is scheduled
         // with them, and the insertion effects a hidden fiber still has pending run in the same commit.
-        internal static void ShowLayoutEffects(ComponentFiber fiber, ReconcilerContext ctx)
+        internal static void ShowLayoutEffects(ComponentFiber fiber, RuntimeContext ctx)
         {
             if (!fiber.LayoutEffectsHidden || !fiber.IsMounted || fiber.IsBeingDeleted || HiddenActivities.Hide(fiber)) return;
             fiber.LayoutEffectsHidden = false;
@@ -176,7 +176,7 @@ namespace Velvet
         }
 
         // React disconnects the passive effects of a tree an Activity hides, behind the layout effects of that commit.
-        internal static void DisconnectPassiveEffects(ComponentFiber fiber, ReconcilerContext ctx)
+        internal static void DisconnectPassiveEffects(ComponentFiber fiber, RuntimeContext ctx)
         {
             if (fiber.PassiveEffectsHidden) return;
             fiber.PassiveEffectsHidden = true;
@@ -194,7 +194,7 @@ namespace Velvet
         // ref-setup drain on the stack it does nothing, and the call at the end of what encloses it does the work.
         // What a parked time-sliced pass pushed stays on the stack for the commit that completes the pass. An error a
         // commit captured (CommitErrors.Capture) is rendered here as well, once the commit that threw is over.
-        internal static void CommitStrandedLayoutWork(ReconcilerContext ctx)
+        internal static void CommitStrandedLayoutWork(RuntimeContext ctx)
         {
             if (ctx.PassSuspended || IsCommitOnTheStack(ctx)) return;
             var commits = 0;
@@ -229,13 +229,13 @@ namespace Velvet
         // is over. Inside a drain the drain's own passes render it, and a boundary the flush could not render stays
         // owed for the scheduler. One whose fallback has not committed (CatchUnreported) is not owed yet: its capture
         // waits for the render ReportCarriedCatch asks for.
-        private static bool CanFlushCaptures(ReconcilerContext ctx)
+        private static bool CanFlushCaptures(RuntimeContext ctx)
             => CommitErrors.OldestOwed(ctx) != long.MaxValue && ctx.BatchScheduler.CanFlushImmediate;
 
         // False where no capture was taken, which a flush the scheduler holds back (a boundary hidden under a Suspense,
         // or in a detached host) leaves as it was. A boundary whose fallback has not committed is left out of what is owed,
         // so a window holding only such captures never reaches the flush.
-        private static bool FlushCaptures(ReconcilerContext ctx)
+        private static bool FlushCaptures(RuntimeContext ctx)
         {
             var oldest = CommitErrors.OldestOwed(ctx);
             // A render a commit's own user code started left its boundary's captures where they were, with the
@@ -260,7 +260,7 @@ namespace Velvet
 
         private static readonly List<ComponentFiber> s_noRoots = new();
 
-        private static bool IsCommitOnTheStack(ReconcilerContext ctx)
+        private static bool IsCommitOnTheStack(RuntimeContext ctx)
             => FiberAmbientStack.Current != null
                 || ctx.SharedReconcileDepth > 0
                 || ctx.DeferDrainLayoutEffects
@@ -270,7 +270,7 @@ namespace Velvet
                 || ctx.IsDrainingRefAttaches
                 || ctx.FlushingCaptures;
 
-        private static bool HasStrandedWork(ReconcilerContext ctx)
+        private static bool HasStrandedWork(RuntimeContext ctx)
         {
             // A ref setup a pass left to the layout commit, which no commit of an entry has taken.
             if (ctx.HasAttachableRefs()) return true;
@@ -288,7 +288,7 @@ namespace Velvet
 
         // Keeps what a parked pass holds and drops the rest, which the bound gave up on: left in place, it would
         // run the next entry to end with CommitStrandedLayoutWork into the same chain.
-        private static void DropStrandedWork(ReconcilerContext ctx)
+        private static void DropStrandedWork(RuntimeContext ctx)
         {
             var stack = ctx.DeferredInlineLayoutEffectFibers;
             var held = new List<(ComponentFiber Fiber, Reconciler? Pass)>(stack.Count);
@@ -305,13 +305,13 @@ namespace Velvet
         // A parked pass holds back what it pushed, as DrainRefAttaches holds back the ref setups it queued: its
         // elements are not all in place, and the ref setups it queued have not run. While it is suspended it holds the
         // whole wave's, a completed render's beside the parked one and those a VirtualList row's own reconcile pushed.
-        private static bool IsHeld(ReconcilerContext ctx, Reconciler? pass)
+        private static bool IsHeld(RuntimeContext ctx, Reconciler? pass)
             => ctx.PassSuspended || pass is { HasPendingWork: true };
 
         // A boundary an ancestor boundary replaced before its report was delivered is gone before its fallback
         // commits, and its report is dropped with it.
         private static bool IsDue(
-            ReconcilerContext ctx,
+            RuntimeContext ctx,
             (ComponentFiber Boundary, Exception Error, ErrorInfo Info, long Sequence) report,
             ComponentFiber? scope)
             => report.Boundary.IsMounted && !IsHiddenByAnActivity(report.Boundary) && !HasLayoutEffectsWaiting(ctx, report.Boundary)
@@ -322,7 +322,7 @@ namespace Velvet
 
         // A boundary whose own entry still waits on the stack reports in the commit that takes the entry, after its
         // own layout effects: one a parked pass mounted or re-rendered, in the commit that completes the pass.
-        private static bool HasLayoutEffectsWaiting(ReconcilerContext ctx, ComponentFiber boundary)
+        private static bool HasLayoutEffectsWaiting(RuntimeContext ctx, ComponentFiber boundary)
         {
             foreach (var entry in ctx.DeferredInlineLayoutEffectFibers)
             {
@@ -355,7 +355,7 @@ namespace Velvet
         // delivered right after its own setups: after the layout effects of the fallback below it, before its
         // ancestors'.
         private static void CommitLayoutBatch(
-            ReconcilerContext ctx, ComponentFiber? scope, List<ComponentFiber> roots)
+            RuntimeContext ctx, ComponentFiber? scope, List<ComponentFiber> roots)
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A layout commit ran with no entry on the stack.");
             ctx.EffectCommitDepth++;
@@ -400,7 +400,7 @@ namespace Velvet
         // (FiberRefPlacement). A fiber a cleanup's catch unmounts in this pass has had its lists cleared by its
         // unmount, and a fiber or ref whose turn end the wave's writes ran (RunTurnEnd) has nothing left here.
         private static void RunCleanupPass(
-            ReconcilerContext ctx, List<ComponentFiber> ordered, List<PendingRefAttach> refs)
+            RuntimeContext ctx, List<ComponentFiber> ordered, List<PendingRefAttach> refs)
         {
             if (refs.Count == 0)
             {
@@ -466,7 +466,7 @@ namespace Velvet
         // React's layout phase reaches them. Compacts the ref queue last, whether or not a setup ran, since a
         // write can leave holes in it without one.
         private static void RunLayoutSetups(
-            ReconcilerContext ctx, List<ComponentFiber> ordered,
+            RuntimeContext ctx, List<ComponentFiber> ordered,
             List<PendingRefAttach> refs, long reportCutoff)
         {
             try
@@ -488,7 +488,7 @@ namespace Velvet
         }
 
         private static void RunInterleavedSetups(
-            ReconcilerContext ctx, List<ComponentFiber> ordered, List<LayoutStep> steps,
+            RuntimeContext ctx, List<ComponentFiber> ordered, List<LayoutStep> steps,
             long reportCutoff)
         {
             for (var i = 0; i < steps.Count; i++)
@@ -502,7 +502,7 @@ namespace Velvet
             }
         }
 
-        private static void RunLayoutSetup(ReconcilerContext ctx, ComponentFiber fiber, long reportCutoff)
+        private static void RunLayoutSetup(RuntimeContext ctx, ComponentFiber fiber, long reportCutoff)
         {
             // A setup's catch can unmount a fiber later in this pass, and a boundary unmounted that way
             // must not deliver the report it still holds.
@@ -530,7 +530,7 @@ namespace Velvet
         // sibling A. What the batch does not take goes back in its push order. An effect that synchronously
         // pushes MORE deferred fibers lands on the stack for a later batch, not this already-captured one.
         private static List<ComponentFiber> TakeBatch(
-            ReconcilerContext ctx, ComponentFiber? scope, List<ComponentFiber> roots)
+            RuntimeContext ctx, ComponentFiber? scope, List<ComponentFiber> roots)
         {
             var stack = ctx.DeferredInlineLayoutEffectFibers;
             var bufferPool = ctx.BufferPool;
@@ -613,7 +613,7 @@ namespace Velvet
         // precedes neither way, and the post-order walk groups each under the nearest fiber of the batch above
         // it wherever it sits.
         private static void InsertInTreeOrder(
-            ReconcilerContext ctx, List<ComponentFiber> deduped, ComponentFiber entry, ref LogicalElementTree? tree)
+            RuntimeContext ctx, List<ComponentFiber> deduped, ComponentFiber entry, ref LogicalElementTree? tree)
         {
             var slot = deduped.Count;
             for (var i = 0; i < deduped.Count; i++)
@@ -629,7 +629,7 @@ namespace Velvet
         // mounts for a scroll joins the end of its host's Child chain, behind what the host renders after the list. A tie
         // keeps the chain's order, as FiberBatchScheduler.OutputStartsAfter leaves it.
         private static bool OutputPrecedes(
-            ReconcilerContext ctx, ComponentFiber a, ComponentFiber b, ref LogicalElementTree? tree)
+            RuntimeContext ctx, ComponentFiber a, ComponentFiber b, ref LogicalElementTree? tree)
         {
             if (!TryBranchesUnderOneParent(a, b, out var branchOfA, out var branchOfB)) return false;
             tree ??= LogicalElementTree.Rent(ctx);
@@ -677,7 +677,7 @@ namespace Velvet
 
         // reportCutoff excludes a report caught after the batch delivering it was collected. CaughtErrorHandlerTests
         // holds the order the reports are delivered in.
-        private static void DeliverCaughtErrors(ReconcilerContext ctx, ComponentFiber boundary, long reportCutoff)
+        private static void DeliverCaughtErrors(RuntimeContext ctx, ComponentFiber boundary, long reportCutoff)
         {
             var reports = ctx.PendingCaughtErrorReports;
             List<(Exception Error, ErrorInfo Info)>? due = null;
@@ -742,7 +742,7 @@ namespace Velvet
             ArmPassiveDrain(context);
         }
 
-        internal readonly record struct PassiveEnrolment(ReconcilerContext Context, ComponentFiber Fiber)
+        internal readonly record struct PassiveEnrolment(RuntimeContext Context, ComponentFiber Fiber)
         {
             internal void Undo()
             {
@@ -767,10 +767,10 @@ namespace Velvet
         // staged it first. React keeps one root's passive effects pending and flushes them before it renders or commits
         // anything; here each context keeps its own, and an entry starts by running theirs
         // (FlushEveryContextsPendingPassiveWork).
-        private static readonly List<ReconcilerContext> s_withPendingPassiveWork = new();
+        private static readonly List<RuntimeContext> s_withPendingPassiveWork = new();
 
         // Ahead of the returns below, since a context with no anchor arms no drain and its work still waits for an entry.
-        private static void ArmPassiveDrain(ReconcilerContext context)
+        private static void ArmPassiveDrain(RuntimeContext context)
         {
             if (!s_withPendingPassiveWork.Contains(context)) s_withPendingPassiveWork.Add(context);
             if (context.PassiveEffectDrainScheduled) return;
@@ -792,11 +792,11 @@ namespace Velvet
         // Runs under the element the drain was armed on, which stays on the context when a dispose between the arming
         // and the run nulls the scheduler's anchor. One field serves every registration still waiting, since each
         // arming writes the same element: a context's anchor is set once.
-        private static Action PassiveEffectDrainCallback(ReconcilerContext context)
+        private static Action PassiveEffectDrainCallback(RuntimeContext context)
             => () => context.HostScheduler.Run(
                 context.PassiveEffectDrainAnchor, context, static ctx => DrainScheduledPassiveEffects(ctx));
 
-        private static void DrainScheduledPassiveEffects(ReconcilerContext context)
+        private static void DrainScheduledPassiveEffects(RuntimeContext context)
         {
             if (FiberExecutionContext.IsSet)
             {
@@ -811,7 +811,7 @@ namespace Velvet
         // An exit with nothing to animate, whose child the pass that just ended removed, settles in the
         // passive-effect flush, after the effects that flush runs, as Framer Motion settles it after that commit.
         // A context with no scheduler anchor, a bare Reconciler, has no flush to wait for and completes at once.
-        internal static void StagePassiveCompletion(ReconcilerContext context, Action complete)
+        internal static void StagePassiveCompletion(RuntimeContext context, Action complete)
         {
             if (context.BatchScheduler.Anchor.IsNone)
             {
@@ -824,7 +824,7 @@ namespace Velvet
 
         // Run whether or not the presence's owner has unmounted since staging: an inner presence that leaves with
         // its enclosing child is gone by the flush, and Framer Motion still calls its onExitComplete.
-        private static void RunPassiveCompletions(ReconcilerContext context)
+        private static void RunPassiveCompletions(RuntimeContext context)
         {
             if (context.PendingPassiveCompletions.Count == 0) return;
             var completions = context.PendingPassiveCompletions.ToArray();
@@ -839,7 +839,7 @@ namespace Velvet
         // the layout-effect drain's ordering, but deferred to the post-paint scheduler tick rather
         // than committed synchronously. Reconstructs post-order from fiber.Parent ancestry
         // the same way TakeBatch does for the layout commit.
-        private static void DrainPassiveEffects(ReconcilerContext context)
+        private static void DrainPassiveEffects(RuntimeContext context)
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A passive flush ran with no entry on the stack.");
             context.PassiveEffectDrainScheduled = false;
@@ -898,11 +898,11 @@ namespace Velvet
             }
         }
 
-        private static bool HasPassiveWork(ReconcilerContext context)
+        private static bool HasPassiveWork(RuntimeContext context)
             => context.PendingPassiveEffectFibers.Count > 0 || context.PendingPassiveDeletions.Count > 0
                 || context.PendingPassiveCompletions.Count > 0;
 
-        private static void RunPassivePhases(ReconcilerContext context)
+        private static void RunPassivePhases(RuntimeContext context)
         {
             var ordered = context.BufferPool.RentFiberList();
             try
@@ -915,7 +915,7 @@ namespace Velvet
             }
         }
 
-        private static void RunPassivePhases(ReconcilerContext context, List<ComponentFiber> ordered)
+        private static void RunPassivePhases(RuntimeContext context, List<ComponentFiber> ordered)
         {
             OrderFibersPostOrder(context, context.PendingPassiveEffectFibers, ordered);
             context.PendingPassiveEffectFibers.Clear();
@@ -955,7 +955,7 @@ namespace Velvet
             }
         }
 
-        private static void RemoveHeldWhileHidden(ReconcilerContext context, List<ComponentFiber> ordered)
+        private static void RemoveHeldWhileHidden(RuntimeContext context, List<ComponentFiber> ordered)
         {
             var kept = 0;
             for (var i = 0; i < ordered.Count; i++)
@@ -974,7 +974,7 @@ namespace Velvet
             ordered.RemoveRange(kept, ordered.Count - kept);
         }
 
-        private static void RemoveHeldWhileParked(ReconcilerContext context, List<ComponentFiber> ordered)
+        private static void RemoveHeldWhileParked(RuntimeContext context, List<ComponentFiber> ordered)
         {
             var kept = 0;
             for (var i = 0; i < ordered.Count; i++)
@@ -988,7 +988,7 @@ namespace Velvet
 
         // The passive work of a fiber a parked pass rendered waits with that fiber's layout work on the deferred
         // stack (IsHeld), until the commit that takes the entry stages it again.
-        private static bool HoldWhileParked(ReconcilerContext context, ComponentFiber fiber)
+        private static bool HoldWhileParked(RuntimeContext context, ComponentFiber fiber)
         {
             foreach (var entry in context.DeferredInlineLayoutEffectFibers)
             {
@@ -1005,7 +1005,7 @@ namespace Velvet
         // (CommitLayoutBatch). They move to the end of the staged list in the commit's own order, the tree's, as
         // React's commit walks the tree for its passive effects as for its layout effects; what earlier commits
         // staged stays ahead of them.
-        private static void StageInCommitOrder(ReconcilerContext ctx, List<ComponentFiber> ordered)
+        private static void StageInCommitOrder(RuntimeContext ctx, List<ComponentFiber> ordered)
         {
             var staged = ctx.PendingPassiveEffectFibers;
             for (var i = 0; i < ordered.Count; i++)
@@ -1019,7 +1019,7 @@ namespace Velvet
         // Runs as a layout commit ends, since the commit that completes a pass is the one
         // that takes its entries off the deferred stack. A fiber whose entry is still there keeps waiting: the
         // commit that takes it is the one whose layout effects run first.
-        private static void StageReleasedPassiveEffects(ReconcilerContext ctx)
+        private static void StageReleasedPassiveEffects(RuntimeContext ctx)
         {
             var held = ctx.PassiveEffectFibersHeldByParkedPass;
             var kept = 0;
@@ -1038,7 +1038,7 @@ namespace Velvet
         }
 
         // What waited on the discarded pass's layout commit waits no longer; the fibers it mounted are gone.
-        internal static void ReleaseHoldsOfDiscardedPass(ReconcilerContext ctx)
+        internal static void ReleaseHoldsOfDiscardedPass(RuntimeContext ctx)
         {
             ctx.PassiveEffectFibersHeldByParkedPass.RemoveAll(static fiber => fiber.IsDisposed);
             StageReleasedPassiveEffects(ctx);
@@ -1050,7 +1050,7 @@ namespace Velvet
         // nearest staged ancestor is present is emitted before that ancestor; staged roots keep their
         // relative staging order (siblings are staged left-to-right during reconcile).
         private static void OrderFibersPostOrder(
-            ReconcilerContext context, List<ComponentFiber> staged, List<ComponentFiber> result)
+            RuntimeContext context, List<ComponentFiber> staged, List<ComponentFiber> result)
         {
             var bufferPool = context.BufferPool;
             var stagedSet = bufferPool.RentFiberSet();
@@ -1072,7 +1072,7 @@ namespace Velvet
         // put in the tree's order first.
         private static void OrderByNearestStagedAncestorPostOrder<T>(
             List<T> staged, HashSet<ComponentFiber> stagedSet, Func<T, ComponentFiber> fiberOf, List<T> result,
-            ReconcilerBufferPool.PostOrderBuffers<T> buffers, ReconcilerContext? byTree = null)
+            ReconcilerBufferPool.PostOrderBuffers<T> buffers, RuntimeContext? byTree = null)
         {
             // A lone entry has no staged ancestor to be grouped under.
             if (staged.Count == 1)
@@ -1136,7 +1136,7 @@ namespace Velvet
         }
 
         // An insertion sort, which passes over a list already in order at one comparison an entry.
-        private static void SortByTree<T>(ReconcilerContext ctx, List<T> entries, Func<T, ComponentFiber> fiberOf)
+        private static void SortByTree<T>(RuntimeContext ctx, List<T> entries, Func<T, ComponentFiber> fiberOf)
         {
             LogicalElementTree? tree = null;
             for (var i = 1; i < entries.Count; i++)
@@ -1255,7 +1255,7 @@ namespace Velvet
 
         // Where the owner of a context disposes it, as React flushes the passive effects of a root's unmount as its
         // commit ends, rather than at whichever entry next drains the context.
-        internal static void RunStagedDeletions(ReconcilerContext context)
+        internal static void RunStagedDeletions(RuntimeContext context)
         {
             while (context.PendingPassiveDeletions.Count > 0)
             {
@@ -1317,14 +1317,14 @@ namespace Velvet
         }
 
         // The contexts whose drain has held a cleanup back since a check last found none held there.
-        private static readonly List<ReconcilerContext> s_withHeldPassiveWork = new();
+        private static readonly List<RuntimeContext> s_withHeldPassiveWork = new();
 
-        private static void NoteHeldPassiveWork(ReconcilerContext context)
+        private static void NoteHeldPassiveWork(RuntimeContext context)
         {
             if (!s_withHeldPassiveWork.Contains(context)) s_withHeldPassiveWork.Add(context);
         }
 
-        private static bool HoldsAHeldCleanup(ReconcilerContext context)
+        private static bool HoldsAHeldCleanup(RuntimeContext context)
         {
             context.PassiveCleanupsHeldWhileHidden.RemoveWhere(static fiber => !fiber.IsMounted || !HoldsACleanup(fiber.PendingEffects));
             if (context.PassiveCleanupsHeldWhileHidden.Count > 0) return true;
@@ -1361,7 +1361,7 @@ namespace Velvet
             FlushPendingPassiveEffects(context);
         }
 
-        internal static void FlushPendingPassiveEffects(ReconcilerContext context)
+        internal static void FlushPendingPassiveEffects(RuntimeContext context)
         {
             if (FiberExecutionContext.IsSet)
             {
@@ -1372,7 +1372,7 @@ namespace Velvet
             FiberExecutionContext.Enter(context.BatchScheduler, context, static _ => { });
         }
 
-        internal static void FlushPendingPassiveEffectsWork(ReconcilerContext context)
+        internal static void FlushPendingPassiveEffectsWork(RuntimeContext context)
         {
             // React refuses to flush passive effects inside a commit ("Cannot flush passive effects while already
             // rendering"), a passive flush being one. Reached from a layout commit or from an effect this context's

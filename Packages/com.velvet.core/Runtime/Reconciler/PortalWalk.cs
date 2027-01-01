@@ -7,10 +7,10 @@ namespace Velvet
     // container (PortalContainer) under the scopes of the placeholder, wherever the host shows them.
     internal sealed class PortalWalk
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly IReconcilerHost _host;
 
-        internal PortalWalk(ReconcilerContext ctx, IReconcilerHost host)
+        internal PortalWalk(RuntimeContext ctx, IReconcilerHost host)
         {
             _ctx = ctx;
             _host = host;

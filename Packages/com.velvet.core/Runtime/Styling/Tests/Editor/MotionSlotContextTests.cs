@@ -1059,7 +1059,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(parent, V.Component(PresenceProbeHost, new PresenceProbeProps(store, Entry)));
             ForcePanelUpdate(parent.panel);
             var element = parent.Q<VisualElement>("variant");
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             store.Set(1);
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             _mounted.FlushEffectsForTest();
@@ -1567,7 +1567,7 @@ namespace Velvet.Tests
             bool NativeHeightRunning() => heightId != null && nativeMethod?.Invoke(owner, new[] { heightId }) is true;
             var nativeWidthBefore = ProbeNativeRunning(owner, ArbitraryProperty.Width);
             var nativeHeightBefore = NativeHeightRunning();
-            var scheduler = _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler;
+            var scheduler = _mounted.Root.Reconciler.HostContext().Host.Motion.StyleAnimationScheduler;
 
             // Act
             Play(scheduler, element, type, false, new string[0], new[] { "w-[100px]" });
@@ -1621,7 +1621,7 @@ namespace Velvet.Tests
         private bool UnrelatedHeightChannel(VisualElement element, string phase)
         {
             if (phase != "unrelated") return false;
-            var scheduler = _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler;
+            var scheduler = _mounted.Root.Reconciler.HostContext().Host.Motion.StyleAnimationScheduler;
             var entries = (System.Collections.IDictionary)typeof(StyleAnimationScheduler)
                 .GetField("_pendingEnters", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .GetValue(scheduler);

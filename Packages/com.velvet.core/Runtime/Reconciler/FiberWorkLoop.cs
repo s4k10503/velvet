@@ -45,7 +45,7 @@ namespace Velvet
         // Unsynchronised, so it holds only while one caller pushes and pops at a time.
         private static List<HookTransitionSlot> OpenTransitionScopes = new();
 
-        // Raised by a layout commit of any root (ReconcilerContext.SetCommitDepths) and by the mutation-phase
+        // Raised by a layout commit of any root (RuntimeContext.SetCommitDepths) and by the mutation-phase
         // callbacks run through RunAsMutationOrLayoutWork. React runs both phases at the discrete event priority
         // with no transition current, so an update made inside them takes the sync lane whichever root it targets
         // (FiberBatchScheduler.ScheduleImmediate), unless a StartTransition called inside them makes it a
@@ -667,7 +667,7 @@ namespace Velvet
         }
 
         // No retry is requested while a wave renders, so the next walk to reach one of them tries its children again.
-        private static void AskTheSuspensesHiding(ComponentFiber fiber, ReconcilerContext context)
+        private static void AskTheSuspensesHiding(ComponentFiber fiber, RuntimeContext context)
         {
             for (var boundary = SuspenseHiding(fiber); boundary != null; boundary = SuspenseHiding(boundary))
             {
@@ -729,7 +729,7 @@ namespace Velvet
         }
 
         // Routes the fiber's flush through the tree-wide FiberBatchScheduler so concurrent
-        // dirty fibers sharing one ReconcilerContext coalesce into a single frame-boundary
+        // dirty fibers sharing one RuntimeContext coalesce into a single frame-boundary
         // drain. Normal / Urgent enqueue on the immediate tier; Transition enqueues on the
         // delayed tier. A FlushState takes the lanes its render folds in (FiberLane.Renders).
         internal static void ScheduleFlush(ComponentFiber fiber, FiberUpdatePriority priority)
@@ -1013,7 +1013,7 @@ namespace Velvet
         }
 
         // The flush is a wave of its own (FiberWave), ended once it and the renders a settle owes have rendered.
-        private static void FlushAsWave(ComponentFiber fiber, ReconcilerContext context, double flushBudget,
+        private static void FlushAsWave(ComponentFiber fiber, RuntimeContext context, double flushBudget,
             bool drainsTransitionWork, FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
             FiberWave.Open(context, fiber);
@@ -1261,7 +1261,7 @@ namespace Velvet
         // away; anything else waits for it to commit. A transition of the component that owns the render counts as such
         // an update: in React the isPending update its start dispatches is one, and StartTransition asks for no render
         // of a slot already pending.
-        internal static void InterruptParkedPass(ReconcilerContext? context, ComponentFiber? incoming = null,
+        internal static void InterruptParkedPass(RuntimeContext? context, ComponentFiber? incoming = null,
             bool urgent = false, Reconciler? superseding = null)
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
@@ -1273,7 +1273,7 @@ namespace Velvet
 
         // A parked render no component owns has nothing to ask for it again, so it is completed instead, unless the
         // render that interrupts it is its own Reconciler's, whose new output replaces it.
-        private static bool CanRenderAgain(ReconcilerContext context, Reconciler? superseding)
+        private static bool CanRenderAgain(RuntimeContext context, Reconciler? superseding)
         {
             foreach (var parked in context.ParkedRenders)
             {
@@ -1283,7 +1283,7 @@ namespace Velvet
             return true;
         }
 
-        private static bool Interrupts(ReconcilerContext context, ComponentFiber incoming)
+        private static bool Interrupts(RuntimeContext context, ComponentFiber incoming)
         {
             var lanes = incoming.LaneQueue;
             if (lanes.Count == 0) return false;
@@ -1296,7 +1296,7 @@ namespace Velvet
             return false;
         }
 
-        private static bool DiscardsAStalePass(ReconcilerContext context)
+        private static bool DiscardsAStalePass(RuntimeContext context)
         {
             if (!context.ParkedPassIsStale && !context.ParkedPassCanGoFurther) return false;
             if (!CanRenderAgain(context, superseding: null)) return false;
@@ -1307,7 +1307,7 @@ namespace Velvet
         // Renders what is left of the parked renders without time slicing and commits their pass, ahead of another
         // render of the context. A render that cannot resume (suspended or hidden) has what it recorded committed
         // as it stands.
-        internal static void CompleteParkedPass(ReconcilerContext? context)
+        internal static void CompleteParkedPass(RuntimeContext? context)
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
             if (DiscardsAStalePass(context)) return;
@@ -1348,7 +1348,7 @@ namespace Velvet
         // React throws away a render an update interrupts: nothing it recorded is applied, what it created is
         // released, the fibers are put back as the last commit left them, and the parked components are asked to
         // render again in the transition lane.
-        internal static void DiscardParkedPass(ReconcilerContext context)
+        internal static void DiscardParkedPass(RuntimeContext context)
         {
             if (!context.ResumePass()) return;
             context.ForgetTheGiveUp();
@@ -1367,7 +1367,7 @@ namespace Velvet
         // React commits nothing of a render that suspends with no boundary to catch it: the screen keeps what it
         // showed, and every update of that render waits with the one that suspended. With a boundary to show its
         // fallback, the updates render again with it.
-        internal static void DiscardSuspendedPass(ReconcilerContext context)
+        internal static void DiscardSuspendedPass(RuntimeContext context)
         {
             context.ResumePass();
             var (owner, boundary) = context.SuspendedPass!.Value;
@@ -1395,7 +1395,7 @@ namespace Velvet
             context.HeldUpdates.ReleaseSettled();
         }
 
-        private static void DiscardRecordedPass(ReconcilerContext context, bool suspended)
+        private static void DiscardRecordedPass(RuntimeContext context, bool suspended)
         {
             var pass = context.Pass;
             List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> lanes;
@@ -1414,7 +1414,7 @@ namespace Velvet
         }
 
         private static List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> ReleaseRecordedPass(
-            ReconcilerContext context, ReconcilePass pass, bool suspended)
+            RuntimeContext context, ReconcilePass pass, bool suspended)
         {
             var parked = context.ParkedRenders.ToArray();
             var interrupted = new List<ComponentFiber>();
@@ -1467,7 +1467,7 @@ namespace Velvet
         // The work each fiber had as the discarded pass reached it, asked for again, but for the lanes of a pass a
         // suspend gave up, which wait for the read with it.
         internal static void RestoreLanes(
-            ReconcilerContext context,
+            RuntimeContext context,
             List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> lanes, bool suspended)
         {
             foreach (var (fiber, before, contextMarked) in lanes)

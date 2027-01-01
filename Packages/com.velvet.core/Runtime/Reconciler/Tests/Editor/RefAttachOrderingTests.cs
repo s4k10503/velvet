@@ -584,11 +584,11 @@ namespace Velvet.Tests
 
         // -1 where the context holds no such queue, so a tree that never had one disagrees with the
         // assertion instead of raising out of this helper and carrying no reading at all.
-        private int QueuedRefSetupCount() => QueuedRefSetupCount(Reconciler!.Context);
+        private int QueuedRefSetupCount() => QueuedRefSetupCount(Reconciler!.HostContext());
 
         private static int QueuedRefSetupCount(ReconcilerContext context)
         {
-            var field = typeof(ReconcilerContext)
+            var field = typeof(RuntimeContext)
                 .GetField("_pendingRefAttaches", BindingFlags.NonPublic | BindingFlags.Instance);
             if (field == null) return -1;
             return ((ICollection)field.GetValue(context)).Count;
@@ -715,7 +715,7 @@ namespace Velvet.Tests
             s_useRefA = false;
             s_togglingChildFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             s_togglingChildFiber.FlushStateWithTinyBudgetForTest();
-            var context = mounted.Root.Reconciler.Context;
+            var context = mounted.Root.Reconciler.HostContext();
             var slices = 0;
             while (s_togglingChildFiber.HasPendingReconcileWorkForTest() && QueuedRefSetupCount(context) == 0)
             {
@@ -788,7 +788,7 @@ namespace Velvet.Tests
             };
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), departing);
             var scrollView = (ScrollView)Root!.ElementAt(1);
-            GiveTheListAViewport(Reconciler.Context.VirtualListControllers[scrollView], 50f);
+            GiveTheListAViewport(Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView], 50f);
             s_log.Clear();
 
             // Act

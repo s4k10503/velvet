@@ -30,7 +30,7 @@ namespace Velvet.Tests
 
             // Act
             float px;
-            using (StyleThemeTokens.Use(mounted.Root.Reconciler.Context, leaf))
+            using (StyleThemeTokens.Use(mounted.Root.Reconciler.HostContext(), leaf))
             {
                 px = StyleVariantClass.BreakpointPx(StyleVariantKind.Sm);
             }

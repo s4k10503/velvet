@@ -93,7 +93,7 @@ namespace Velvet.Tests
 
         private VisualElement Q(string name) => _host.Root.Q<VisualElement>(name);
 
-        private ReconcilerContext Ctx => _mounted.Root.Reconciler.Context;
+        private ReconcilerContext Ctx => _mounted.Root.Reconciler.HostContext();
 
         // Collision reads live worldBound rects, so the fixture forces the style/layout pass batchmode never runs on
         // its own, as DndInteractionTests does.

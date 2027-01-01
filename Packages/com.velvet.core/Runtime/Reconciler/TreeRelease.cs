@@ -186,8 +186,8 @@ namespace Velvet
             // MUTANT_SURVIVES(unreachable, line removed): no fixture leaves a retired host to the sweep.
             // Each one a fixture retires goes in the FinishPass of the pass it was retired in.
             PanelPortals.ReleaseRetired(_ctx);
-            foreach (var controller in _ctx.VirtualListControllers.Values) controller.Dispose();
-            _ctx.VirtualListControllers.Clear();
+            foreach (var controller in _ctx.Host.Elements.VirtualListControllers.Values) controller.Dispose();
+            _ctx.Host.Elements.VirtualListControllers.Clear();
         }
     }
 }

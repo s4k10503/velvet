@@ -56,7 +56,7 @@ namespace Velvet
             internal List<ContextProviderNode> Pushed { get; init; }
             internal ComponentRegistry Registry { get; init; }
             internal FiberMemoCache MemoCache { get; init; }
-            internal ReconcilerContext Context { get; init; }
+            internal RuntimeContext Context { get; init; }
             // The Portal scope and container members of SpineChild's own registration key, read back
             // from the registry rather than derived here — ComponentRegistry.TryGetInlineKey owns why.
             // Both are therefore constants of one edge rather than readings of where the descent has
@@ -67,7 +67,7 @@ namespace Velvet
 
             // The array being walked where it is Ancestor's own output, as FiberContextSpine.OwnOutput picks it for
             // SpineChild. Null at a detached edge, whose nodes are a Portal's children or a row's item node rather
-            // than the array a fiber's ComponentFiber.SourceTree is stamped from (ReconcilerContext.CurrentFiberTree).
+            // than the array a fiber's ComponentFiber.SourceTree is stamped from (RuntimeContext.CurrentFiberTree).
             internal VNode?[]? OwnOutput { get; init; }
             // One instance shared by every Push, cleared at each edge. An element's children are reconciled by a
             // new walk, so PushScope starts their occurrence count over where that walk's claim does.
@@ -84,7 +84,7 @@ namespace Velvet
         }
 
         // How far the walk is down the elements SpineChild is in. Expanded says whether the reconcile of the array a node
-        // sits in expanded it, in which case the node's element is found by the position ReconcilerContext.WalkPlaces
+        // sits in expanded it, in which case the node's element is found by the position RuntimeContext.WalkPlaces
         // holds for it, and otherwise by the node (IsElementOf).
         private sealed class ElementTrail
         {
@@ -291,7 +291,7 @@ namespace Velvet
         }
 
         // Where a detached host's children go: a list's rows into its own container, a Portal's into its own.
-        private static HostInstance DetachedRoot(ReconcilerContext ctx, DetachedHost host)
+        private static HostInstance DetachedRoot(RuntimeContext ctx, DetachedHost host)
             => !host.RowContainer.IsNone ? host.RowContainer
                 : !host.Placeholder.IsNone ? ctx.PortalState.GetValueOrDefault(host.Placeholder).Container?.AsInstance() ?? default : default;
 
@@ -611,7 +611,7 @@ namespace Velvet
 
         // By instance for a node a walk is handed again, and by key for one rendered anew: the walked array can be a
         // render behind or ahead of the one the element was last patched from.
-        private static bool IsElementOf(ReconcilerContext ctx, HostInstance element, VNode node)
+        private static bool IsElementOf(RuntimeContext ctx, HostInstance element, VNode node)
             => ctx.ElementNodes.TryGetValue(element, out var recorded) && SameSibling(recorded, node);
 
         private static bool SameSibling(VNode? sibling, VNode node)
@@ -742,7 +742,7 @@ namespace Velvet
         // wrapper-hosted spine child therefore registers under THIS ancestor by its own slotKey, exactly
         // like an inline child — the only reason the canonical descent misses it is that the walker never
         // steps THROUGH the AnimatePresenceNode. Descend into each current child under the map key
-        // FiberNodeFactory.PresenceChildMapKey assigns, so the ComponentNode arm matches the spine child
+        // PresenceChildren.PresenceChildMapKey assigns, so the ComponentNode arm matches the spine child
         // and the enclosing Providers / MotionContext stay pushed, then into each exiting child the presence's
         // state holds. Mirrors the Suspense arm.
         private static bool PushPresenceChildren(
@@ -759,7 +759,7 @@ namespace Velvet
                 foreach (var child in presence.Children)
                 {
                     if (child == null) continue;
-                    var childKey = FiberNodeFactory.PresenceChildMapKey(child.Key, ref autoIndex, taken, out _);
+                    var childKey = PresenceChildren.PresenceChildMapKey(child.Key, ref autoIndex, taken, out _);
                     var childPosition = FiberKeying.PresenceChild(presencePosition, childKey);
                     if (PushEnclosingProviders(new[] { child }, childPosition, in walk))
                     {

@@ -72,7 +72,7 @@ namespace Velvet.Tests
         {
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(Reconciler.Context.VirtualListControllers[scrollView], 200f);
+                .SetValue(Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView], 200f);
         }
 
         private void TurnHorizontal()
@@ -103,7 +103,7 @@ namespace Velvet.Tests
 
         private object ControllerState(ScrollView scrollView, string field)
             => typeof(FiberVirtualListController).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!
-                .GetValue(Reconciler.Context.VirtualListControllers[scrollView]);
+                .GetValue(Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView]);
 
         [Test]
         public void Given_ASmoothScroll_When_PartOfItsDurationHasPassed_Then_TheListIsOnItsWayToTheItem()
@@ -295,7 +295,7 @@ namespace Velvet.Tests
             var partway = scrollView.verticalScroller.value;
 
             // Act
-            Reconciler.Context.VirtualListControllers[scrollView].Dispose();
+            Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView].Dispose();
             Advance(0.5);
 
             // Assert
@@ -310,7 +310,7 @@ namespace Velvet.Tests
             scrollView.verticalScroller.highValue = 100f;
             handle.ScrollToItem(10, VirtualListAlign.Start);
             var pendingBefore = ControllerState(scrollView, "_pendingScrollTarget") != null;
-            Reconciler.Context.VirtualListControllers[scrollView].Dispose();
+            Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView].Dispose();
 
             // Act
             handle.ScrollToItem(10, VirtualListAlign.Start, VirtualListScrollBehavior.Smooth);

@@ -50,7 +50,7 @@ namespace Velvet.Tests
 
         protected override void OnSetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             s_exitConfig = null;
             s_exitShow = null;
             s_exitVariantShow = null;

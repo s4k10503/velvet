@@ -350,7 +350,7 @@ namespace Velvet
 
         // Called in the walk while the Providers around wrapper are on the ComponentContextStack, which UseContext reads
         // live. An isolated render of the component later rebuilds them (FiberContextSpine).
-        internal void MountIn(HostInstance wrapper, ReconcilerContext ctx)
+        internal void MountIn(HostInstance wrapper, RuntimeContext ctx)
         {
             var fiber = ctx.ComponentRegistry.GetOrCreate(this, wrapper, out var reusedAsIs);
             if (reusedAsIs && ctx.PatchesEveryNode) FiberRenderer.WalkCommittedOutput(fiber);

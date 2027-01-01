@@ -142,7 +142,7 @@ namespace Velvet.Tests
             s_declareOnSecondPanel.Invoke(true);
             _mounted.FlushStateForTest();
             var child = HostedElement("second-child");
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
 
             // Act
             PanelHostFactory.ApplyRootSetup(ctx.Host.Panels.LayerHosts[UILayer.Overlay], null, ctx);
@@ -158,7 +158,7 @@ namespace Velvet.Tests
         public void Given_ALayerPortalDeclaredOnNoPanel_When_ItMounts_Then_ItsChildReachesTheHost()
         {
             // Arrange
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var tree = new VNode[]
             {
                 V.Portal(UILayer.Overlay, children: new VNode[] { V.Div(name: "panelless-child") }),

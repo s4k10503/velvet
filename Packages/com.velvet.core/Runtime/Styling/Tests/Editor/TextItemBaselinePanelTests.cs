@@ -555,7 +555,7 @@ namespace Velvet.Tests
             // Act — no geometry event is synthesized after the payload.
             StyleVariantPayload.Apply(
                 label, new[] { "overflow-hidden" }, true, StyleLayerPriority.Hover,
-                _mounted.Root.Reconciler.Context);
+                _mounted.Root.Reconciler.HostContext());
 
             // Assert
             Assert.That((floored, label.style.minWidth.keyword), Is.EqualTo((true, StyleKeyword.Null)));

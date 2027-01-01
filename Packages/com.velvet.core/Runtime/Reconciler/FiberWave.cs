@@ -19,7 +19,7 @@ namespace Velvet
     // waiting. The commit lowers the deferral before it runs any effect, so a drain it starts opens a wave of its own.
     internal static class FiberWave
     {
-        internal static void Open(ReconcilerContext ctx, ComponentFiber? owner)
+        internal static void Open(RuntimeContext ctx, ComponentFiber? owner)
         {
             UnityEngine.Debug.Assert(
                 !ChildListWrites.PassIsOpen && ctx.SharedReconcileDepth == 0 && !ctx.DeferDrainLayoutEffects,
@@ -38,7 +38,7 @@ namespace Velvet
         // one before it threw.
         // A render parked in the wave leaves the pass and everything its end commits to the wave that completes it,
         // unless force is set.
-        internal static void End(ReconcilerContext ctx, bool force = false)
+        internal static void End(RuntimeContext ctx, bool force = false)
         {
             ctx.WaveOpen = false;
             ctx.WaveRecords = false;
@@ -83,7 +83,7 @@ namespace Velvet
 
         // A door's commit: the layout batch of what the wave deferred, then the end of the render a layoutId reads,
         // which a drain runs in its own end instead (Reconciler's drain callbacks).
-        internal static void Commit(ReconcilerContext ctx)
+        internal static void Commit(RuntimeContext ctx)
         {
             try
             {
@@ -96,7 +96,7 @@ namespace Velvet
         }
 
         // The drag session's overlay join follows the layout effects but does not depend on them completing.
-        internal static void CommitDeferred(ReconcilerContext ctx)
+        internal static void CommitDeferred(RuntimeContext ctx)
         {
             if (ctx.PassSuspended)
             {
@@ -121,7 +121,7 @@ namespace Velvet
             }
         }
 
-        private static void RequestOwedRetries(ReconcilerContext ctx)
+        private static void RequestOwedRetries(RuntimeContext ctx)
         {
             foreach (var (boundary, owed) in ctx.RetriesOwed) FiberWorkLoop.RequestOwedRetry(boundary, owed);
             ctx.RetriesOwed.Clear();
@@ -129,7 +129,7 @@ namespace Velvet
 
         // A flush the wave renders has its has- region refreshed once the wave's writes have applied, ahead of the
         // wave's commit, as a flush outside a wave refreshes its own after its pass applies.
-        internal static void RefreshHasVariants(ReconcilerContext? ctx, HostInstance region)
+        internal static void RefreshHasVariants(RuntimeContext? ctx, HostInstance region)
         {
             if (ctx is { WaveOpen: true } or { PassSuspended: true })
             {
@@ -139,7 +139,7 @@ namespace Velvet
             ctx?.HostConfig.At(HostStep.FlushApplied, region);
         }
 
-        private static void RefreshHasVariantRegions(ReconcilerContext ctx)
+        private static void RefreshHasVariantRegions(RuntimeContext ctx)
         {
             var regions = ctx.WaveHasVariantRegions;
             try
@@ -158,7 +158,7 @@ namespace Velvet
         // as it threw and is off one by now is not reported: where the wave's own writes took the element off, React
         // would never have committed it, as it commits no host of a render it discarded. Each route runs whether or not
         // the one before it threw, and the first one's exception is rethrown once all of them have run.
-        private static void RouteFailures(ReconcilerContext ctx)
+        private static void RouteFailures(RuntimeContext ctx)
         {
             var pass = ctx.Pass;
             var failures = pass.Failures;

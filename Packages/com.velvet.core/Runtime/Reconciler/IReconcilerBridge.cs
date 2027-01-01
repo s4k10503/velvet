@@ -18,7 +18,7 @@ namespace Velvet
         // range render, which Commit closes, running the held commits, each attaching the refs of the elements its
         // row owns; a row the range discarded, because the range threw or the list was disposed while it rendered,
         // is unmounted by then and runs nothing. Which queued ref entries a commit takes, and when none, is
-        // ReconcilerContext.TakeRefAttaches's own, and inside a drain the rows' layout work is the drain's, which
+        // RuntimeContext.TakeRefAttaches's own, and inside a drain the rows' layout work is the drain's, which
         // commits it at the drain's end.
         void HoldRowLayoutEffects();
         void CommitHeldRowLayoutEffects();
@@ -67,7 +67,7 @@ namespace Velvet
         // Brackets a controller's item create/patch loop so the items inherit the context that encloses the
         // V.VirtualList. Items a scroll or a geometry change renders mount outside any reconcile pass, where the
         // context cursor is empty and FiberStack.Current is null — which would give each item fiber a null
-        // parent and hence its own fresh, empty ReconcilerContext. Begin pushes the host fiber that rendered
+        // parent and hence its own fresh, empty RuntimeContext. Begin pushes the host fiber that rendered
         // the list onto FiberStack (so item fibers parent under it and share its context), puts what encloses the
         // list onto the live cursor where no walk has, and enters a frame naming detachedHost; End unwinds them
         // and stamps the item fibers created within the scope with a DetachedMountContext so an isolated

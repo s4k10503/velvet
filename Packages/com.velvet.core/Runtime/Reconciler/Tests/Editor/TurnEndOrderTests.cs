@@ -719,7 +719,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(ListHostWithACleanup, key: "host"));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 50f);
             s_setHost.Invoke(1);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_log.Clear();
@@ -781,7 +781,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(ListInAReffedElement, key: "host"));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 50f);
             s_setHost.Invoke(1);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_log.Clear();
@@ -1049,7 +1049,7 @@ namespace Velvet.Tests
             var log = new EventLog();
             var slicing = new Slicing();
             using var mounted = V.Mount(_root, log.Provide(V.Component(SlicedListAheadOfRows, slicing)));
-            foreach (var list in mounted.Root.Reconciler.Context.VirtualListControllers.Values)
+            foreach (var list in mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers.Values)
             {
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);
             }

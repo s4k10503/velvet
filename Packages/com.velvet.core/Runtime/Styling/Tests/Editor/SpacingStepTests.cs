@@ -282,7 +282,7 @@ namespace Velvet.Tests
         public void Given_AStepClassNoStylesheetRuleDeclares_When_Reconciled_Then_WritesItInlineAndKeepsItOffTheClassList()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("p-13") };
 
@@ -300,7 +300,7 @@ namespace Velvet.Tests
         public void Given_ANegatedPositionStep_When_Reconciled_Then_WritesTheNegativeOffsetInline()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("-top-4") };
 
@@ -317,7 +317,7 @@ namespace Velvet.Tests
         public void Given_AStepClassRemoved_When_Reconciled_Then_ClearsTheInlineStyle()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("w-13") };
             var newTree = new VNode[] { V.Div() };
@@ -353,7 +353,7 @@ namespace Velvet.Tests
             string className, string side, float expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div(className) };
 
@@ -368,7 +368,7 @@ namespace Velvet.Tests
         public void Given_AShorthandStepAndAnotherSideOfItsLonghand_When_Reconciled_Then_TheShorthandKeepsTheRest()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("pt-2 p-13") };
 
@@ -384,7 +384,7 @@ namespace Velvet.Tests
         public void Given_ALonghandRemovedBesideAnInlineShorthand_When_Reconciled_Then_TheShorthandReturnsToTheSide()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("p-13 pt-2") };
             var newTree = new VNode[] { V.Div("p-13") };
@@ -460,7 +460,7 @@ namespace Velvet.Tests
         public void Given_AutoMarginOnASideBesideAnInlineMarginShorthand_When_Reconciled_Then_TheSideIsAuto()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("m-13 mx-auto") };
 
@@ -475,7 +475,7 @@ namespace Velvet.Tests
         public void Given_FullWidthBesideAnInlineSizeStep_When_Reconciled_Then_TheWidthIsAllOfTheParent()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("size-13 w-full") };
 
@@ -491,7 +491,7 @@ namespace Velvet.Tests
         public void Given_FullHeightWrittenBeforeAnInlineSize_When_Reconciled_Then_TheHeightIsAllOfTheParent()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("h-full size-13") };
 

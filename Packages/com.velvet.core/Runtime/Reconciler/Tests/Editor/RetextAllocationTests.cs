@@ -29,7 +29,7 @@ namespace Velvet.Tests
         // Each run retexts every label and back, so the next run patches the tree the first mount built.
         private Action Retext(int count)
         {
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             _reconcilers.Add(reconciler);
             var root = new VisualElement();
             var first = Labels(count, "a");

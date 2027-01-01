@@ -50,7 +50,7 @@ namespace Velvet.Tests
         public override void SetUp()
         {
             base.SetUp();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             RuntimeStateProbe.ClearPortalRegistry();
 
             _root = new VisualElement();

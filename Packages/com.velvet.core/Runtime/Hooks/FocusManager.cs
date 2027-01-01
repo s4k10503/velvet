@@ -88,8 +88,7 @@ namespace Velvet
         // first lies inside it.
         private VisualElement? FindScopeRoot()
         {
-            var ctx = _fiber.Reconciler?.Context;
-            if (ctx == null)
+            if (_fiber.Reconciler?.Context is not ReconcilerContext ctx)
             {
                 return null;
             }

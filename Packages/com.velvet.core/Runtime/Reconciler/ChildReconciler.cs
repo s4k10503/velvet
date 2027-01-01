@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -21,7 +20,7 @@ namespace Velvet
     // FiberPortalRegistry.
     internal sealed class ChildReconciler
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly NodePatchWalk _patchWalk;
         private readonly NodeCreateWalk _createWalk;
         private readonly FiberElementCleaner _cleaner;
@@ -67,7 +66,7 @@ namespace Velvet
         private IndexedReconcileState? _pendingIndexedState;
         private KeyedReconcileState? _pendingKeyedState;
 
-        // Tells the context which parent this instance's diff is parked over, if any (ReconcilerContext.ParkedDiffParents).
+        // Tells the context which parent this instance's diff is parked over, if any (RuntimeContext.ParkedDiffParents).
         private void NoteParkedParent()
         {
             var parent = _pendingIndexedState?.Parent ?? _pendingKeyedState?.Parent ?? default;
@@ -88,9 +87,9 @@ namespace Velvet
         // The boundary reproductions the state above still owes a removal pass, carried until the slice
         // that resumes it runs them. Instance state rather than context state like the lists it feeds,
         // because the park it answers for is this instance's own while the context is shared.
-        private readonly List<ReconcilerContext.BoundaryReproductionKey> _boundaryOwedByThisPark = new();
+        private readonly List<RuntimeContext.BoundaryReproductionKey> _boundaryOwedByThisPark = new();
 
-        public ChildReconciler(ReconcilerContext ctx, NodePatchWalk patchWalk, NodeCreateWalk createWalk,
+        public ChildReconciler(RuntimeContext ctx, NodePatchWalk patchWalk, NodeCreateWalk createWalk,
             FiberElementCleaner cleaner)
         {
             _ctx = ctx;
@@ -225,7 +224,7 @@ namespace Velvet
             if (PendingIndexedState != null || PendingKeyedState != null)
             {
                 _ctx.SettleBoundaryReproductionsOwedByAPark(
-                    ReconcilerContext.BoundaryRemovalOutcome.Skipped, _boundaryOwedByThisPark);
+                    RuntimeContext.BoundaryRemovalOutcome.Skipped, _boundaryOwedByThisPark);
             }
             DiscardPendingIndexedState();
             DiscardPendingKeyedState();
@@ -265,10 +264,10 @@ namespace Velvet
             };
             VNode?[] oldNodes;
             // The boundary reproductions this container's own walk takes, retirable only once the removal
-            // pass below has run — see ReconcilerContext.EndBoundaryReproductionScope.
+            // pass below has run — see RuntimeContext.EndBoundaryReproductionScope.
             var boundaryScope = _ctx.BeginBoundaryReproductionScope();
             // Only an exception unwinding out of the try below reads this, since both branches assign first.
-            var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+            var removals = RuntimeContext.BoundaryRemovalOutcome.Skipped;
             try
             {
                 // Old side is always expanded structurally into the flat leaf array used for matching.
@@ -288,8 +287,8 @@ namespace Velvet
                     // element descendants render in-scope without a pre-captured snapshot. Orphan
                     // effect-cleanup + sweep and the reorder are performed inside.
                     removals = _general.ReconcileGeneral(parent, oldNodes, newChildren, slotStart, in pairing)
-                        ? ReconcilerContext.BoundaryRemovalOutcome.Ran
-                        : ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+                        ? RuntimeContext.BoundaryRemovalOutcome.Ran
+                        : RuntimeContext.BoundaryRemovalOutcome.Skipped;
                 }
                 else
                 {
@@ -520,12 +519,12 @@ namespace Velvet
         // leaf rendered stops the state machine between phases, and an exhausted frame budget parks it. The
         // two differ in who pays the debt — the abort's next pass expands both sides again, while a park is
         // resumed from the old side this one already expanded — which is why the outcome is three-valued.
-        private ReconcilerContext.BoundaryRemovalOutcome FastPathRemovalOutcome()
+        private RuntimeContext.BoundaryRemovalOutcome FastPathRemovalOutcome()
             => PendingIndexedState != null || PendingKeyedState != null
-                ? ReconcilerContext.BoundaryRemovalOutcome.OwedByAContinuation
+                ? RuntimeContext.BoundaryRemovalOutcome.OwedByAContinuation
                 : _ctx.IsAborted
-                    ? ReconcilerContext.BoundaryRemovalOutcome.Skipped
-                    : ReconcilerContext.BoundaryRemovalOutcome.Ran;
+                    ? RuntimeContext.BoundaryRemovalOutcome.Skipped
+                    : RuntimeContext.BoundaryRemovalOutcome.Ran;
 
         // The structural pass of the Reconciler entry that parked, which ran over the children committed so far
         // and cannot see the rest; a resume that parks again leaves it to the one that finishes.
@@ -549,7 +548,7 @@ namespace Velvet
             // Read only when the resume unwinds, for the reason Reconcile's own initialiser carries.
             // Deriving the outcome inside the finally instead is what this shape rejects: measured, the
             // unwound resume then retires an entry whose slots the unfinished diff never emptied.
-            var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+            var removals = RuntimeContext.BoundaryRemovalOutcome.Skipped;
             try
             {
                 ReconcileIndexedFrom(state.Parent, state.OldNodes, state.NewNodes,
@@ -574,7 +573,7 @@ namespace Velvet
             PendingKeyedState = null;
             _ctx.HostConfig.BeforeRows(PortalContainer.HostOf(state.Parent));
             // Same initialiser discipline as ContinueIndexed.
-            var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+            var removals = RuntimeContext.BoundaryRemovalOutcome.Skipped;
             try
             {
                 ReconcileKeyedFrom(state, frameBudgetMs);
@@ -639,7 +638,7 @@ namespace Velvet
             }
         }
 
-        // ReconcilerContext.NoteSlotOccupantChanged, for the old rows a parked keyed Pass 2 already took.
+        // RuntimeContext.NoteSlotOccupantChanged, for the old rows a parked keyed Pass 2 already took.
         internal void ReplaceParkedRow(HostInstance from, HostInstance to)
         {
             var rows = _pendingKeyedState?.NewElements;

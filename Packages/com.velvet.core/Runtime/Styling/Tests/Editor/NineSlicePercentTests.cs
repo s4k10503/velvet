@@ -49,7 +49,7 @@ namespace Velvet.Tests
             string className, string expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -64,7 +64,7 @@ namespace Velvet.Tests
         public void Given_APercentSliceOverAnImage_When_TheImageChanges_Then_TheInsetsFollowTheNewImage()
         {
             // Arrange — read against the first image, so a slice that never resolved cannot pass.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div(className: "slice-[25%]", styles: Showing(_tall)) };
             var newTree = new VNode[] { V.Div(className: "slice-[25%]", styles: Showing(_wide)) };
@@ -83,7 +83,7 @@ namespace Velvet.Tests
         {
             // Arrange — the sprite is the tall texture's top half, 40×40, so its rect rather than its texture
             // is what the percentage is of.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var sprite = Sprite.Create(_tall, new Rect(0f, 40f, 40f, 40f), Vector2.zero);
             try
@@ -110,7 +110,7 @@ namespace Velvet.Tests
             // Arrange — a filled 40×80 rectangle, whose saved size is what the percentage is of; the expected
             // insets are read off that size, which is required to be non-zero so a percentage of nothing cannot
             // pass.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var image = ScriptableObject.CreateInstance<VectorImage>();
             try
@@ -151,7 +151,7 @@ namespace Velvet.Tests
         public void Given_APercentSlice_When_ItIsRemovedOrMadePixels_Then_ItsMarkerClassGoes(string replacement)
         {
             // Arrange — read while the percentage stands, so a marker never added cannot pass.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div(className: "slice-[25%]", styles: Showing(_tall)) };
             var newTree = new VNode[] { V.Div(className: replacement, styles: Showing(_tall)) };
@@ -170,7 +170,7 @@ namespace Velvet.Tests
         public void Given_APercentSliceBesideAPixelEdge_When_ThePercentSliceIsRemoved_Then_ItsMarkerClassGoes()
         {
             // Arrange — the pixel edge is still there when the percentage goes.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div(className: "slice-[25%] slice-t-[10]", styles: Showing(_tall)) };
             var newTree = new VNode[] { V.Div(className: "slice-t-[10]", styles: Showing(_tall)) };
@@ -189,7 +189,7 @@ namespace Velvet.Tests
         public void Given_APercentSliceThatWasRemoved_When_ItIsWrittenAgain_Then_ItsMarkerClassReturns()
         {
             // Arrange — the marker is read while the slice is gone, so a watch that was never released cannot pass.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var withSlice = new VNode[] { V.Div(className: "slice-[25%]", styles: Showing(_tall)) };
             var withoutSlice = new VNode[] { V.Div(className: "", styles: Showing(_tall)) };
@@ -210,7 +210,7 @@ namespace Velvet.Tests
         {
             // Arrange — a plain div is not one of the pooled types, whose reset empties the class list, so here the
             // teardown is what takes the marker off.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div(className: "slice-[25%]", styles: Showing(_tall)) };
             reconciler.Reconcile(root, Array.Empty<VNode>(), oldTree);
@@ -231,7 +231,7 @@ namespace Velvet.Tests
             // Arrange — the slice is first resolved against no image, then Velvet writes one, and the element is
             // read there; withdrawing the image from outside returns it to the state the slice was first
             // resolved against, so a watch that still remembers that first state sees no change.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var bare = new VNode[] { V.Div(className: "slice-[25%]") };
             reconciler.Reconcile(root, Array.Empty<VNode>(), bare);
@@ -252,7 +252,7 @@ namespace Velvet.Tests
         public void Given_APercentSliceOverNoImage_When_Mounted_Then_EveryEdgeIsZero()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act

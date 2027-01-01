@@ -890,7 +890,7 @@ namespace Velvet.Tests
             Tick();
             scrollView.scrollOffset = new Vector2(0f, 500f);
             Tick();
-            var ctx = _reconciler.Context;
+            var ctx = _reconciler.HostContext();
             var scrolled = $"row-0 in the tree={Root.Q<VisualElement>("row-0") != null}, {RegistryReading(ctx, "row-0")}";
             var host = new VisualElement();
             Root.Add(host);
@@ -1232,7 +1232,7 @@ namespace Velvet.Tests
             // Assert — the wrapper is the one the Motion mounted in, and it is still a correction rather than a clip.
             Assert.That(
                 (ReferenceEquals(wrapperBefore, inner.hierarchy.parent),
-                    _reconciler.Context.Host.Paint.ClipPathBindings.TryGetValue(inner, out var binding) && binding.Correction),
+                    _reconciler.HostContext().Host.Paint.ClipPathBindings.TryGetValue(inner, out var binding) && binding.Correction),
                 Is.EqualTo((true, true)));
         }
 
@@ -2250,7 +2250,7 @@ namespace Velvet.Tests
             Tick();
 
             // Assert — the old parent is out of the tree, and nothing the id holds refers to it.
-            var heldParent = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdRegistry.TryGetValue("shared-box", out var entry)
+            var heldParent = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdRegistry.TryGetValue("shared-box", out var entry)
                 ? entry.Box?.Parent
                 : null;
             Assert.That((removedParent.panel, ReferenceEquals(heldParent, removedParent)),
@@ -3041,7 +3041,7 @@ namespace Velvet.Tests
 
             // Assert — the slot holds its own one and a quarter times the scale its move draws it at.
             var a = Root.Q<VisualElement>("a");
-            var moving = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
+            var moving = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
             Assert.That(moving ? a.style.scale.value.value.x / projection.Scale.x : float.NaN, Is.EqualTo(1.25f).Within(0.01f));
         }
 
@@ -3061,7 +3061,7 @@ namespace Velvet.Tests
 
             // Assert — the rotate a's move mixes towards from b's is its new own.
             var a = Root.Q<VisualElement>("a");
-            var moving = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
+            var moving = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
             Assert.That(moving ? projection.RotateCarry.Target : float.NaN, Is.EqualTo(12f).Within(0.01f));
         }
 
@@ -3081,7 +3081,7 @@ namespace Velvet.Tests
 
             // Assert — drawn as far from b's rotate towards its new own as its move has got, rather than at its own.
             var a = Root.Q<VisualElement>("a");
-            var moving = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
+            var moving = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
             var expected = moving ? 12f * (1f - projection.Progress.Value) : float.NaN;
             Assert.That(a.resolvedStyle.rotate.angle.ToDegrees(), Is.EqualTo(expected).Within(0.1f));
         }
@@ -3103,7 +3103,7 @@ namespace Velvet.Tests
 
             // Assert — the slot holds its own one and a quarter times the scale its move draws it at.
             var b = Root.Q<VisualElement>("b");
-            var moving = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(b, out var projection);
+            var moving = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(b, out var projection);
             Assert.That(moving ? b.style.scale.value.value.x / projection.Scale.x : float.NaN, Is.EqualTo(1.25f).Within(0.01f));
         }
 
@@ -3125,7 +3125,7 @@ namespace Velvet.Tests
             // Assert — a's left edge is drawn where its move has got to between b's box and its own, which an origin
             // the move did not draw about moves by nearly a's side.
             var a = Root.Q<VisualElement>("a");
-            var moving = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
+            var moving = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
             var expected = moving ? Mathf.LerpUnclamped(a.layout.x, projection.From.x, projection.Progress.Value) : float.NaN;
             Assert.That(DrawnBox(a).x, Is.EqualTo(expected).Within(0.5f));
         }
@@ -3148,7 +3148,7 @@ namespace Velvet.Tests
 
             // Assert
             var a = Root.Q<VisualElement>("a");
-            var moving = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
+            var moving = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
             Assert.That(moving ? projection.TranslateCarries[0].Target : float.NaN, Is.EqualTo(30f).Within(0.01f));
         }
 
@@ -4907,7 +4907,7 @@ namespace Velvet.Tests
             // bezier has got, which runs alongside the move. Read off the projection, since the bezier writes the slot too.
             var a = Root.Q<VisualElement>("a");
             var progress = 1f - TranslateX(a) / (300f - a.layout.x);
-            var drawn = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[a].DrawnRotate;
+            var drawn = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[a].DrawnRotate;
             Assert.That(drawn / progress, Is.EqualTo(90f * progress).Within(3f));
         }
 
@@ -5100,7 +5100,7 @@ namespace Velvet.Tests
             using var mounted = MountBOverA();
             for (var i = 0; i < 15; i++) Tick();
             var b = Root.Q<VisualElement>("b");
-            var projection = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[b];
+            var projection = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[b];
             Action read = () => LayoutIdLook.OwnRotate(b, projection, 0f);
             read();
             Action canary = () => GC.KeepAlive(new byte[16]);
@@ -5140,7 +5140,7 @@ namespace Velvet.Tests
             // Assert — its own rotate at the quarter turn, read off the carry: the pose tween's list, which the spin took
             // rotate out of, gives rotate no transition.
             var a = Root.Q<VisualElement>("a");
-            Assert.That(mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[a].RotateCarry.Value, Is.EqualTo(90f).Within(1f));
+            Assert.That(mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[a].RotateCarry.Value, Is.EqualTo(90f).Within(1f));
         }
 
 
@@ -5172,7 +5172,7 @@ namespace Velvet.Tests
             // once rather than on the second the pose tween's list gave rotate.
             var a = Root.Q<VisualElement>("a");
             var progress = 1f - TranslateX(a) / 300f;
-            var drawn = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[a].DrawnRotate;
+            var drawn = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[a].DrawnRotate;
             Assert.That(drawn, Is.EqualTo(Mathf.LerpUnclamped(45f, 90f, progress)).Within(1f));
         }
 
@@ -5227,7 +5227,7 @@ namespace Velvet.Tests
             RenderShared(mounted);
             for (var i = 0; i < 12; i++) Tick();
             var a = Root.Q<VisualElement>("a");
-            return (read(mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[a], a), control(Root.Q<VisualElement>("control")));
+            return (read(mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[a], a), control(Root.Q<VisualElement>("control")));
         }
 
 
@@ -5323,7 +5323,7 @@ namespace Velvet.Tests
             var expected = slot == "rotate" ? control.rotate.angle.ToDegrees()
                 : slot == "radius" ? control.borderTopLeftRadius
                 : control.translate.y;
-            var own = !mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection) ? float.NaN
+            var own = !mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection) ? float.NaN
                 : slot == "translate" ? a.style.translate.value.y.value
                 : slot == "radius" ? projection.WritesRadii ? projection.RadiusCarries[0].Value : float.NaN
                 : projection.WritesRotate ? projection.RotateCarry.Value : float.NaN;
@@ -5437,7 +5437,7 @@ namespace Velvet.Tests
             var b = Root.Q<VisualElement>("b");
             var control = Root.Q<VisualElement>("control").resolvedStyle;
             var expected = scale ? control.scale.value.y : control.translate.y;
-            var own = !mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(b, out var projection) ? float.NaN
+            var own = !mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(b, out var projection) ? float.NaN
                 : scale ? b.style.scale.value.value.y / projection.Scale.y : b.style.translate.value.y.value;
             Assert.That(own, Is.EqualTo(expected > low && expected < high ? expected : float.NaN).Within(scale ? 0.015f : 1f));
         }
@@ -5471,7 +5471,7 @@ namespace Velvet.Tests
             // by the scale its move draws it at, less the translate its move adds, or the rotate it carries as its own. 0.015
             // of a scale, half a pixel or half a degree.
             var a = Root.Q<VisualElement>("a");
-            var moving = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
+            var moving = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection);
             var carried = !moving ? float.NaN
                 : slot == "scale" ? a.style.scale.value.value.x / projection.Scale.x
                 : slot == "translate" ? a.style.translate.value.x.value - (projection.From.x - a.layout.x) * projection.Progress.Value
@@ -5505,7 +5505,7 @@ namespace Velvet.Tests
             // Assert — "a"'s own rotate where the control stands, within a degree of it, a quarter of the way round.
             var a = Root.Q<VisualElement>("a");
             var control = Root.Q<VisualElement>("control").resolvedStyle.rotate.angle.ToDegrees();
-            var own = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection) && projection.WritesRotate
+            var own = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection) && projection.WritesRotate
                 ? projection.RotateCarry.Value
                 : float.NaN;
             Assert.That(own, Is.EqualTo(control > 9f && control < 13.5f ? control : float.NaN).Within(1f));
@@ -5561,7 +5561,7 @@ namespace Velvet.Tests
 
             // Assert — drawn at the mix from b's none to its quarter turn, as far as its move has got.
             var a = Root.Q<VisualElement>("a");
-            var projection = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[a];
+            var projection = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[a];
             var drawn = projection.WritesRotate ? projection.DrawnRotate : float.NaN;
             Assert.That(drawn, Is.EqualTo(90f * (1f - projection.Progress.Value)).Within(1f));
         }
@@ -5646,7 +5646,7 @@ namespace Velvet.Tests
             var a = Root.Q<VisualElement>("a");
             var control = Root.Q<VisualElement>("control").resolvedStyle;
             var expected = scale ? control.scale.value.x : control.translate.y;
-            var own = !mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection) ? float.NaN
+            var own = !mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(a, out var projection) ? float.NaN
                 : scale ? a.style.scale.value.value.x / projection.Scale.x : a.style.translate.value.y.value;
             Assert.That(own, Is.EqualTo(expected > low && expected < high ? expected : float.NaN).Within(scale ? 0.015f : 1f));
         }
@@ -5929,7 +5929,7 @@ namespace Velvet.Tests
             for (var i = 0; i < 30; i++) Tick();
             var b = Root.Q<VisualElement>("b");
             var from = b.style.rotate.value.angle.ToDegrees();
-            var runningOn = !mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.ContainsKey(b) && from < 80f;
+            var runningOn = !mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.ContainsKey(b) && from < 80f;
 
             // Act — one render swaps it to its hidden pose and turns it to twelve degrees; ten frames on.
             (s_bPose, s_bClasses) = ("hidden", "layout-id-test-turn rotate-12");
@@ -6303,7 +6303,7 @@ namespace Velvet.Tests
             for (var i = 0; i < 2; i++) Tick();
 
             // Assert — the 8px the rules declare, not none.
-            var drawn = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[element].DrawnRadii[0].value;
+            var drawn = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[element].DrawnRadii[0].value;
             Assert.That(drawn, Is.EqualTo(8f).Within(0.01f));
         }
 
@@ -6375,7 +6375,7 @@ namespace Velvet.Tests
             for (var i = 0; i < 2; i++) Tick();
 
             // Assert
-            Assert.That(mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[element].DrawnRadii[0].value, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[element].DrawnRadii[0].value, Is.EqualTo(0f).Within(0.01f));
         }
 
         [Test]
@@ -6396,7 +6396,7 @@ namespace Velvet.Tests
             for (var i = 0; i < 3; i++) Tick();
 
             // Assert
-            Assert.That(mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[element].DrawnRadii[0].value, Is.Zero);
+            Assert.That(mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[element].DrawnRadii[0].value, Is.Zero);
         }
 
         [Test]
@@ -6443,7 +6443,7 @@ namespace Velvet.Tests
             (s_aClasses, s_bClasses) = ("rounded-[20px]", "rounded-[30px]");
             using var mounted = MountBOverA();
             for (var i = 0; i < 10; i++) Tick();
-            var context = mounted.Root.Reconciler.Context;
+            var context = mounted.Root.Reconciler.HostContext();
             var a = Root.Q<VisualElement>("a");
             var followed = (Func<VisualElement, VisualElement, ReconcilerContext, Rect>)Delegate.CreateDelegate(
                 typeof(Func<VisualElement, VisualElement, ReconcilerContext, Rect>),
@@ -6503,7 +6503,7 @@ namespace Velvet.Tests
             // Assert — "b", unrounded of its own, mixes in from the radius "a" was drawn at as "b" took the id, rather
             // than from the twenty it was on the way to.
             var b = Root.Q<VisualElement>("b");
-            var from = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections[b].DrawnRadii[0].value / (1f - BProgress());
+            var from = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections[b].DrawnRadii[0].value / (1f - BProgress());
             Assert.That(from, Is.EqualTo(drawnThen > 3f && drawnThen < 10f ? drawnThen : float.NaN).Within(0.6f));
         }
 
@@ -6796,7 +6796,7 @@ namespace Velvet.Tests
 
             // Assert — part way from ten to thirty; NaN where the move has ended, which no range holds.
             var element = Root.Q<VisualElement>("shared");
-            var drawn = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(element, out var projection)
+            var drawn = mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.TryGetValue(element, out var projection)
                 ? projection.DrawnRadii[0].value
                 : float.NaN;
             Assert.That(drawn, Is.InRange(11f, 20f));
@@ -7587,7 +7587,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert — one landing waited for: a second relegation would add the card's landing again.
-            Assert.That(mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdLandings.Count, Is.EqualTo(1));
+            Assert.That(mounted.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdLandings.Count, Is.EqualTo(1));
         }
 
         // Mounts the card, opens the modal over it and lets its tween end, then closes it and plays the frame after.

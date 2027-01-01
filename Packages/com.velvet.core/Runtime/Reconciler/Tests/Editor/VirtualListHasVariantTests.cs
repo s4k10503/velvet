@@ -77,7 +77,7 @@ namespace Velvet.Tests
         private VisualElement Holder => _root.Q<VisualElement>("holder");
 
         private FiberVirtualListController Controller(MountedTree mounted)
-            => mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            => mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
 
         // The viewport height the list's last geometry change measured.
         private static void SetViewport(FiberVirtualListController controller, float height)

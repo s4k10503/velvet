@@ -19,7 +19,7 @@ namespace Velvet.Tests
         private Reconciler _reconciler = null!;
 
         [SetUp]
-        public void SetUp() => _reconciler = new Reconciler();
+        public void SetUp() => _reconciler = HostReconciler.Create();
 
         [TearDown]
         public void TearDown() => _reconciler.Dispose();

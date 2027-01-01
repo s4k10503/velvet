@@ -240,7 +240,7 @@ namespace Velvet.Tests
         {
             // Arrange — the navigator reads only the contexts attached to a panel.
             using var mounted = V.Mount(new VisualElement(), V.Component(Shaped, "inner grows at the end", key: "host"));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             AttachedContexts().Add(ctx);
 
             // Act

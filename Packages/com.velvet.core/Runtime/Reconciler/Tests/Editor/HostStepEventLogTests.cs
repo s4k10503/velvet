@@ -43,6 +43,16 @@ namespace Velvet.Tests
 
             internal override HostRows Rows => _inner.Rows;
 
+            internal override void MountsAt(HostInstance near) => _inner.MountsAt(near);
+
+            internal override bool HoldsRows(HostInstance instance) => _inner.HoldsRows(instance);
+
+            internal override HostInstance NodeInstanceOf(HostInstance row) => _inner.NodeInstanceOf(row);
+
+            internal override HostInstance RowOf(HostInstance instance) => _inner.RowOf(instance);
+
+            internal override void RenderOwnRows(in HostUpdate update, OwnRows which) => _inner.RenderOwnRows(update, which);
+
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override HostInstance SlotOwnerOf(HostInstance row) => _inner.SlotOwnerOf(row);
@@ -272,6 +282,16 @@ namespace Velvet.Tests
 
             internal override HostRows Rows => _inner.Rows;
 
+            internal override void MountsAt(HostInstance near) => _inner.MountsAt(near);
+
+            internal override bool HoldsRows(HostInstance instance) => _inner.HoldsRows(instance);
+
+            internal override HostInstance NodeInstanceOf(HostInstance row) => _inner.NodeInstanceOf(row);
+
+            internal override HostInstance RowOf(HostInstance instance) => _inner.RowOf(instance);
+
+            internal override void RenderOwnRows(in HostUpdate update, OwnRows which) => _inner.RenderOwnRows(update, which);
+
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override HostInstance SlotOwnerOf(HostInstance row) => _inner.SlotOwnerOf(row);
@@ -384,7 +404,7 @@ namespace Velvet.Tests
             internal override void At(HostStep step, HostInstance at = default) => _inner.At(step, at);
         }
 
-        private static ReconcilerContext ContextOf(MountedTree mounted) => mounted.Root.Reconciler!.Context;
+        private static ReconcilerContext ContextOf(MountedTree mounted) => mounted.Root.Reconciler!.HostContext();
 
         [Component]
         private static VNode Counter()
@@ -434,7 +454,7 @@ namespace Velvet.Tests
         private static string ReconcileInto(VisualElement container, HostStep failing)
         {
             var log = new EventLog();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var context = reconciler.Context;
             var host = context.HostConfig;
             context.HostConfig = new RecordingHost(host, log, container, failing);
@@ -508,7 +528,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var bridge = (IReconcilerBridge)reconciler;
             var before = V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "before") });
             var element = bridge.CreateElementForController(before);
@@ -533,7 +553,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var bridge = (IReconcilerBridge)reconciler;
             var host = reconciler.Context.HostConfig;
             reconciler.Context.HostConfig = new RecordingHost(host, log);

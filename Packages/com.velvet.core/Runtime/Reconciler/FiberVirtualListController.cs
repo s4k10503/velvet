@@ -102,6 +102,7 @@ namespace Velvet
             _spacer = new VisualElement { style = { flexShrink = 0 } };
             _visibleContainer = new VisualElement { style = { position = Position.Absolute } };
             if (detachedHost != null) detachedHost.RowContainer = _visibleContainer.AsInstance();
+            NameNode(node);
             _horizontal = node.Horizontal;
             _scrollView.mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
             SizeSpacer();
@@ -126,7 +127,10 @@ namespace Velvet
         // What the walks that reach the list capture around it, for the rows' renders.
         internal DetachedHost? DetachedHost { get; }
 
-        internal VirtualListNode Node => _node;
+        private void NameNode(VirtualListNode? node)
+        {
+            if (DetachedHost != null) DetachedHost.Node = node;
+        }
 
         public void Update(VirtualListNode newNode)
         {
@@ -137,6 +141,7 @@ namespace Velvet
 
             KeepForDiscard();
             _node = newNode ?? throw new ArgumentNullException(nameof(newNode));
+            NameNode(newNode);
             AttachRefAtCommit();
             MeasureItems();
             if (_horizontal != newNode.Horizontal) FlipAxis();
@@ -184,6 +189,7 @@ namespace Velvet
             return () =>
             {
                 (_node, _horizontal, _viewportHeight) = (node, horizontal, viewport);
+                if (!_isDisposed) NameNode(node);
                 (_firstRenderedIndex, _lastRenderedIndex, _bufferFirstItemIndex) = (first, last, bufferFirst);
                 (_axisValue, _axisRange) = (axisValue, axisRange);
                 (_renderedNodes, _renderedKeys, _renderedElements, _offsets) = (nodes, keys, elements, offsets);
@@ -204,6 +210,7 @@ namespace Velvet
             }
 
             _isDisposed = true;
+            NameNode(null);
             CancelScrollRequest();
 
             _scrollView.UnregisterCallback<GeometryChangedEvent>(OnGeometryChanged);

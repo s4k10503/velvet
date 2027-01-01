@@ -36,7 +36,7 @@ namespace Velvet.Tests
         // flex-row fixes the gap's axis so the margin edge it writes is deterministic.
         private const string ResponsiveGridClass = "flex flex-row gap-4 md:grid md:grid-cols-3";
 
-        private ReconcilerContext Context => _mounted.Root.Reconciler.Context;
+        private ReconcilerContext Context => _mounted.Root.Reconciler.HostContext();
 
         // flex-row is a stylesheet rule, and a laid-out gap spaces the direction the panel resolves.
         protected override void LoadStyleSheets() => VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
@@ -218,14 +218,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var tree = new VNode[] { Container("flex flex-col dark:divide-y") };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            Assume.That(scope.Reconciler.Context.Host.Styling.DivideManipulators.Count, Is.EqualTo(0),
+            Assume.That(scope.Reconciler.HostContext().Host.Styling.DivideManipulators.Count, Is.EqualTo(0),
                 "Precondition: nothing carries a divide while the theme is light");
 
             // Act
             VelvetTheme.IsDark = true;
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.DivideManipulators.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.DivideManipulators.Count, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(refactor): this fixture and case are unchanged; they share a file with the responsive-grid fixture, which now attaches the bundled sheet.
@@ -236,14 +236,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var tree = new VNode[] { V.Label(className: "dark:text-balance", text: "hello") };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            Assume.That(scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(0),
+            Assume.That(scope.Reconciler.HostContext().Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(0),
                 "Precondition: nothing balances text while the theme is light");
 
             // Act
             VelvetTheme.IsDark = true;
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(refactor): this fixture and case are unchanged; they share a file with the responsive-grid fixture, which now attaches the bundled sheet.
@@ -256,14 +256,14 @@ namespace Velvet.Tests
             var tree = new VNode[] { V.Label(className: "dark:text-balance", text: "hello") };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
             VelvetTheme.IsDark = true;
-            Assume.That(scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(1),
+            Assume.That(scope.Reconciler.HostContext().Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(1),
                 "Precondition: the dark payload attached the manipulator");
 
             // Act
             VelvetTheme.IsDark = false;
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(0));
         }
     }
 }

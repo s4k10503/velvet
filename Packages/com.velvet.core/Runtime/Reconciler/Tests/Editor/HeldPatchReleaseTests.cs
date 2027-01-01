@@ -217,7 +217,7 @@ namespace Velvet.Tests
             s_liftedRow0 = true;
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             var row = _root.Q<VisualElement>("row0");
-            var relocated = FiberZLayerCoordinator.PlaceholderOf(s_listFibers["a"].Reconciler!.Context, row) != null;
+            var relocated = FiberZLayerCoordinator.PlaceholderOf(s_listFibers["a"].Reconciler!.HostContext(), row) != null;
 
             // Act
             var parked = ParkFirstList();
@@ -253,7 +253,7 @@ namespace Velvet.Tests
         // A text effect leaves the label's text raw and shows its transform (StyleTextEffectResolver.DisplayedText).
         private string ShownText(string row)
             => RowLabel(row) is { } label
-                ? StyleTextEffectResolver.DisplayedText(s_listFibers["a"].Reconciler!.Context, label)
+                ? StyleTextEffectResolver.DisplayedText(s_listFibers["a"].Reconciler!.HostContext(), label)
                 : null;
 
         private sealed record ListProps(string Prefix);

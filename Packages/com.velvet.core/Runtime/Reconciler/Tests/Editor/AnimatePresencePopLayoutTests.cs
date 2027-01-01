@@ -134,7 +134,7 @@ namespace Velvet.Tests
             using var store = new SetStore();
             s_store = store;
             using var mounted = MountZManagedLaidOut();
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var scheduler = ctx.BatchScheduler;
             var item = _window.rootVisualElement.Q<VisualElement>("item-b");
             Assume.That(ctx.Host.ZLayers.ZLayerMembers.ContainsKey(item), Is.True,
@@ -183,7 +183,7 @@ namespace Velvet.Tests
             VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
             using var mounted = V.Mount(_window.rootVisualElement, V.Component(RemovableZManagedPresenceList, key: "list"));
             EditorPanelTestHelpers.ForcePanelUpdate(_window.rootVisualElement.panel);
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var scheduler = ctx.BatchScheduler;
             var item = _window.rootVisualElement.Q<VisualElement>("item-b");
             store.Set("ac");
@@ -209,7 +209,7 @@ namespace Velvet.Tests
             var wrapper = V.Div(className: "absolute z-10", children: new VNode[] { motion });
 
             // Act
-            var resolved = FiberNodeFactory.FindFirstMotionDescendant(wrapper);
+            var resolved = PresenceChildren.FindFirstMotionDescendant(wrapper);
 
             // Assert — the walk descends into the z-managed wrapper's own children, exactly as it already does
             // for the transparent Provider/Fragment wrappers, so AnimatePresence's enter/exit dispatch can read

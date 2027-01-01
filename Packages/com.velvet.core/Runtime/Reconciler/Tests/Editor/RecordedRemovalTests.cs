@@ -21,7 +21,7 @@ namespace Velvet.Tests
         public void SetUp()
         {
             VNodePoolTestAccess.ClearLabelPoolForTest();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
         }
 
@@ -179,7 +179,7 @@ namespace Velvet.Tests
         public void Given_ARemovedRowWaitingForThePassToEnd_When_ItsReconcilerIsDisposed_Then_NoReturnIsLeftQueued()
         {
             // Arrange
-            var owner = new Reconciler();
+            var owner = HostReconciler.Create();
             var parent = new VisualElement();
             var label = new Label("x");
             parent.Add(label);

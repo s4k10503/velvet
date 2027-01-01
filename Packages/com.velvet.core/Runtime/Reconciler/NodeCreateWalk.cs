@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -10,12 +9,12 @@ namespace Velvet
     // node hands it, and queues its ref.
     internal sealed class NodeCreateWalk
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly PortalWalk _portals;
         private readonly FiberElementCleaner _cleaner;
         private IReconcilerHost _host = null!;
 
-        public NodeCreateWalk(ReconcilerContext ctx, PortalWalk portals, FiberElementCleaner cleaner)
+        public NodeCreateWalk(RuntimeContext ctx, PortalWalk portals, FiberElementCleaner cleaner)
         {
             _ctx = ctx;
             _portals = portals;

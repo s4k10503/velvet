@@ -165,7 +165,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(mountAt, log.Provide(tree));
             _mounted.DrainForTest();
             log.Clear();
-            return _mounted.Root.Reconciler.Context;
+            return _mounted.Root.Reconciler.HostContext();
         }
 
         [Test]
@@ -315,14 +315,14 @@ namespace Velvet.Tests
         {
             // Arrange
             var container = new VisualElement();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var before = new VNode[]
             {
                 V.Div(children: new VNode[] { V.Portal(new VisualElement(), new VNode[] { V.Div() }), RowOf("hover") }),
             };
             reconciler.Reconcile(container, Array.Empty<VNode>(), before);
             var hovered = container.Q<VisualElement>("hovered");
-            var manipulators = reconciler.Context.Host.Styling.VariantManipulators;
+            var manipulators = reconciler.HostContext().Host.Styling.VariantManipulators;
             var attached = manipulators.ContainsKey(hovered);
 
             // Act

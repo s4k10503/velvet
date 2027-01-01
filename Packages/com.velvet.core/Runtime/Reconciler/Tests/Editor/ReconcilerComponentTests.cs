@@ -102,7 +102,7 @@ namespace Velvet.Tests
         public void Given_EmptyTree_When_ComponentReconciledIn_Then_ElementMounts()
         {
             // Arrange
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var newTree = new VNode[] { V.Component(CounterRender) };
 
             // Act
@@ -117,7 +117,7 @@ namespace Velvet.Tests
         public void Given_MountedComponent_When_ReconciledOutOfTree_Then_ElementUnmounts()
         {
             // Arrange
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var tree = new VNode[] { V.Component(CounterRender) };
             reconciler.Reconcile(_root, Array.Empty<VNode>(), tree);
             Assume.That(_root.childCount, Is.EqualTo(1), "Precondition: the component is mounted");

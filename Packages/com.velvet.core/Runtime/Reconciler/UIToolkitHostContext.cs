@@ -31,8 +31,20 @@ namespace Velvet
             VariantGates = new VariantGates(ctx);
         }
 
+        internal void Enroll(ElementSideTables tables)
+        {
+            Styling.Enroll(tables);
+            Paint.Enroll(tables);
+            Motion.Enroll(tables);
+            tables.Enroll(VariantGates.VariantGateClasses);
+            LayoutId.Enroll(tables);
+            tables.Enroll(DragAndDrop.NoDragElements);
+            ZLayers.Enroll(tables);
+            EnrollReleased(tables);
+        }
+
         // The tables whose entries hold something on their element, in the order its teardown lets go of them.
-        internal void EnrollReleased(ElementSideTables tables)
+        private void EnrollReleased(ElementSideTables tables)
         {
             const TeardownStage variants = TeardownStage.Variants;
             EnrollManipulators(tables, Styling.GestureManipulators, variants);
@@ -69,8 +81,9 @@ namespace Velvet
             tables.Enroll(Styling.TextOverlineBindings, paint,
                 static (_, element, binding) => TextOverlineSilhouette.Detach(element, binding));
             tables.Enroll(Styling.LeadingLengthProbes, paint,
-                static (context, element, probe) => LeadingLengthProbe.Detach(context, element, probe));
-            tables.Enroll(Styling.TextShownWatches, paint, static (context, element, _) => TextShownWatch.Detach(context, element));
+                static (context, element, probe) => LeadingLengthProbe.Detach((ReconcilerContext)context, element, probe));
+            tables.Enroll(Styling.TextShownWatches, paint,
+                static (context, element, _) => TextShownWatch.Detach((ReconcilerContext)context, element));
 
             const TeardownStage drivers = TeardownStage.Drivers;
             tables.Enroll(Paint.GradientBackgrounds, drivers, static (_, element, binding) =>
@@ -86,13 +99,14 @@ namespace Velvet
             tables.Enroll(Scene.AnchoredBindings, drivers, static (_, element, binding) => AnchoredDriver.Detach(element, binding));
 
             const TeardownStage dragAndDrop = TeardownStage.DragAndDrop;
-            tables.Enroll(DragAndDrop.DndScopeBindings, dragAndDrop, static (context, element, _) => DndScopeDriver.Detach(element, context));
+            tables.Enroll(DragAndDrop.DndScopeBindings, dragAndDrop,
+                static (context, element, _) => DndScopeDriver.Detach(element, (ReconcilerContext)context));
             tables.Enroll(DragAndDrop.DraggableBindings, dragAndDrop,
-                static (context, element, binding) => DndDraggableDriver.Detach(element, binding, context));
+                static (context, element, binding) => DndDraggableDriver.Detach(element, binding, (ReconcilerContext)context));
             tables.Enroll(DragAndDrop.DroppableBindings, dragAndDrop,
-                static (context, element, _) => DndDroppableDriver.Detach(element, context));
+                static (context, element, _) => DndDroppableDriver.Detach(element, (ReconcilerContext)context));
             tables.Enroll(DragAndDrop.DragOverlayBindings, dragAndDrop,
-                static (context, element, _) => DndOverlayDriver.Detach(element, context));
+                static (context, element, _) => DndOverlayDriver.Detach(element, (ReconcilerContext)context));
         }
 
         private static void EnrollManipulators<T>(ElementSideTables tables, ElementSideTable<T> table, TeardownStage stage)
@@ -587,6 +601,7 @@ namespace Velvet
 
     internal sealed class ElementsState
     {
+        public Dictionary<VisualElement, FiberVirtualListController> VirtualListControllers { get; } = new();
         public FiberEventBindingManager EventManager { get; }
         public FiberElementFactory FiberElementFactory { get; }
 

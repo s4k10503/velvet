@@ -123,7 +123,7 @@ namespace Velvet.Tests
             // Act
             using (var scope = new ReconcilerScope())
             {
-                FiberLayoutReflow.LayOutFor(scope.Reconciler.Context, root);
+                FiberLayoutReflow.LayOutFor(scope.Reconciler.HostContext(), root);
             }
 
             // Assert
@@ -408,7 +408,7 @@ namespace Velvet.Tests
         {
             using (var scope = new ReconcilerScope())
             {
-                FiberLayoutReflow.LayOutFor(scope.Reconciler.Context, element);
+                FiberLayoutReflow.LayOutFor(scope.Reconciler.HostContext(), element);
             }
             const BindingFlags instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             var panels = typeof(FiberLayoutReflow).GetField("s_panels", BindingFlags.Static | BindingFlags.NonPublic)!

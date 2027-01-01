@@ -125,7 +125,7 @@ namespace Velvet.Tests
             yield return null;
 
             // Assert
-            Assert.That((s_started.Count, _mounted.Root.Reconciler.Context.Host.DragAndDrop.ActiveDrag == null), Is.EqualTo((1, true)));
+            Assert.That((s_started.Count, _mounted.Root.Reconciler.HostContext().Host.DragAndDrop.ActiveDrag == null), Is.EqualTo((1, true)));
         }
 
         [UnityTest]
@@ -235,7 +235,7 @@ namespace Velvet.Tests
             yield return null;
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.DragAndDrop.ActiveDrag, Is.Null);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.DragAndDrop.ActiveDrag, Is.Null);
         }
 
         [UnityTest]
@@ -453,7 +453,7 @@ namespace Velvet.Tests
                 }),
             });
 
-        private VisualElement OverlayPositioner() => _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay]
+        private VisualElement OverlayPositioner() => _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay]
             .Document.rootVisualElement.Q<Label>("ghost").parent;
 
         // GREEN_ON_BASE(refactor): the positioner is reached from the ghost it holds, where the first element ignoring
@@ -521,7 +521,7 @@ namespace Velvet.Tests
                 V.Component(TwoScopeOverlayScene, key: "root"));
             yield return null;
             yield return null;
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
 
             // Act
             SendPointerDown(Main("item"), new Vector2(10, 110));
@@ -542,7 +542,7 @@ namespace Velvet.Tests
                 V.Component(TwoOverlayScene, key: "root"));
             yield return null;
             yield return null;
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
 
             // Act
             SendPointerDown(Main("item"), new Vector2(40, 30));
@@ -563,7 +563,7 @@ namespace Velvet.Tests
                 V.Component(TwoOverlayScene, key: "root"));
             yield return null;
             yield return null;
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
 
             // Act — the press itself activates; the grab offset is (10,10) inside the source at (30,20).
             SendPointerDown(Main("item"), new Vector2(40, 30));
@@ -586,7 +586,7 @@ namespace Velvet.Tests
                 V.Component(TwoOverlayScene, key: "root"));
             yield return null;
             yield return null;
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
             var item = Main("item");
             SendPointerDown(item, new Vector2(40, 30));
 
@@ -647,7 +647,7 @@ namespace Velvet.Tests
             yield return null;
 
             // Assert — the Overlay layer host exists only once an overlay has mounted.
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
             var style = overlayRoot.Q<Label>("late-ghost").parent.style;
             Assert.That((style.display.value, Mathf.Round(style.left.value.value), Mathf.Round(style.top.value.value)),
                 Is.EqualTo((DisplayStyle.Flex, 30f, 20f)));
@@ -670,7 +670,7 @@ namespace Velvet.Tests
             yield return null;
 
             // Assert — the Overlay layer host exists only once an overlay has mounted.
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
             var style = overlayRoot.Q<Label>("late-ghost").parent.style;
             Assert.That((style.display.value, Mathf.Round(style.left.value.value), Mathf.Round(style.top.value.value)),
                 Is.EqualTo((DisplayStyle.Flex, 30f, 20f)));
@@ -693,7 +693,7 @@ namespace Velvet.Tests
             SendPointerMove(item, new Vector2(60, 30));
 
             // Assert — the Overlay layer host exists only once an overlay has mounted.
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
             var style = overlayRoot.Q<Label>("late-ghost").parent.style;
             Assert.That((style.display.value, Mathf.Round(style.left.value.value), Mathf.Round(style.top.value.value)),
                 Is.EqualTo((DisplayStyle.Flex, 50f, 20f)));
@@ -719,7 +719,7 @@ namespace Velvet.Tests
             yield return null;
 
             // Assert
-            var drag = _mounted.Root.Reconciler.Context.Host.DragAndDrop.ActiveDrag;
+            var drag = _mounted.Root.Reconciler.HostContext().Host.DragAndDrop.ActiveDrag;
             var joined = (ICollection)typeof(DndActiveDrag)
                 .GetField("_overlays", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .GetValue(drag)!;
@@ -737,7 +737,7 @@ namespace Velvet.Tests
             yield return null;
             SendPointerDown(Main("item"), new Vector2(40, 30));
             yield return null;
-            var overlayPanelRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay]
+            var overlayPanelRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay]
                 .Document.rootVisualElement.panel.visualTree;
 
             // Act
@@ -748,7 +748,7 @@ namespace Velvet.Tests
             }
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.DragAndDrop.ActiveDrag == null, Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.DragAndDrop.ActiveDrag == null, Is.True);
         }
 
         private static int s_parkedRowCount;
@@ -808,7 +808,7 @@ namespace Velvet.Tests
             s_parkedFiber.DrainTimeSlicedReconcileForTest();
 
             // Assert — the parked state is folded in because it is what puts the overlay's mount on the resume.
-            var overlayRoot = _mounted.Root.Reconciler.Context.Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
+            var overlayRoot = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement;
             var style = overlayRoot.Q<Label>("parked-ghost").parent.style;
             Assert.That(
                 (parked, style.display.value, Mathf.Round(style.left.value.value), Mathf.Round(style.top.value.value)),
@@ -967,7 +967,7 @@ namespace Velvet.Tests
             Main("main-slot").style.marginLeft = middle.x - 150f;
             Main("main-slot").style.marginTop = middle.y - 150f;
             yield return null;
-            var item = _mounted.Root.Reconciler.Context.Host.Panels.WorldSpaceBindings.Values.Single()
+            var item = _mounted.Root.Reconciler.HostContext().Host.Panels.WorldSpaceBindings.Values.Single()
                 .Document.rootVisualElement.Q<VisualElement>("world-item");
             SendPointerDown(item, new Vector2(10, 10));
             SendPointerMove(item, new Vector2(15, 10));

@@ -77,7 +77,7 @@ namespace Velvet.Tests
 
             // Act
             string normalized;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 normalized = StyleThemeClass.Normalize(className);
             }
@@ -95,7 +95,7 @@ namespace Velvet.Tests
 
             // Act
             float px;
-            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.Context, leaf))
+            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.HostContext(), leaf))
             {
                 px = StyleVariantClass.BreakpointPx(StyleVariantKind.Sm);
             }

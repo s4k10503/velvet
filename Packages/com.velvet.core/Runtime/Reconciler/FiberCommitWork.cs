@@ -216,7 +216,7 @@ namespace Velvet
 
         // An error boundary's own render: a render error below it comes back caught (Reconciler.ReconcileCatching)
         // after the rows the failed render left are propagated like any others, and the records kept against the
-        // boundary go through ReconcilerContext.RestoreRecordsOf before the fallback renders. The fallback's own
+        // boundary go through RuntimeContext.RestoreRecordsOf before the fallback renders. The fallback's own
         // reconcile reads those records for the rows it replaces, and without them leaves those rows on screen
         // (BoundaryCatchScopeTests' own-update cases).
         private static BoundaryCaughtSignal? ReconcileOwnRowsCatching(
@@ -275,11 +275,11 @@ namespace Velvet
         // enclosing value goes back once the rows are done.
         internal readonly struct PortalScope : IDisposable
         {
-            private readonly ReconcilerContext _context;
+            private readonly RuntimeContext _context;
             private readonly HostInstance _enclosing;
             private readonly PlacementUnit? _around;
 
-            internal PortalScope(ReconcilerContext context, ComponentFiber fiber)
+            internal PortalScope(RuntimeContext context, ComponentFiber fiber)
             {
                 _context = context;
                 _enclosing = context.CurrentPortalPlaceholder;

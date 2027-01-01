@@ -38,7 +38,7 @@ namespace Velvet.Tests
             mounted.FlushEffectsForTest();
             s_startRows.Invoke(() => s_setRows.Invoke(1));
             mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var context = s_rows.Reconciler.Context;
+            var context = s_rows.Reconciler.HostContext();
             var snapshot = new ContextSnapshot();
             var before = snapshot.Take(context, _root);
             s_rows.FlushStateWithTinyBudgetForTest();
@@ -64,7 +64,7 @@ namespace Velvet.Tests
             mounted.FlushEffectsForTest();
             s_startRows.Invoke(() => s_setRows.Invoke(1));
             mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var context = s_rows.Reconciler.Context;
+            var context = s_rows.Reconciler.HostContext();
             var snapshot = new ContextSnapshot();
             var before = snapshot.Take(context, _root);
             s_rows.FlushStateWithTinyBudgetForTest();

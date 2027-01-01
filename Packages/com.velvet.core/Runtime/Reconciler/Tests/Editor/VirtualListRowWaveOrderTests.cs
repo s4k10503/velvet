@@ -173,7 +173,7 @@ namespace Velvet.Tests
         // The rows a layout pass would have the list render, and the viewport height it would leave.
         private static void ShowRows(MountedTree mounted, float viewportHeight = 100f)
         {
-            var lists = mounted.Root.Reconciler.Context.VirtualListControllers;
+            var lists = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers;
             foreach (var list in lists.Values.ToArray())
             {
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);

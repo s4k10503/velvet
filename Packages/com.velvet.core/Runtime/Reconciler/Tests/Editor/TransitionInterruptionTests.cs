@@ -254,7 +254,7 @@ namespace Velvet.Tests
             var suspending = FiberRenderer.CreateRoot(QueuesATransitionAndSuspends);
 
             // Act
-            FiberRenderer.Mount(suspending, _root);
+            HostReconciler.Mount(suspending, _root);
 
             // Assert — zero where no transition is pending as well
             var since = TransitionExpiry.Read(suspending);

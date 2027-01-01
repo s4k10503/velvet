@@ -34,7 +34,7 @@ namespace Velvet.Tests
         {
             _window.rootVisualElement.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(TokenSheet));
             _mounted = V.Mount(_window.rootVisualElement, V.Div());
-            return StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context);
+            return StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext());
         }
 
         private static bool NamesFilterTransition(string[] classNames)

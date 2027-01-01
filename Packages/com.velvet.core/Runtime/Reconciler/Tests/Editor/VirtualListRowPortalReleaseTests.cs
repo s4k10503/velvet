@@ -62,7 +62,7 @@ namespace Velvet.Tests
             var mounted = V.Mount(_root, V.Component(ListHost));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 200f);
             Render(mounted);
             return mounted;
         }
@@ -121,7 +121,7 @@ namespace Velvet.Tests
         {
             // Arrange
             using var mounted = MountShowingBothRows();
-            var bridges = mounted.Root.Reconciler.Context.Host.Panels.SamePanelPortalBridges;
+            var bridges = mounted.Root.Reconciler.HostContext().Host.Panels.SamePanelPortalBridges;
             var held = bridges.Count;
 
             // Act

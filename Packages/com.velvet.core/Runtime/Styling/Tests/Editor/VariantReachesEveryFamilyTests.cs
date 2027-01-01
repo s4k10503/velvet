@@ -457,7 +457,7 @@ namespace Velvet.Tests
         private static Dictionary<VisualElement, string> Registries(MountedTree mounted)
         {
             var byElement = new Dictionary<VisualElement, List<string>>();
-            foreach (var (owner, property) in mounted.Root.Reconciler!.Context.StatePropertiesForTest()
+            foreach (var (owner, property) in mounted.Root.Reconciler!.HostContext().StatePropertiesForTest()
                          .Where(state => state.Property.GetMethod!.IsPublic
                              && typeof(System.Collections.IDictionary).IsAssignableFrom(state.Property.PropertyType))
                          // The variant machinery's own bookkeeping, which a gated render enters by being

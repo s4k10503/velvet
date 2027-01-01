@@ -491,7 +491,7 @@ namespace Velvet.Tests
 
             // Assert
             var child = scope.Root[0][1];
-            Assert.That((child.style.borderRightWidth.value, scope.Reconciler.Context.Host.Styling.DivideDashBindings.ContainsKey(child)),
+            Assert.That((child.style.borderRightWidth.value, scope.Reconciler.HostContext().Host.Styling.DivideDashBindings.ContainsKey(child)),
                 Is.EqualTo((4f, true)));
         }
 
@@ -962,7 +962,7 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var tree1 = new VNode[] { KeyedLabels("flex flex-col divide-y divide-dashed divide-gray-200", 3) };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree1);
-            Assume.That(scope.Reconciler.Context.Host.Styling.DivideDashBindings.Count, Is.EqualTo(2),
+            Assume.That(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings.Count, Is.EqualTo(2),
                 "Precondition: two divider children each carry a paint binding");
 
             // Act — drop the last keyed child.
@@ -970,7 +970,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, tree1, tree2);
 
             // Assert — one divider remains, so exactly one paint binding survives.
-            Assert.That(scope.Reconciler.Context.Host.Styling.DivideDashBindings.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings.Count, Is.EqualTo(1));
         }
 
         [Test]
@@ -984,7 +984,7 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var tree1 = new VNode[] { DividerRowWithColoredChild("flex flex-row divide-x divide-dashed", "border-[#FF0000]") };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree1);
-            Assume.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(red),
+            Assume.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(red),
                 "Precondition: the dashed divider captured the child's initial border color");
 
             // Act — change the child's own border color; the divider's implicit color must follow.
@@ -992,7 +992,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, tree1, tree2);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(green));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(green));
         }
 
         // Chromium dashes the divider of a skewed child as of any other.
@@ -1012,7 +1012,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.DivideDashBindings.ContainsKey(scope.Root[0][1]), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings.ContainsKey(scope.Root[0][1]), Is.True);
         }
 
         #endregion
@@ -1038,7 +1038,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, solid, new VNode[] { Row("flex flex-row divide-x divide-dashed", 3) });
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child]),
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]),
                 Is.EqualTo(Color.blue));
         }
 
@@ -1056,7 +1056,7 @@ namespace Velvet.Tests
                 new VNode[] { Row("flex flex-row divide-x divide-dashed divide-gray-200", 3) });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child].Inline, Is.Null);
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child].Inline, Is.Null);
         }
 
         [Test]
@@ -1117,7 +1117,7 @@ namespace Velvet.Tests
                 StyleLayerPriority.ImportantOf(StyleLayerPriority.Hover));
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child]), Is.EqualTo(Color.red));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]), Is.EqualTo(Color.red));
         }
 
         // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
@@ -1194,7 +1194,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(Color.red));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(Color.red));
         }
 
         [Test]
@@ -1208,7 +1208,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.DivideDashBindings.ContainsKey(scope.Root[0][1]), Is.False);
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings.ContainsKey(scope.Root[0][1]), Is.False);
         }
 
         [Test]
@@ -1222,7 +1222,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]].Style,
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]].Style,
                 Is.EqualTo(BorderLineStyle.Dotted));
         }
 
@@ -1276,7 +1276,7 @@ namespace Velvet.Tests
             StyleArbitraryValueResolver.NotifyClassesChanged(child);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child]),
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]),
                 Is.EqualTo(Color.blue));
         }
 
@@ -1294,7 +1294,7 @@ namespace Velvet.Tests
             StyleArbitraryValueResolver.NotifyClassesChanged(child);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child]),
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]),
                 Is.EqualTo(Color.blue));
         }
 
@@ -1313,7 +1313,7 @@ namespace Velvet.Tests
             StyleArbitraryValueResolver.NotifyClassesChanged(child);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child]),
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]),
                 Is.EqualTo(Color.red));
         }
 
@@ -1349,7 +1349,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, before, new VNode[] { DividerRowWithColoredChild(row, "border-dashed") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings[child].BorderColor, Is.EqualTo(Color.red));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.BorderStyleBindings[child].BorderColor, Is.EqualTo(Color.red));
         }
 
         [Test]
@@ -1402,7 +1402,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(gray200));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(gray200));
         }
 
         [Test]
@@ -1420,7 +1420,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.Not.EqualTo(gray200));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.Not.EqualTo(gray200));
         }
 
         [TestCase("border-default")]
@@ -1441,7 +1441,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(gray200));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(gray200));
         }
 
         [Test]
@@ -1458,7 +1458,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(Color.red));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(Color.red));
         }
 
         [Test]
@@ -1472,7 +1472,7 @@ namespace Velvet.Tests
             };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
             var child = scope.Root[0][1];
-            Assume.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child]), Is.Not.EqualTo(Color.red),
+            Assume.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]), Is.Not.EqualTo(Color.red),
                 "Precondition: a dash that always took red would pass too");
 
             // Act
@@ -1482,7 +1482,7 @@ namespace Velvet.Tests
             }
 
             // Assert
-            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.Host.Styling.DivideDashBindings[child]), Is.EqualTo(Color.red));
+            Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]), Is.EqualTo(Color.red));
         }
 
         [Test]
@@ -1497,7 +1497,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert — the dash binding rides along, since a solid divider colors the edges through another path.
-            Assert.That((scope.Reconciler.Context.Host.Styling.DivideDashBindings.ContainsKey(scope.Root[0][1]),
+            Assert.That((scope.Reconciler.HostContext().Host.Styling.DivideDashBindings.ContainsKey(scope.Root[0][1]),
                     scope.Root[0][1].style.borderTopColor.value),
                 Is.EqualTo((true, gray200)));
         }
@@ -1786,7 +1786,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Styling.DivideDashBindings[scope.Root[0][1]].Edge, Is.EqualTo(DivideEdge.Left));
+            Assert.That(scope.Reconciler.HostContext().Host.Styling.DivideDashBindings[scope.Root[0][1]].Edge, Is.EqualTo(DivideEdge.Left));
         }
 
         [Test]
@@ -1799,7 +1799,7 @@ namespace Velvet.Tests
             var tree = new VNode[] { Row("flex flex-row-reverse divide-x", 3) };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
             var container = scope.Root[0];
-            var manipulator = scope.Reconciler.Context.Host.Styling.DivideManipulators[container];
+            var manipulator = scope.Reconciler.HostContext().Host.Styling.DivideManipulators[container];
             var movedChild = container[0];
             var divided = movedChild.style.borderRightWidth.value;
 
@@ -1899,7 +1899,7 @@ namespace Velvet.Tests
                 }));
             var b = _window.rootVisualElement.Q("b");
             ForcePanelUpdate(b.panel);
-            return _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings.TryGetValue(b, out var binding) ? binding.Width : 0f;
+            return _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings.TryGetValue(b, out var binding) ? binding.Width : 0f;
         }
 
         // GREEN_ON_BASE(characterization): the base strokes a dashed divider at the divider's width. What reddens
@@ -1943,7 +1943,7 @@ namespace Velvet.Tests
 
         // The color the child's last paint drew its dash in.
         private Color DashColorOf(VisualElement child)
-            => _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child].Color;
+            => _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child].Color;
 
         [Test]
         public void Given_AColoredDashedDivideRow_When_ADividedChildCarriesAThemeColorClass_Then_TheDashTakesItsColorOnFirstBind()
@@ -2004,7 +2004,7 @@ namespace Velvet.Tests
                 }));
             var child = _window.rootVisualElement.Q("b");
             ForcePanelUpdate(child.panel);
-            var binding = _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child];
+            var binding = _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child];
             var painted = new List<Color>();
             child.generateVisualContent -= binding.OnGenerate;
             child.generateVisualContent += _ => painted.Add(child.resolvedStyle.borderRightColor);
@@ -2213,7 +2213,7 @@ namespace Velvet.Tests
             using var owned = store;
 
             // Act
-            _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.CancelEnter(child);
+            _mounted.Root.Reconciler.HostContext().Host.Motion.StyleAnimationScheduler.CancelEnter(child);
             EditorPanelTestHelpers.DriveSchedulerOnce(child.panel);
             ForcePanelUpdate(child.panel);
 
@@ -2361,7 +2361,7 @@ namespace Velvet.Tests
         private (VisualElement Child, DivideDashChildBinding Binding) DetachWatchedDash()
         {
             var (child, _) = MountWatchedDash();
-            var binding = _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child];
+            var binding = _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child];
             DivideDashPainter.Detach(child, binding);
             child.style.borderRightColor = Color.red;
             EditorPanelTestHelpers.DriveSchedulerOnce(child.panel);
@@ -2492,7 +2492,7 @@ namespace Velvet.Tests
             child.style.transitionDelay = new List<TimeValue> { new(delaySec, TimeUnit.Second) };
             child.style.transitionTimingFunction = new List<EasingFunction> { new(EasingMode.Linear) };
             ForcePanelUpdate(child.panel);
-            return (child, _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child]);
+            return (child, _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child]);
         }
 
         [Test]
@@ -2577,7 +2577,7 @@ namespace Velvet.Tests
             StyleClassProjection.Remove(child, "border-default", StyleLayerPriority.Base);
             StyleClassProjection.Add(child, "border-accent", StyleLayerPriority.Base);
             ForcePanelUpdate(child.panel);
-            var binding = _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child];
+            var binding = _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child];
             var expected = StyleEaseCurve.Evaluate(new BezierCurve(0.4f, 0f, 0.2f, 1f), 0.5f);
 
             // Act
@@ -2599,7 +2599,7 @@ namespace Velvet.Tests
             StyleClassProjection.Remove(child, "border-default", StyleLayerPriority.Base);
             StyleClassProjection.Add(child, "border-accent", StyleLayerPriority.Base);
             ForcePanelUpdate(child.panel);
-            var binding = _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child];
+            var binding = _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child];
 
             // Act
             var eased = DivideDashPainter.Eased(binding, binding.StartTime + 0.25, out _);
@@ -2620,7 +2620,7 @@ namespace Velvet.Tests
             StyleClassProjection.Remove(child, "border-default", StyleLayerPriority.Base);
             StyleClassProjection.Add(child, "border-accent", StyleLayerPriority.Base);
             ForcePanelUpdate(child.panel);
-            return (child, _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child], oldColor, newColor);
+            return (child, _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child], oldColor, newColor);
         }
 
         // Past the end of the transition.
@@ -2677,7 +2677,7 @@ namespace Velvet.Tests
             StyleClassProjection.Remove(child, "border-default", StyleLayerPriority.Base);
             StyleClassProjection.Add(child, "border-accent", StyleLayerPriority.Base);
             ForcePanelUpdate(child.panel);
-            return (child, _mounted.Root.Reconciler.Context.Host.Styling.DivideDashBindings[child], references);
+            return (child, _mounted.Root.Reconciler.HostContext().Host.Styling.DivideDashBindings[child], references);
         }
 
         [Test]

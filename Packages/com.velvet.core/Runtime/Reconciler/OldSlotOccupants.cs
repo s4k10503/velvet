@@ -25,7 +25,7 @@ namespace Velvet
         private int _slotStart;
         private int _count;
         private int _slotLimit;
-        private ReconcilerContext? _ctx;
+        private RuntimeContext? _ctx;
         private bool _read;
 
         // Where the walk these are the old side of began among the pass's recorded writes, which what it removes is torn
@@ -44,13 +44,13 @@ namespace Velvet
             return (uint)index < (uint)entries.Count ? entries[index] : none;
         }
 
-        internal void Resolve(HostInstance parent, int slotStart, int count, int slotLimit, ReconcilerContext ctx)
+        internal void Resolve(HostInstance parent, int slotStart, int count, int slotLimit, RuntimeContext ctx)
         {
             Defer(parent, slotStart, count, slotLimit, ctx);
             Read();
         }
 
-        internal void Defer(HostInstance parent, int slotStart, int count, int slotLimit, ReconcilerContext ctx)
+        internal void Defer(HostInstance parent, int slotStart, int count, int slotLimit, RuntimeContext ctx)
         {
             Clear();
             _parent = parent;
@@ -96,7 +96,7 @@ namespace Velvet
             TurnPlace = turn;
         }
 
-        // ReconcilerContext.NoteSlotOccupantChanged: the slot `from` held now holds `to`. No parent is compared. `from`
+        // RuntimeContext.NoteSlotOccupantChanged: the slot `from` held now holds `to`. No parent is compared. `from`
         // stands under the container the swap is in, so an entry naming it in another container's instance names an
         // element that container's diff removed; a diff removes an old leaf only once the step that takes it has run,
         // or where no step takes it, so that entry is not read again.

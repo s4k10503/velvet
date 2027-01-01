@@ -265,7 +265,7 @@ namespace Velvet.Tests
             // reconcile resolves a component swap there rather than through CanPatch (which is why the CanPatch
             // branch is latent). This test pins the OUTCOME that path already delivers: a different
             // component at the same keyed position renders fresh with its own state, never Alpha's render body.
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var alphaTree = new VNode[] { V.Component(AlphaRender, key: "slot") };
             reconciler.Reconcile(_root, Array.Empty<VNode>(), alphaTree);
             Assume.That(_root.childCount, Is.EqualTo(1), "Precondition: Alpha mounted one element");

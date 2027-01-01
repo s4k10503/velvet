@@ -8,11 +8,11 @@ namespace Velvet
     // bookkeeping those reconciles keep in the walk.
     internal sealed class NodePatchWalk
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly PortalWalk _portals;
         private IReconcilerHost _host = null!;
 
-        public NodePatchWalk(ReconcilerContext ctx, PortalWalk portals)
+        public NodePatchWalk(RuntimeContext ctx, PortalWalk portals)
         {
             _ctx = ctx;
             _portals = portals;
@@ -87,7 +87,7 @@ namespace Velvet
         // A list handed back by instance does not ask its renderer for new rows, as React bails an element it is handed
         // again. With nothing owed below it renders no row: a row that reads a changed context is scheduled as every
         // consumer is (GeneralPathReconciler.NotifyContextValueChange). With work owed below, or where
-        // the walk patches every node (ReconcilerContext.PatchesEveryNode), its rows are patched with the nodes they were rendered from, so that a
+        // the walk patches every node (RuntimeContext.PatchesEveryNode), its rows are patched with the nodes they were rendered from, so that a
         // row owed a render that no flush gives it, or a Motion's play back, is reached.
         private OwnRows RowsToRender(VNode oldNode, VNode newNode)
         {

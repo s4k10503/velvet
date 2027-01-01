@@ -33,7 +33,7 @@ namespace Velvet.Tests
         public void SetUp()
         {
             FiberWorkLoop.IsInDiscreteEvent = false;
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
             _drifts = 0;
             s_rowCount = 8;
@@ -195,7 +195,7 @@ namespace Velvet.Tests
             // Arrange
             ParkWhileAppending();
             MoveAnInteriorRow(_root);
-            using var other = new Reconciler();
+            using var other = HostReconciler.Create();
             Application.logMessageReceived += CountDrift;
 
             // Act

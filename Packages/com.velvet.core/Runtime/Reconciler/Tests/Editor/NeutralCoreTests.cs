@@ -40,14 +40,20 @@ namespace Velvet.Tests
             "Hooks/PositionalHookNames", "Hooks/QueryCache", "Hooks/QueryClient", "Hooks/QueryFilters",
             "Hooks/QueryKey", "Hooks/QueryKeyParts", "Hooks/QueryStructuralSharing", "Hooks/StateUpdater",
             "Hooks/TransitionStarter", "Hooks/Unit",
-            "Reconciler/ChildElementPlacement", "Reconciler/ContainerRows", "Reconciler/DeletionPlan",
+            "Reconciler/ChildElementPlacement", "Reconciler/ChildReconciler", "Reconciler/ContainerRows",
+            "Reconciler/DeletionPlan", "Reconciler/DetachedHost",
             "Reconciler/FiberAsyncResource", "Reconciler/FiberElementProps", "Reconciler/FiberEventBinding",
             "Reconciler/FiberKeying", "Reconciler/FiberLogger",
-            "Reconciler/FiberMemoCache", "Reconciler/HiddenTierQueue", "Reconciler/IReconcilerHost",
-            "Reconciler/InstanceTable", "Reconciler/PlacementUnit", "Reconciler/PortalContainer",
-            "Reconciler/PortalRowOrder",
-            "Reconciler/ReconcileKeying", "Reconciler/ReconcileState", "Reconciler/RenderedChildrenCache",
-            "Reconciler/StagedRows", "Reconciler/TurnAnchor", "Reconciler/UndoLog", "Reconciler/WalkLog",
+            "Reconciler/FiberMemoCache", "Reconciler/FiberRenderer", "Reconciler/FiberStrictMode",
+            "Reconciler/FiberWorkLoop", "Reconciler/GeneralPathReconciler", "Reconciler/GeneralPathReconciler.Activity",
+            "Reconciler/HiddenTierQueue", "Reconciler/IReconcilerBridge", "Reconciler/IReconcilerHost",
+            "Reconciler/InstanceTable", "Reconciler/NodeCreateWalk", "Reconciler/PassSpan",
+            "Reconciler/PlacementUnit", "Reconciler/PortalContainer",
+            "Reconciler/PortalRowOrder", "Reconciler/PresenceChildren",
+            "Reconciler/ReconcileKeying", "Reconciler/ReconcileState", "Reconciler/Reconciler",
+            "Reconciler/RenderedChildrenCache", "Reconciler/RuntimeContext",
+            "Reconciler/StagedRows", "Reconciler/TurnAnchor", "Reconciler/TurnPlacements", "Reconciler/UndoLog",
+            "Reconciler/WalkLog", "Reconciler/WaveOrder", "Reconciler/WeakContextList",
         };
 
         private static readonly string[] NeutralTypes =
@@ -135,6 +141,19 @@ namespace Velvet.Tests
             // Act
             var offenders = NamingAnInternalTypeOfTheHost(core)
                 .Where(line => !line.EndsWith("." + nameof(MotionPlayback), StringComparison.Ordinal));
+
+            // Assert
+            Assert.That(string.Join("\n", Unsourced().Concat(offenders)), Is.Empty);
+        }
+
+        // A cast down to it would hold for a tree of this host alone.
+        [Test]
+        public void Given_TheTypesOfTheCore_When_WhatTheyNameIsRead_Then_NoneNamesTheContextWithTheHostsState()
+        {
+            // Act
+            var offenders = CoreTypes()
+                .Where(type => Named(type).Any(named => named.FullName == typeof(ReconcilerContext).FullName))
+                .Select(type => type.FullName);
 
             // Assert
             Assert.That(string.Join("\n", Unsourced().Concat(offenders)), Is.Empty);

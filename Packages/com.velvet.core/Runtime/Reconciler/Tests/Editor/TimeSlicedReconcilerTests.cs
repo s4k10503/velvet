@@ -43,7 +43,7 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
         }
 
@@ -772,7 +772,7 @@ namespace Velvet.Tests
             _reconciler.Dispose();
 
             // Act
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             var freshRoot = new VisualElement();
             _reconciler.Reconcile(freshRoot, Array.Empty<VNode>(), BuildKeyedLabelArray(3, "x"));
 

@@ -34,7 +34,7 @@ namespace Velvet.Tests
 
         // NaN where the element draws no shadow layer, which no blur a class names can equal.
         private static float ShownBlur(ReconcilerScope scope, VisualElement card)
-            => scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(card, out var binding) && binding.Layers.Length > 0
+            => scope.Reconciler.HostContext().Host.Paint.ShadowBindings.TryGetValue(card, out var binding) && binding.Layers.Length > 0
                 ? binding.Layers[0].Blur
                 : float.NaN;
 
@@ -58,14 +58,14 @@ namespace Velvet.Tests
         }
 
         private static BoxShadowBinding ShadowOf(ReconcilerScope scope, VisualElement card)
-            => scope.Reconciler.Context.Host.Paint.ShadowBindings[card];
+            => scope.Reconciler.HostContext().Host.Paint.ShadowBindings[card];
 
         // The lease of a play that starts, is told the pose it ends on by a pass, and has drawn twice (the first
         // draw is the one that starts it).
         private static IMotionPaintLease Play(ReconcilerScope scope, VisualElement card, float progress)
         {
-            var lease = scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, Small, Large, isExit: false);
-            scope.Reconciler.Context.Host.Paint.PaintLeases.Note(card, Large);
+            var lease = scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, Small, Large, isExit: false);
+            scope.Reconciler.HostContext().Host.Paint.PaintLeases.Note(card, Large);
             lease.Apply(0f);
             lease.Apply(progress);
             return lease;
@@ -106,7 +106,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card, tree) = MountSmall();
             using var _s = scope;
-            scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, Small, Large, isExit: false);
+            scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, Small, Large, isExit: false);
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, tree, new VNode[] { V.Div(className: "shadow-lg", name: "card") });
@@ -123,7 +123,7 @@ namespace Velvet.Tests
             var tree = new VNode[] { V.Div(className: "", name: "card") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
             var card = scope.Root[0];
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             var lease = leases.Open(card, Array.Empty<string>(), Large, isExit: false);
             leases.Note(card, Large);
 
@@ -132,7 +132,7 @@ namespace Velvet.Tests
             lease.Apply(0.5f);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(card), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(card), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base already attaches it; writing `== 0` for the skew layer's `!= 0` in the lease's Attach reddens it.
@@ -143,7 +143,7 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new VNode[] { V.Div(className: "", name: "card") });
             var card = scope.Root[0];
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             var lease = leases.Open(card, Array.Empty<string>(), Skewed, isExit: false);
             leases.Note(card, Skewed);
 
@@ -152,7 +152,7 @@ namespace Velvet.Tests
             lease.Apply(0.5f);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.SkewTransformed.ContainsKey(card), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.SkewTransformed.ContainsKey(card), Is.True);
         }
 
         [Test]
@@ -161,7 +161,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card, _) = MountSmall();
             using var _s = scope;
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             var lease = leases.Open(card, Small, Array.Empty<string>(), isExit: false);
             leases.Note(card, Array.Empty<string>());
             lease.Apply(0f);
@@ -171,7 +171,7 @@ namespace Velvet.Tests
             lease.Release();
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(card), Is.False);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(card), Is.False);
         }
 
         [Test]
@@ -180,7 +180,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card, _) = MountSmall();
             using var _s = scope;
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             var first = leases.Open(card, Small, Large, isExit: false);
             leases.Open(card, Large, Small, isExit: false);
 
@@ -198,7 +198,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card, _) = MountSmall();
             using var _s = scope;
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             leases.Open(card, Small, Large, isExit: false);
 
             // Act
@@ -217,7 +217,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(),
                 new VNode[] { V.Div(className: "relative z-10 shadow-sm", name: "card") });
             var card = scope.Root.Q<VisualElement>("card");
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             var lease = context.Host.Paint.PaintLeases.Open(card, Small, Large, isExit: false);
 
             // Act
@@ -237,7 +237,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(),
                 new VNode[] { V.Div(className: string.Join(" ", RedToBlue), name: "card") });
             var card = scope.Root[0];
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             StyleGradientClass.TryExtract(RedToBlue, card, out var from, out _);
             StyleGradientClass.TryExtract(GreenToBlue, card, out var to, out _);
             var lease = context.Host.Paint.PaintLeases.Open(card, RedToBlue, GreenToBlue, isExit: false);
@@ -260,7 +260,7 @@ namespace Velvet.Tests
             var card = scope.Root[0];
 
             // Act
-            scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, Small, Large, isExit: false);
+            scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, Small, Large, isExit: false);
 
             // Assert
             Assert.That(ShadowOf(scope, card).Layers[0].Blur, Is.EqualTo(BlurOf(Small)).Within(1e-3f));
@@ -273,7 +273,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(RedToBlue);
             using var _s = scope;
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             StyleGradientClass.TryExtract(GreenToBlue, card, out var start, out _);
             StyleGradientClass.TryExtract(RedToBlue, card, out var end, out _);
 
@@ -293,7 +293,7 @@ namespace Velvet.Tests
             using var _s = scope;
 
             // Act
-            scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, Array.Empty<string>(), Large, isExit: false);
+            scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, Array.Empty<string>(), Large, isExit: false);
 
             // Assert
             Assert.That(ShownBlur(scope, card), Is.EqualTo(BlurOf(Small)).Within(1e-3f));
@@ -308,7 +308,7 @@ namespace Velvet.Tests
             using var _s = scope;
 
             // Act
-            scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, Array.Empty<string>(), GreenToBlue, isExit: true);
+            scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, Array.Empty<string>(), GreenToBlue, isExit: true);
 
             // Assert
             Assert.That(card.style.backgroundImage.value.texture, Is.Not.Null);
@@ -324,7 +324,7 @@ namespace Velvet.Tests
             Play(scope, card, 0.5f);
 
             // Act
-            scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, Large, Small, isExit: false);
+            scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, Large, Small, isExit: false);
 
             // Assert
             Assert.That(ShownBlur(scope, card), Is.EqualTo(BlurOf(Large)).Within(1e-3f));
@@ -340,7 +340,7 @@ namespace Velvet.Tests
             Play(scope, card, 0.5f);
 
             // Act
-            scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, Large, Small, isExit: true);
+            scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, Large, Small, isExit: true);
 
             // Assert
             Assert.That(ShownBlur(scope, card), Is.EqualTo((BlurOf(Small) + BlurOf(Large)) / 2f).Within(1e-3f));
@@ -353,7 +353,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(Skewed);
             using var _s = scope;
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             var first = leases.Open(card, Skewed, SkewedFurther, isExit: false);
             leases.Note(card, SkewedFurther);
             first.Apply(0f);
@@ -373,7 +373,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(RedToBlue);
             using var _s = scope;
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             StyleGradientClass.TryExtract(RedToBlue, card, out var start, out _);
             StyleGradientClass.TryExtract(GreenToBlue, card, out var end, out _);
             var halfway = MotionPaintInterpolation.Gradient(start, end, 0.5f);
@@ -396,7 +396,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(Skewed);
             using var _s = scope;
-            var lease = scope.Reconciler.Context.Host.Paint.PaintLeases.Open(card, SkewedFurther, Skewed, isExit: false);
+            var lease = scope.Reconciler.HostContext().Host.Paint.PaintLeases.Open(card, SkewedFurther, Skewed, isExit: false);
 
             // Act
             lease.Apply(1f);
@@ -412,7 +412,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(RedToBlue);
             using var _s = scope;
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             StyleGradientClass.TryExtract(GreenToBlue, card, out var end, out _);
             var lease = context.Host.Paint.PaintLeases.Open(card, RedToBlue, GreenToBlue, isExit: false);
             context.Host.Paint.PaintLeases.Note(card, GreenToBlue);
@@ -433,7 +433,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(Skewed);
             using var _s = scope;
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             var lease = leases.Open(card, SkewedFurther, Skewed, isExit: false);
             leases.Note(card, Skewed);
             lease.Apply(0f);
@@ -453,7 +453,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(RedToBlue);
             using var _s = scope;
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             var binding = context.Host.Paint.GradientBackgrounds[card];
             var lease = context.Host.Paint.PaintLeases.Open(card, RedToBlue, Array.Empty<string>(), isExit: false);
             context.Host.Paint.PaintLeases.Note(card, Array.Empty<string>());
@@ -473,7 +473,7 @@ namespace Velvet.Tests
             // Arrange
             var (scope, card) = MountWithClasses(RedToBlue);
             using var _s = scope;
-            var leases = scope.Reconciler.Context.Host.Paint.PaintLeases;
+            var leases = scope.Reconciler.HostContext().Host.Paint.PaintLeases;
             var lease = leases.Open(card, RedToBlue, Array.Empty<string>(), isExit: false);
             leases.Note(card, Array.Empty<string>());
             lease.Apply(0f);
@@ -495,7 +495,7 @@ namespace Velvet.Tests
             var tree = new VNode[] { V.Div(className: "relative z-10", name: "card") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
             var card = scope.Root.Q<VisualElement>("card");
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             var lease = context.Host.Paint.PaintLeases.Open(card, new[] { "relative", "z-10" }, new[] { "relative", "z-20" }, isExit: false);
             scope.Reconciler.Reconcile(scope.Root, tree, new VNode[] { V.Div(className: "relative z-20", name: "card") });
 

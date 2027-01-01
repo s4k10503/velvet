@@ -20,8 +20,8 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _portalTree = new Reconciler();
-            _containerTree = new Reconciler();
+            _portalTree = HostReconciler.Create();
+            _containerTree = HostReconciler.Create();
             _portalRoot = new VisualElement();
             _containerRoot = new VisualElement();
         }

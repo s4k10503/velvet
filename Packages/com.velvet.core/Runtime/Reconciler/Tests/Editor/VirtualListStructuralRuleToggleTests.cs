@@ -42,7 +42,7 @@ namespace Velvet.Tests
                 overscan: 0);
 
         private FiberVirtualListController Controller(MountedTree mounted)
-            => mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            => mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
 
         // Renders items again with rowClass as their class.
         private static void RenderRows(MountedTree mounted, string rowClass, params string[] items)

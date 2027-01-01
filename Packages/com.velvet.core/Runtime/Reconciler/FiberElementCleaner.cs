@@ -8,9 +8,9 @@ namespace Velvet
     // what the core and the host hold of each is released exactly once (CleanupElementResources).
     internal sealed class FiberElementCleaner
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
 
-        public FiberElementCleaner(ReconcilerContext ctx)
+        public FiberElementCleaner(RuntimeContext ctx)
         {
             _ctx = ctx;
         }
@@ -175,7 +175,7 @@ namespace Velvet
         // Suspense-primary commit rollback: a primary that suspends discards the elements it created
         // before the suspend, and those orphans were never inserted into a parent so
         // RemoveElement / the general-commit finalize never reach them. EVERY orphan — leaf or
-        // container — is cleaned up with what is below it, or the ReconcilerContext's side-tables and the host's
+        // container — is cleaned up with what is below it, or the RuntimeContext's side-tables and the host's
         // would retain the discarded element for the context's whole lifetime.
         public void ReturnRolledBackOrphan(HostInstance element)
         {

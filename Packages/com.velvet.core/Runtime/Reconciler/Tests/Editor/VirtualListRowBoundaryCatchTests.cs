@@ -73,7 +73,7 @@ namespace Velvet.Tests
             // The viewport a layout pass would have measured, so that each render of the host renders the range.
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(_mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 50f);
+                .SetValue(_mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 50f);
             s_setTick.Invoke(1);
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_setTick.Invoke(2);

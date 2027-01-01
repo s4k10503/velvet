@@ -50,7 +50,7 @@ namespace Velvet
         internal bool IsShowingFallback { get; init; }
         internal bool FallbackReplacedPreviousTree { get; init; }
         internal VNode?[]? ReconcilingTree { get; init; }
-        internal ReconcilerContext.PresenceBoundaryState? EnclosingPresence { get; init; }
+        internal RuntimeContext.PresenceBoundaryState? EnclosingPresence { get; init; }
         internal string? EnclosingPresenceKey { get; init; }
         internal bool MountDiscarded { get; init; }
         internal bool PendingWorkBelow { get; init; }
@@ -207,7 +207,7 @@ namespace Velvet
         private Writes _writes = new();
         // The fibers holding resources a render replaced, which wait for the pass that shows the fiber.
         private readonly HashSet<ComponentFiber> _holdingReplacedReads = new();
-        // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
+        // The first report of a catch a held journal can take back (RuntimeContext.PendingCaughtErrorReports).
         private long _firstCatch;
         private ComponentFiber? _owner;
         private bool _held;
@@ -492,7 +492,7 @@ namespace Velvet
             for (var i = _hooks.Count - 1; i >= hooksFrom; i--)
             {
                 var render = _hooks[i];
-                // MUTANT_SURVIVES(unreachable, clause removed): a journaled render had the Reconciler FiberRenderer.Mount assigns, and FiberRenderer.Unmount's one production caller is Dispose, which sets IsDisposed first, so no entry point leaves a journaled fiber unmounted and undisposed.
+                // MUTANT_SURVIVES(unreachable, clause removed): a journaled render had the Reconciler FiberRenderer.Join assigns, and FiberRenderer.Unmount's one production caller is Dispose, which sets IsDisposed first, so no entry point leaves a journaled fiber unmounted and undisposed.
                 if (render.Fiber.IsDisposed || !render.Fiber.IsMounted) continue;
                 // The fiber the pass started from cut its own effects in the catch of its render, and the retry its
                 // suspend asks for renders it, so it is not owed a render here.

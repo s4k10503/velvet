@@ -43,7 +43,7 @@ namespace Velvet.Tests
         // Renders a range of "a" and "b" outside any pass, and returns the place it gave item's anchor.
         private ItemMountPlace PlaceAfterARange(MountedTree mounted, string item)
         {
-            mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()]
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 15f);
             return (ItemMountPlace)_root.Q<VisualElement>(item).parent.userData;
         }

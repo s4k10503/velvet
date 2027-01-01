@@ -526,9 +526,9 @@ namespace Velvet.Tests
             // so its settle reaches the remounted fiber only through a slot the unmount left enrolled
             s_passthrough = "base";
             var starter = FiberRenderer.CreateRoot(StarterRender);
-            FiberRenderer.Mount(starter, new VisualElement());
+            HostReconciler.Mount(starter, new VisualElement());
             var optimistic = FiberRenderer.CreateRoot(OptimisticRender);
-            FiberRenderer.Mount(optimistic, _root);
+            HostReconciler.Mount(optimistic, _root);
             var gate = new VelvetTaskCompletionSource();
             s_childStart.Invoke(async () =>
             {
@@ -537,7 +537,7 @@ namespace Velvet.Tests
             });
             FiberWorkLoop.FlushState(optimistic);
             FiberRenderer.Unmount(optimistic);
-            FiberRenderer.Mount(optimistic, _root);
+            HostReconciler.Mount(optimistic, _root);
             var afterRemount = s_observed;
             var rendersBefore = s_renderCount;
 

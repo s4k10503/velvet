@@ -56,7 +56,7 @@ namespace Velvet.Tests
         {
             root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(sheetPath));
             _mounted = V.Mount(root, V.Div());
-            return _mounted.Root.Reconciler.Context;
+            return _mounted.Root.Reconciler.HostContext();
         }
 
         private bool IsFollowedInScope(ReconcilerContext context, string className)

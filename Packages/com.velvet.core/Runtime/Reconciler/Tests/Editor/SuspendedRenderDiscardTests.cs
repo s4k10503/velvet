@@ -64,7 +64,7 @@ namespace Velvet.Tests
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             mounted.FlushEffectsForTest();
-            var context = mounted.Root.Reconciler.Context;
+            var context = mounted.Root.Reconciler.HostContext();
             var snapshot = new ContextSnapshot(s_waiting);
             var before = snapshot.Take(context, _root);
 
@@ -86,7 +86,7 @@ namespace Velvet.Tests
             s_start.Invoke(() => s_setTick.Invoke(1));
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             mounted.FlushEffectsForTest();
-            var context = mounted.Root.Reconciler.Context;
+            var context = mounted.Root.Reconciler.HostContext();
             var snapshot = new ContextSnapshot(s_waiting);
             var before = snapshot.Take(context, _root);
 

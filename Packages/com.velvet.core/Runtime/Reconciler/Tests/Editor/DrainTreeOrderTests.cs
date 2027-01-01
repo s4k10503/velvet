@@ -158,7 +158,7 @@ namespace Velvet.Tests
         // shows both its rows, and renders them.
         private static void ShowRows(MountedTree mounted)
         {
-            var lists = new List<FiberVirtualListController>(mounted.Root.Reconciler.Context.VirtualListControllers.Values);
+            var lists = new List<FiberVirtualListController>(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers.Values);
             foreach (var list in lists)
             {
                 typeof(FiberVirtualListController)

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
-    // Coalesces re-render requests from every fiber sharing one ReconcilerContext into a
+    // Coalesces re-render requests from every fiber sharing one RuntimeContext into a
     // single frame-boundary flush. A single event handler that calls
     // setState on N different fibers commits in one reconcile pass with no intermediate render between
     // the updates, instead of scheduling N independent IVisualElementScheduler callbacks.
@@ -108,7 +108,7 @@ namespace Velvet
         // reconcile-on-stack, not which path put it there.
         private Func<bool>? _reconcileActiveProbe;
 
-        // UseStore tearing-guard hooks (ReconcilerContext.BeginStoreSnapshotWave / EndStoreSnapshotWave). Each
+        // UseStore tearing-guard hooks (RuntimeContext.BeginStoreSnapshotWave / EndStoreSnapshotWave). Each
         // drain pass opens a wave of its own, whose first UseStore read of a store pins the snapshot the rest of
         // that pass reads. Pinning is active only inside a drain — renders outside one (mount, a synchronous
         // whole-tree flush) read the live store snapshot.
@@ -1121,7 +1121,7 @@ namespace Velvet
         }
 
         private static void OrderLatestFirst(
-            List<ComponentFiber> walk, int from, ReconcilerContext context, ref LogicalElementTree? tree)
+            List<ComponentFiber> walk, int from, RuntimeContext context, ref LogicalElementTree? tree)
         {
             for (var i = from + 1; i < walk.Count; i++)
             {

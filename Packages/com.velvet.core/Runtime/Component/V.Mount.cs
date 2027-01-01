@@ -49,21 +49,21 @@ namespace Velvet
             if (target == null) throw new ArgumentNullException(nameof(target));
             if (tree == null) throw new ArgumentNullException(nameof(tree));
             if (options == null) throw new ArgumentNullException(nameof(options));
-            return Mount(callbacks => new UIToolkitHost((Reconciler)callbacks, target, options.MotionClock), tree, options,
-                rootFiber => Wire(target, tree, rootFiber));
+            var context = new ReconcilerContext();
+            return Mount(context, callbacks => new UIToolkitHost((Reconciler)callbacks, context, target, options.MotionClock),
+                tree, options, rootFiber => Wire(target, tree, context, rootFiber));
         }
 
-        // Mounts onto the host makeHost builds. wire runs once the first render has, or at once where that render is
-        // held, and what it returns is disposed ahead of the unmount.
-        internal static MountedTree Mount(Func<IHostCallbacks, HostConfig> makeHost, VNode tree, MountOptions options,
-            Func<ComponentFiber, IDisposable>? wire = null)
+        // Mounts onto the host makeHost builds for context. wire runs once the first render has, or at once where that
+        // render is held, and what it returns is disposed ahead of the unmount.
+        internal static MountedTree Mount(RuntimeContext context, Func<IHostCallbacks, HostConfig> makeHost, VNode tree,
+            MountOptions options, Func<ComponentFiber, IDisposable>? wire = null)
         {
             var root = new RootTree(tree);
             var rootFiber = FiberRenderer.CreateRoot(root.Render);
             rootFiber.IsMountRoot = true;
             rootFiber.FallbackFactory = s_renderNothing;
-            FiberRenderer.SetupRoot(rootFiber, makeHost, options.OnCaughtError, options.OnUncaughtError);
-            var context = rootFiber.Reconciler!.Context;
+            FiberRenderer.SetupRoot(rootFiber, context, makeHost, options.OnCaughtError, options.OnUncaughtError);
             if (FiberExecutionContext.IsSet)
             {
                 FiberRenderer.HoldFirstRender(rootFiber);
@@ -87,9 +87,8 @@ namespace Velvet
                 });
         }
 
-        private static IDisposable Wire(VisualElement target, VNode tree, ComponentFiber rootFiber)
+        private static IDisposable Wire(VisualElement target, VNode tree, ReconcilerContext ctx, ComponentFiber rootFiber)
         {
-            var ctx = rootFiber.Reconciler!.Context;
             ctx.Host.Panels.MainPanelRoot = target;
             ctx.Host.Styling.RelationalTreeWatch.WatchPanelOf(target);
             if (!ctx.Host.Panels.CrossPanelRouterAttached)
@@ -221,7 +220,7 @@ namespace Velvet
         // The root stands down before its unmount's entry, so the passive effects that entry starts by running still run
         // but render nothing of the root, as React's root.unmount() folds the unmount and the root's pending updates into
         // one render.
-        private void Unmount(ReconcilerContext? context)
+        private void Unmount(RuntimeContext? context)
         {
             if (context != null) FiberExecutionContext.StandDown(context.BatchScheduler);
             FiberExecutionContext.Enter(context?.BatchScheduler, (Tree: this, Context: context), static state =>

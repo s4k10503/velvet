@@ -723,7 +723,7 @@ namespace Velvet.Tests
             Frame(2000);
             Frame(2000);
             var held = element.resolvedStyle.opacity == 0f && s_exitCompletions == 0
-                && !_mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(element);
+                && !_mounted.Root.Reconciler.HostContext().Host.Motion.StyleAnimationScheduler.IsExiting(element);
 
             // Act
             s_setShown.Invoke(true);
@@ -1206,7 +1206,7 @@ namespace Velvet.Tests
         {
             "preset" or "variant" or "inline" => element.resolvedStyle.opacity,
             "filter" or "filter on its own timing" => FirstBrightness(element),
-            "backdrop" => _mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[element].Layer.Shown()[0].A,
+            "backdrop" => _mounted.Root.Reconciler.HostContext().Host.Paint.BackdropBindings[element].Layer.Shown()[0].A,
             _ => Progress(element, kind),
         };
 

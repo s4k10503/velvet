@@ -97,7 +97,7 @@ namespace Velvet.Tests
         private static int PlaceholderLookupsOfASlicedPass(int rows, Shape shape)
         {
             using var scope = new ReconcilerScope();
-            var ctx = scope.Reconciler.Context;
+            var ctx = scope.Reconciler.HostContext();
             var counter = new CountingComparer();
             // Sized, so that a lookup is hashed before anything has been written to the table; the count checked below
             // fails where it is not.

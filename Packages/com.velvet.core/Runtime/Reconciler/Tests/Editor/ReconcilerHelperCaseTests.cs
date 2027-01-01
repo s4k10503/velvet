@@ -21,7 +21,7 @@ namespace Velvet.Tests
             var orphan = new VisualElement();
             var mountPoint = new VisualElement();
             orphan.Add(mountPoint);
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             const BindingFlags members = BindingFlags.NonPublic | BindingFlags.Instance;
             var childPass = typeof(Reconciler).GetProperty("ChildPass", members)!.GetValue(reconciler);
             var general = typeof(ChildReconciler).GetField("_general", members)!.GetValue(childPass);

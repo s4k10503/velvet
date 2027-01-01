@@ -129,7 +129,7 @@ namespace Velvet.Tests
             // Arrange — mount once so the pool holds the list that walk rented, take that one out and put it
             // back with a mark on it. Rent and Return both clear, so the mark survives only while nothing
             // takes the list, which is what separates a walk that returned it from no walk at all.
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             try
             {
                 var pool = reconciler.Context.BufferPool;

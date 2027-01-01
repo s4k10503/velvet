@@ -60,7 +60,6 @@ DOORS = {
     "FiberEffects.DrainScheduledPassiveEffects": (r"\bDrainScheduledPassiveEffects\b(?!\w)", None),
     "FiberEffects.RunScheduledEffects": (r"\bRunScheduledEffects\b(?!\w)", None),
     "FiberVirtualListController.UpdateVisibleRange": (r"\bUpdateVisibleRange\b(?!\w)", None),
-    "FiberRenderer.Mount": (r"\bFiberRenderer\.Mount\b(?!\w)", RENDERER),
     "FiberRenderer.Unmount": (r"\bFiberRenderer\.Unmount\b(?!\w)", RENDERER),
     "FiberRenderer.Dispose": (r"\bFiberRenderer\.Dispose\b(?!\w)", RENDERER),
     "Reconciler.Reconcile": (r"(?<![\w])_?[Rr]econciler[!?]?\.Reconcile\b(?!\w)", RECONCILER),
@@ -87,7 +86,6 @@ ALLOWED = {
     "FiberRenderer.HoldFirstRender": {"FiberRenderer.RenderMounted"},
     "FiberVirtualListController.RenderHeldRange": {"FiberVirtualListController.UpdateVisibleRange"},
     # Public and preview entries, which something outside Velvet calls.
-    "FiberRenderer.Mount": {"FiberRenderer.RenderMounted"},
     "FiberRenderer.NotifyAsyncResourceCompletedWork": {"FiberRenderer.NotifyAsyncResourceCompleted"},
     "FiberBatchScheduler.DrainDelayed": {"FiberBatchScheduler.DrainDelayedTier"},
     "FiberEffects.FlushPendingPassiveEffects": {"FiberEffects.RunScheduledEffects"},

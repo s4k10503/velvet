@@ -245,7 +245,7 @@ namespace Velvet.Tests
             string className, float expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -263,7 +263,7 @@ namespace Velvet.Tests
             string className, float expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -279,7 +279,7 @@ namespace Velvet.Tests
             string className, float alpha)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -294,7 +294,7 @@ namespace Velvet.Tests
         public void Given_TwoInlineBackgroundsWrittenWithTheLaterInTailwindOrderLast_When_Reconciled_Then_ThatOneHoldsTheColour()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -308,7 +308,7 @@ namespace Velvet.Tests
         public void Given_TwoInlineBottomBorderColoursWrittenWithTheLaterInTailwindOrderFirst_When_Reconciled_Then_ThatOneHoldsTheColour()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -322,7 +322,7 @@ namespace Velvet.Tests
         public void Given_TheEarlierOfThreeInlineWidthsRemoved_When_Reconciled_Then_TheLaterInTailwindOrderStillHoldsTheWidth()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -340,7 +340,7 @@ namespace Velvet.Tests
             string oldClassName, string newClassName, float expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -354,7 +354,7 @@ namespace Velvet.Tests
         public void Given_TheEarlierOfThreeInlineBackgroundsRemoved_When_Reconciled_Then_TheLaterInTailwindOrderStillHoldsTheColour()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -372,7 +372,7 @@ namespace Velvet.Tests
             string oldClassName, string newClassName, float alpha)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -388,7 +388,7 @@ namespace Velvet.Tests
             string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -407,7 +407,7 @@ namespace Velvet.Tests
         public void Given_AnInlineBorderWidthWrittenBeforeTheSideItDoesNotHold_When_Reconciled_Then_TheSideKeepsItsOwnWidth()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -430,7 +430,7 @@ namespace Velvet.Tests
             string classes)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -444,7 +444,7 @@ namespace Velvet.Tests
         public void Given_AClassWrittenInlineBesideAnInlinePaddingOfTheSameSide_When_Reconciled_Then_TheOneTailwindEmitsLastHoldsTheSide()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act

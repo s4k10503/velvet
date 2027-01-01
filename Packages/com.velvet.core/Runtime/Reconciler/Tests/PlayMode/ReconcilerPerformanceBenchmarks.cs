@@ -59,7 +59,7 @@ namespace Velvet.Tests.Performance
 
             _root = _uiDocument.rootVisualElement;
             BenchmarkPanelRoot.Prepare(_root);
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
         }
 
         [UnityTearDown]
@@ -261,7 +261,7 @@ namespace Velvet.Tests.Performance
         [SetUp]
         public void SetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
         }
 
@@ -704,7 +704,7 @@ namespace Velvet.Tests.Performance
 
             Measure.Method(() =>
             {
-                var r = new Reconciler();
+                var r = HostReconciler.Create();
                 var root = new VisualElement();
                 r.Reconcile(root, Array.Empty<VNode>(), nodes);
                 r.Dispose();
@@ -720,7 +720,7 @@ namespace Velvet.Tests.Performance
         {
             var nodes = BuildLabelVNodes();
 
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             try
             {
                 Measure.Method(() =>

@@ -228,10 +228,10 @@ namespace Velvet
         // The controller-owned bindings: VirtualList, which disposes its own pooled buffer.
         private void CleanupControllerResources(VisualElement element)
         {
-            if (_ctx.VirtualListControllers.TryGetValue(element, out var virtualListController))
+            if (_ctx.Host.Elements.VirtualListControllers.TryGetValue(element, out var virtualListController))
             {
                 virtualListController.Dispose();
-                _ctx.VirtualListControllers.Remove(element);
+                _ctx.Host.Elements.VirtualListControllers.Remove(element);
             }
         }
 

@@ -372,7 +372,7 @@ namespace Velvet.Tests
         public void Given_APresenceLeafsRefCleanupThrows_When_ThePresenceIsRenderedAgain_Then_TheDepartedChildIsNotResurrected()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = new VNode[]
             {
@@ -676,7 +676,7 @@ namespace Velvet.Tests
             using var store = new PresenceStore();
             s_store = store;
             using var mounted = V.Mount(_root, V.Component(FastPathHostAbortingBeforeItsRemovalPhase, key: "host"), CaughtErrors.Unlogged);
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             s_abortedContext = ctx;
             var host = _root.Q<VisualElement>("host");
 
@@ -698,7 +698,7 @@ namespace Velvet.Tests
         {
             // Arrange — a hundred rows against a budget that yields after one node, so the park lands in
             // the diff's first phase with the presence's leaf still in the tail a later phase would take.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = RowsWith(Presence("a"));
             reconciler.Reconcile(root, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
@@ -724,7 +724,7 @@ namespace Velvet.Tests
         {
             // Arrange — a presence with nothing committed reproduces no leaf at all, so the container's
             // old side carries no key and the diff takes the indexed strategy rather than the keyed one.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = RowsWith(V.AnimatePresence(key: "presence", children: Array.Empty<VNode>()));
             reconciler.Reconcile(root, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
@@ -744,7 +744,7 @@ namespace Velvet.Tests
         public void Given_APresenceOnAParkedFastPathContainer_When_TheResumeFinishesTheDiff_Then_ItsBoundaryStateIsRetired()
         {
             // Arrange — the same park as the case above, left where that case stops reading.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = RowsWith(Presence("a"));
             reconciler.Reconcile(root, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
@@ -767,7 +767,7 @@ namespace Velvet.Tests
         public void Given_APresenceOnAParkedFastPathContainer_When_ItIsRenderedAgainAfterTheResume_Then_TheDepartedChildIsNotResurrected()
         {
             // Arrange — the park, then the resume that empties the presence's slot for real.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = RowsWith(Presence("a"));
             reconciler.Reconcile(root, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
@@ -789,7 +789,7 @@ namespace Velvet.Tests
         public void Given_APresenceOnAParkedFastPathContainer_When_TheResumeParksAgain_Then_ItsBoundaryStateRetiresAtTheSliceThatFinishes()
         {
             // Arrange — the park, then a resume slice on a budget small enough to park a second time.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = RowsWith(Presence("a"));
             reconciler.Reconcile(root, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
@@ -813,7 +813,7 @@ namespace Velvet.Tests
             // Arrange — the park Given_AnEmptyPresenceOnAFastPathContainer_When_ItsIndexedDiffParks_… stops
             // at, carried to the slice that resumes it. The keyed resume above reaches the same settle
             // through the other strategy's call, and only through that one.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = RowsWith(V.AnimatePresence(key: "presence", children: Array.Empty<VNode>()));
             reconciler.Reconcile(root, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
@@ -836,8 +836,8 @@ namespace Velvet.Tests
             // Arrange — one reconciler, two roots. The first root's resume throws partway through the
             // diff, leaving its removals unrun and its leaf in the tree; the second root then parks and
             // resumes cleanly, which is the slice that settles whatever the first left owed.
-            using var reconciler = new Reconciler();
-            var ctx = reconciler.Context;
+            using var reconciler = HostReconciler.Create();
+            var ctx = reconciler.HostContext();
             var first = new VisualElement { name = "first" };
             var firstCommitted = RowsWith(Presence("a"));
             reconciler.Reconcile(first, Array.Empty<VNode>(), firstCommitted, frameBudgetMs: 0);
@@ -868,8 +868,8 @@ namespace Velvet.Tests
             // Arrange — the same two roots as the keyed unwind above, with the first root's presence
             // committing no child so its container parks in the indexed strategy instead. Resuming that
             // park runs ContinueIndexed, so its own bracket is the only one on the unwinding path.
-            using var reconciler = new Reconciler();
-            var ctx = reconciler.Context;
+            using var reconciler = HostReconciler.Create();
+            var ctx = reconciler.HostContext();
             var first = new VisualElement { name = "first" };
             var firstCommitted = RowsWith(V.AnimatePresence(key: "presence", children: Array.Empty<VNode>()));
             reconciler.Reconcile(first, Array.Empty<VNode>(), firstCommitted, frameBudgetMs: 0);
@@ -898,8 +898,8 @@ namespace Velvet.Tests
         {
             // Arrange — one reconciler, two roots. The first root's diff parks and is then discarded by a
             // fresh pass on the second, whose own diff parks in turn.
-            using var reconciler = new Reconciler();
-            var ctx = reconciler.Context;
+            using var reconciler = HostReconciler.Create();
+            var ctx = reconciler.HostContext();
             var first = new VisualElement { name = "first" };
             var firstCommitted = RowsWith(Presence("a"));
             reconciler.Reconcile(first, Array.Empty<VNode>(), firstCommitted, frameBudgetMs: 0);
@@ -925,7 +925,7 @@ namespace Velvet.Tests
         public void Given_AParkedDiffThatRemovedAPresenceFromAnInnerContainer_When_AFreshPassDiscardsIt_Then_ItsEntryStays()
         {
             // Arrange — the first slice walks the inner container, whose presence leaves it, and parks on the rows.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var first = new VisualElement { name = "first" };
             var committed = Rows("row-").Prepend(V.Div(name: "inner", children: new VNode[] { Presence("a") })).ToArray();
             reconciler.Reconcile(first, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
@@ -937,7 +937,7 @@ namespace Velvet.Tests
             reconciler.Reconcile(new VisualElement(), Array.Empty<VNode>(), new VNode[] { V.Label() });
 
             // Assert — null where nothing parked, which the expected value cannot equal.
-            Assert.That(parked ? PresenceParentNamesOf(reconciler.Context) : null, Is.EqualTo("inner"));
+            Assert.That(parked ? PresenceParentNamesOf(reconciler.HostContext()) : null, Is.EqualTo("inner"));
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.

@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -17,7 +16,7 @@ namespace Velvet
     // the shared ReconcileKeying; what a presence plays is the host's (IMotionHost).
     internal sealed partial class GeneralPathReconciler
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly NodePatchWalk _patchWalk;
         private readonly NodeCreateWalk _createWalk;
         private readonly FiberElementCleaner _cleaner;
@@ -26,7 +25,7 @@ namespace Velvet
         // Shared identity-key resolution (same instance the fast path uses).
         private readonly ReconcileKeying _keying;
 
-        public GeneralPathReconciler(ReconcilerContext ctx, NodePatchWalk patchWalk,
+        public GeneralPathReconciler(RuntimeContext ctx, NodePatchWalk patchWalk,
             NodeCreateWalk createWalk, FiberElementCleaner cleaner, ChildElementPlacement placement,
             ReconcileKeying keying)
         {
@@ -108,7 +107,7 @@ namespace Velvet
             public List<OffscreenTurn>? OffscreenTurns;
             // The record each Suspense of this walk replaced, oldest first, put back where the walk throws.
             public List<(ComponentFiber? Boundary, HostInstance Container, HostInstance PortalScope, long Position,
-                ReconcilerContext.SuspenseFallbackRecord? Before)>? RecordsBefore;
+                RuntimeContext.SuspenseFallbackRecord? Before)>? RecordsBefore;
             // The offscreen state each fiber a Suspense of this walk hid or revealed had before, oldest first, put
             // back where the walk throws: the next walk reads it to decide which fibers it hides or reveals, and
             // OffscreenTurns, which would have hidden or shown their effects to match, is never applied.
@@ -377,7 +376,7 @@ namespace Velvet
         // leaves are matched, so without the owner the diff sees two plain elements at one position and patches
         // the departing component's element into the arriving one. What the departing body left inside it then
         // has to leave through the diff, and an AnimatePresence's committed leaves reach an old side only from
-        // ReconcilerContext.PresenceStates, keyed on the boundary fiber that rendered them: the reused element's
+        // RuntimeContext.PresenceStates, keyed on the boundary fiber that rendered them: the reused element's
         // children reconcile under the arriving fiber, so that lookup misses and those leaves are absent from
         // the old side the removal pass reads.
         //
@@ -506,7 +505,7 @@ namespace Velvet
             }
         }
 
-        // Writes where this walk committed the leaf added last to commit, for ReconcilerContext.WalkPlaces.
+        // Writes where this walk committed the leaf added last to commit, for RuntimeContext.WalkPlaces.
         private void RecordWalkPlace(GeneralCommitState commit, (long SlotPath, int NodeIndex) place)
         {
             _ctx.WalkPlaces[_ctx.HostConfig.NodeInstanceOf(commit.NewElements[commit.NewElements.Count - 1].element)] = place;
@@ -1403,7 +1402,7 @@ namespace Velvet
                 _ctx.ComponentRegistry.InlinePositionKeyBoxes,
                 _ctx.ComponentRegistry.InlineExplicitPositionKeyBoxes);
             // Read the Portal scope member of this component's registry key before ExpandFiberPreviousTree
-            // pushes the component fiber. ReconcilerContext.PortalChildKeyScope owns that boundary.
+            // pushes the component fiber. RuntimeContext.PortalChildKeyScope owns that boundary.
             var portalScope = _ctx.PortalChildKeyScopeHere;
             var commit = walk.Commit;
             // Error-boundary behavior: once a sibling earlier in this
@@ -1656,7 +1655,7 @@ namespace Velvet
         private static bool IsReplaced(ComponentFiber boundary) => boundary.IsDisposed || boundary.IsBeingDeleted;
 
         private BoundaryRemounts.Remount OpenRemount(
-            InlineWalk walk, ComponentFiber boundary, ReconcilerContext.BoundaryRecords shownRecords, int treesFrom)
+            InlineWalk walk, ComponentFiber boundary, RuntimeContext.BoundaryRecords shownRecords, int treesFrom)
         {
             var commit = walk.Commit!;
             ForgetOldRowsOf(commit, boundary);
@@ -1963,7 +1962,7 @@ namespace Velvet
         // descendant suspends during the new-side render of the primary, the walk takes that render back
         // (PrimaryAttempt), what it mounted included, and expands the fallback, behind the primary its last commit left
         // where there is one (AdoptCommittedPrimary). The children-vs-fallback decision is
-        // recorded via ReconcilerContext.SetSuspenseFallbackShown so the old-side structural walk
+        // recorded via RuntimeContext.SetSuspenseFallbackShown so the old-side structural walk
         // reproduces the committed subtree for the diff.
         // Primary and fallback children use distinct fragment scopes so their fibers never collide.
         private void ExpandSuspenseInline(
@@ -2068,7 +2067,7 @@ namespace Velvet
         // As React bails a Suspense it is handed again: its children are not tried again where nothing has asked for them
         // since the attempt that suspended.
         private bool LeavesThePrimaryWaiting(
-            SuspenseNode suspense, ComponentFiber? boundaryFiber, in ReconcilerContext.SuspenseFallbackRecord? recorded)
+            SuspenseNode suspense, ComponentFiber? boundaryFiber, in RuntimeContext.SuspenseFallbackRecord? recorded)
             => ReferenceEquals(recorded?.Node, suspense)
                 && recorded?.AttemptedAt > (boundaryFiber?.SuspenseAskedAt ?? 0)
                 // Kept apart from React on purpose: it does not try children it has never shown again for a new Provider
@@ -2076,7 +2075,7 @@ namespace Velvet
                 && !_ctx.ContextValueChanged;
 
         private void KeepShowingTheFallback(InlineWalk walk, SuspenseNode suspense, ComponentFiber? boundaryFiber,
-            ReconcilerContext.CommittedPrimary? committed, WalkPosition fallbackPosition)
+            RuntimeContext.CommittedPrimary? committed, WalkPosition fallbackPosition)
         {
             _ctx.CarriedReads.KeepSkipped(boundaryFiber, suspense);
             if (committed is { } hidden)
@@ -2088,7 +2087,7 @@ namespace Velvet
             ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
         }
 
-        private ReconcilerContext.SuspenseFallbackRecord FallbackRecordOf(
+        private RuntimeContext.SuspenseFallbackRecord FallbackRecordOf(
             SuspenseNode suspense, in OpenPrimary primary, bool hides, int attemptedAt)
             => new(suspense, hides)
             {
@@ -2121,15 +2120,15 @@ namespace Velvet
         {
             internal readonly InlineWalk Walk;
             internal readonly ComponentFiber? Boundary;
-            internal readonly ReconcilerContext.CommittedPrimary? Committed;
+            internal readonly RuntimeContext.CommittedPrimary? Committed;
             internal readonly HashSet<ComponentFiber> FibersBefore;
-            internal ReconcilerContext.SuspenseFallbackRecord Waited { get; init; }
+            internal RuntimeContext.SuspenseFallbackRecord Waited { get; init; }
             internal bool Declines { get; init; }
             internal readonly int Rows, Reports, Ops, RetriesOwed, DeferredRendersAsked;
             internal readonly PlaysClaimed Claimed;
 
-            internal OpenPrimary(ReconcilerContext ctx, InlineWalk walk, ComponentFiber? boundary,
-                ReconcilerContext.CommittedPrimary? committed, HashSet<ComponentFiber> fibersBefore)
+            internal OpenPrimary(RuntimeContext ctx, InlineWalk walk, ComponentFiber? boundary,
+                RuntimeContext.CommittedPrimary? committed, HashSet<ComponentFiber> fibersBefore)
             {
                 (Walk, Boundary, Committed, FibersBefore) = (walk, boundary, committed, fibersBefore);
                 Waited = default;
@@ -2147,12 +2146,12 @@ namespace Velvet
         // stagger they take part in.
         private readonly struct PlaysClaimed
         {
-            private readonly ReconcilerContext _ctx;
+            private readonly RuntimeContext _ctx;
             private readonly Dictionary<HostInstance, object>? _returns;
             private readonly MotionOrchestrationFrame? _stagger;
             private readonly MotionOrchestrationFrame.Mark _staggerAt;
 
-            internal PlaysClaimed(ReconcilerContext ctx)
+            internal PlaysClaimed(RuntimeContext ctx)
             {
                 _ctx = ctx;
                 _returns = ctx.PresenceReturns?.Copy();
@@ -2180,7 +2179,7 @@ namespace Velvet
                     || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk)));
 
         private void HideCommittedPrimary(
-            InlineWalk walk, ReconcilerContext.CommittedPrimary committed, int from, ComponentFiber? boundaryFiber)
+            InlineWalk walk, RuntimeContext.CommittedPrimary committed, int from, ComponentFiber? boundaryFiber)
         {
             var end = AdoptCommittedPrimary(walk, committed, boundaryFiber);
             SetPrimaryHidden(walk, walk.Commit!, from, end, boundaryFiber, hidden: true);
@@ -2256,7 +2255,7 @@ namespace Velvet
         // A transition render that suspends where the boundary shows its primary gives the pass up whole rather than
         // hide that primary, so it declines to keep the primary and never reaches the fallback.
         private static bool RetainsPrimary(
-            GeneralCommitState? commit, ReconcilerContext.CommittedPrimary? committed, out bool declines)
+            GeneralCommitState? commit, RuntimeContext.CommittedPrimary? committed, out bool declines)
         {
             declines = commit != null && committed is { Hidden: false } && FiberWorkLoop.IsRenderingTransitionLane;
             return !declines && commit != null && committed != null;
@@ -2266,7 +2265,7 @@ namespace Velvet
         // render wrote outside the walk.
         private sealed class PrimaryAttempt
         {
-            private readonly ReconcilerContext _ctx;
+            private readonly RuntimeContext _ctx;
             private readonly InlineWalk _walk;
             private readonly GeneralCommitState _commit;
             private readonly PassSpan _span;
@@ -2277,7 +2276,7 @@ namespace Velvet
             private readonly int _rows, _placements, _providers, _offscreenTurns, _offscreenFibers, _records, _offscreenBefore, _activitiesBefore, _putBacks, _drops;
             private readonly bool _contextValueChanged;
 
-            internal PrimaryAttempt(ReconcilerContext ctx, InlineWalk walk)
+            internal PrimaryAttempt(RuntimeContext ctx, InlineWalk walk)
             {
                 _ctx = ctx;
                 _walk = walk;
@@ -2361,7 +2360,7 @@ namespace Velvet
         // marks; one hidden with an element holding this walk's container is hidden by a Suspense around this one, whose
         // reveal leaves it to this one. Returns where its rows end.
         private int AdoptCommittedPrimary(
-            InlineWalk walk, ReconcilerContext.CommittedPrimary committed, ComponentFiber? boundaryFiber)
+            InlineWalk walk, RuntimeContext.CommittedPrimary committed, ComponentFiber? boundaryFiber)
         {
             var commit = walk.Commit!;
             AdoptRows(walk, committed);
@@ -2376,7 +2375,7 @@ namespace Velvet
             return commit.NewElements.Count;
         }
 
-        private void AdoptRows(InlineWalk walk, ReconcilerContext.CommittedPrimary committed)
+        private void AdoptRows(InlineWalk walk, RuntimeContext.CommittedPrimary committed)
         {
             var commit = walk.Commit!;
             var from = commit.NewElements.Count;
@@ -2457,7 +2456,7 @@ namespace Velvet
         // offscreen guard reads the boundary-level answer derived from those keys, so a sibling Suspense expanded
         // later in this same walk cannot clear it.
         private void RecordSuspenseDecision(InlineWalk walk, ComponentFiber? boundaryFiber, HostInstance portalScope,
-            long suspenseAt, ReconcilerContext.SuspenseFallbackRecord? record)
+            long suspenseAt, RuntimeContext.SuspenseFallbackRecord? record)
         {
             _ctx.MarkSuspenseReRendered(boundaryFiber, walk.Parent, portalScope, suspenseAt);
             // A walk that throws puts the record back (ReconcileGeneral), since its removal pass never runs.
@@ -2588,12 +2587,12 @@ namespace Velvet
         // mounted, so a hide or a reveal costs what the elements it holds are rather than every Portal placed.
         private sealed class PortalsUnder
         {
-            private readonly ReconcilerContext _ctx;
+            private readonly RuntimeContext _ctx;
             private readonly HashSet<HostInstance> _met = new();
 
             internal HashSet<HostInstance> Roots { get; } = new();
 
-            internal PortalsUnder(ReconcilerContext ctx) => _ctx = ctx;
+            internal PortalsUnder(RuntimeContext ctx) => _ctx = ctx;
 
             // The placed ones, which are the ones whose rows a hide reaches.
             internal List<HostInstance>? Under(HostInstance element)
@@ -2865,7 +2864,7 @@ namespace Velvet
                 if (!walk.IsNewSide)
                 {
                     _ctx.MarkSuspensePrimaryReproduced(boundaryFiber, walk.Parent, portalScope, suspenseAt,
-                        new ReconcilerContext.CommittedPrimary(primary, Hidden: record != null, row..walk.Result!.Count,
+                        new RuntimeContext.CommittedPrimary(primary, Hidden: record != null, row..walk.Result!.Count,
                             fiber..walk.OldFibers.Count, reproduced.._ctx.BoundariesReproduced,
                             (walk.Providers?.Count ?? 0) - providers));
                 }
@@ -2882,7 +2881,7 @@ namespace Velvet
         // Wrapper-less AnimatePresence expansion (by design: AnimatePresence emits
         // no host element of its own). Its keyed children expand directly into the parent's slot range, so the
         // parent's flex / wrap / gap reach them. Per-boundary state
-        // (ReconcilerContext.PresenceBoundaryState, keyed by (boundary fiber, position key)
+        // (RuntimeContext.PresenceBoundaryState, keyed by (boundary fiber, position key)
         // like Suspense) records the leaf composition committed to the DOM so the old-side structural walk
         // reproduces it for the diff. The new side emits the current children plus still-exiting "ghost"
         // children (kept mounted until the exits they play finish or their Motions leave the tree), then plays
@@ -2917,7 +2916,7 @@ namespace Velvet
             // ExpandInlineForReconcile walks the old side.
             internal InlineWalk Walk { get; init; }
             internal WalkPosition Position { get; init; }
-            internal ReconcilerContext.PresenceBoundaryState State { get; init; }
+            internal RuntimeContext.PresenceBoundaryState State { get; init; }
             internal ComponentFiber? BoundaryFiber { get; init; }
             internal AnimatePresenceNode Presence { get; init; }
             internal List<(string key, VNode node)> PrevCommitted { get; init; }
@@ -2940,7 +2939,7 @@ namespace Velvet
             foreach (var (key, node) in oldState.Committed)
             {
                 var site = new PresenceChildSite { Walk = walk, Position = presencePosition };
-                EmitPresenceChildAsAnchor(in site, node, FiberNodeFactory.FindFirstMotionDescendant(node), key, out _, out _);
+                EmitPresenceChildAsAnchor(in site, node, PresenceChildren.FindFirstMotionDescendant(node), key, out _, out _);
             }
         }
 
@@ -2953,7 +2952,7 @@ namespace Velvet
             AnimatePresenceNode presence,
             List<(string key, VNode node)> prevCommitted,
             HashSet<string> newKeySet,
-            ReconcilerContext.PresenceBoundaryState state)
+            RuntimeContext.PresenceBoundaryState state)
         {
             if (presence.Mode != AnimatePresenceMode.Wait) return false;
 
@@ -2995,7 +2994,7 @@ namespace Velvet
         private int CountAnimatedExits(
             List<(string key, VNode node)> prevCommitted,
             HashSet<string> newKeySet,
-            ReconcilerContext.PresenceBoundaryState state,
+            RuntimeContext.PresenceBoundaryState state,
             bool staggers)
         {
             var exitCount = 0;
@@ -3021,7 +3020,7 @@ namespace Velvet
             var boundaryFiber = _ctx.FiberStack.Current;
             var presencePosition = FiberKeying.Presence(position, presence.Key, nodeIndex);
             // Parent is part of the key so an AnimatePresence nested inside a real element does not collide
-            // with an outer one at the same fiber and index. See ReconcilerContext.PresenceStates.
+            // with an outer one at the same fiber and index. See RuntimeContext.PresenceStates.
             var stateKey = (boundaryFiber, parent, presencePosition.SlotPath);
 
             if (!walk.IsNewSide)
@@ -3036,7 +3035,7 @@ namespace Velvet
             {
                 state = _ctx.RegisterPresenceState(stateKey);
             }
-            ReconcilerContext.KeepForDiscard(state!);
+            RuntimeContext.KeepForDiscard(state!);
             if (!_ctx.CurrentPortalPlaceholder.IsNone)
             {
                 _ctx.SetPresenceOwningPortal(state!, _ctx.CurrentPortalPlaceholder);
@@ -3044,7 +3043,7 @@ namespace Velvet
 
             // Every child counts as removed while the enclosing child is leaving, so each takes the ghost path below.
             var leaving = ReadEnclosingPresence(state!, presence, walk.Parent, commit != null);
-            var givenKeyed = FiberNodeFactory.BuildKeyedMapCopy(_ctx.BufferPool, presence.Children);
+            var givenKeyed = PresenceChildren.BuildKeyedMapCopy(_ctx.BufferPool, presence.Children);
             var newKeyed = leaving ? _ctx.BufferPool.RentKeyedList() : givenKeyed;
             var newKeySet = _ctx.BufferPool.RentPresenceKeySet();
             var prevCommitted = _ctx.BufferPool.RentKeyedList();
@@ -3131,7 +3130,7 @@ namespace Velvet
                     foreach (var (key, settle) in deferred)
                     {
                         // A completion fired while this presence expanded: an exit that resolved without animating.
-                        var pending = new ReconcilerContext.PendingSettle(settle, ReconcilerContext.ExitSettlePhase.Promise);
+                        var pending = new RuntimeContext.PendingSettle(settle, RuntimeContext.ExitSettlePhase.Promise);
                         state.PendingSettles[key] = pending;
                         StagePendingSettle(state, pass.Walk.Commit!, boundaryFiber, key, pending);
                     }
@@ -3155,7 +3154,7 @@ namespace Velvet
 
         // The keys the expansion was given, kept to tell a key added since the last one.
         private static void RecordGivenKeys(
-            ReconcilerContext.PresenceBoundaryState state, List<(string key, VNode node)> given)
+            RuntimeContext.PresenceBoundaryState state, List<(string key, VNode node)> given)
         {
             state.PropKeys.Clear();
             foreach (var (key, _) in given) state.PropKeys.Add(key);
@@ -3178,7 +3177,7 @@ namespace Velvet
         private void MountChildLeaving(in PresenceExpansion pass, string key, VNode node)
         {
             var state = pass.State;
-            var motion = FiberNodeFactory.FindFirstMotionDescendant(node);
+            var motion = PresenceChildren.FindFirstMotionDescendant(node);
             var site = new PresenceChildSite
             {
                 Walk = pass.Walk, Position = pass.Position, State = state, Absent = true, SuppressInitial = true,
@@ -3206,7 +3205,7 @@ namespace Velvet
         // consulted, and a slot held in its exit wait is given up, as Framer unregisters when subscribe turns
         // false. Records are written only by a committing expansion.
         private bool ReadEnclosingPresence(
-            ReconcilerContext.PresenceBoundaryState state,
+            RuntimeContext.PresenceBoundaryState state,
             AnimatePresenceNode presence,
             HostInstance host,
             bool commits)
@@ -3235,9 +3234,9 @@ namespace Velvet
 
         // Of the child the host element sits in and the one the fiber was last expanded inside, the one nested in the
         // other: a fiber record naming a child below the host's is the nearer, and anything else leaves the host's.
-        private static ReconcilerContext.PresenceChildContext? NearestPresenceChild(
-            ReconcilerContext.PresenceChildContext? byHost,
-            ReconcilerContext.PresenceChildContext? byFiber)
+        private static RuntimeContext.PresenceChildContext? NearestPresenceChild(
+            RuntimeContext.PresenceChildContext? byHost,
+            RuntimeContext.PresenceChildContext? byFiber)
         {
             if (!byHost.HasValue || !byFiber.HasValue) return byHost ?? byFiber;
             for (var state = byFiber.Value.State; state != null; state = state.Enclosing)
@@ -3251,13 +3250,13 @@ namespace Velvet
         }
 
         // The presence child the current fiber, else the nearest ancestor fiber that has one, was last expanded inside.
-        private ReconcilerContext.PresenceChildContext? FiberPresenceChild()
+        private RuntimeContext.PresenceChildContext? FiberPresenceChild()
         {
             for (var fiber = _ctx.FiberStack.Current; fiber != null; fiber = fiber.Parent)
             {
                 if (fiber.EnclosingPresence != null)
                 {
-                    return new ReconcilerContext.PresenceChildContext(
+                    return new RuntimeContext.PresenceChildContext(
                         fiber.EnclosingPresence, fiber.EnclosingPresenceKey!,
                         !fiber.EnclosingPresence.IsLeaving(fiber.EnclosingPresenceKey!));
                 }
@@ -3283,7 +3282,7 @@ namespace Velvet
                 return;
             }
 
-            var ghostMotionNode = FiberNodeFactory.FindFirstMotionDescendant(node);
+            var ghostMotionNode = PresenceChildren.FindFirstMotionDescendant(node);
             var site = new PresenceChildSite
             {
                 Walk = walk, Position = pass.Position, State = state, Absent = true,
@@ -3343,9 +3342,9 @@ namespace Velvet
         // that does. So the child stays on screen for that commit and leaves on the render the completion asks
         // for. The walk's commit takes the completion back where its removals never run (StagePendingSettle).
         private void SettleAfterTheRemovingCommit(
-            in PresenceExpansion pass, string key, Action settle, ReconcilerContext.ExitSettlePhase phase)
+            in PresenceExpansion pass, string key, Action settle, RuntimeContext.ExitSettlePhase phase)
         {
-            var pending = new ReconcilerContext.PendingSettle(settle, phase);
+            var pending = new RuntimeContext.PendingSettle(settle, phase);
             pass.State.PendingSettles[key] = pending;
             StagePendingSettle(pass.State, pass.Walk.Commit!, pass.BoundaryFiber, key, pending);
         }
@@ -3354,11 +3353,11 @@ namespace Velvet
         // exit starting over: a restarted exit would pin a PopLayout child and relegate its layoutIds a second time.
         // A settle two walks staged runs once, since whichever runs first takes it.
         private void StagePendingSettle(
-            ReconcilerContext.PresenceBoundaryState state,
+            RuntimeContext.PresenceBoundaryState state,
             GeneralCommitState commit,
             ComponentFiber? boundary,
             string key,
-            ReconcilerContext.PendingSettle pending)
+            RuntimeContext.PendingSettle pending)
             => _ctx.CompleteAfterTheRemovals(() =>
             {
                 // A key that came back and left again before the flush is another exit, which this one must not settle.
@@ -3367,9 +3366,9 @@ namespace Velvet
             }, boundary, removedBy: commit, pending.Phase);
 
         private static bool TakeIfStillPending(
-            ReconcilerContext.PresenceBoundaryState state, string key, ReconcilerContext.PendingSettle pending)
-            => ((ICollection<KeyValuePair<string, ReconcilerContext.PendingSettle>>)state.PendingSettles)
-                .Remove(new KeyValuePair<string, ReconcilerContext.PendingSettle>(key, pending));
+            RuntimeContext.PresenceBoundaryState state, string key, RuntimeContext.PendingSettle pending)
+            => ((ICollection<KeyValuePair<string, RuntimeContext.PendingSettle>>)state.PendingSettles)
+                .Remove(new KeyValuePair<string, RuntimeContext.PendingSettle>(key, pending));
 
         // Every walk emitting the ghost while its settle is pending stages it, so one a walk that never committed took
         // back is staged again by the next.
@@ -3407,7 +3406,7 @@ namespace Velvet
         // Whether key's child holds a V.Motion, its anchor or one below up to an inner presence's children, as any
         // Motion under Framer Motion's PresenceChild registers for its exit whether or not it animates. Reads the
         // elements as PresenceMotions.CollectDescendantExits does, which owns the roots and the Portals it follows.
-        private bool HoldsAMotion(ReconcilerContext.PresenceBoundaryState state, string key)
+        private bool HoldsAMotion(RuntimeContext.PresenceBoundaryState state, string key)
         {
             if (state.ChildRoots.TryGetValue(key, out var roots))
             {
@@ -3441,7 +3440,7 @@ namespace Velvet
         }
 
         // What such a walk goes on to from walked, a Portal's own rows among it.
-        internal static IEnumerable<object> WalkedBelow(ReconcilerContext ctx, HostInstance walked)
+        internal static IEnumerable<object> WalkedBelow(RuntimeContext ctx, HostInstance walked)
         {
             if (ctx.PortalState.TryGetValue(walked, out var portal))
             {
@@ -3461,7 +3460,7 @@ namespace Velvet
         // state.Committed before the walk records another removal, since the put-backs insert in reverse order: an
         // entry after this one, its index read with this one still listed, would go back one place too far.
         private static void NotePresenceRemovalPutBack(
-            GeneralCommitState commit, ReconcilerContext.PresenceBoundaryState state, string key, VNode node)
+            GeneralCommitState commit, RuntimeContext.PresenceBoundaryState state, string key, VNode node)
         {
             var index = state.Committed.FindIndex(entry => entry.key == key);
             var records = new[]
@@ -3491,22 +3490,22 @@ namespace Velvet
         // Whether removing key plays an exit at all: its anchor's, a descendant Motion's, or the removal of a
         // propagating presence inside it that still holds children, which is when Framer's inner presence
         // registers with the child and so settles it through its own exit path.
-        private bool RemovalPlaysExit(ReconcilerContext.PresenceBoundaryState state, string key, VNode node,
+        private bool RemovalPlaysExit(RuntimeContext.PresenceBoundaryState state, string key, VNode node,
             bool staggers)
         {
-            var anchor = FiberNodeFactory.FindFirstMotionDescendant(node);
+            var anchor = PresenceChildren.FindFirstMotionDescendant(node);
             return _ctx.HostConfig.Motion?.ExitPlays(ExitOf(state, key, default, state.MotionElements.GetValueOrDefault(key), anchor, staggers)) == true
                 || PropagatingPresenceHoldsChildren(state, key);
         }
 
         private static bool IsPropagatingPresenceOf(
-            ReconcilerContext.PresenceBoundaryState inner,
-            ReconcilerContext.PresenceBoundaryState outer,
+            RuntimeContext.PresenceBoundaryState inner,
+            RuntimeContext.PresenceBoundaryState outer,
             string key)
             => inner.Propagate && ReferenceEquals(inner.Enclosing, outer) && inner.EnclosingKey == key;
 
         // Read before the removal's emission, which is what puts that presence's children through the ghost path.
-        private bool PropagatingPresenceHoldsChildren(ReconcilerContext.PresenceBoundaryState outer, string key)
+        private bool PropagatingPresenceHoldsChildren(RuntimeContext.PresenceBoundaryState outer, string key)
         {
             if (_ctx.PresenceStates.Count < 2) return false;
             foreach (var inner in _ctx.PresenceStates.Values)
@@ -3534,22 +3533,22 @@ namespace Velvet
         // The propagating presences inside key's child whose exits are running for its removal, the ones the
         // child's exit waits on. A presence that has not expanded for this removal, or has nothing left running,
         // holds nothing.
-        private List<ReconcilerContext.PresenceBoundaryState>? PresencesRunningExitsUnder(
-            ReconcilerContext.PresenceBoundaryState outer, string key)
+        private List<RuntimeContext.PresenceBoundaryState>? PresencesRunningExitsUnder(
+            RuntimeContext.PresenceBoundaryState outer, string key)
         {
-            List<ReconcilerContext.PresenceBoundaryState>? running = null;
+            List<RuntimeContext.PresenceBoundaryState>? running = null;
             if (_ctx.PresenceStates.Count < 2) return running;
             foreach (var inner in _ctx.PresenceStates.Values)
             {
                 if (IsPropagatingPresenceOf(inner, outer, key) && inner.ExitedForEnclosing && inner.Exiting.Count > 0)
                 {
-                    (running ??= new List<ReconcilerContext.PresenceBoundaryState>()).Add(inner);
+                    (running ??= new List<RuntimeContext.PresenceBoundaryState>()).Add(inner);
                 }
             }
             return running;
         }
 
-        private static PresenceExit ExitOf(ReconcilerContext.PresenceBoundaryState state, string key, HostInstance anchor,
+        private static PresenceExit ExitOf(RuntimeContext.PresenceBoundaryState state, string key, HostInstance anchor,
             HostInstance motionInstance, MotionNode? motion, bool staggers)
             => new()
             {
@@ -3614,7 +3613,7 @@ namespace Velvet
         // Reconcile-driven removal: flag the finished exit and re-render the boundary; the next render stops
         // emitting this child and the diff removes its leaves.
         private void CompletePresenceExit(
-            ReconcilerContext.PresenceBoundaryState state,
+            RuntimeContext.PresenceBoundaryState state,
             string key,
             ComponentFiber? boundary,
             Action? onExitComplete,
@@ -3678,8 +3677,8 @@ namespace Velvet
                 if (state.Expanding) (state.DeferredCompletions ??= new()).Add((key, runExitComplete));
                 else if (starting && walkCommit != null)
                 {
-                    var pending = new ReconcilerContext.PendingSettle(runExitComplete,
-                        ReconcilerContext.ExitSettlePhase.Promise);
+                    var pending = new RuntimeContext.PendingSettle(runExitComplete,
+                        RuntimeContext.ExitSettlePhase.Promise);
                     state.PendingSettles[key] = pending;
                     StagePendingSettle(state, walkCommit, boundaryFiber, key, pending);
                 }
@@ -3696,10 +3695,10 @@ namespace Velvet
                 return false;
             }
 
-            ReconcilerContext.PresenceExitWait? wait = null;
+            RuntimeContext.PresenceExitWait? wait = null;
             // Every exit is counted before the first play starts, so a completion one of them fires
             // synchronously cannot settle the wait while the rest are still to start.
-            var exitWait = new ReconcilerContext.PresenceExitWait(plan, inners, Settled,
+            var exitWait = new RuntimeContext.PresenceExitWait(plan, inners, Settled,
                 tornDown => SettleExitWaitByTeardown(state, wait!, ghostAnchor, runExitComplete, tornDown));
             wait = exitWait;
             state.ExitWaits[key] = exitWait;
@@ -3731,11 +3730,11 @@ namespace Velvet
         // (tornDown is none then, and ghostAnchor is the only element to read a panel from). Where an element has
         // a panel the settle waits for the next frame, so a key that comes back before it (ReleaseDescendantExits
         // drops the wait) completes nothing. A presence retired in between settles its exits itself
-        // (ReconcilerContext.SettleExitsOf), which the wait allows because the deferred check has not spent it
+        // (RuntimeContext.SettleExitsOf), which the wait allows because the deferred check has not spent it
         // (PresenceExitWait.TrySettle). With no panel the check runs at the teardown itself.
         private void SettleExitWaitByTeardown(
-            ReconcilerContext.PresenceBoundaryState state,
-            ReconcilerContext.PresenceExitWait wait,
+            RuntimeContext.PresenceBoundaryState state,
+            RuntimeContext.PresenceExitWait wait,
             HostInstance ghostAnchor,
             Action runExitComplete,
             HostInstance tornDown)
@@ -3777,7 +3776,7 @@ namespace Velvet
             // further down, and — via EmitPresenceChildAsAnchor — FiberNodeFactory's standalone-enter
             // gate, so CreateElement can tell this SAME node (which the dispatch below is about to
             // explicitly animate) apart from every OTHER Motion the emission below might create.
-            var motion = FiberNodeFactory.FindFirstMotionDescendant(node);
+            var motion = PresenceChildren.FindFirstMotionDescendant(node);
             state.LeavingMounts.Remove(key);
             var restore = RestorePinnedReentry(in pass, key, node, motion);
             var site = LiveEntrySite(in pass, key);
@@ -3867,7 +3866,7 @@ namespace Velvet
             NotePresenceRemovalPutBack(commit, state, key, node);
             var wasExiting = state.Exiting.Remove(key);
             var wasExitComplete = state.ExitComplete.Remove(key);
-            state.PendingSettles.Remove(key, out ReconcilerContext.PendingSettle? pending);
+            state.PendingSettles.Remove(key, out RuntimeContext.PendingSettle? pending);
             var initialBlocked = state.InitialBlocked.Remove(key);
             (commit.PutBackRemovals ??= new List<Action>()).Add(() =>
             {
@@ -3883,7 +3882,7 @@ namespace Velvet
 
         // A live key whose anchor was created again under the same key — a type flip — remounts with an enter, as a
         // Framer PresenceChild's new child does, unless the key still withholds its first render's.
-        private static bool Remounted(in AnchorEmission emission, ReconcilerContext.PresenceBoundaryState state, string key)
+        private static bool Remounted(in AnchorEmission emission, RuntimeContext.PresenceBoundaryState state, string key)
             => emission.Created && !state.InitialBlocked.Contains(key);
 
         // Where a live keyed child is emitted, and the stagger slot PlayPresenceEnter plays its enter in. A child
@@ -3909,7 +3908,7 @@ namespace Velvet
         // The re-entry replaces the ghost's node in the committed set. prevCommitted is a copy, so the caller's loop
         // over it is unaffected.
         private static void RetireReplacedGhostNode(
-            ReconcilerContext.PresenceBoundaryState state,
+            RuntimeContext.PresenceBoundaryState state,
             List<(string key, VNode node)> prevCommitted,
             string key,
             VNode node)
@@ -3973,7 +3972,7 @@ namespace Velvet
 
         // A re-entry's half of the descendant exits StartPresenceExit started.
         private void ReleaseDescendantExits(
-            ComponentFiber? boundary, ReconcilerContext.PresenceBoundaryState state, string key,
+            ComponentFiber? boundary, RuntimeContext.PresenceBoundaryState state, string key,
             PresenceReturnPlays? returns)
         {
             if (!state.ExitWaits.Remove(key, out var wait)) return;
@@ -3982,7 +3981,7 @@ namespace Velvet
         }
 
         // Everything the presence keeps per key besides its committed entry.
-        private static void RetirePresenceKeyEntries(ReconcilerContext.PresenceBoundaryState state, string key)
+        private static void RetirePresenceKeyEntries(RuntimeContext.PresenceBoundaryState state, string key)
         {
             state.MotionElements.Remove(key);
             state.ChildRoots.Remove(key);
@@ -4035,7 +4034,7 @@ namespace Velvet
             }
         }
 
-        // The routes ReconcilerContext.CompleteExitAfterThePass argues.
+        // The routes RuntimeContext.CompleteExitAfterThePass argues.
         internal static void InvokeExitComplete(Action onExitComplete, ComponentFiber? owner, bool fromAMotion)
         {
             try
@@ -4090,7 +4089,7 @@ namespace Velvet
         // DisposeExitedGhostFibers for a walk, once it is known to commit; one whose removals never run puts the
         // anchor back.
         private void DisposeGhostFibersOnceCommitted(
-            GeneralCommitState commit, ReconcilerContext.PresenceBoundaryState state, string key)
+            GeneralCommitState commit, RuntimeContext.PresenceBoundaryState state, string key)
         {
             if (!state.ExitAnchors.Remove(key, out var anchor)) return;
             (commit.BeforeRemovals ??= new List<Action>()).Add(
@@ -4102,7 +4101,7 @@ namespace Velvet
         // because a Motion whose exit detached its element clears its PreviousTree, so the old-side
         // reproduction stops recursing into the ghost's subtree and the orphan sweep (oldFibers \ newFibers)
         // no longer sees those fibers — they would leak and be re-paired as a zombie on a same-key re-entry.
-        private void DisposeExitedGhostFibers(ReconcilerContext.PresenceBoundaryState state, string? key)
+        private void DisposeExitedGhostFibers(RuntimeContext.PresenceBoundaryState state, string? key)
         {
             if (!state.ExitAnchors.TryGetValue(key!, out var anchor))
             {
@@ -4128,7 +4127,7 @@ namespace Velvet
             VNode? node,
             string? key,
             WalkPosition presencePosition,
-            ReconcilerContext.PresenceBoundaryState? state)
+            RuntimeContext.PresenceBoundaryState? state)
         {
             var commit = walk.Commit;
             var startIdx = commit != null ? commit.NewElements.Count : walk.Result!.Count;
@@ -4156,7 +4155,7 @@ namespace Velvet
             return default;
         }
 
-        // Wraps EmitPresenceChild with ReconcilerContext.PresenceAnchorMotion bookkeeping: anchorMotion is
+        // Wraps EmitPresenceChild with RuntimeContext.PresenceAnchorMotion bookkeeping: anchorMotion is
         // whichever MotionNode this keyed child's enter/exit is dispatched against (this method's caller's own
         // FindFirstMotionDescendant resolution — null when the child has none, e.g. a plain Div wrapper), and
         // recording it for the exact dynamic extent of the expansion below lets NodeCreateWalk.CreateElement
@@ -4192,7 +4191,7 @@ namespace Velvet
             _ctx.PresenceReturns = site.Absent ? null : site.Returns ?? previousReturns;
             if (site.State != null && key != null)
             {
-                _ctx.EnclosingPresenceChild = new ReconcilerContext.PresenceChildContext(site.State, key, !site.Absent);
+                _ctx.EnclosingPresenceChild = new RuntimeContext.PresenceChildContext(site.State, key, !site.Absent);
             }
             _ctx.PresenceAnchorMotion = anchorMotion;
             _ctx.PresenceAnchorMotionElement = default;
@@ -4235,7 +4234,7 @@ namespace Velvet
             internal bool EnterHandled { get; init; }
             internal bool Created { get; init; }
 
-            // When the anchor's own enter starts (ReconcilerContext.PresenceAnchorEnterStart).
+            // When the anchor's own enter starts (RuntimeContext.PresenceAnchorEnterStart).
             internal OrchestrationStart EnterStart { get; init; }
         }
 
@@ -4253,7 +4252,7 @@ namespace Velvet
         {
             internal InlineWalk Walk { get; init; }
             internal WalkPosition Position { get; init; }
-            internal ReconcilerContext.PresenceBoundaryState? State { get; init; }
+            internal RuntimeContext.PresenceBoundaryState? State { get; init; }
             internal bool SuppressInitial { get; init; }
             internal float AnchorEnterDelaySec { get; init; }
 
@@ -4275,7 +4274,7 @@ namespace Velvet
         private void RecordPresenceChildRoots(
             GeneralCommitState commit,
             int startIdx,
-            ReconcilerContext.PresenceBoundaryState state,
+            RuntimeContext.PresenceBoundaryState state,
             string key,
             long emission)
         {
@@ -4291,15 +4290,15 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent, boundary): no claim carries this emission's number before this loop
                 // writes it, so a claim equal to it is never read.
                 if (_ctx.PresenceChildRoots.GetValueOrDefault(root.Value!).Emission > emission) continue;
-                _ctx.PresenceChildRoots[root.Value!] = new ReconcilerContext.PresenceChildRootOwner(roots, emission, state, key);
+                _ctx.PresenceChildRoots[root.Value!] = new RuntimeContext.PresenceChildRootOwner(roots, emission, state, key);
                 roots.Add(root);
             }
         }
 
         // A child holding a motion component settles in the Promise phase whether its exit names no target or one
-        // the config reaches instantly; ReconcilerContext.ExitSettlePhase owns the order.
-        private ReconcilerContext.ExitSettlePhase QuietExitPhase(ReconcilerContext.PresenceBoundaryState state, string key)
-            => HoldsAMotion(state, key) ? ReconcilerContext.ExitSettlePhase.Promise : ReconcilerContext.ExitSettlePhase.Effect;
+        // the config reaches instantly; RuntimeContext.ExitSettlePhase owns the order.
+        private RuntimeContext.ExitSettlePhase QuietExitPhase(RuntimeContext.PresenceBoundaryState state, string key)
+            => HoldsAMotion(state, key) ? RuntimeContext.ExitSettlePhase.Promise : RuntimeContext.ExitSettlePhase.Effect;
 
         #endregion
     }

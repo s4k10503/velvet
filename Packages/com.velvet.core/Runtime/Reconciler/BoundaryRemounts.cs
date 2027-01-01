@@ -22,9 +22,9 @@ namespace Velvet
             internal readonly List<ComponentRegistry.InlineEntry> Hidden = new();
             // The hidden fibers the old side of the walk did not reach, which no deletion of it holds.
             internal List<ComponentFiber>? Unwalked;
-            internal ReconcilerContext.TakenRecords Records;
+            internal RuntimeContext.TakenRecords Records;
             internal List<(ComponentFiber? Boundary, HostInstance Container, HostInstance PortalScope, long Position,
-                ReconcilerContext.SuspenseFallbackRecord? Before)> SuspenseRecordsBefore = null!;
+                RuntimeContext.SuspenseFallbackRecord? Before)> SuspenseRecordsBefore = null!;
             internal int SuspenseRecordsFrom;
             internal int TreesFrom;
             internal bool IsDecided;
@@ -33,13 +33,13 @@ namespace Velvet
         // Where a walk starts in the two lists below, which it cuts back to as it ends.
         internal readonly record struct Mark(int Remounts, int Trees);
 
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly List<Remount> _remounts = new();
         // The output each inline fiber held before a render of a walk still undecided replaced it, oldest first. An
         // entry with no fiber has been put back.
         private readonly List<(ComponentFiber? Fiber, VNode?[]? Tree)> _treesBefore = new();
 
-        internal BoundaryRemounts(ReconcilerContext ctx) => _ctx = ctx;
+        internal BoundaryRemounts(RuntimeContext ctx) => _ctx = ctx;
 
         internal Mark Here => new(_remounts.Count, _treesBefore.Count);
 
@@ -50,8 +50,8 @@ namespace Velvet
         internal Remount Open(
             ComponentFiber boundary, GeneralPathReconciler.InlineWalk walk,
             List<(ComponentFiber? Boundary, HostInstance Container, HostInstance PortalScope, long Position,
-                ReconcilerContext.SuspenseFallbackRecord? Before)> suspenseRecordsBefore,
-            ReconcilerContext.BoundaryRecords shown, int treesFrom)
+                RuntimeContext.SuspenseFallbackRecord? Before)> suspenseRecordsBefore,
+            RuntimeContext.BoundaryRecords shown, int treesFrom)
         {
             boundary.RemountsFallback = false;
             _ctx.RestoreRecordsOf(boundary, shown);

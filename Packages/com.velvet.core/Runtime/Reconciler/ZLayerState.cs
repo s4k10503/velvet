@@ -64,7 +64,7 @@ namespace Velvet
         // dropped once the parent holds no relocated child.
         public ElementSideTable<ZLayerHostRecord> ZLayerHosts { get; } = new();
 
-        // The elements whose class list FiberZLayerCoordinator.TryClassify last classified, keyed by the element
+        // The elements whose class list StyleZIndexClass.TryClassify last classified, keyed by the element
         // carrying the classes, so a z a custom property supplies can stack one that its patch left unstacked.
         internal ConditionalWeakTable<VisualElement, object> ZLayerCandidates { get; } = new();
 

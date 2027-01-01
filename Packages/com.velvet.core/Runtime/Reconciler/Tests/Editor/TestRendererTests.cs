@@ -167,7 +167,7 @@ namespace Velvet.Tests
             // Act
             try
             {
-                V.Mount(_ => host = new ThrowingHost(_log), _log.Provide(V.Component(Counter)), new MountOptions());
+                V.Mount(new RuntimeContext(), _ => host = new ThrowingHost(_log), _log.Provide(V.Component(Counter)), new MountOptions());
             }
             catch (InvalidOperationException)
             {

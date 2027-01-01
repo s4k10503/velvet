@@ -659,7 +659,7 @@ namespace Velvet.Tests
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
-            var shadows = scope.Reconciler.Context.Host.Paint.ShadowBindings;
+            var shadows = scope.Reconciler.HostContext().Host.Paint.ShadowBindings;
 
             // Assert
             Assert.That((shadows.ContainsKey(Box(scope.Root[0])), shadows.ContainsKey(scope.Root[0])),
@@ -677,10 +677,10 @@ namespace Velvet.Tests
 
             // Act
             StyleAnimationClassUtils.AddClasses(field, new[] { "shadow-lg" }, StyleLayerPriority.Animation,
-                scope.Reconciler.Context);
+                scope.Reconciler.HostContext());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(Box(field)), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(Box(field)), Is.True);
         }
 
         [Test]
@@ -697,9 +697,9 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                (scope.Reconciler.Context.Host.Paint.RingBindings.TryGetValue(box, out var ring)
+                (scope.Reconciler.HostContext().Host.Paint.RingBindings.TryGetValue(box, out var ring)
                     && ring.Overlay.parent == field && field.IndexOf(ring.Overlay) == field.IndexOf(box) + 1,
-                    scope.Reconciler.Context.Host.Paint.RingBindings.ContainsKey(field)),
+                    scope.Reconciler.HostContext().Host.Paint.RingBindings.ContainsKey(field)),
                 Is.EqualTo((true, false)));
         }
 
@@ -712,7 +712,7 @@ namespace Velvet.Tests
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
-            var borders = scope.Reconciler.Context.Host.Paint.BorderStyleBindings;
+            var borders = scope.Reconciler.HostContext().Host.Paint.BorderStyleBindings;
 
             // Assert
             Assert.That((borders.ContainsKey(Box(scope.Root[0])), borders.ContainsKey(scope.Root[0])),
@@ -727,13 +727,13 @@ namespace Velvet.Tests
             var first = new VNode[] { V.TextField(className: "shadow-lg") };
             var second = new VNode[] { V.TextField(className: "w-64") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), first);
-            var painted = scope.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(Box(scope.Root[0]));
+            var painted = scope.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(Box(scope.Root[0]));
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, first, second);
 
             // Assert
-            Assert.That((painted, scope.Reconciler.Context.Host.Paint.ShadowBindings.Count), Is.EqualTo((true, 0)));
+            Assert.That((painted, scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count), Is.EqualTo((true, 0)));
         }
 
         #endregion
@@ -796,7 +796,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings[Box(scope.Root[0])].WantSpacer, Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings[Box(scope.Root[0])].WantSpacer, Is.True);
         }
 
         [Test]
@@ -810,7 +810,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings[Box(scope.Root[0])].WantSpacer, Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings[Box(scope.Root[0])].WantSpacer, Is.True);
         }
 
         [Test]
@@ -826,7 +826,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, first, second);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings[Box(scope.Root[0])].WantSpacer, Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings[Box(scope.Root[0])].WantSpacer, Is.True);
         }
 
         [Test]
@@ -840,7 +840,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.AnimationBindings.ContainsKey(Box(scope.Root[0])), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.AnimationBindings.ContainsKey(Box(scope.Root[0])), Is.True);
         }
 
         [Test]
@@ -854,7 +854,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.AnimationBindings.ContainsKey(scope.Root[0]), Is.False);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.AnimationBindings.ContainsKey(scope.Root[0]), Is.False);
         }
 
         #endregion
@@ -1058,7 +1058,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.AnimationBindings.ContainsKey(Box(scope.Root[0])), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.AnimationBindings.ContainsKey(Box(scope.Root[0])), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base bound no motion to the box, so none can outlive it there; the
@@ -1075,7 +1075,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, tree, Array.Empty<VNode>());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.AnimationBindings.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.AnimationBindings.Count, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base sweeps the box's own stacked manipulators through the
@@ -1096,7 +1096,7 @@ namespace Velvet.Tests
             }
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.StackedVariants.StackedVariantManipulators.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.HostContext().Host.StackedVariants.StackedVariantManipulators.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -1106,7 +1106,7 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var tree = new VNode[] { V.TextField(className: "shadow-lg hover:bg-red-500") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             var held = (context.Host.Paint.ShadowBindings.Count, context.Host.StackedVariants.StackedVariantManipulators.Count);
 
             // Act

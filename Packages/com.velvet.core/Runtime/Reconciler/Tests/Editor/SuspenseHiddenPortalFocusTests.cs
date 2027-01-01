@@ -80,7 +80,7 @@ namespace Velvet.Tests
         private string FocusedOrDeferred()
             => Focused is VisualElement focused
                 ? focused.name
-                : $"none, {_mounted.Root.Reconciler.Context.Host.Focus.DeferredAutoFocus.Count} deferred";
+                : $"none, {_mounted.Root.Reconciler.HostContext().Host.Focus.DeferredAutoFocus.Count} deferred";
 
         [Test]
         public void Given_APortalFocusScopeMountedUnderARevealedBoundary_When_ItMounts_Then_ItsButtonHoldsFocus()

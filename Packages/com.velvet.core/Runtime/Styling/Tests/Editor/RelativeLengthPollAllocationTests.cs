@@ -17,13 +17,13 @@ namespace Velvet.Tests
         private Reconciler _reconciler;
 
         [SetUp]
-        public void SetUp() => _reconciler = new Reconciler();
+        public void SetUp() => _reconciler = HostReconciler.Create();
 
         [TearDown]
         public void TearDown()
         {
             // The gradient case binds outside any mount, so its texture is handed back here.
-            foreach (var pair in _reconciler.Context.Host.Paint.GradientBackgrounds)
+            foreach (var pair in _reconciler.HostContext().Host.Paint.GradientBackgrounds)
             {
                 GradientBackground.Detach(pair.Key, pair.Value);
             }
@@ -58,7 +58,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var spec = StyleGapClass.Extract(new[] { "gap-4" });
-            var manipulator = new StyleGapManipulator(_reconciler.Context, spec);
+            var manipulator = new StyleGapManipulator(_reconciler.HostContext(), spec);
 
             // Act
             var blocks = WarmBlocks(() => manipulator.UpdateGap(spec));
@@ -72,7 +72,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var spec = new GridSpec(3, 16f, 16f, default);
-            var manipulator = new StyleGridManipulator(_reconciler.Context, spec);
+            var manipulator = new StyleGridManipulator(_reconciler.HostContext(), spec);
 
             // Act
             var blocks = WarmBlocks(() => manipulator.UpdateSpec(spec));
@@ -88,7 +88,7 @@ namespace Velvet.Tests
         {
             // Arrange
             StyleDivideClass.TryExtract(new[] { "divide-y" }, out var spec);
-            var manipulator = new StyleDivideManipulator(spec, _reconciler.Context);
+            var manipulator = new StyleDivideManipulator(spec, _reconciler.HostContext());
             new VisualElement().AddManipulator(manipulator);
             var reapply = WarmBlocks(manipulator.Reapply);
 
@@ -123,7 +123,7 @@ namespace Velvet.Tests
             // Arrange
             var element = new VisualElement();
             var classNames = new[] { "bg-gradient-to-r", "from-blue-500", "to-blue-900" };
-            var applier = new FiberGradientApplier(_reconciler.Context);
+            var applier = new FiberGradientApplier(_reconciler.HostContext());
             applier.ApplyGradientOnCreate(element, classNames);
             var read = WarmBlocks(() =>
             {

@@ -52,7 +52,7 @@ namespace Velvet.Tests
         private static IEnumerable<(ComponentFiber Boundary, VisualElement? Container, VisualElement? PortalScope, object Position)>
             BoundedFallbackRows(ReconcilerContext ctx)
         {
-            var map = (IDictionary)typeof(ReconcilerContext)
+            var map = (IDictionary)typeof(RuntimeContext)
                 .GetField("_suspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(ctx);
             foreach (DictionaryEntry boundary in map)
@@ -70,7 +70,7 @@ namespace Velvet.Tests
 
         private static List<HostInstance> FallbackContainers(ReconcilerContext ctx)
         {
-            var map = (IDictionary)typeof(ReconcilerContext)
+            var map = (IDictionary)typeof(RuntimeContext)
                 .GetField("_suspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(ctx);
             return map.Values.Cast<IDictionary>().SelectMany(records => records.Keys.Cast<object>())
@@ -211,7 +211,7 @@ namespace Velvet.Tests
 
         private static int RootlessFallbackCount(Reconciler reconciler)
         {
-            var entries = typeof(ReconcilerContext)
+            var entries = typeof(RuntimeContext)
                 .GetField("_rootlessSuspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(reconciler.Context);
             return (int)entries.GetType().GetProperty("Count").GetValue(entries);
@@ -310,12 +310,12 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_root, V.Component(Host));
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var sample = FirstBoundedFallbackKey(context);
             var ready = _root.Q<VisualElement>("ready");
 
             // Act
-            var onReady = typeof(ReconcilerContext)
+            var onReady = typeof(RuntimeContext)
                 .GetMethod(nameof(ReconcilerContext.SuspenseRecordAt), BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(context, new object[] { sample.Boundary, ready.AsInstance(), sample.PortalScope.AsInstance(), sample.Position });
 
@@ -588,7 +588,7 @@ namespace Velvet.Tests
             var other = new VisualElement();
             FiberPortalRegistry.Register(SuspenseRetargetId, overlay);
             _mounted = V.Mount(_root, V.Component(RegistryPortalSuspenseHost));
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var container = FallbackContainers(context).Single();
 
             // Act

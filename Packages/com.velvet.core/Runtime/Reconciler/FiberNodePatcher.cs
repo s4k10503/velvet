@@ -88,7 +88,7 @@ namespace Velvet
                     StyleTextEffectResolver.NoteTextSet(_ctx, element, newText.Text);
                     break;
                 case VirtualListNode:
-                    if (!_ctx.VirtualListControllers.ContainsKey(element))
+                    if (!_ctx.Host.Elements.VirtualListControllers.ContainsKey(element))
                     {
                         FiberLogger.LogWarning("FiberNodePatcher", "Controller not found for ScrollView during patch. This should not happen.");
                         return default;
@@ -334,7 +334,7 @@ namespace Velvet
             {
                 return false;
             }
-            var classified = FiberZLayerCoordinator.TryClassify(resolved, out var z);
+            var classified = StyleZIndexClass.TryClassify(resolved, out var z);
             var stacked = FiberZLayerCoordinator.Stacks(_ctx, classElement, classified, ref z);
             _ctx.Host.Paint.PaintLeases.NoteZ(classElement, stacked, z);
             return true;
@@ -2646,7 +2646,7 @@ namespace Velvet
             ApplyVariantManipulators(element, declared);
             ApplyFontLayer(element, before.Written, written);
             // A list's ScrollView gets none of them where it is created and patched (CommitVirtualList).
-            if (!_ctx.VirtualListControllers.ContainsKey(element))
+            if (!_ctx.Host.Elements.VirtualListControllers.ContainsKey(element))
             {
                 ApplyPostChildrenClassPasses(element, before.Written, written,
                     StyleClipPathClass.WantsClipWrapper(ResolveGateClasses(element, written)));
@@ -3301,7 +3301,7 @@ namespace Velvet
         // The contexts that have held a has- rule. A walk up from an element reads all of them rather than the
         // walking context's tables alone: a Portal and a root mounted inside another root's element write into a
         // tree whose has- elements another context registered.
-        private static readonly WeakContextList s_hasContexts = new();
+        private static readonly WeakContextList<ReconcilerContext> s_hasContexts = new();
 
         // Re-derives every registered has- element on the ancestor chain from root (inclusive) up to the DOM
         // root. O(depth) O(1) lookups for each context s_hasContexts holds — see RefreshHasVariants for why only this
@@ -3631,7 +3631,7 @@ namespace Velvet
                 // it again reads the same tree.
                 if (placers.TryGet(i, out var other) && !ReferenceEquals(other, _ctx))
                 {
-                    ApplyStructuralVariantsOf(other, container, _structuralRows, _expandedRows);
+                    ApplyStructuralVariantsOf((ReconcilerContext)other, container, _structuralRows, _expandedRows);
                 }
             }
         }
@@ -3852,7 +3852,7 @@ namespace Velvet
                 _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             }
             // As ApplyPointerEventsOfList.
-            if (_ctx.VirtualListControllers.ContainsKey(element))
+            if (_ctx.Host.Elements.VirtualListControllers.ContainsKey(element))
             {
                 ApplyPointerEvents(element, resolved);
             }

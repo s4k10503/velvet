@@ -42,7 +42,7 @@ namespace Velvet.Tests
             typeof(FiberWorkLoop).FullName!,
             typeof(HostCommitQueue).FullName!,
             typeof(PassSpan).FullName!,
-            typeof(ReconcilerContext).FullName!,
+            typeof(RuntimeContext).FullName!,
             typeof(SharedRowContainers).FullName!,
         };
 
@@ -55,7 +55,7 @@ namespace Velvet.Tests
             typeof(LogicalElementTree).FullName!,
             typeof(OldSlotOccupants).FullName!,
             typeof(PreOrderTeardown).FullName!,
-            typeof(ReconcilerContext).FullName!,
+            typeof(RuntimeContext).FullName!,
         };
 
         // What UI Toolkit's own code answers that from: its two tables and the calls that read them.

@@ -145,7 +145,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(ListRows));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()], 200f);
             s_version = 1;
             s_fiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
             mounted.DrainForTest();

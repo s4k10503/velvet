@@ -53,7 +53,7 @@ namespace Velvet.Tests
 
         private string NormalizeInMount(string className)
         {
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 return StyleThemeClass.Normalize(className);
             }
@@ -264,14 +264,14 @@ namespace Velvet.Tests
             // Arrange — the window's mount reads the sheet; the other mount's root is outside it.
             AttachSheets(false);
             _mounted = V.Mount(_window.rootVisualElement, V.Div());
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
             }
             var otherMount = V.Mount(new VisualElement(), V.Div());
 
             // Act
             string normalized;
-            using (StyleThemeTokens.Pass(otherMount.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(otherMount.Root.Reconciler.HostContext()))
             {
                 normalized = StyleThemeClass.Normalize("bg-brandtest");
             }
@@ -309,7 +309,7 @@ namespace Velvet.Tests
 
             // Act
             bool cleared;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 cleared = StyleThemeClass.IsClearedBundled(className);
             }
@@ -446,7 +446,7 @@ namespace Velvet.Tests
 
             // Act
             bool cleared;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 cleared = StyleThemeClass.IsClearedBundled(className);
             }
@@ -482,7 +482,7 @@ namespace Velvet.Tests
 
             // Act
             float px;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 StyleContainerQuery.TryParse(variant, out var query);
                 px = query.Px;
@@ -501,7 +501,7 @@ namespace Velvet.Tests
 
             // Act
             float px;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 px = StyleVariantClass.BreakpointPx(StyleVariantKind.Sm);
             }
@@ -519,7 +519,7 @@ namespace Velvet.Tests
 
             // Act
             float px;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 px = StyleVariantClass.BreakpointPx(StyleVariantKind.Md);
             }
@@ -539,7 +539,7 @@ namespace Velvet.Tests
             {
                 // Act
                 float seconds;
-                using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+                using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
                 {
                     StyleAnimateClass.TryExtract(new[] { "animate-wiggletest" }, out var spec);
                     seconds = spec.DurationSec;
@@ -581,7 +581,7 @@ namespace Velvet.Tests
 
             // Act
             StyleVariantKind kind;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 StyleVariantClass.TryParse(token, out kind, out _, out _);
             }
@@ -602,7 +602,7 @@ namespace Velvet.Tests
 
             // Act
             string name;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 StyleVariantClass.TryParse(token, out _, out name, out _);
             }
@@ -620,7 +620,7 @@ namespace Velvet.Tests
 
             // Act
             bool parsed;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 parsed = StyleVariantClass.TryParse("3xlnever:p-2", out _, out _, out _);
             }
@@ -654,7 +654,7 @@ namespace Velvet.Tests
 
             // Act
             int blocks;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 for (var i = 0; i < 64; i++)
                 {
@@ -704,7 +704,7 @@ namespace Velvet.Tests
 
             // Act
             long rank;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 rank = StyleContainerQuery.RankOf("@min-xstest/*viewport");
             }
@@ -722,7 +722,7 @@ namespace Velvet.Tests
 
             // Act
             long rank;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 rank = StyleContainerQuery.RankOf("@max-md/*viewport");
             }
@@ -740,7 +740,7 @@ namespace Velvet.Tests
 
             // Act
             long rank;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 rank = StyleContainerQuery.RankOf("@min-[1100px]/*viewport");
             }
@@ -758,7 +758,7 @@ namespace Velvet.Tests
 
             // Act
             long rank;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 rank = StyleContainerQuery.RankOf("@min-3xltest/*viewport");
             }
@@ -776,7 +776,7 @@ namespace Velvet.Tests
 
             // Act
             int order;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 order = string.CompareOrdinal(StyleContainerQuery.OrderKeyOf("@max-lg/*viewport"),
                     StyleContainerQuery.OrderKeyOf("@max-md/*viewport"));
@@ -802,7 +802,7 @@ namespace Velvet.Tests
 
             // Act
             bool cleared;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 cleared = StyleThemeClass.IsClearedBundled(className);
             }
@@ -821,7 +821,7 @@ namespace Velvet.Tests
 
             // Act
             bool parsed;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 parsed = StyleVariantClass.TryParse("md:p-2", out _, out _, out _);
             }
@@ -836,7 +836,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Div());
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             using (StyleThemeTokens.Pass(context))
             {
             }
@@ -885,7 +885,7 @@ namespace Velvet.Tests
 
             // Act
             bool smAfterMd;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 smAfterMd = StyleLayerPriority.ForVariant(StyleVariantKind.Sm) > StyleLayerPriority.ForVariant(StyleVariantKind.Md);
             }
@@ -905,7 +905,7 @@ namespace Velvet.Tests
 
             // Act
             float read;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 StyleNamedTextSize.TryParseLineHeight(className, out var lineHeight, out _);
                 read = lineHeight.Value;
@@ -932,7 +932,7 @@ namespace Velvet.Tests
             AttachSheets(false);
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable));
             var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             s_setClass.Invoke("flex");
             context.BatchScheduler.DrainImmediateForTest();
             ForcePanelUpdate(leaf.panel);
@@ -954,7 +954,7 @@ namespace Velvet.Tests
             AttachSheets(false);
             var mounted = V.Mount(_window.rootVisualElement, V.Div());
             StyleThemeTokens.Scope scope;
-            using (StyleThemeTokens.Pass(mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(mounted.Root.Reconciler.HostContext()))
             {
                 scope = StyleThemeTokens.Current;
             }
@@ -976,7 +976,7 @@ namespace Velvet.Tests
             var probe = new PanelPollProbe(host.Panel);
             // As far apart as the poll's own interval, so each pass is one it could run at.
             probe.Tick(passes: 3, everyMs: 100);
-            var poll = mounted.Root.Reconciler.Context.Host.Styling.ThemeScope.Poll;
+            var poll = mounted.Root.Reconciler.HostContext().Host.Styling.ThemeScope.Poll;
             var before = PanelPollProbe.LastRunOf(poll);
 
             // Act
@@ -996,7 +996,7 @@ namespace Velvet.Tests
 
             // Act
             float px;
-            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.Context, fresh))
+            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.HostContext(), fresh))
             {
                 px = StyleVariantClass.BreakpointPx(StyleVariantKind.Sm);
             }
@@ -1014,7 +1014,7 @@ namespace Velvet.Tests
 
             // Act
             float px;
-            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.Context, leaf))
+            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.HostContext(), leaf))
             {
                 px = StyleVariantClass.BreakpointPx(StyleVariantKind.Sm);
             }
@@ -1108,7 +1108,7 @@ namespace Velvet.Tests
             var inside = _window.rootVisualElement.Q<VisualElement>("inside");
             var outside = _window.rootVisualElement.Q<VisualElement>("outside");
             ForcePanelUpdate(inside.panel);
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
 
             // Act
             float insideValue;

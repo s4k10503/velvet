@@ -32,7 +32,7 @@ namespace Velvet.Tests
             _host = new HeadlessEditorPanelHost();
             _container = new VisualElement();
             _host.Root.Add(_container);
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _left.Clear();
         }
 
@@ -314,7 +314,7 @@ namespace Velvet.Tests
             };
             _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
             LogDetachOf(_host.Root, "P1", "r1", "P2");
-            var relocated = _reconciler.Context.Host.Occupants.ZLayerPlaceholders.Count;
+            var relocated = _reconciler.HostContext().Host.Occupants.ZLayerPlaceholders.Count;
 
             // Act
             _reconciler.Reconcile(_container, before,

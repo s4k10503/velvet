@@ -6,15 +6,15 @@ namespace Velvet
 {
     // The contexts a registry read across roots holds, none of which it keeps alive: a context nothing else holds goes,
     // and its entry with it at the next Add.
-    internal sealed class WeakContextList
+    internal sealed class WeakContextList<T> where T : RuntimeContext
     {
-        private readonly List<WeakReference<ReconcilerContext>> _items = new();
+        private readonly List<WeakReference<T>> _items = new();
 
         internal int Count => _items.Count;
 
-        internal bool TryGet(int index, out ReconcilerContext ctx) => _items[index].TryGetTarget(out ctx!);
+        internal bool TryGet(int index, out T ctx) => _items[index].TryGetTarget(out ctx!);
 
-        internal void Add(ReconcilerContext ctx)
+        internal void Add(T ctx)
         {
             // MUTANT_SURVIVES(equivalent, boundary): an entry the walk never reaches is a context added again, which a
             // reader then visits twice against the same tree, or a gone one, which every reader skips.
@@ -31,7 +31,7 @@ namespace Velvet
                     return;
                 }
             }
-            _items.Add(new WeakReference<ReconcilerContext>(ctx));
+            _items.Add(new WeakReference<T>(ctx));
         }
     }
 }

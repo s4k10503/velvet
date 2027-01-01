@@ -409,7 +409,7 @@ namespace Velvet.Tests
         {
             // Arrange — every old key matches the new side's head, so the time-sliced machine appends the rest.
             s_rowRef = CountRef;
-            s_abortedContext = Reconciler.Context;
+            s_abortedContext = Reconciler.HostContext();
             Reconciler.Context.OnCaughtError = CaughtErrors.Ignore;
             var oldTree = new VNode[] { V.Label(key: "x", text: "x") };
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
@@ -431,7 +431,7 @@ namespace Velvet.Tests
         {
             // Arrange — as the render-error case below.
             s_rowRef = CountRef;
-            s_abortedContext = Reconciler.Context;
+            s_abortedContext = Reconciler.HostContext();
             Reconciler.Context.OnCaughtError = CaughtErrors.Ignore;
             var oldTree = new VNode[] { V.Label(key: "x", text: "x"), V.Label(key: "y", text: "y") };
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);

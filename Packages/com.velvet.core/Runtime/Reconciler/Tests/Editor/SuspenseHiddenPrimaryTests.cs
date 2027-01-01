@@ -871,7 +871,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert — whether the table exists is read with it, since a tree without one keeps no ref in it
-            Assert.That(RefsKeptWhileHidden(mounted.Root.Reconciler.Context), Is.EqualTo((true, 0)),
+            Assert.That(RefsKeptWhileHidden(mounted.Root.Reconciler.HostContext()), Is.EqualTo((true, 0)),
                 "An element that leaves while hidden has had its ref's cleanup, so nothing attaches it again");
         }
 
@@ -1415,10 +1415,10 @@ namespace Velvet.Tests
         private static void SeedViewport(MountedTree mounted)
         {
             // The viewport height a geometry pass would leave, which a headless mount measures none of.
-            var scrollView = mounted.Root.Reconciler.Context.VirtualListControllers.Keys.First();
+            var scrollView = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers.Keys.First();
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[scrollView], 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView], 50f);
         }
 
         private static void MountSuspendingRow(MountedTree mounted)
@@ -1629,7 +1629,7 @@ namespace Velvet.Tests
 
         private static int RootlessFallbackCount(Reconciler reconciler)
         {
-            var entries = typeof(ReconcilerContext)
+            var entries = typeof(RuntimeContext)
                 .GetField("_rootlessSuspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .GetValue(reconciler.Context);
             return (int)entries.GetType().GetProperty("Count")!.GetValue(entries);
@@ -1736,7 +1736,7 @@ namespace Velvet.Tests
         // Read by name so this file still builds on a tree without the table, which reads as not found.
         private static (bool Found, int Count) RefsKeptWhileHidden(ReconcilerContext context)
         {
-            var refs = typeof(ReconcilerContext)
+            var refs = typeof(RuntimeContext)
                 .GetField("_refsDetachedWhileHidden", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?.GetValue(context);
             return (refs != null, refs == null ? 0 : (int)refs.GetType().GetProperty("Count")!.GetValue(refs));

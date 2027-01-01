@@ -188,7 +188,7 @@ namespace Velvet.Tests
             string first, string second, string expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var firstTree = new VNode[] { V.Div(name: "t", className: first) };
             var secondTree = new VNode[] { V.Div(name: "t", className: second) };
@@ -207,7 +207,7 @@ namespace Velvet.Tests
         public void Given_ABracketClipAddedByALaterRenderBesideClipPathNone_When_TheLiveClipIsRead_Then_NoClipResolves()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var firstTree = new VNode[] { V.Div(name: "t", className: "clip-path-none") };
             var secondTree = new VNode[] { V.Div(name: "t", className: "clip-path-none clip-path-[inset(10%)]") };
@@ -224,7 +224,7 @@ namespace Velvet.Tests
         public void Given_AVariantPayloadOnTheLiveListBesideAClipAddedByALaterRender_When_Reconciled_Then_ThePayloadStaysLast()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var firstTree = new VNode[] { V.Div(name: "t", className: "clip-path-[inset(10%)]") };
             var secondTree = new VNode[] { V.Div(name: "t", className: "clip-path-[inset(10%)] clip-path-[circle(40%)]") };
@@ -247,7 +247,7 @@ namespace Velvet.Tests
         public void Given_AVariantPayloadOnTheLiveListAheadOfAClipAddedByALaterRender_When_Reconciled_Then_ThePayloadStaysLast()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var firstTree = new VNode[] { V.Div(name: "t", className: "flex") };
             var secondTree = new VNode[] { V.Div(name: "t", className: "flex clip-path-[inset(10%)]") };
@@ -411,7 +411,7 @@ namespace Velvet.Tests
             string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -428,7 +428,7 @@ namespace Velvet.Tests
             string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -445,7 +445,7 @@ namespace Velvet.Tests
         public void Given_ANarrowerSliceInsetBesideAWiderOne_When_Reconciled_Then_TheNarrowerHoldsTheTop(string classes)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act

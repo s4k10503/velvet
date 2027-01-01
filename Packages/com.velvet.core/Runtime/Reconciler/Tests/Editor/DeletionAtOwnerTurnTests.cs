@@ -331,7 +331,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, log.Provide(V.Component(AComponentThenAList)));
             mounted.DrainForTest();
-            mounted.Root.Reconciler!.Context.VirtualListControllers[root.Q<ScrollView>()]
+            mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
             mounted.DrainForTest();
             log.Clear();
@@ -396,7 +396,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, log.Provide(V.Component(UpdatingSiblingBeforeAListHoldingDeletion)));
             mounted.DrainForTest();
-            mounted.Root.Reconciler!.Context.VirtualListControllers[root.Q<ScrollView>()]
+            mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
             mounted.DrainForTest();
             log.Clear();
@@ -494,7 +494,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, log.Provide(V.Component(RowlessThenAList)));
             mounted.DrainForTest();
-            mounted.Root.Reconciler!.Context.VirtualListControllers[root.Q<ScrollView>()]
+            mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
             mounted.DrainForTest();
             log.Clear();
