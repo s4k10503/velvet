@@ -537,6 +537,37 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", completed), Is.EqualTo(expected));
         }
 
+        // A pooled element: the Motion elsewhere takes the one the removed Motion had.
+        [Test]
+        public void Given_APresetMotionRemovedFromAWrapper_When_AnotherMotionTookItsElementAndTheWrapperIsShownAgain_Then_TheOtherDoesNotEnterForIt()
+        {
+            // Arrange
+            var completed = new List<string>();
+            _clock = null;
+            VNode Page(string page, bool enters) => V.Motion(key: page, duration: 0.2f, elementType: typeof(Button), enterOnMount: enters,
+                onEnterComplete: () => completed.Add(page));
+            Mount(false, label => V.Div(children: new VNode?[]
+            {
+                V.AnimatePresence(new VNode[]
+                {
+                    V.Div(key: "wrapper", className: "z-10",
+                        children: label is "removed" or "taken" ? Array.Empty<VNode>() : new[] { Page("a", enters: true) }),
+                }),
+                label == "taken" ? Page("elsewhere", enters: false) : null,
+            }));
+            AdvancePast(0.2f);
+            Set(s_setLabel, "removed");
+            Set(s_setLabel, "taken");
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(0.2f);
+
+            // Assert
+            Assert.That(string.Join(" ", completed), Is.EqualTo("a"));
+        }
+
         // A staggered group at label around rows in an Activity of their own.
         private static VNode PanelIn(string label, bool hidden, params VNode[] rows)
             => Around(label, Orchestrating(stagger: 0.5f), Row(0), V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, rows, key: "panel"));
