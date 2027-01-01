@@ -110,6 +110,7 @@ namespace Velvet.Tests
             Assert.That(before > Narrow + Margin ? Child.layout.width : float.NaN, Is.GreaterThan(Narrow + Margin));
         }
 
+        // GREEN_ON_BASE(characterization): the base already transitions the width. Mounting at the wider width reddens it.
         [Test]
         public void Given_AWidthUnderATransition_When_SwappedForAWiderOne_Then_ItIsStillNearTheOldWidthThreeFramesLater()
         {
@@ -122,8 +123,8 @@ namespace Velvet.Tests
             Swap(Transition + "w-[300px]");
             Frames(3, 16);
 
-            // Assert — NaN unless the old width had settled below the new one.
-            Assert.That(before < Wide - Margin ? Child.layout.width : float.NaN, Is.LessThan(Wide - Margin));
+            // Assert — infinite unless the old width had settled below the new one.
+            Assert.That(before < Wide - Margin ? Child.layout.width : float.PositiveInfinity, Is.LessThan(Wide - Margin));
         }
 
         [Test]

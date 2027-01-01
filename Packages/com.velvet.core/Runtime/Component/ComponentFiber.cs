@@ -377,6 +377,37 @@ namespace Velvet
 
         private bool _layoutEffectsHidden;
 
+        // Set on the fiber of a V.Activity while it is hidden (GeneralPathReconciler.ExpandActivity).
+        internal bool ActivityHidden
+        {
+            get => _activityHidden;
+            set
+            {
+                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
+                _activityHidden = value;
+            }
+        }
+
+        private bool _activityHidden;
+
+        // FiberWorkLoop.TransitionUpdates as the commit that hid this V.Activity ended, until the hidden render behind that
+        // commit is kept (HiddenTierPass).
+        internal int TransitionsAtTheHide { get; set; }
+
+        // Set while a hidden V.Activity keeps this fiber's passive effects cleaned up (FiberEffects.DisconnectPassiveEffects),
+        // which a Suspense hiding it does not.
+        internal bool PassiveEffectsHidden
+        {
+            get => _passiveEffectsHidden;
+            set
+            {
+                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
+                _passiveEffectsHidden = value;
+            }
+        }
+
+        private bool _passiveEffectsHidden;
+
         internal List<ContextDependency> Dependencies { get; private set; } = new();
 
         // Staging list for the render in progress: context reads land here and are swapped into
@@ -632,6 +663,11 @@ namespace Velvet
         // Suspense keeps offscreen, or one whose time-sliced pass is still parked, has not reached that pass.
         internal bool HasCommitted;
 
+#if UNITY_EDITOR
+        // Set where a V.Activity shows it, until the commit has: StrictMode invokes its effects twice again.
+        internal bool IsShownAgain;
+#endif
+
         /// <summary>
         /// Flag indicating that Render() is currently executing. Referenced by HookGuard to validate
         /// the hook invocation context.
@@ -798,8 +834,22 @@ namespace Velvet
             {
                 return;
             }
-            UnsettleOnDiscard(EnrolledTransitionSlots);
-            foreach (var slot in EnrolledTransitionSlots)
+            Discharge(EnrolledTransitionSlots);
+            EnrolledTransitionSlots.Clear();
+        }
+
+        internal void DischargeEnrolmentsOfTransitionsStartedOutside()
+        {
+            var outside = EnrolledTransitionSlots?.FindAll(static slot => !HiddenActivities.Hide(slot.DeclaringFiber));
+            if (outside is not { Count: > 0 }) return;
+            Discharge(outside);
+            EnrolledTransitionSlots!.RemoveAll(outside.Contains);
+        }
+
+        private void Discharge(List<HookTransitionSlot> slots)
+        {
+            UnsettleOnDiscard(slots);
+            foreach (var slot in slots)
             {
                 slot.EnrolledFibers?.Remove(this);
                 if (FiberWorkLoop.LeavesTheClearToTheActions(slot, this) || !SettleIfNothingOutstanding(slot))
@@ -816,7 +866,6 @@ namespace Velvet
                 }
                 RequestRenderForClearedPending(slot);
             }
-            EnrolledTransitionSlots.Clear();
         }
 
         /// <summary>
@@ -941,13 +990,18 @@ namespace Velvet
         private bool HoldsASkippedClear()
         {
             if (EnrolledTransitionSlots == null || FiberWorkLoop.HiddenLanes.Transitions > 0) return false;
-            if (FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, FiberUpdatePriority.Transition)) return false;
             foreach (var slot in EnrolledTransitionSlots)
             {
-                if (ReferenceEquals(slot.DeclaringFiber, this)) return true;
+                if (ReferenceEquals(slot.DeclaringFiber, this)
+                    && !FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, FiberUpdatePriority.Transition, slot.ClearOrder)) return true;
             }
             return false;
         }
+
+        internal bool HoldsAClearLeftBehind()
+            => FiberWorkLoop.TransitionsLeftBehind > 0
+                && EnrolledTransitionSlots?.Exists(slot => ReferenceEquals(slot.DeclaringFiber, this)
+                    && slot.ClearOrder <= FiberWorkLoop.TransitionsLeftBehind) == true;
 
         private bool HoldsSkippedStateUpdate()
         {
