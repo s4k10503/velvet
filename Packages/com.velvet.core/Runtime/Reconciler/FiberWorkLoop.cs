@@ -996,8 +996,10 @@ namespace Velvet
         // Whether an ancestor's render in this pass took fiber's own work, and UseDeferredValue put off a value in it: that
         // value is a render behind this one.
         internal static bool HoldsOnlyWhatThisPassDeferred(ComponentFiber fiber)
-            => fiber.LaneQueue is { Count: > 0, Min: FiberUpdatePriority.DeferredValue }
-                && fiber.Reconciler?.Context.Pass.Journal.HoldsARender(fiber) == true;
+            => HoldsADeferredValueAlone(fiber.LaneQueue) && fiber.Reconciler?.Context.Pass.Journal.HoldsARender(fiber) == true;
+
+        private static bool HoldsADeferredValueAlone(FiberLaneSet lanes)
+            => lanes.Count > 0 && lanes.Min == FiberUpdatePriority.DeferredValue;
 
         // Work queued in another tier ahead of the commit that hid it, which a transition started outside no longer waits for.
         private static bool LeavesItToTheHiddenTier(ComponentFiber fiber)
@@ -1082,8 +1084,7 @@ namespace Velvet
             var wasRenderLane = RenderLane;
             var wasHiddenLanes = HiddenLanes;
             // As in React, the hidden tier renders what a deferred value put off in an earlier pass apart from updates.
-            var deferredAlone = renderLane == FiberLane.Hidden
-                && lanesBefore.Queue is { Count: > 0, Min: FiberUpdatePriority.DeferredValue };
+            var deferredAlone = renderLane == FiberLane.Hidden && HoldsADeferredValueAlone(lanesBefore.Queue);
             HiddenLanes = deferredAlone ? new HiddenLanes(Transitions: 0, DeferredWork: true) : default;
             TransitionDrainFiber = renderLane == FiberUpdatePriority.Transition ? fiber : null;
             RenderLane = renderLane;
