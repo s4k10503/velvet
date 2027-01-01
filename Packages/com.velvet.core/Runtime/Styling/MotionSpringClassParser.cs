@@ -813,7 +813,8 @@ namespace Velvet
             if (from.Rejected || to.Rejected
                 || (context != null && (context.HoldsGesture(ArbitraryProperty.Scale)
                     || context.HasImportantInlineOutsideSwap(ArbitraryProperty.Scale)
-                    || context.HoldsRestingVariant(ArbitraryProperty.Scale))))
+                    || (!context.TakesFromGesture(ArbitraryProperty.Scale)
+                        && context.HoldsRestingVariant(ArbitraryProperty.Scale)))))
             {
                 return;
             }
