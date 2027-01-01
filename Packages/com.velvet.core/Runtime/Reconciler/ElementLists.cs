@@ -100,12 +100,7 @@ namespace Velvet
         // Whether a list holds element now, whatever the pass has recorded, one that stages a Portal's rows among them.
         internal static bool IsHeld(VisualElement element) => !Lists.LiveParentOf(element.AsInstance()).IsNone;
 
-        // For a walk up: as ParentOf, and for a row that is staged the placeholder of its Portal.
-        internal static VisualElement? Above(VisualElement element)
-        {
-            var parent = Lists.ParentOf(element.AsInstance());
-            return (parent.Value is PortalContainer staging ? staging.Placeholder : parent).ElementOrNull();
-        }
+        internal static VisualElement? Above(VisualElement element) => Lists.Above(element.AsInstance()).ElementOrNull();
 
         internal static VisualElement? ElementAtPhysical(VisualElement container, int physical)
             => Lists.ElementAtPhysical(container.AsInstance(), physical).ElementOrNull();

@@ -29,7 +29,7 @@ namespace Velvet
             if (container != null)
             {
                 ReadThemeFrom(container);
-                SharedRowContainers.NotePlacer(this, _ctx, container);
+                SharedRowContainers.NotePlacer(this, _ctx, Container);
             }
             if (motionClock != null) _ctx.StyleAnimationScheduler.MountOn(motionClock);
         }

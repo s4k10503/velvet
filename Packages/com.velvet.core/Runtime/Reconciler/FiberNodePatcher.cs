@@ -3647,7 +3647,7 @@ namespace Velvet
             {
                 return;
             }
-            if (!SharedRowContainers.TryGetPlacers(container, out var placers))
+            if (!SharedRowContainers.TryGetPlacers(_ctx.HostConfig, container.AsInstance(), out var placers))
             {
                 return;
             }

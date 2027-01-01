@@ -431,9 +431,9 @@ namespace Velvet
             var placeholder = staging.Placeholder;
             if (staging.Rows.Count == 0)
             {
+                if (!target.IsNone) SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target);
                 if (target.ElementOrNull() is { } element)
                 {
-                    SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, element);
                     PointerEventsScope.NoteReconciledInto(_ctx, element);
                     FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, element);
                 }

@@ -1010,6 +1010,13 @@ namespace Velvet
             s_current = pass;
         }
 
+        // For a walk up: as ParentOf, and for a row that is staged the placeholder of its Portal.
+        internal HostInstance Above(HostInstance instance)
+        {
+            var parent = ParentOf(instance);
+            return parent.Value is PortalContainer staging ? staging.Placeholder : parent;
+        }
+
         internal bool IsAttached(HostInstance instance) => _host.IsAttached(instance);
 
         internal static bool IsCreatedByThePass(HostInstance element)
