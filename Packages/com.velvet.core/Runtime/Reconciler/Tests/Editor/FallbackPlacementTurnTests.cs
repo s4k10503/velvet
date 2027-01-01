@@ -99,6 +99,7 @@ namespace Velvet.Tests
 
         private const string TheHide = "lay-x:A[AR] ref-x:A[AR] ins:G[AR] ins:F[AR] ref:G[ARF] lay:G[ARF] ref:F[ARF] lay:F[ARF]";
 
+        // GREEN_ON_BASE(characterization): the base places a fallback between the insertion effects in it and its refs as well.
         [Test]
         public void Given_ShownChildren_When_TheyAreHiddenBehindAFallback_Then_ItIsPlacedBetweenTheInsertionEffectsInItAndItsRefs()
         {
@@ -116,6 +117,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo(TheHide));
         }
 
+        // GREEN_ON_BASE(characterization): the base places a fallback shown once more as it places the first as well.
         [Test]
         public void Given_ChildrenShownAgainBehindAFallback_When_TheyAreHiddenOnceMore_Then_ItIsPlacedBetweenTheInsertionEffectsInItAndItsRefs()
         {
@@ -137,6 +139,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo(TheHide));
         }
 
+        // GREEN_ON_BASE(characterization): the base places a fallback a transition shows behind its insertion effects as well.
         [Test]
         public void Given_AComponentInABox_When_ATransitionReplacesItByASuspenseThatShowsItsFallback_Then_TheFallbackIsPlacedBehindTheInsertionEffectsInIt()
         {
