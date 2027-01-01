@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // The elements a Suspense keeps hidden with an inline display: none (GeneralPathReconciler.SetPrimaryHidden),
-    // so that another writer of that inline display, AnchoredDriver, leaves the hide in place as React's
+    // so that another writer of that inline display leaves the hide in place (Write) as React's
     // display: none !important outranks the element's own style. Each keeps the inline display it had before the
     // hide, which the reveal puts back: a Portal's placeholder is display: none of its own. Held weakly: an
     // element dropped while hidden leaves with its entry, and FiberElementPoolReset releases one returned to the
@@ -19,10 +19,11 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<VisualElement, Before> s_hidden = new();
 
-        // An element two nested Suspenses hide keeps what it had before the first.
+        // React hides a tree where its visibility changed, not at each render of one hidden already.
         internal static void Hide(VisualElement element)
         {
-            if (!s_hidden.TryGetValue(element, out _)) s_hidden.Add(element, new Before { Display = element.style.display });
+            if (IsHidden(element)) return;
+            s_hidden.Add(element, new Before { Display = element.style.display });
             element.style.display = DisplayStyle.None;
         }
 
@@ -40,6 +41,14 @@ namespace Velvet
         {
             if (s_hidden.TryGetValue(element, out var before)) before.Display = display;
             else element.style.display = display;
+        }
+
+        // Where the inline display of from has just been carried over to to.
+        internal static void Move(VisualElement from, VisualElement to)
+        {
+            if (!s_hidden.TryGetValue(from, out var before)) return;
+            s_hidden.Remove(from);
+            s_hidden.AddOrUpdate(to, before);
         }
 
         internal static bool IsHidden(VisualElement element) => s_hidden.TryGetValue(element, out _);
