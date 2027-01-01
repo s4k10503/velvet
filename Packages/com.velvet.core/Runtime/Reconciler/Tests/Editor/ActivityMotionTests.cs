@@ -695,6 +695,37 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", completed), Is.EqualTo("b"));
         }
 
+        // GREEN_ON_BASE(characterization): the base lets go of an enter only for the Motion it was put there for.
+        // Letting go of it for the Motion torn down, whoever it is for, is the cut.
+        [Test]
+        public void Given_AnExitingWrapperReAddedWithItsMotionsSwapped_When_TheOldFirstLeavesAndItIsShownAgain_Then_TheNewFirstEnters()
+        {
+            // Arrange
+            var completed = new List<string>();
+            _clock = null;
+            VNode Page(char page) => V.Motion(key: page.ToString(), duration: 1f, onEnterComplete: () => completed.Add(page.ToString()));
+            Mount(false, label => V.AnimatePresence(label == "gone"
+                ? Array.Empty<VNode>()
+                : new VNode[]
+                {
+                    V.Div(key: "wrapper", className: "z-10", children: (label == "visible" ? "ab" : label).Select(Page).ToArray()),
+                }));
+            AdvancePast(1f);
+            Set(s_setLabel, "gone");
+            Set(s_setLabel, "ba");
+            AdvancePast(1f);
+            Set(s_setLabel, "b");
+            Set(s_setHidden, true);
+            completed.Clear();
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(1f);
+
+            // Assert
+            Assert.That(string.Join(" ", completed), Is.EqualTo("b"));
+        }
+
         // A pooled element: the Motion elsewhere takes the one the removed Motion had.
         [Test]
         public void Given_APresetMotionRemovedFromAWrapper_When_AnotherMotionTookItsElementAndTheWrapperIsShownAgain_Then_TheOtherDoesNotEnterForIt()
@@ -950,7 +981,7 @@ namespace Velvet.Tests
 
         private int RunningOn()
         {
-            var scheduler = _mounted!.Root.Reconciler!.Context.StyleAnimationScheduler;
+            var scheduler = _mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler;
             return ((System.Collections.IDictionary)scheduler.GetType()
                 .GetField("_runningOn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
                 .GetValue(scheduler)!).Count;
@@ -992,7 +1023,7 @@ namespace Velvet.Tests
             Set(s_setHidden, true);
 
             // Assert
-            Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+            Assert.That(_mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
         }
 
         [Test]
@@ -1010,7 +1041,7 @@ namespace Velvet.Tests
             Set(s_setHidden, true);
 
             // Assert
-            Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+            Assert.That(_mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
         }
 
         // A child that leaves in a second, with a box taking its labels in an Activity of its own. slow: beside a row that
@@ -1036,7 +1067,7 @@ namespace Velvet.Tests
 
         private bool Plays()
         {
-            var scheduler = _mounted!.Root.Reconciler!.Context.StyleAnimationScheduler;
+            var scheduler = _mounted!.Root.Reconciler!.Context.Host.Motion.StyleAnimationScheduler;
             var box = Root.Q<VisualElement>("box")!;
             return scheduler.IsEntering(box) || scheduler.IsExiting(box);
         }

@@ -252,7 +252,7 @@ namespace Velvet
                 PollChecked(panel);
             }
             var readsClasses = _ctx.Host.Styling.HasClassVariants.Count > 0 || _ctx.Host.Styling.RelationalVariantManipulators.Count > 0
-                || _ctx.StackedVariantManipulators.Count > 0;
+                || _ctx.Host.StackedVariants.StackedVariantManipulators.Count > 0;
             if (!readsClasses || (watched.Version != null && watched.Seen == watched.Version()))
             {
                 return;
@@ -298,7 +298,7 @@ namespace Velvet
                 }
                 _sweeping = panel;
                 _moved = false;
-                _ctx.ForEachStackedVariant(this, static (stacked, watch) =>
+                _ctx.Host.StackedVariants.ForEachStackedVariant(this, static (stacked, watch) =>
                 {
                     if (!watch._moved && ReferenceEquals(stacked.target?.panel, watch._sweeping))
                     {

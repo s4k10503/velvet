@@ -536,7 +536,7 @@ namespace Velvet.Tests
             readings[0] = FocusAndRead(m1);
             m1.Blur();
             inner.Focus();
-            var group = _mounted.Root.Reconciler.Context.FocusScopeBindings[HostElement("group")];
+            var group = _mounted.Root.Reconciler.Context.Host.Focus.FocusScopeBindings[HostElement("group")];
 
             // Act
             SendMove(inner, NavigationMoveEvent.Direction.Next);

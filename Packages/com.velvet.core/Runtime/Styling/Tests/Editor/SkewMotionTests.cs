@@ -70,7 +70,7 @@ namespace Velvet.Tests
             var element = new VisualElement();
 
             // Act
-            ctx.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
+            ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
                 toClasses: new[] { "opacity-100" }, durationSec: 0.3f, easing: EasingMode.EaseOut, delaySec: 0f,
                 type: TransitionType.Spring, stiffness: 100f, damping: 20f, mass: 1f);
 

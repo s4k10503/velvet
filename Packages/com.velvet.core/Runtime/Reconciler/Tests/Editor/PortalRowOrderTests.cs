@@ -168,6 +168,24 @@ namespace Velvet.Tests
             Assert.That(RowsShown(), Is.EqualTo(expected));
         }
 
+        // GREEN_ON_BASE(characterization): the base holds the order already.
+        [TestCase("r0 p9[r1 r2 r3] z8", "r0 p5[r6] p9[r3 r1 r2]", "r0 r3 r6 r1 r2")]
+        [TestCase("r0 p9[r1 r2 r3] z8", "r0 p9[r3 r1 r2] p5[r6]", "r0 r3 r1 r2 r6")]
+        public void Given_APortalMounted_When_TheSameFlushTurnsItsRowsRoundAndMountsAnotherPortal_Then_TheRowsStandWhereReactPutsThem(
+            string tree, string again, string expected)
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TheContainer));
+            PortalsGoTo(Target.TheContainer);
+            s_treeSetInRender = again;
+
+            // Act
+            Render(mounted, tree);
+
+            // Assert
+            Assert.That(RowsShown(), Is.EqualTo(expected));
+        }
+
         [TestCase("s0[p5[f1[r1 r4 p2[r3]] f6]]", "s0[p5[f6 f1[r1 r4 p2[r3]]] z8 x9]", "s0[p5[f1[r4 r1 p2[r3 r10]] f6]]")]
         [TestCase("s0[s7[p5[f1[r1 r4 p2[r3]] f6]]]", "s0[s7[p5[f6 f1[r1 r4 p2[r3]]]] z8 x9]", "s0[s7[p5[f1[r4 r1 p2[r3 r10]] f6]]]")]
         public void Given_ASuspenseGivenUpAfterMovingAPortalsFragment_When_TheSameFlushRendersItAgainInItsOldPlace_Then_TheRowsStandWhereReactPutsThem(

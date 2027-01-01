@@ -723,7 +723,7 @@ namespace Velvet.Tests
             Frame(2000);
             Frame(2000);
             var held = element.resolvedStyle.opacity == 0f && s_exitCompletions == 0
-                && !_mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(element);
+                && !_mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(element);
 
             // Act
             s_setShown.Invoke(true);

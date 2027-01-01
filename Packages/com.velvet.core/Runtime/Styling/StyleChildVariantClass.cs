@@ -11,7 +11,7 @@ namespace Velvet
     //
     // The wrapped payload is an ordinary utility (mt-2, text-red-500, w-[8px]) or a STATE variant
     // (hover:bg-red-500, even dark:hover:bg-red-500): a state-variant payload composes through the same
-    // StyleVariantPayload -> ReconcilerContext.GateStackedVariant machinery the has- manipulator uses, so
+    // StyleVariantPayload -> StackedVariants.GateStackedVariant machinery the has- manipulator uses, so
     // each child gets its own per-child stacked manipulator gated open by the child-variant walk. A payload
     // with NO gating owner reachable through that path — a structural (first:/nth-child), has-, attribute-,
     // supports-, or (self-)child-variant — is rejected at parse time (it would only ever be a dead token),

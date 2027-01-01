@@ -105,6 +105,53 @@ namespace Velvet
         // LabelForChildren's counterpart for the initial label.
         public static string? InitialLabel(MotionNode node, string? ambientInitial)
             => IsControlling(node) ? node.Initial : ambientInitial;
+
+        // Resolves the from/to class arrays for an `initial` variant enter: fromClasses =
+        // variants[Initial], toClasses = variants[Animate]. Returns false (no
+        // variant-initial enter; caller falls back to the classic transition) unless the Motion sets its own
+        // Initial + Animate + Variants, the initial label names a pose, and the enter has a transition. A pose applying no class starts the
+        // enter from the Motion's own classes, as a Framer `initial` naming no value starts each animated value
+        // from the one it already has.
+        // transition is what the enter plays on: the TARGET variant's own (variants[Animate]) when it declares
+        // one, else the Motion's — the enter's destination pose is what an enter's timing belongs to, the same
+        // way PresenceMotions.TryResolveVariantExit reads variants[Exit] rather than the resting pose it leaves.
+        internal static bool TryResolveVariantInitial(MotionNode? motion, out string[]? fromClasses,
+            out string[]? toClasses, out StyleTransitionConfig? transition)
+            => TryResolveVariantEnter(motion, motion?.Initial, motion?.Animate, out fromClasses, out toClasses,
+                out transition);
+
+        // TryResolveVariantInitial on the labels a Motion resolves, own or inherited.
+        internal static bool TryResolveVariantEnter(MotionNode? motion, string? initialLabel, string? animateLabel,
+            out string[]? fromClasses, out string[]? toClasses, out StyleTransitionConfig? transition)
+        {
+            fromClasses = null;
+            toClasses = null;
+            transition = null;
+            if (animateLabel == null || motion?.Variants == null)
+            {
+                return false;
+            }
+
+            // A Motion naming no initial label starts from the values it has, so its enter runs from no pose to the
+            // animate one: a Motion whose animate pose applies nothing has nothing to run.
+            MotionVariant from = default;
+            if (initialLabel != null ? !motion.Variants.TryGetValue(initialLabel, out from)
+                : !motion.Variants.TryGetValue(animateLabel, out var target) || string.IsNullOrEmpty(target.ClassName))
+            {
+                return false;
+            }
+
+            motion.Variants.TryGetValue(animateLabel, out var to);
+            fromClasses = V.ParseClassNames(from.ClassName ?? string.Empty);
+            toClasses = V.ParseClassNames(to.ClassName ?? string.Empty);
+            transition = motion.PoseTransition(to.Transition);
+            return transition != null;
+        }
+
+        // GeneralPathReconciler.PlayPresenceEnter's gate reads this rather than the Motion's own transition because that gate
+        // skips the whole enter, OnEnterComplete included, and a Motion's only timing can sit on the pose.
+        internal static StyleTransitionConfig? ResolveEnterTransition(MotionNode? motion)
+            => TryResolveVariantInitial(motion, out _, out _, out var transition) ? transition : motion?.Transition;
     }
 
     // Per-Motion-element applied-class bookkeeping pair: the full merged array (base + variant classes, used

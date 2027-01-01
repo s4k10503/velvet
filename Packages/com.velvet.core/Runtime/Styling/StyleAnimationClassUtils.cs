@@ -13,7 +13,7 @@ namespace Velvet
     // A class lands where a payload of it would (StyleVariantPayload.Apply): a field control's surface utility on
     // its input box, a utility both take on each, and a text-overflow utility on the box's text as well, with the
     // clip it implies. With the element's reconciler context, a gate token is told to the composed
-    // class source as a variant payload is (ReconcilerContext.TrackPlayGate) and the class-driven passes re-run,
+    // class source as a variant payload is (VariantGates.TrackPlayGate) and the class-driven passes re-run,
     // so a play's gap-*, shadow-* or skew-* applies while the play shows it. A bracket value a preset play shows
     // (realiseInline) is applied as an inline layer at the play's priority beside its list entry. A Motion's own
     // poses leave theirs to the reconciler's inline hold (FiberNodePatcher.HoldInlineForEnter, PlanInlineExit),
@@ -58,7 +58,7 @@ namespace Velvet
                 {
                     changes.Note(dest, ShowRule(dest, core, priority, ctx), core);
                 }
-                changes.Note(dest, ctx != null && ctx.TrackPlayGate(dest, core, priority, on: true, important), core);
+                changes.Note(dest, ctx != null && ctx.Host.VariantGates.TrackPlayGate(dest, core, priority, on: true, important), core);
                 var also = Companions.Of(element, dest, core, important);
                 if (also.Shared != null)
                 {
@@ -67,7 +67,7 @@ namespace Velvet
                     {
                         changes.Note(also.Shared, ShowRule(also.Shared, core, priority, ctx), core);
                     }
-                    changes.Note(also.Shared, ctx != null && ctx.TrackPlayGate(also.Shared, core, priority, on: true,
+                    changes.Note(also.Shared, ctx != null && ctx.Host.VariantGates.TrackPlayGate(also.Shared, core, priority, on: true,
                         important), core);
                 }
                 if (also.Text != null)
@@ -96,12 +96,12 @@ namespace Velvet
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
                 var dest = StyleVariantPayload.DestinationOf(ctx, element, core, on: true);
                 RestRaw(dest, cls);
-                changes.Note(dest, ctx != null && ctx.RestPlayGate(dest, core), core);
+                changes.Note(dest, ctx != null && ctx.Host.VariantGates.RestPlayGate(dest, core), core);
                 var also = Companions.Of(element, dest, core, important);
                 if (also.Shared != null)
                 {
                     RestRaw(also.Shared, cls);
-                    changes.Note(also.Shared, ctx != null && ctx.RestPlayGate(also.Shared, core), core);
+                    changes.Note(also.Shared, ctx != null && ctx.Host.VariantGates.RestPlayGate(also.Shared, core), core);
                 }
                 if (also.Text != null)
                 {
@@ -193,7 +193,7 @@ namespace Velvet
                 Settle(dest, cls, keep);
             }
             changes.Note(dest, !themed && ctx != null
-                && ctx.TrackPlayGate(dest, core, StyleLayerPriority.Base, on: keep), core);
+                && ctx.Host.VariantGates.TrackPlayGate(dest, core, StyleLayerPriority.Base, on: keep), core);
             changes.Note(dest, HideInline(dest, core, ctx), core);
         }
 
@@ -293,7 +293,7 @@ namespace Velvet
             var gate = false;
             foreach (var shown in utilities)
             {
-                gate |= ctx != null && ctx.TrackPlayGate(element, shown, priority, on: true);
+                gate |= ctx != null && ctx.Host.VariantGates.TrackPlayGate(element, shown, priority, on: true);
                 if (StyleArbitraryValueResolver.IsInlineResolved(shown)
                     && StyleArbitraryValueResolver.TryParseLayer(shown, out var style))
                 {
@@ -315,7 +315,7 @@ namespace Velvet
             var gate = false;
             foreach (var utility in held.Utilities)
             {
-                gate |= utility != core && ctx != null && ctx.TrackPlayGate(element, utility, held.Priority, on: false);
+                gate |= utility != core && ctx != null && ctx.Host.VariantGates.TrackPlayGate(element, utility, held.Priority, on: false);
                 if (StyleArbitraryValueResolver.TryParseLayer(utility, out var style))
                 {
                     StyleArbitraryValueResolver.Clear(element, in style, held.Priority);
@@ -417,11 +417,11 @@ namespace Velvet
             {
                 if (_controlGate)
                 {
-                    ctx!.VariantGatedReSync?.Invoke(_control);
+                    ctx!.Host.VariantGates.VariantGatedReSync?.Invoke(_control);
                 }
                 if (_boxGate)
                 {
-                    ctx!.VariantGatedReSync?.Invoke(_box!);
+                    ctx!.Host.VariantGates.VariantGatedReSync?.Invoke(_box!);
                 }
             }
 
@@ -431,7 +431,7 @@ namespace Velvet
                 StyleArbitraryValueResolver.NotifyClassesChanged(element);
                 if (gateChanged)
                 {
-                    ctx!.VariantGatedReSync?.Invoke(element);
+                    ctx!.Host.VariantGates.VariantGatedReSync?.Invoke(element);
                 }
                 SilhouetteFaceStash.NotifyClassesChanged(element);
             }

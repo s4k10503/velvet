@@ -51,7 +51,7 @@ namespace Velvet
     // width, the way a CSS grid item stretched to its cell gives up its margins, so the row still fits N.
     //
     // Lifecycle mirrors StyleGapManipulator / StyleDivideManipulator: the reconciler attaches one per grid
-    // container, keeps it in ReconcilerContext.GridManipulators, and removes it on cleanup / dispose.
+    // container, keeps it in StylingState.GridManipulators, and removes it on cleanup / dispose.
     // UnregisterCallbacksFromTarget clears what it still owns, on the same terms the gap manipulator's
     // header states — the two share StylingState.ChildBoxOwners, both writing a child's margins.
     // Like the gap manipulator it iterates FiberNodePatcher.GetChildContainer,

@@ -80,7 +80,7 @@ namespace Velvet.Tests
 
         private string Shown(VisualElement leaf, string property) => property switch
         {
-            "gap" => _mounted.Root.Reconciler.Context.GapManipulators.ContainsKey(leaf) ? "drawn" : "none",
+            "gap" => _mounted.Root.Reconciler.Context.Host.Styling.GapManipulators.ContainsKey(leaf) ? "drawn" : "none",
             "background" => leaf.resolvedStyle.backgroundColor == Color.red ? "red" : "other",
             "ring" => RingOverlay.TryGet(leaf) == null ? "none" : "drawn",
             "shadow" => _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(leaf) ? "drawn" : "none",

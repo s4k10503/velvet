@@ -31,7 +31,7 @@ namespace Velvet
     //   zero-specificity `:where()` there.
     // A margin slot this pass does not ask for but still holds is handed back to the child's own layers.
     // Lifecycle mirrors the other style manipulators (StyleVariantManipulator): the
-    // reconciler attaches one per gap container, keeps it in ReconcilerContext.GapManipulators,
+    // reconciler attaches one per gap container, keeps it in StylingState.GapManipulators,
     // and removes it on cleanup / dispose. UnregisterCallbacksFromTarget clears what it still owns —
     // the margins on its current children, and on a departed one only while
     // StylingState.ChildBoxOwners still names this manipulator.

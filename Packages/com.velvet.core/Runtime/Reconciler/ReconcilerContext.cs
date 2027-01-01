@@ -118,9 +118,9 @@ namespace Velvet
     internal readonly record struct StackingFacts(int? Z, int Order);
 
     // Per-element bookkeeping for the class-driven passes a variant payload can change, held in
-    // ReconcilerContext.VariantGateClasses. An entry is opened by whichever comes first: the reconcile pass
+    // VariantGates.VariantGateClasses. An entry is opened by whichever comes first: the reconcile pass
     // that sees the element DECLARE a gated payload (FiberNodePatcher.RecordVariantGateSource), the create or
-    // patch that sees a gesture or drag channel or a play's classes carry one (ReconcilerContext.ExpectGatePayload,
+    // patch that sees a gesture or drag channel or a play's classes carry one (VariantGates.ExpectGatePayload,
     // ExpectPlayGates), a create or patch under a [&>*]: container (ChildVariantHostDepth), or the toggle
     // itself for an element none of those named — a play on an element ExpectPlayGates did not reach. It outlives an emptied token set,
     // because the array it holds is what the NEXT toggle will need and no reconcile need ever run again to
@@ -390,17 +390,11 @@ namespace Velvet
     // Holds the host-platform element operations and shared reconcile state injected into each subsystem.
     internal sealed class ReconcilerContext
     {
-        public FiberEventBindingManager EventManager { get; }
-        public FiberElementFactory FiberElementFactory { get; }
         public ComponentRegistry ComponentRegistry { get; }
         public FiberMemoCache FiberMemoCache { get; }
-        public StyleAnimationScheduler StyleAnimationScheduler { get; }
         public ComponentContextStack ComponentContextStack { get; }
         public FiberStack FiberStack { get; }
         public ReconcilerBufferPool BufferPool { get; }
-
-        // The panels this context renders onto, followed for the changes its own passes do not make.
-        public RelationalTreeWatch RelationalTreeWatch { get; }
 
         // The position an expanded walk committed each element with children at, for FiberContextSpine to tell which of
         // two places holding one component key it is in. An element a walk that expands nothing places is found by its
@@ -445,579 +439,26 @@ namespace Velvet
         // Empties every side-table enrolled. Used by Reconciler.Dispose to drop all element references at once.
         internal void ClearAllSideTables() => _elementSideTables.Clear();
 
-        // Stacked-variant manipulators (dark:hover:..., group-hover:focus:...), keyed by (target, outer owner,
-        // inner kind, inner name, leaf) so each distinct stacked leaf gets its own gated manipulator and is torn
-        // down with the element. The owner is the top-level manipulator instance (or a parent stacked
-        // manipulator for a 3-deep stack), so two different outer variants stacking the same inner+leaf stay
-        // distinct. innerName is the relational name of a NAMED inner (dark:group-hover/sidebar:bg-on) — "" for
-        // every other inner — so two stacked named relationals (dark:group-hover/a / dark:group-hover/b) get
-        // separate manipulators resolving their own source.
-        public IReadOnlyDictionary<(VisualElement target, object owner, long outerPriority, StyleVariantKind inner, string innerName, string? leaf), StyleStackedVariantManipulator> StackedVariantManipulators => _stackedVariantManipulators;
-        private readonly Dictionary<(VisualElement target, object owner, long outerPriority, StyleVariantKind inner, string innerName, string? leaf), StyleStackedVariantManipulator> _stackedVariantManipulators = new();
-
-        // The same registrations grouped by target, so a settle on one element reads that element's entries
-        // instead of copying the whole registry. Written only by AddStackedVariant, RemoveStackedVariant and
-        // ClearStackedVariants, beside the registry above. A target's entry goes with its last registration, so
-        // the index holds no element the registry has let go of. An entry carries its manipulator beside its
-        // key so that reading a target's manipulators looks no key up in the registry.
-        private readonly Dictionary<VisualElement, List<StackedVariantRegistration>> _stackedVariantsByTarget = new();
-
-        private readonly struct StackedVariantRegistration
-        {
-            public readonly (VisualElement target, object owner, long outerPriority, StyleVariantKind inner, string innerName, string? leaf) Key;
-            public readonly StyleStackedVariantManipulator Manipulator;
-
-            public StackedVariantRegistration((VisualElement target, object owner, long outerPriority, StyleVariantKind inner, string innerName, string? leaf) key,
-                StyleStackedVariantManipulator manipulator)
-            {
-                Key = key;
-                Manipulator = manipulator;
-            }
-        }
-
-        private void AddStackedVariant((VisualElement target, object owner, long outerPriority, StyleVariantKind inner, string innerName, string? leaf) key, StyleStackedVariantManipulator manipulator)
-        {
-            _stackedVariantManipulators[key] = manipulator;
-            if (!_stackedVariantsByTarget.TryGetValue(key.target, out var registrations))
-            {
-                registrations = new List<StackedVariantRegistration>();
-                _stackedVariantsByTarget[key.target] = registrations;
-            }
-            registrations.Add(new StackedVariantRegistration(key, manipulator));
-        }
-
-        private StyleStackedVariantManipulator? RemoveStackedVariant((VisualElement target, object owner, long outerPriority, StyleVariantKind inner, string innerName, string? leaf) key)
-        {
-            if (!_stackedVariantManipulators.Remove(key, out var removed))
-            {
-                return null;
-            }
-            var registrations = _stackedVariantsByTarget[key.target];
-            // MUTANT_SURVIVES(unreachable, boundary): AddStackedVariant listed every manipulator the registry
-            // holds under its key's target, so the loop finds removed and breaks before i reaches Count.
-            for (var i = 0; i < registrations.Count; i++)
-            {
-                if (ReferenceEquals(registrations[i].Manipulator, removed))
-                {
-                    registrations.RemoveAt(i);
-                    break;
-                }
-            }
-            if (registrations.Count == 0)
-            {
-                _stackedVariantsByTarget.Remove(key.target);
-            }
-            return removed;
-        }
-
-        internal void ClearStackedVariants()
-        {
-            _stackedVariantManipulators.Clear();
-            _stackedVariantsByTarget.Clear();
-        }
-
-        internal bool HasStackedVariantsOn(VisualElement target) => _stackedVariantsByTarget.ContainsKey(target);
-
-        // A caller walks the copy rather than the index: a settle applies a payload, and a payload that is
-        // itself a variant re-enters GateStackedVariant, which adds to and removes from the very list it would
-        // be reading. StackedVariantEdgeTests pins the case.
-        internal void CopyStackedVariantsOn(VisualElement target, List<StyleStackedVariantManipulator> into)
-        {
-            if (!_stackedVariantsByTarget.TryGetValue(target, out var registrations))
-            {
-                return;
-            }
-            foreach (var registration in registrations)
-            {
-                into.Add(registration.Manipulator);
-            }
-        }
-
-        // Walks the whole registry over a pooled copy, for the reason CopyStackedVariantsOn gives.
-        internal void ForEachStackedVariant<TState>(TState state,
-            System.Action<StyleStackedVariantManipulator, TState> action)
-        {
-            if (_stackedVariantManipulators.Count == 0)
-            {
-                return;
-            }
-            var stacked = BufferPool.RentStackedVariantList();
-            try
-            {
-                foreach (var manipulator in _stackedVariantManipulators.Values)
-                {
-                    stacked.Add(manipulator);
-                }
-                foreach (var manipulator in stacked)
-                {
-                    action(manipulator, state);
-                }
-            }
-            finally
-            {
-                BufferPool.ReturnStackedVariantList(stacked);
-            }
-        }
-
-        // Walked over a copy, each removed before it is detached and skipped once already gone: a detach closes
-        // its leaf through GateStackedVariant, which can remove a registration listed after it.
-        internal void DetachStackedVariants(VisualElement target)
-        {
-            if (!_stackedVariantsByTarget.TryGetValue(target, out var registrations))
-            {
-                return;
-            }
-            foreach (var registration in registrations.ToArray())
-            {
-                var removed = RemoveStackedVariant(registration.Key);
-                if (removed != null)
-                {
-                    target.RemoveManipulator(removed);
-                }
-            }
-        }
-
-        // Detaches and forgets every stacked manipulator owner gated, and every one those gated in turn, for an
-        // owner that is going away while its target stays: no call opens their gates again, and a retained one
-        // would otherwise stay on the element, hooked, until unmount.
-        internal void DropStackedVariants(object owner)
-        {
-            List<(VisualElement, object, long, StyleVariantKind, string, string?)>? owned = null;
-            foreach (var kv in _stackedVariantManipulators)
-            {
-                if (ReferenceEquals(kv.Key.owner, owner))
-                {
-                    (owned ??= new List<(VisualElement, object, long, StyleVariantKind, string, string?)>()).Add(kv.Key);
-                }
-            }
-            if (owned == null)
-            {
-                return;
-            }
-            foreach (var key in owned)
-            {
-                var dropped = RemoveStackedVariant(key);
-                if (dropped != null)
-                {
-                    key.Item1.RemoveManipulator(dropped);
-                    DropStackedVariants(dropped);
-                }
-            }
-        }
-
-        // Looks up/creates the stacked manipulator for this outer owner + inner variant + leaf and toggles its
-        // outer gate. Called by StyleVariantPayload.Apply when a payload is itself a variant. A named inner
-        // relational (group-hover/sidebar:) threads its name through so the nested manipulator resolves the
-        // named source, not the unnamed group/peer.
-        internal void GateStackedVariant(VisualElement target, object owner, string variantPayload,
-            bool outerOn, long outerPriority, int declaration)
-        {
-            if (!StyleVariantClass.TryParse(variantPayload, out var innerKind, out var innerName, out var leafPayload))
-            {
-                return;
-            }
-            // outerPriority is part of the key because two sub-states of one owning manipulator (dark: + sm:
-            // share the conditional manipulator; the six group/peer states share the relational one) have the
-            // same owner instance and must NOT share a stacked manipulator or its single outer-gate bit.
-            var key = (target, owner, outerPriority, innerKind, innerName ?? string.Empty, leafPayload);
-            if (outerOn)
-            {
-                if (!_stackedVariantManipulators.TryGetValue(key, out var m))
-                {
-                    var innerPriority = StyleLayerPriority.ForVariant(innerKind, innerName);
-                    var priority = StyleLayerPriority.Stack(outerPriority, innerPriority);
-                    m = new StyleStackedVariantManipulator(this, innerKind, innerName,
-                        new string?[] { leafPayload }, priority, declaration);
-                    m.SeedInner(Host.Styling.VariantManipulators.TryGetValue(target, out var local)
-                        ? local.Holds(innerKind)
-                        : StyleVariantManipulator.LiveHolds(target, innerKind));
-                    AddStackedVariant(key, m);
-                    target.AddManipulator(m);
-                }
-                else
-                {
-                    // A retained manipulator was built at an earlier render, and the rule's place moves with the
-                    // element's other rules; it takes the current one while its gate is still closed.
-                    m.Redeclare(declaration);
-                }
-                m.SetOuterGate(true);
-            }
-            else if (_stackedVariantManipulators.TryGetValue(key, out var m))
-            {
-                // Outer gate closed: clear the leaf. Level-based inners (dark, responsive) are then
-                // detached + dropped so their subscription (a stacked dark:'s process-wide
-                // DarkModeChanged) is released immediately, not left until unmount — safe because a
-                // re-created manipulator re-derives that ambient truth on attach. An EDGE-based
-                // inner (hover/focus/active, element-local or relational) must stay attached with
-                // just the gate closed: its pointer/focus signals fire only on state edges, so a
-                // fresh instance cannot re-seed "pointer already over" and a continuously-held
-                // hover would be lost across an outer close/reopen until a physical re-hover. Its
-                // hooks are per-element (no process-wide leak) and unmount still sweeps it.
-                m.SetOuterGate(false);
-                if (!m.RetainsAcrossOuterClose)
-                {
-                    target.RemoveManipulator(m);
-                    RemoveStackedVariant(key);
-                    DropStackedVariants(m);
-                }
-            }
-        }
-
-        public ElementSideTable<StyleGapManipulator> GapManipulators { get; } = new();
-        public ElementSideTable<StyleDivideManipulator> DivideManipulators { get; } = new();
-        public ElementSideTable<StyleGridManipulator> GridManipulators { get; } = new();
-
-        // Elements a VARIANT currently has a gate token toggled onto, keyed by that element. A gate token is
-        // one whose mere presence in a class array decides what a class-driven pass builds; the families are
-        // enumerated once, in StyleVariantPayload.IsVariantGateToken. Those
-        // passes are configured from the RECONCILED class array, which never carries such a token: `md:grid`
-        // is a variant token, and the bare `grid` it resolves to is written straight onto the live class list
-        // by the conditional manipulator without passing back through the reconciler. An entry here marks the
-        // element as one whose passes must read a class source that APPENDS the tokens recorded below to that
-        // array (see FiberNodePatcher.ResolveVariantClasses), so `gap-4 md:grid md:grid-cols-3` lays out as a
-        // spaced grid above the breakpoint and as a gapped flex row below it, and `md:shadow-lg` paints a
-        // shadow. Only the gate tokens are tracked, so an ordinary `hover:bg-red` element never gets an entry
-        // and never pays the composition. Written by StyleVariantPayload.Apply for EVERY variant family (state
-        // / conditional / relational / child / stacked / has-), since any of them can carry such a payload. A
-        // pure side-table (teardown is a plain Remove), so it is enrolled in _elementSideTables.
-        public ElementSideTable<VariantGateState> VariantGateClasses { get; } = new();
-
-        // Hook to re-run every class-driven pass a variant payload can change (the layout manipulators and
-        // the paint layers) against the element's current class source, set by FiberNodePatcher.
-        // StyleVariantPayload.Apply invokes it after a variant toggles one of the gate tokens above: that
-        // toggle happens outside any reconcile pass (a breakpoint crossing, a theme flip, a pointer state
-        // change), so nothing else would re-run those passes. Null until the patcher wires it.
-        public System.Action<VisualElement> VariantGatedReSync { get; set; } = null!;
-
-        // A class channel that is not a variant (whileHoverClass, a drag's class) carrying a gate token needs the
-        // element's class source recorded as a declared variant payload does (FiberNodePatcher.RecordVariantGateSource),
-        // so a toggle re-derives its paints. Called ahead of the create path's paint resolution.
-        internal void ExpectGatePayload(VisualElement element, string[] payloads)
-        {
-            if (StyleVariantPayload.CarriesGatePayload(payloads))
-            {
-                VariantGateClasses.TryAdd(element, new VariantGateState());
-            }
-        }
-
-        // A play's class (StyleAnimationClassUtils) as the composed class source sees it: a gate token the play
-        // shows ranks at the play's priority, one a play takes off that the reconciled array names is withheld
-        // from it, and any add restores a withheld token. A class put on at the base priority rests there, so it
-        // is the reconciled array's again. Returns whether the composition changed.
-        internal bool TrackPlayGate(VisualElement element, string token, long priority, bool on, bool important = false)
-        {
-            if (!StyleVariantPayload.IsVariantGateToken(token))
-            {
-                return false;
-            }
-            if (on)
-            {
-                var shown = priority != StyleLayerPriority.Base
-                    && TrackVariantGateClass(element,
-                        important && StyleVariantPayload.IsImportanceAware(token) ? "!" + token : token, priority,
-                        StyleVariantPayload.NoDeclaration, on: true);
-                return RestoreWithheld(element, token) | shown;
-            }
-            var hidden = UntrackPlayGate(element, token);
-            return (VariantGateClasses.TryGetValue(element, out var state) && state.Reconciled != null
-                    && ReconciledNames(state.Reconciled, token) && state.Withhold(token, on: true))
-                | hidden;
-        }
-
-        // A play's class that came to rest: the reconciled array carries it from now on.
-        internal bool RestPlayGate(VisualElement element, string token)
-            => StyleVariantPayload.IsVariantGateToken(token) && UntrackPlayGate(element, token);
-
-        // Drops the slot a play's class holds, at whichever of the two play bands it was shown in.
-        private bool UntrackPlayGate(VisualElement element, string token)
-            => Untrack(element, token, StyleLayerPriority.Animation) | Untrack(element, token, StyleLayerPriority.Exit);
-
-        private bool Untrack(VisualElement element, string token, long priority)
-            => TrackVariantGateClass(element, token, priority, StyleVariantPayload.NoDeclaration, on: false)
-                | TrackVariantGateClass(element, "!" + token, priority, StyleVariantPayload.NoDeclaration, on: false);
-
-        private bool RestoreWithheld(VisualElement element, string token)
-            => VariantGateClasses.TryGetValue(element, out var state) && state.Withhold(token, on: false);
-
-        private static bool ReconciledNames(string[] reconciled, string token)
-        {
-            foreach (var cls in reconciled)
-            {
-                if (!string.IsNullOrEmpty(cls) && StyleArbitraryValueResolver.StripImportant(cls, out _) == token)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        // ExpectGatePayload for the classes a play can show on element: a Motion's poses and transitions, and the
-        // classes of the transition of the presence child being emitted, whose classic play can land on an
-        // element of that child's ahead of its Motion.
-        internal void ExpectPlayGates(VisualElement element, MotionNode? motion)
-        {
-            if (motion != null)
-            {
-                ExpectTransitionGates(element, motion.Transition);
-                if (motion.Variants != null)
-                {
-                    foreach (var variant in motion.Variants.Values)
-                    {
-                        ExpectGatePayload(element, V.ParseClassNames(variant.ClassName));
-                        ExpectTransitionGates(element, variant.Transition);
-                    }
-                }
-            }
-            ExpectTransitionGates(element, PresenceAnchorMotion?.Transition);
-        }
-
-        private void ExpectTransitionGates(VisualElement element, StyleTransitionConfig? transition)
-        {
-            if (transition == null)
-            {
-                return;
-            }
-            ExpectGatePayload(element, transition.EnterFromClasses);
-            ExpectGatePayload(element, transition.EnterToClasses);
-            ExpectGatePayload(element, transition.ExitFromClasses);
-            ExpectGatePayload(element, transition.ExitToClasses);
-        }
-
-        // Records / drops one variant-applied gate token for target at the priority its payload was applied
-        // at — the same one StyleClassProjection layers the class itself at, so the token set and the class
-        // list rank and expire together — plus, for the rules that carry one, the rule place (see
-        // VariantDeclarations) that settles a tie inside that priority. Returns true when the composed order actually changed, so the
-        // caller signals a re-derive exactly once per real change: a manipulator may re-assert an
-        // already-applied payload, and an off-toggle for a payload that was never on is a no-op, either of
-        // which would drift a count.
-        internal bool TrackVariantGateClass(VisualElement target, string cls, long priority, int declaration,
-            bool on)
-        {
-            if (on)
-            {
-                if (!VariantGateClasses.TryGetValue(target, out var state))
-                {
-                    state = new VariantGateState();
-                    VariantGateClasses[target] = state;
-                }
-                return state.Track(cls, priority, declaration, on: true);
-            }
-
-            // The entry stays behind once its last token leaves: an empty token set is already what puts the
-            // element back on the cheap reconciled-array path, and the recorded array is what the NEXT toggle
-            // composes from — dropping it would leave a payload that turns on again with nothing to build on,
-            // since no reconcile need ever run in between to re-record it.
-            return VariantGateClasses.TryGetValue(target, out var current)
-                && current.Track(cls, priority, declaration, on: false);
-        }
-
-        // Per-divided-child dashed / dotted divider paint (divide-dashed / divide-dotted), keyed by the CHILD
-        // element (not the container) — the divider is painted on the child's own generateVisualContent, since
-        // a container paints BEHIND its children. Attached / updated by StyleDivideManipulator;
-        // FiberElementCleaner detaches it per child (so a keyed-list reorder recycling one child is still
-        // caught) and Reconciler.Dispose sweeps the rest.
-        public ElementSideTable<DivideDashChildBinding> DivideDashBindings { get; } = new();
-        // [&>*]:<utility> child-combinator variant — a manipulator on the CONTAINER that applies the wrapped
-        // payload to each direct child. Mirrors GapManipulators / DivideManipulators; removed on cleanup /
-        // dispose. The per-child stacked manipulators a state-variant payload spawns live in
-        // StackedVariantManipulators (keyed by the child) and are swept with each child, not here.
-        public ElementSideTable<StyleChildVariantManipulator> ChildVariantManipulators { get; } = new();
-
-        // Above zero while the children of a container carrying a [&>*]: token are being reconciled, so that each
-        // element made or patched there is recorded for the re-sync the container's payload raises
-        // (FiberNodePatcher.RecordVariantGateSource). Nested containers raise it further; it is a superset of the
-        // direct children, which costs a record per descendant and nothing else.
-        internal int ChildVariantHostDepth;
-
-        // Raises ChildVariantHostDepth for the span of a using, when hosts says the children being reconciled
-        // belong to a container carrying a [&>*]: token.
-        internal ChildVariantHostScope OpenChildVariantHost(bool hosts) => new(this, hosts);
-
-        internal readonly struct ChildVariantHostScope : System.IDisposable
-        {
-            private readonly ReconcilerContext _ctx;
-            private readonly bool _hosts;
-
-            public ChildVariantHostScope(ReconcilerContext ctx, bool hosts)
-            {
-                _ctx = ctx;
-                _hosts = hosts;
-                if (hosts)
-                {
-                    ctx.ChildVariantHostDepth++;
-                }
-            }
-
-            public void Dispose()
-            {
-                if (_hosts)
-                {
-                    _ctx.ChildVariantHostDepth--;
-                }
-            }
-        }
-
-        // Whether parent, as a reconcile target, is the child container of an element that carries a manipulator.
-        internal bool HostsChildVariant(VisualElement? parent)
-        {
-            if (ChildVariantManipulators.Count == 0 || parent == null)
-            {
-                return false;
-            }
-            if (ChildVariantManipulators.ContainsKey(parent))
-            {
-                return true;
-            }
-            var owner = ElementLists.Above(parent);
-            for (var level = 0; owner != null && level < 4; level++, owner = ElementLists.Above(owner))
-            {
-                if (ChildVariantManipulators.ContainsKey(owner)
-                    && ReferenceEquals(FiberNodePatcher.GetChildContainer(owner), parent))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        // Per-Motion-element bookkeeping of the class set actually APPLIED (base ClassNames plus any
-        // variant classes propagated from an ancestor Motion's active label, PLUS the variant-only classes
-        // alone — see MotionAppliedClassSet). The patch path diffs the new applied set against this stored one
-        // so a label change swaps the propagated classes even though the node's base ClassNames are unchanged,
-        // and replays that swap as a runtime variant transition when the variant-only classes actually
-        // changed and the node declares a Transition (see FiberNodePatcher.PlayMotionSwap). A pure side-table
-        // (bare Remove on teardown), so it is enrolled in _elementSideTables and cleared on element
-        // cleanup / reconciler dispose through that mechanism.
-        public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
-
-        // Per-Motion-element hold on a pending tween swap's inline-resolved tokens (see MotionHeldInline). A
-        // pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<MotionHeldInline> MotionHeldInline { get; } = new();
-
-        // Per-Motion-element record of the inline-resolved tokens a variant exit's swap wrote (see
-        // FiberNodePatcher.PlanInlineExit). A pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<string[]> MotionInlineExits { get; } = new();
-
-        // Per-Motion-element bookkeeping of the label last propagated to CHILDREN (Animate ?? ambient) —
-        // independent of MotionAppliedClasses above, because a "coordinator" Motion may propagate a label to
-        // descendants (for staggerChildren/delayChildren orchestration) while carrying no Variants of its own,
-        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PrepareMotion compares the
-        // freshly-resolved child label against this stored one to detect an ACTUAL change (not merely an
-        // unrelated re-render that happens to re-propagate the same label) before establishing a fresh
-        // MotionOrchestrationFrame — a re-render that keeps the same label must not re-trigger the stagger.
-        // A pure side-table (bare Remove on teardown), so it is enrolled in _elementSideTables and cleared
-        // on element cleanup / reconciler dispose through that mechanism.
-        public ElementSideTable<string> MotionChildLabel { get; } = new();
-
-        // The MotionNode each Motion element was last created or patched from. A keyed AnimatePresence child's
-        // removal reads it to find the Motions its committed subtree holds, including those behind a component
-        // or a memo, whose nodes the child's own VNode does not contain. A pure side-table (bare Remove on
-        // teardown), enrolled in _elementSideTables.
-        public ElementSideTable<MotionNode> MotionNodes { get; } = new();
-
         // The AnimatePresence child each top-level element a keyed child emits belongs to, and the emission
         // that recorded it. An element that is the top of an inner presence's child as well stays that inner
         // child's: PresenceChildRootOwner.Emission is what lets the outer child's emission, which runs around
         // the inner one, tell a claim made inside it from one left by an earlier emission. A pure side-table,
         // enrolled in _elementSideTables, so a root that leaves the tree leaves its presence child with it.
-        public ElementSideTable<PresenceChildRootOwner> PresenceChildRoots { get; } = new();
+        public InstanceSideTable<PresenceChildRootOwner> PresenceChildRoots { get; } = new();
 
         // Numbers each committing presence-child emission, for PresenceChildRootOwner.Emission.
         internal long PresenceChildEmissionCount;
 
-        // The wait each descendant Motion of an exiting presence child belongs to, by that Motion's element, so
+        // The plan each descendant Motion of an exiting presence child belongs to, by that Motion's element, so
         // a descendant torn down before its exit completes stops holding the child, and one torn down at all is
         // left alone by a later re-entry. FiberElementCleaner reaches it; it is not a pure side-table, because
-        // its teardown tells the wait.
-        public WalkTable<VisualElement, PresenceExitWait> PresenceDescendantExitWaits { get; } = new();
+        // its teardown tells the plan.
+        public WalkTable<VisualElement, PresenceMotions.ExitPlan> PresenceDescendantExitPlans { get; } = new();
 
-        // The element a V.Motion(layoutId:) id is registered to, and the box MotionLayoutIdDriver falls
-        // back to when that element gives none. A null element marks a torn-down element's box, which stays until
-        // another Motion takes the id. Keyed by the id string, not an element, so it
-        // cannot ride the _elementSideTables auto-clear mechanism below (that clears entries keyed BY
-        // a departing element, not entries that happen to reference one as a value) — ElementToLayoutId
-        // is the reverse index that makes manual cleanup possible: when an element is torn down, look up
-        // its id here, and only then touch the LayoutIdRegistry entry IF it still points at this exact
-        // element (a replacement created before the old element's teardown has already taken it over).
-        public Dictionary<string, (VisualElement? Element, LayoutIdBox? Box)> LayoutIdRegistry { get; } = new();
-        public ElementSideTable<string> ElementToLayoutId { get; } = new();
-        // How many layoutId Motions the children being created are inside, which a Motion created with no parent yet
-        // reads as an ancestor (MotionLayoutIdDriver.Corrects).
-        internal int LayoutIdMotionDepth;
         // The parent the children being reconciled are placed under (ChildReconciler.Reconcile).
         internal HostInstance ReconcileParent;
-        // The ids whose entry holds a box read under each parent, and the ids whose entry lost its element, oldest
-        // first (MotionLayoutIdDriver.SetEntry).
-        public Dictionary<VisualElement, HashSet<string>> LayoutIdBoxParents { get; } = new();
-        public Queue<string> LayoutIdSnapshotOrder { get; } = new();
 
-        // The live elements holding each id, in the order they joined it; LayoutIdRegistry names the lead among
-        // them. Each member's layout transition, for a lead it takes without a patch of its own; the inline
-        // visibility each member another leads held before it followed that lead; and the members inside a
-        // V.AnimatePresence child whose exit is running, with the element that child's exit started on.
-        public Dictionary<string, List<VisualElement>> LayoutIdMembers { get; } = new();
-        public ElementSideTable<LayoutIdTiming> LayoutIdTimings { get; } = new();
-        public ElementSideTable<StyleEnum<Visibility>> LayoutIdFollows { get; } = new();
-        // The ids of the Motions a V.Activity hides, which hold them again when they are shown.
-        public ElementSideTable<string> LayoutIdsHidden { get; } = new();
-        public ElementSideTable<VisualElement> LayoutIdExiting { get; } = new();
-        // The relegated presence children waiting for a lead to land (MotionLayoutIdDriver.Relegate).
-        public List<LayoutIdLanding> LayoutIdLandings { get; } = new();
-        // The translate, in pixels, the scale and the rotate, in degrees, a projection ended inside this render handed back
-        // to its element, which the element's resolved style shows only after the next style pass
-        // (MotionLayoutIdDriver.CreateProjection).
-        public ElementSideTable<(UnityEngine.Vector3? Translate, UnityEngine.Vector3? Scale, float? Rotate)> LayoutIdRestored { get; } = new();
-
-        // The GeometryChangedEvent callback a layoutId patch waits on for its new rect, with the box it
-        // tweens from. A registered callback, so it is removed explicitly at teardown like
-        // LayoutIdProjections below rather than through _elementSideTables.
-        public Dictionary<VisualElement, LayoutIdPendingSettle> LayoutIdPendingSettles { get; } = new();
-
-        // The layoutId Motions whose inline translate and scale MotionLayoutIdDriver currently writes, and
-        // the frame that steps and writes them, keyed by the tree it runs on (PanelHostContent.TreeOf). An element's
-        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its tree
-        // has none left.
-        public Dictionary<VisualElement, LayoutIdProjection> LayoutIdProjections { get; } = new();
-        public Dictionary<VisualElement, IVisualElementScheduledItem> LayoutIdFrames { get; } = new();
-
-        // Per-focus-scope bookkeeping (FiberElementProps.FocusScope / V.FocusScope), keyed by the scope
-        // root element, or by a V.FocusScope's start sentinel. The binding owns a registered AttachToPanelEvent callback (AutoFocus / lazy
-        // navigator attach), so it is NOT a pure side-table: FiberElementCleaner fires RestoreFocus and
-        // detaches it on teardown, and Reconciler.Dispose sweeps any binding still live at root disposal.
-        // FiberFocusNavigator consults this registry at event time (its ScopeWalk resolves an element's scopes
-        // against these keys).
-        public Dictionary<VisualElement, FocusScopeBinding> FocusScopeBindings { get; } = new();
-
-        internal List<DeferredAutoFocus> DeferredAutoFocus { get; } = new();
-
-        // Chained-portal focus bookkeeping (PanelFocusOrder.Chained): the DECLARING-panel placeholder that
-        // acts as the portal's proxy tab stop → the host record its focus forwards into, plus the reverse
-        // index (host panel root → placeholder) the host-edge escape consults. Entries are added in
-        // PlacePortalMounts and removed by FiberElementCleaner when the portal unmounts;
-        // Reconciler.Dispose sweeps the rest.
-        public Dictionary<VisualElement, PanelHostRecord> ChainedPlaceholders { get; } = new();
-        public Dictionary<VisualElement, VisualElement> ChainedHostRoots { get; } = new();
-
-        // Appended-portal focus bookkeeping (PanelFocusOrder.Appended): each appended portal's placeholder → its
-        // host record, and the hosts in the order their first appended portal mounted, which is the order they
-        // follow the tree's own panel in Tab order. Maintained by FiberFocusNavigator.ConfigurePortalFocusOrder and
-        // ReleaseAppended; Reconciler.Dispose sweeps the rest.
-        public Dictionary<VisualElement, PanelHostRecord> AppendedPlaceholders { get; } = new();
-        public List<PanelHostRecord> AppendedHosts { get; } = new();
-
-        // The panel roots FiberFocusNavigator has attached its listeners to, with the registered
-        // callbacks retained so Reconciler.Dispose can unregister them (panel roots belong to the user /
-        // the host panels and can outlive this reconciler). Keyed by the panel's TRUE root
-        // (panel.visualTree), so two attach requests from different elements of one panel dedup.
-        public Dictionary<VisualElement, (EventCallback<NavigationMoveEvent> OnMove, EventCallback<NavigationMoveEvent> OnArrow, EventCallback<FocusInEvent> OnFocusIn, EventCallback<FocusOutEvent> OnFocusOut)> NavigatorAttachments { get; } = new();
-
-        // Deferred navigator attachments: elements whose panel was unresolved when EnsureAttached ran (a
-        // detached mount root, a placeholder configured before its declaring tree attaches), each holding
-        // a self-removing AttachToPanelEvent hook. Tracked so DetachAll can unregister hooks that never
-        // fired.
-        public List<NavigatorPendingAttach> NavigatorPendingAttachHooks { get; } = new();
-
-        internal UIToolkitHostContext Host { get; } = new();
+        internal UIToolkitHostContext Host { get; }
 
         // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:
         // null = idle. See DndActiveDrag for the state machine.
@@ -1085,10 +526,6 @@ namespace Velvet
         // placeholder's parent cannot answer that: one built inside an element whose creation then failed or
         // suspended is still parented by that element, which no caller holds.
         internal HashSet<HostInstance> PendingHostPlaceholders { get; } = new();
-
-        // What FiberNodePatcher.RestyleTreeAround was asked to re-derive while this context's pass was open, which the
-        // end of the pass does once its writes have applied (Reconciler.FinishPass).
-        internal HashSet<VisualElement> TreeRestyleSeeds { get; } = new();
 
         // Set once this context places rows into a container another context also places rows into
         // (SharedRowContainers); until then a structural pass reads nothing more than its own rules.
@@ -1605,13 +1042,6 @@ namespace Velvet
 
         // Set by the first V.Activity, whose children mount behind it.
         internal bool HoldsAnActivity { get; set; }
-
-        internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
-
-        // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
-        internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
-
-        internal ActivityMotions? Motions { get; set; }
 
         // The hidden V.Activity whose render a suspend gives up, while its updates are taken back.
         internal ComponentFiber? ActivityGivenUp { get; set; }
@@ -2984,25 +2414,6 @@ namespace Velvet
         // siblings, as it is patched.
         internal bool PatchesEveryNode => PresenceReturns != null;
 
-        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
-        // patches them, and played where the commit cancels each one's exit.
-        internal sealed class PresenceReturnPlays
-        {
-            private Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
-
-            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
-
-            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
-            {
-                if (element == null) return null;
-                return _plays.TryGetValue(element, out var play) ? play : null;
-            }
-
-            internal Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> Copy() => new(_plays);
-
-            internal void PutBack(Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> plays) => _plays = plays;
-        }
-
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and
@@ -3016,7 +2427,7 @@ namespace Velvet
         {
             for (var ancestor = instance; !ancestor.IsNone; ancestor = ChildLists.ParentOf(ancestor))
             {
-                if (ancestor.ElementOrNull() is { } element && PresenceChildRoots.TryGetValue(element, out var owner))
+                if (PresenceChildRoots.TryGetValue(ancestor.Value!, out var owner))
                 {
                     return new PresenceChildContext(owner.State, owner.Key, !owner.State.IsLeaving(owner.Key));
                 }
@@ -3024,40 +2435,29 @@ namespace Velvet
             return null;
         }
 
-        // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
-        // from classes are the resting pose a cancel returns to. OnlyHeld: it lands at once but for a slot or a wait.
-        internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default,
-            bool OnlyHeld = false);
-
-        // Counts one exiting presence child's exits down and settles when the last has completed or left the
-        // tree. A re-entry cancels the exits still playing and drops the wait from
+        // Counts one exiting presence child's exits down, the host's plan as one and each inner presence's as one, and
+        // settles when the last has completed or left the tree. A re-entry cancels the exits still playing and drops the wait from
         // PresenceBoundaryState.ExitWaits, which a teardown's deferred settle is read against.
         internal sealed class PresenceExitWait
         {
-            internal enum DescendantStatus { Playing, Completed, Gone }
-
-            private readonly DescendantStatus[] _statuses;
             private int _pending;
             private bool _settled;
             private readonly System.Action _onSettled;
-            private readonly System.Action<VisualElement?> _onSettledByTeardown;
+            private readonly System.Action<HostInstance> _onSettledByTeardown;
 
             // inners are the propagating presences under this child that still have exits to play, each of which
             // holds one slot of the count until its own exits are done.
-            internal PresenceExitWait(bool anchorPlays, List<PresenceDescendantExit> descendants,
-                List<PresenceBoundaryState>? inners, System.Action onSettled,
-                System.Action<VisualElement?> onSettledByTeardown)
+            internal PresenceExitWait(PresenceExitPlan? plan, List<PresenceBoundaryState>? inners, System.Action onSettled,
+                System.Action<HostInstance> onSettledByTeardown)
             {
-                Descendants = descendants;
-                _statuses = new DescendantStatus[descendants.Count];
-                _pending = descendants.Count + (inners?.Count ?? 0) + (anchorPlays ? 1 : 0);
+                Plan = plan;
+                _pending = (inners?.Count ?? 0) + (plan?.Plays == true ? 1 : 0);
                 _onSettled = onSettled;
                 _onSettledByTeardown = onSettledByTeardown;
                 Registrations = Register(inners);
             }
 
-            internal List<PresenceDescendantExit> Descendants { get; }
+            internal PresenceExitPlan? Plan { get; }
 
             internal PresenceRegistration[] Registrations { get; }
 
@@ -3109,53 +2509,16 @@ namespace Velvet
 
             internal void TearDownRegistration()
             {
-                if (Settles()) _onSettledByTeardown(null);
+                if (Settles()) _onSettledByTeardown(default);
             }
 
-            internal DescendantStatus StatusOf(int index) => _statuses[index];
-
-            // The variant exit the child's anchor plays, null where it plays none.
-            internal StyleTransitionConfig? AnchorExit { private get; init; }
-
-            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
-
-            // The variant exit of a descendant that has completed.
-            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            // The host's finished: gone is what left the tree and ended the plan, none where it completed.
+            internal void FinishPlan(HostInstance gone)
             {
-                var index = IndexOf(element);
-                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
-                    ? Descendants[index].Config : null;
+                if (!Settles()) return;
+                if (!gone.IsNone) _onSettledByTeardown(gone);
+                else if (TrySettle()) _onSettled();
             }
-
-            internal void CompleteAnchor()
-            {
-                CompletedAnchorExit = AnchorExit;
-                if (Settles() && TrySettle()) _onSettled();
-            }
-
-            internal void CompleteDescendant(VisualElement element)
-            {
-                _statuses[IndexOf(element)] = DescendantStatus.Completed;
-                if (Settles() && TrySettle()) _onSettled();
-            }
-
-            // A descendant leaving the tree is marked whatever its exit had reached, so nothing touches its
-            // element again: a pooled element can already be serving another mount. Only one still playing
-            // was being waited for.
-            internal void TearDown(VisualElement element)
-            {
-                var index = IndexOf(element);
-                if (_statuses[index] != DescendantStatus.Playing)
-                {
-                    _statuses[index] = DescendantStatus.Gone;
-                    return;
-                }
-                _statuses[index] = DescendantStatus.Gone;
-                if (Settles()) _onSettledByTeardown(element);
-            }
-
-            private int IndexOf(VisualElement element)
-                => Descendants.FindIndex(exit => ReferenceEquals(exit.Element, element));
 
             private bool Settles() => --_pending == 0;
         }
@@ -3666,13 +3029,10 @@ namespace Velvet
 
         public ReconcilerContext()
         {
-            EventManager = new FiberEventBindingManager(BatchScheduler);
-            FiberElementFactory = new FiberElementFactory(EventManager);
+            Host = new UIToolkitHostContext(this);
             ComponentRegistry = new ComponentRegistry(this);
             Remounts = new BoundaryRemounts(this);
-            RelationalTreeWatch = new RelationalTreeWatch(this);
             FiberMemoCache = new FiberMemoCache();
-            StyleAnimationScheduler = new StyleAnimationScheduler { Context = this };
             ComponentContextStack = new ComponentContextStack();
             FiberStack = new FiberStack();
             BufferPool = new ReconcilerBufferPool();
@@ -3681,24 +3041,13 @@ namespace Velvet
             _pendingCompletionsLog = new(PendingCompletions);
             _elementSideTables.Enroll(WalkPlaces);
             _elementSideTables.Enroll(ElementNodes);
-            _elementSideTables.Enroll(MotionAppliedClasses);
-            _elementSideTables.Enroll(MotionHeldInline);
-            _elementSideTables.Enroll(MotionInlineExits);
-            _elementSideTables.Enroll(MotionChildLabel);
-            _elementSideTables.Enroll(MotionNodes);
-            _elementSideTables.Enroll(MotionsInActivities);
-            _elementSideTables.Enroll(PresetEnterTargets);
             _elementSideTables.Enroll(PresenceChildRoots);
-            _elementSideTables.Enroll(ElementToLayoutId);
-            _elementSideTables.Enroll(LayoutIdTimings);
-            _elementSideTables.Enroll(LayoutIdFollows);
-            _elementSideTables.Enroll(LayoutIdsHidden);
-            _elementSideTables.Enroll(LayoutIdExiting);
-            _elementSideTables.Enroll(LayoutIdRestored);
             Host.Styling.Enroll(_elementSideTables);
             Host.Paint.Enroll(_elementSideTables);
+            Host.Motion.Enroll(_elementSideTables);
+            _elementSideTables.Enroll(Host.VariantGates.VariantGateClasses);
+            Host.LayoutId.Enroll(_elementSideTables);
             _elementSideTables.Enroll(Host.DragAndDrop.NoDragElements);
-            _elementSideTables.Enroll(VariantGateClasses);
             _elementSideTables.Enroll(ZLayerHosts);
             _elementSideTables.Enroll(ZLayerMembers);
             _elementSideTables.Enroll(StackingFacts);
@@ -3706,7 +3055,7 @@ namespace Velvet
             _elementSideTables.Enroll(StackingParents);
             _elementSideTables.Enroll(PinnedGhosts);
             _elementSideTables.Enroll(RefsRemoved);
-            Host.EnrollReleased(this, _elementSideTables);
+            Host.EnrollReleased(_elementSideTables);
             FiberPortalRegistry.TargetRegistered += OnPortalTargetRegistered;
         }
 

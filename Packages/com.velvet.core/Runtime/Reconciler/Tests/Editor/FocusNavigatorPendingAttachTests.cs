@@ -71,7 +71,7 @@ namespace Velvet.Tests
             // Assert — the attachment is read beside the count, because a hook that never fired leaves the
             // count where firing should have.
             Assert.That(
-                (_reconciler.Context.NavigatorAttachments.ContainsKey(_element.panel.visualTree),
+                (_reconciler.Context.Host.Focus.NavigatorAttachments.ContainsKey(_element.panel.visualTree),
                     CallbackRegistryProbe.BubbleUpCallbackCount(_element) - before),
                 Is.EqualTo((true, 0)));
         }
@@ -94,7 +94,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                _reconciler.Context.NavigatorAttachments.ContainsKey(_secondWindow.rootVisualElement.panel.visualTree),
+                _reconciler.Context.Host.Focus.NavigatorAttachments.ContainsKey(_secondWindow.rootVisualElement.panel.visualTree),
                 Is.True);
         }
 
@@ -106,14 +106,14 @@ namespace Velvet.Tests
             // Arrange — the attachment is dropped after the first event, so a handler that ran again would make it anew.
             FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
             _window.rootVisualElement.Add(_element);
-            _reconciler.Context.NavigatorAttachments.Clear();
+            _reconciler.Context.Host.Focus.NavigatorAttachments.Clear();
 
             // Act
             using var again = AttachToPanelEvent.GetPooled();
             _element.SimulateEvent(again);
 
             // Assert
-            Assert.That(_reconciler.Context.NavigatorAttachments, Is.Empty);
+            Assert.That(_reconciler.Context.Host.Focus.NavigatorAttachments, Is.Empty);
         }
 
         // GREEN_ON_BASE(refactor): the base's DetachAll unregisters a hook that never fired too; moving

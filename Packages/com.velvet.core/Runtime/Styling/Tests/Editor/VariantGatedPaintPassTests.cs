@@ -274,7 +274,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), first);
             var card = scope.Root.Q<VisualElement>("card");
             VelvetTheme.IsDark = true;
-            var before = scope.Reconciler.Context.VariantGateClasses[card].Resolved;
+            var before = scope.Reconciler.Context.Host.VariantGates.VariantGateClasses[card].Resolved;
             ClassNameCacheTestAccess.ClearForTest();
             var second = new VNode[] { V.Div(className: "bg-[#FFFFFF] dark:shadow-lg", name: "card") };
 
@@ -282,7 +282,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, first, second);
 
             // Assert — the same array instance, so the patch composed nothing and allocated nothing.
-            Assert.That(scope.Reconciler.Context.VariantGateClasses[card].Resolved, Is.SameAs(before));
+            Assert.That(scope.Reconciler.Context.Host.VariantGates.VariantGateClasses[card].Resolved, Is.SameAs(before));
         }
 
         [Test]

@@ -159,7 +159,7 @@ namespace Velvet
         public void AddTransform(string cls, int place, List<MotionPoseToken> into)
         {
             if (!StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) return;
-            AwaitsStyles |= _unstyled && _context?.StyleAnimationScheduler.Mounts(_element) == true;
+            AwaitsStyles |= _unstyled && _context?.Host.Motion.StyleAnimationScheduler.Mounts(_element) == true;
             if (StyleSheetClassRules.TransformOf(_element, cls, "scale")?.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 is { Length: 1 or 2 or 3 } scale)
             {
@@ -264,7 +264,7 @@ namespace Velvet
             using var themeScope = context.UseTheme();
             context.NoteSwapped(fromClasses);
             context.NoteSwapped(toClasses);
-            context.Uncovered = context._context?.StyleAnimationScheduler.UncoveredBy(context._element, toClasses)
+            context.Uncovered = context._context?.Host.Motion.StyleAnimationScheduler.UncoveredBy(context._element, toClasses)
                 ?? context.Uncovered;
             context.AwaitsStyles |= context._unstyled && !context.AwaitsStyles
                 && context.RestsOnUnplanned(fromClasses, toClasses);
@@ -308,7 +308,7 @@ namespace Velvet
             var resting = new List<string>();
             // While a swap holds the pose it leaves (MotionHeldInline), the list recorded has the base classes that pose
             // overrides left out of it.
-            var written = _context != null && _context.MotionHeldInline.TryGetValue(_element, out var hold)
+            var written = _context != null && _context.Host.Motion.MotionHeldInline.TryGetValue(_element, out var hold)
                 ? hold.Target : StyleCustomProperties.RecordedClasses(_element);
             foreach (var cls in written)
             {
@@ -337,7 +337,7 @@ namespace Velvet
         public string[] AllResting()
         {
             var resting = new List<string>(RestingClasses());
-            foreach (var cls in _context?.MotionAppliedClasses.GetValueOrDefault(_element).Merged ?? Array.Empty<string>())
+            foreach (var cls in _context?.Host.Motion.MotionAppliedClasses.GetValueOrDefault(_element).Merged ?? Array.Empty<string>())
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
                 if (!_swapped.Contains(core) && StyleArbitraryValueResolver.IsInlineResolved(core) && !resting.Contains(cls))

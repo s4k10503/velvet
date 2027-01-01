@@ -186,7 +186,7 @@ namespace Velvet
             {
                 if (element.Value is not VisualElement visual) continue;
                 _ctx.PendingZLayerResorts.Remove(visual);
-                _ctx.TreeRestyleSeeds.Remove(visual);
+                _ctx.Host.Styling.TreeRestyleSeeds.Remove(visual);
             }
         }
 

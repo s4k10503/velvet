@@ -132,7 +132,7 @@ namespace Velvet
                 return true;
             }
             if (!StyleInputBoxSurface.IsBox(element)
-                || !ctx.VariantGateClasses.TryGetValue(ElementLists.ParentOf(element), out var control)
+                || !ctx.Host.VariantGates.VariantGateClasses.TryGetValue(ElementLists.ParentOf(element), out var control)
                 || control.Reconciled == null)
             {
                 return false;

@@ -40,7 +40,7 @@ namespace Velvet.Tests
                 .Where(state => IsSideTable(state.Property))
                 .Select(state => (state.Property.Name, (IDictionary)state.Property.GetValue(state.Owner)!))
                 .Append((nameof(FiberFontScope.Families), (IDictionary)_context.Host.Styling.FontScope.Families))
-                // RelationalSourceSet.DropDeparted takes the sources' entries out.
+                // RelationalSourceSet.DropDeparted takes the sources' entries out, so the sweep is not to.
                 .Where(entry => !Released().Contains(entry.Item2)
                     && !ReferenceEquals(entry.Item2, _context.Host.Styling.RelationalVariantSources));
 
@@ -202,11 +202,11 @@ namespace Velvet.Tests
             for (var i = 0; i < elements.Count; i++)
             {
                 _context.Host.Styling.TextRawText[elements[i]] = "raw" + i;
-                _context.MotionChildLabel[elements[i]] = "label" + i;
+                _context.Host.Motion.MotionChildLabel[elements[i]] = "label" + i;
             }
 
             // Act
-            var read = elements.Select(element => _context.Host.Styling.TextRawText[element] + _context.MotionChildLabel[element]);
+            var read = elements.Select(element => _context.Host.Styling.TextRawText[element] + _context.Host.Motion.MotionChildLabel[element]);
 
             // Assert
             Assert.That(read, Is.EqualTo(Enumerable.Range(0, 100).Select(i => "raw" + i + "label" + i)));
@@ -231,7 +231,17 @@ namespace Velvet.Tests
             Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
 
-        // Making one of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
+        // Keyed by a parent, a tree or a panel root, or taken down by a step that reads more than its own entry.
+        private static readonly string[] s_mapsOfTheirOwn =
+        {
+            nameof(LayoutIdState.LayoutIdBoxParents), nameof(LayoutIdState.LayoutIdPendingSettles),
+            nameof(LayoutIdState.LayoutIdProjections), nameof(LayoutIdState.LayoutIdFrames),
+            nameof(FocusState.FocusScopeBindings), nameof(FocusState.ChainedPlaceholders), nameof(FocusState.ChainedHostRoots),
+            nameof(FocusState.AppendedPlaceholders), nameof(FocusState.NavigatorAttachments), "_stackedVariantsByTarget",
+        };
+
+        // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.
+        // Making another of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
         // entry of theirs goes where the element it names is retired.
         [Test]
         public void Given_TheHostSections_When_TheirFieldsAreRead_Then_NoneIsAMapOfItsOwnKeyedByElement()
@@ -241,10 +251,27 @@ namespace Velvet.Tests
                 .Where(static section => section.FieldType != typeof(OccupantState))
                 .SelectMany(static section => section.FieldType.GetFields(Instance | BindingFlags.Public))
                 .Where(static field => field.FieldType.GetGenericArguments() is var of && of.Length > 1 && of[0] == typeof(VisualElement))
-                .Select(static field => field.Name);
+                .Select(static field => field.Name).Where(static name => !s_mapsOfTheirOwn.Any(map => name == map || name == $"<{map}>k__BackingField"));
 
             // Assert
             Assert.That(string.Join(", ", keyed), Is.Empty);
+        }
+
+        // GREEN_ON_BASE(characterization): the base looks for an entry in the one table it is asked of.
+        // Taking out whatever entry the element's record names first reddens it.
+        [Test]
+        public void Given_AnElementInAnotherTable_When_ItIsRemovedFromOneItIsNotIn_Then_NothingIsRemoved()
+        {
+            // Arrange
+            _context.Host.Styling.TextRawText[_element] = "raw";
+            _context.Host.Styling.TextRawText[new VisualElement()] = "other";
+            _context.Host.Motion.MotionChildLabel[new VisualElement()] = "label";
+
+            // Act
+            var removed = _context.Host.Motion.MotionChildLabel.Remove(_element);
+
+            // Assert
+            Assert.That(removed, Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base's sweep knows nothing of a table whose entries are released.
@@ -253,16 +280,16 @@ namespace Velvet.Tests
         public void Given_AnElementInReleasedTablesToo_When_ThePureOnesAreSwept_Then_TheOthersKeepTheirEntries()
         {
             // Arrange
-            _context.GapManipulators[_element] = null!;
+            _context.Host.Styling.GapManipulators[_element] = null!;
             _context.Host.Styling.TextRawText[_element] = "raw";
-            _context.DivideManipulators[_element] = null!;
+            _context.Host.Styling.DivideManipulators[_element] = null!;
 
             // Act
             _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
-            Assert.That((_context.GapManipulators.ContainsKey(_element) ? "gap " : "")
-                + (_context.DivideManipulators.ContainsKey(_element) ? "divide" : ""), Is.EqualTo("gap divide"));
+            Assert.That((_context.Host.Styling.GapManipulators.ContainsKey(_element) ? "gap " : "")
+                + (_context.Host.Styling.DivideManipulators.ContainsKey(_element) ? "divide" : ""), Is.EqualTo("gap divide"));
         }
 
         // Releasing in the order the record names the tables reddens it.
@@ -289,8 +316,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var tables = new ElementSideTables();
+            var earlier = new ElementSideTable<string>();
             var later = new ElementSideTable<string>();
             tables.Enroll(later, TeardownStage.Drivers, static (_, _, _) => { });
+            tables.Enroll(earlier, TeardownStage.Paint, static (_, _, _) => { });
+            earlier[_element] = "earlier";
             later[_element] = "later";
 
             // Act

@@ -727,7 +727,7 @@ namespace Velvet.Tests
         {
             // Arrange
             MountAndLayout(V.Component(ConditionalWorldSpaceHost, key: "root"));
-            var events = _mounted.Root.Reconciler!.Context.EventManager;
+            var events = _mounted.Root.Reconciler!.Context.Host.Elements.EventManager;
             var root = NewDocs()[0].rootVisualElement;
             var bridgedWhileMounted = events.IsBridgeAnchor(root);
 

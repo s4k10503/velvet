@@ -61,7 +61,7 @@ namespace Velvet.Tests
                 .Invoke(null, arguments)!;
 
         // GREEN_ON_BASE(characterization): the base moves a replaced host root's chained-ring ownership to its successor.
-        // Drop `ctx.ChainedHostRoots[root] = owner;` from RekeyChainedHost and the successor holds no owner.
+        // Drop `ctx.Host.Focus.ChainedHostRoots[root] = owner;` from RekeyChainedHost and the successor holds no owner.
         [Test]
         public void Given_APortalChainedHostRootOwnedByAPlaceholder_When_TheRootIsReplaced_Then_TheSuccessorHoldsTheOwner()
         {
@@ -69,13 +69,13 @@ namespace Velvet.Tests
             var previousRoot = new VisualElement();
             var successor = new VisualElement();
             var owner = new VisualElement();
-            Context.ChainedHostRoots[previousRoot] = owner;
+            Context.Host.Focus.ChainedHostRoots[previousRoot] = owner;
 
             // Act
             FiberFocusNavigator.RekeyChainedHost(previousRoot, successor, Context);
 
             // Assert
-            Assert.That(Context.ChainedHostRoots.TryGetValue(successor, out var held) ? held : null, Is.SameAs(owner));
+            Assert.That(Context.Host.Focus.ChainedHostRoots.TryGetValue(successor, out var held) ? held : null, Is.SameAs(owner));
         }
 
         // GREEN_ON_BASE(characterization): the base reports focus already inside a scope as taken.
@@ -133,7 +133,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base defers one entry for a hidden scope however often its autoFocus is attempted.
-        // Drop the `!ctx.DeferredAutoFocus.Exists(...)` term from FireAutoFocusOnce and the second attempt adds a
+        // Drop the `!ctx.Host.Focus.DeferredAutoFocus.Exists(...)` term from FireAutoFocusOnce and the second attempt adds a
         // second entry.
         [Test]
         public void Given_AHiddenScopeWhoseAutoFocusIsAttemptedTwice_When_BothAttemptsRun_Then_OneEntryIsDeferred()
@@ -147,7 +147,7 @@ namespace Velvet.Tests
             Call("FireAutoFocusOnce", _target, binding);
 
             // Assert
-            Assert.AreEqual(1, Context.DeferredAutoFocus.Count);
+            Assert.AreEqual(1, Context.Host.Focus.DeferredAutoFocus.Count);
         }
 
         // GREEN_ON_BASE(characterization): the base applies the panel's pending styles before a released deferral looks for a focusable.
@@ -162,7 +162,7 @@ namespace Velvet.Tests
             _inner.AddToClassList("portal-focus-stylesheet-hidden");
             EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
             _inner.RemoveFromClassList("portal-focus-stylesheet-hidden");
-            Context.DeferredAutoFocus.Add(new DeferredAutoFocus(_target, Binding(autoFocus: true), null));
+            Context.Host.Focus.DeferredAutoFocus.Add(new DeferredAutoFocus(_target, Binding(autoFocus: true), null));
 
             // Act
             FocusScopeDriver.FireDeferredAutoFocus(Context);
@@ -172,13 +172,13 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base removes a deferral once it is released.
-        // Drop `ctx.DeferredAutoFocus.Remove(entry);` from FireDeferredAutoFocus and the next release takes focus
+        // Drop `ctx.Host.Focus.DeferredAutoFocus.Remove(entry);` from FireDeferredAutoFocus and the next release takes focus
         // back into the scope.
         [Test]
         public void Given_AReleasedDeferral_When_FocusLeftTheScopeAndAnotherCommitReleases_Then_FocusStaysOutside()
         {
             // Arrange
-            Context.DeferredAutoFocus.Add(new DeferredAutoFocus(_target, Binding(autoFocus: true), null));
+            Context.Host.Focus.DeferredAutoFocus.Add(new DeferredAutoFocus(_target, Binding(autoFocus: true), null));
             FocusScopeDriver.FireDeferredAutoFocus(Context);
             _outside.Focus();
 

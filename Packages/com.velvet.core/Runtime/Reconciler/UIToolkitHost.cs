@@ -24,14 +24,15 @@ namespace Velvet
             _cleaner = core.ElementCleaner;
             _portals = new PanelPortals(_ctx);
             _teardown = new ElementTeardown(_ctx);
+            Motion = new PresenceMotions(_ctx, _patcher);
             Container = container.AsInstance();
-            FrameClock = new PanelFrameClock(_ctx.StyleAnimationScheduler);
+            FrameClock = new PanelFrameClock(_ctx.Host.Motion.StyleAnimationScheduler);
             if (container != null)
             {
                 ReadThemeFrom(container);
                 SharedRowContainers.NotePlacer(this, _ctx, Container);
             }
-            if (motionClock != null) _ctx.StyleAnimationScheduler.MountOn(motionClock);
+            if (motionClock != null) _ctx.Host.Motion.StyleAnimationScheduler.MountOn(motionClock);
         }
 
         internal override HostInstance Container { get; }
@@ -39,6 +40,8 @@ namespace Velvet
         internal override IHostScheduler Scheduler => PanelHostScheduler.Instance;
 
         internal override IFrameClock FrameClock { get; }
+
+        internal override IMotionHost Motion { get; }
 
         internal void ReadThemeFrom(VisualElement root)
         {
@@ -49,7 +52,7 @@ namespace Velvet
         public override void Dispose()
         {
             // Released with the tree already, but for one whose first render threw.
-            _ctx.StyleAnimationScheduler.ReleaseClock();
+            _ctx.Host.Motion.StyleAnimationScheduler.ReleaseClock();
             StyleThemeTokens.Release(_ctx);
             // After the unmount, which releases what the tree itself holds.
             DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
@@ -268,11 +271,11 @@ namespace Velvet
         // After the Portals' children joined their targets, whose matches they can change.
         private void RestyleSeeds()
         {
-            foreach (var seed in _ctx.TreeRestyleSeeds)
+            foreach (var seed in _ctx.Host.Styling.TreeRestyleSeeds)
             {
                 _patcher.ApplyStructuralVariants(seed);
             }
-            FiberNodePatcher.RefreshHasVariantsAbove(_ctx.TreeRestyleSeeds);
+            FiberNodePatcher.RefreshHasVariantsAbove(_ctx.Host.Styling.TreeRestyleSeeds);
         }
 
         private void EndPass(HostInstance reconciledInto)
@@ -298,7 +301,7 @@ namespace Velvet
             _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             _ctx.SyncPortalRowFamilies();
             // After the placement of the Portals' rows, which puts them onto other panels.
-            _ctx.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
+            _ctx.Host.Styling.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
         }
     }
 }

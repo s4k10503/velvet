@@ -439,14 +439,14 @@ namespace Velvet.Tests
             using var store = new ScopeStore(string.Empty, "@container w-[600px] shrink-[0]", "@md:hover:bg-wide");
             var leaf = MountScope(store, "@container");
             var context = _mounted.Root.Reconciler.Context;
-            var stackedWhileDeclared = context.HasStackedVariantsOn(leaf);
+            var stackedWhileDeclared = context.Host.StackedVariants.HasStackedVariantsOn(leaf);
 
             // Act
             store.SetLeaf("p-2");
             Drain();
 
             // Assert
-            Assert.That((stackedWhileDeclared, context.HasStackedVariantsOn(leaf)), Is.EqualTo((true, false)));
+            Assert.That((stackedWhileDeclared, context.Host.StackedVariants.HasStackedVariantsOn(leaf)), Is.EqualTo((true, false)));
         }
 
         [Test]

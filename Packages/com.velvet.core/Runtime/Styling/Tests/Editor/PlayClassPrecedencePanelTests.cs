@@ -499,7 +499,7 @@ namespace Velvet.Tests
             var element = MountGapEnter();
 
             // Assert
-            Assert.That(Context.GapManipulators.ContainsKey(element), Is.True);
+            Assert.That(Context.Host.Styling.GapManipulators.ContainsKey(element), Is.True);
         }
 
         [Test]
@@ -508,14 +508,14 @@ namespace Velvet.Tests
             // Arrange
             var element = MountGapEnter();
             // Whether the gap applies while the enter shows it.
-            var shown = Context.GapManipulators.ContainsKey(element);
+            var shown = Context.Host.Styling.GapManipulators.ContainsKey(element);
 
             // Act
             Step(element);
             Step(element);
 
             // Assert — read as NaN or null where the arrangement did not hold, which the expected value is not.
-            Assert.That(shown ? Context.GapManipulators.ContainsKey(element) : (bool?)null, Is.False);
+            Assert.That(shown ? Context.Host.Styling.GapManipulators.ContainsKey(element) : (bool?)null, Is.False);
         }
 
         [Test]
