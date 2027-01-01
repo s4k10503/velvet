@@ -457,6 +457,7 @@ namespace Velvet
                 // variant from-classes to re-add them would play out on a stripped element).
                 RestingClasses = play.RestingClasses,
                 AtOnceWaits = play.WaitSec > 0f,
+                Mounts = Mounting(in play),
                 DurationList = durationList,
                 DelayList = delayList,
                 Timing = timing,
@@ -1142,7 +1143,7 @@ namespace Velvet
                 TakeOff(element, pending.FromClasses, pending.ToClasses!);
                 PutBackWithheld(element, pending);
                 StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, priority, Context,
-                    realiseInline: realiseInline);
+                    realiseInline: realiseInline, leaves: pending.IsExit);
                 LetGoOfValues(element, pending);
                 pending.Hold?.EndAtSwap(host);
                 RunOnSwap(pending);
@@ -1340,6 +1341,7 @@ namespace Velvet
         // its own delay, which runs until startSec.
         private void SetAtOnceBehindTheWait(VariantPlay play, PendingAnimation pending, VisualElement host, float startSec)
         {
+            if (pending.Mounts && pending.ShowsFromClasses) SetAtOnce(in play, pending.FromClasses!);
             if (play.WaitSec <= 0f || startSec <= play.WaitSec)
             {
                 return;
@@ -1356,6 +1358,8 @@ namespace Velvet
             }
             pending.WaitedItem = ScheduleDelayedStart(host, play.WaitSec, _ => Set());
         }
+
+        private static bool Mounting(in VariantPlay play) => !play.IsExit && play.Element.panel == null;
 
         // The elements whose play shows a pose.
         internal IEnumerable<VisualElement> ElementsInPlay => _pendingExits.Keys.Concat(_pendingEnters.Keys).Union(_held.Keys);
@@ -1492,6 +1496,7 @@ namespace Velvet
             string[] leaves, lands;
             using (StyleThemeTokens.Use(Context, element))
             {
+                SetPartsAtOnce(element, shown, toClasses);
                 leaves = Array.FindAll(shown, cls => Array.IndexOf(toClasses, cls) < 0 && MotionAtOnce.Lands(element, cls));
                 lands = Array.FindAll(toClasses, cls => MotionAtOnce.Lands(element, cls));
             }
@@ -1508,7 +1513,19 @@ namespace Velvet
             }
             StyleAnimationClassUtils.AddClasses(element, back, ctx: Context);
             StyleAnimationClassUtils.AddClasses(element, lands, StyleLayerPriority.PlayOf(play.IsExit), Context,
-                realiseInline: play.IsExit);
+                realiseInline: play.IsExit, leaves: play.IsExit);
+        }
+
+        // SetAtOnce for a class of an application's that writes values of both kinds, each class listed for one of them.
+        private void SetPartsAtOnce(VisualElement element, string[] shown, string[] toClasses)
+        {
+            foreach (var cls in shown.Union(toClasses).ToArray())
+            {
+                var (leaves, lands) = (Array.IndexOf(toClasses, cls) < 0, Array.IndexOf(shown, cls) < 0);
+                if (leaves == lands || !MotionAtOnce.Mixes(element, cls, out var atOnce, out var moved)) continue;
+                if (leaves) StyleAnimationClassUtils.RemoveClasses(element, new[] { cls }, ctx: Context);
+                MotionPoseSheets.ShowPart(element, cls, leaves ? moved : atOnce, filter: leaves);
+            }
         }
 
         // Whether a play with nothing to drive, state null, still changes the element once its delay has passed. waits: that is
@@ -1616,7 +1633,7 @@ namespace Velvet
             using var batch = new StyleSwapBatch(element, Context);
             TakeOff(element, play.FromClasses, play.ToClasses);
             StyleAnimationClassUtils.AddClasses(element, play.ToClasses,
-                plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context);
+                plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context, leaves: play.IsExit);
             play.OnSwap?.Invoke();
             return play.FromClasses;
         }
@@ -1831,6 +1848,7 @@ namespace Velvet
             var shownWhole = Array.FindAll(enterFrom, Whole);
             StyleAnimationClassUtils.RemoveClasses(element, fromClasses, ctx: Context);
             StyleAnimationClassUtils.RemoveClasses(element, takenOff, ctx: Context);
+            foreach (var cls in takenOff) values?.LeaveRest(element, cls);
             var toClasses = play.ToClasses;
             var kept = Array.FindAll(fromClasses, cls => !Whole(cls) || Array.IndexOf(toClasses, cls) >= 0);
             StyleAnimationClassUtils.AddClasses(element, kept,
@@ -1850,8 +1868,13 @@ namespace Velvet
         {
             private readonly MotionDrawnValues _values;
             private readonly HashSet<string> _classes;
+            // Of the classes held by a stylesheet's own rules (MotionPoseSheets): what the exit changes of each from-class,
+            // and what it leaves of each resting one.
+            private readonly Dictionary<string, (StyleLonghandSet Longhands, bool Filter)> _parts, _rests;
 
-            private HeldPose(MotionDrawnValues values, HashSet<string> classes) => (_values, _classes) = (values, classes);
+            private HeldPose(MotionDrawnValues values, HashSet<string> classes,
+                Dictionary<string, (StyleLonghandSet, bool)> parts, Dictionary<string, (StyleLonghandSet, bool)> rests)
+                => (_values, _classes, _parts, _rests) = (values, classes, parts, rests);
 
             // Null where there is no such class.
             public static HeldPose? Of(StyleAnimationScheduler owner, VisualElement element, StyleTransitionHold.Moved moved,
@@ -1863,29 +1886,47 @@ namespace Velvet
                 }
                 var (classes, longhands) = (new HashSet<string>(), StyleLonghandSet.Empty);
                 var values = new MotionDrawnValues();
-                foreach (var cls in enterFrom) Take(cls);
-                foreach (var cls in enterResting) Take(cls);
-                if (classes.Count == 0)
+                var parts = new Dictionary<string, (StyleLonghandSet, bool)>();
+                var rests = new Dictionary<string, (StyleLonghandSet, bool)>();
+                foreach (var cls in enterFrom) Take(cls, false);
+                foreach (var cls in enterResting) Take(cls, true);
+                if (classes.Count + rests.Count == 0)
                 {
                     return null;
                 }
                 var own = screen.Only(longhands);
                 (own.Colors, own.Lengths) = (values.Colors, values.Lengths);
-                return new HeldPose(own, classes);
+                return new HeldPose(own, classes, parts, rests);
 
-                void Take(string cls)
+                void Take(string cls, bool resting)
                 {
-                    if (!moved.Splits(cls, out var changed))
+                    if (!moved.Splits(cls, out var changed, out var left))
                     {
                         return;
                     }
                     var read = new MotionDrawnValues();
                     for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                     {
-                        if (changed.Contains((StyleLonghand)i) && !Read((StyleLonghand)i, context, UnitOf(cls), read)) return;
+                        if (!changed.Filter && (!changed.Longhands.Contains((StyleLonghand)i)
+                            || Read((StyleLonghand)i, context, UnitOf(cls), read))) continue;
+                        TakePart(cls, changed, left, resting);
+                        return;
                     }
                     values = values.With(read);
-                    longhands = longhands.Union(changed);
+                    longhands = longhands.Union(changed.Longhands);
+                    classes.Add(cls);
+                }
+
+                void TakePart(string cls, (StyleLonghandSet, bool) changed, (StyleLonghandSet Longhands, bool) left, bool resting)
+                {
+                    if (!StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)
+                        || !MotionPoseSheets.Parts(element, cls, left.Longhands)) return;
+                    if (resting)
+                    {
+                        rests[cls] = left;
+                        return;
+                    }
+                    parts[cls] = changed;
                     classes.Add(cls);
                 }
             }
@@ -1937,9 +1978,23 @@ namespace Velvet
 
             public bool StandsFor(string cls) => _classes.Contains(cls);
 
-            public void Write(VisualElement element) => WriteValues(element, _values);
+            // Has what the exit leaves of a resting class it takes off head for rest.
+            public void LeaveRest(VisualElement element, string cls)
+            {
+                if (_rests.TryGetValue(cls, out var left)) MotionPoseSheets.ShowPart(element, cls, left.Longhands, left.Filter);
+            }
 
-            public void Drop(StyleAnimationScheduler owner, VisualElement element) => owner.DropDrawn(element, _values);
+            public void Write(VisualElement element)
+            {
+                WriteValues(element, _values);
+                foreach (var (cls, part) in _parts) MotionPoseSheets.ShowPart(element, cls, part.Longhands, part.Filter);
+            }
+
+            public void Drop(StyleAnimationScheduler owner, VisualElement element)
+            {
+                owner.DropDrawn(element, _values);
+                foreach (var cls in _parts.Keys) MotionPoseSheets.HidePart(element, cls);
+            }
         }
 
         // The commit still lands the inline values the enter's swap owed (FiberNodePatcher.LandInlineHold).
@@ -2211,6 +2266,7 @@ namespace Velvet
                 ToClasses = toClasses,
                 RestingClasses = play.RestingClasses,
                 AtOnceWaits = play.WaitSec > 0f,
+                Mounts = Mounting(in play),
                 AnimatingElement = element,
                 Spring = state,
                 Playback = play.Playback,
@@ -3139,6 +3195,7 @@ namespace Velvet
                 ToClasses = toClasses,
                 RestingClasses = play.RestingClasses,
                 AtOnceWaits = play.WaitSec > 0f,
+                Mounts = Mounting(in play),
                 AnimatingElement = element,
                 Bezier = state,
                 Playback = play.Playback,
@@ -5399,6 +5456,8 @@ namespace Velvet
             // True from the registration of a tween, or of a driven play that waits a delay, until its swap takes its
             // from-classes off.
             public bool ShowsFromClasses;
+            // Whether an enter began off its panel, whose stylesheets say what of an application's class is set at once.
+            public bool Mounts;
             // On a play in place of an unfinished one: the hold its wait runs under, which its swap or its cancel ends,
             // the milliseconds a cancelled one's transitions had left, and the enter's resting classes and the held values
             // that swap or cancel puts back and drops.

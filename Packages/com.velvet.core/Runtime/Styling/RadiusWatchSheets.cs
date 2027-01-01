@@ -218,7 +218,7 @@ namespace Velvet
             }
         }
 
-        private static void Destroy(StyleSheet sheet)
+        internal static void Destroy(StyleSheet sheet)
         {
 #if UNITY_EDITOR
             if (!Application.isPlaying)

@@ -511,6 +511,7 @@ namespace Velvet
             MotionNativeTransitionGuard.ReleaseAll(element);
             StyleAnimateDriver.ForgetHolds(element);
             ScopedValues.Forget(element);
+            MotionPoseSheets.Forget(element);
         }
 
         // The generateVisualContent-driven paint bindings: shadow/clip/ring/border/divide/overline

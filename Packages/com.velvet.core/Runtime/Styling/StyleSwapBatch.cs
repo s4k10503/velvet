@@ -19,6 +19,7 @@ namespace Velvet
         internal StyleSwapBatch(VisualElement element, ReconcilerContext? context, bool takes = true)
         {
             _element = element;
+            MotionPoseSheets.BeginBatch();
             var backdrop = takes ? context?.Host.Paint.BackdropBindings.GetValueOrDefault(element) : null;
             _backdrop = backdrop?.Layer.BeginSwap() == true ? backdrop : null;
             _pin = PresencePopLayoutPin.Of(ClipPathLayoutBox.Of(element));
@@ -31,6 +32,7 @@ namespace Velvet
             if (_pin is { } pinned) PresencePopLayoutPin.Pin(ClipPathLayoutBox.Of(_element), pinned);
             if (_filters) StyleFilterTransitionDriver.EndSwap(_element);
             if (_backdrop != null) BackdropFilterLayer.EndSwap(_backdrop);
+            MotionPoseSheets.EndBatch();
         }
     }
 }

@@ -185,6 +185,7 @@ namespace Velvet
                 ctx?.Host.Styling.RescanFlexMinSize(control);
             }
 
+            MotionPoseSheets.Gestured(ctx, control, payloads, on, priority);
             SilhouetteFaceStash.NotifyClassesChanged(control);
             if (box != null)
             {

@@ -29,13 +29,14 @@ namespace Velvet
             s_inlineShown = new();
 
         // priority is StyleLayerPriority.Animation for the classes a running play shows, Exit for an exit's, and the
-        // base one for a class that rests on the element.
+        // base one for a class that rests on the element. leaves: they are the pose an exit has come to.
         internal static void AddClasses(VisualElement element, string[] classes, long priority = StyleLayerPriority.Base,
-            ReconcilerContext? ctx = null, bool realiseInline = false)
+            ReconcilerContext? ctx = null, bool realiseInline = false, bool leaves = false)
         {
             using var themeScope = StyleThemeTokens.Use(ctx, element);
             classes = StyleThemeTokens.Decide(classes);
             var changes = new Changes(element);
+            var ranks = false;
             foreach (var cls in classes)
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
@@ -54,6 +55,7 @@ namespace Velvet
                 }
                 CornerRadiusFit.TrackClass(dest, cls);
                 Add(dest, cls, priority);
+                ranks |= MotionPoseSheets.Added(ctx, element, cls, priority, leaves);
                 if (realiseInline && priority != StyleLayerPriority.Base)
                 {
                     changes.Note(dest, ShowRule(dest, core, priority, ctx), core);
@@ -81,6 +83,7 @@ namespace Velvet
                     }
                 }
             }
+            if (ranks) MotionPoseSheets.Follow(element);
             changes.Settle(ctx, classes);
         }
 
@@ -127,6 +130,7 @@ namespace Velvet
             classes = StyleThemeTokens.Decide(classes);
             kept = kept == null ? null : StyleThemeTokens.Decide(kept);
             var changes = new Changes(element);
+            var ranks = false;
             foreach (var cls in classes)
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
@@ -134,6 +138,8 @@ namespace Velvet
                 var dest = StyleVariantPayload.DestinationOf(ctx, element, core, on: keep);
                 var also = Companions.Of(element, dest, core, important);
                 Settle(dest, cls, core, keep, ctx, ref changes);
+                ranks |= MotionPoseSheets.Removed(element, cls);
+                if (keep) ranks |= MotionPoseSheets.Added(ctx, element, cls, StyleLayerPriority.Base, leaves: false);
                 if (also.Shared != null)
                 {
                     Settle(also.Shared, cls, core, keep, ctx, ref changes);
@@ -151,6 +157,7 @@ namespace Velvet
                     }
                 }
             }
+            if (ranks) MotionPoseSheets.Follow(element);
             changes.Settle(ctx, classes);
         }
 
@@ -206,6 +213,7 @@ namespace Velvet
                 return;
             }
             var listed = Listed(cls, out _);
+            MotionPoseSheets.HidePart(dest, listed);
             if (StyleClassProjection.HoldsUnderVariant(dest, listed))
             {
                 StyleClassProjection.RawReleased(dest, listed);
@@ -227,6 +235,7 @@ namespace Velvet
         private static void Add(VisualElement element, string cls, long priority)
         {
             var listed = Listed(cls, out var important);
+            MotionPoseSheets.HidePart(element, listed);
             StyleTransitionBehavior.TrackClass(element, listed);
             if (!StyleClassProjection.Suppresses(element, listed))
             {

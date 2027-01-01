@@ -5076,21 +5076,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var (before, after) = EndsOf(value);
-            if (fromNone) before = "";
-            s_transition = new StyleTransitionConfig
-            {
-                Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 1f, BezierX2 = 1f, BezierY2 = 0f,
-            };
-            s_poses = Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0", new StyleTransitionConfig
-            {
-                Type = exit, DurationSec = 2f, Easing = EasingMode.Linear,
-                BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
-            });
-            Mount(Toggler);
-            ForcePanelUpdate(Panel);
-            Frame(FrameMs);
-            Frame(300);
-            var element = Second;
+            var element = WaitingOnACurve(Toggler, exit, fromNone ? "" : before, after, "");
 
             // Act
             Remove();
@@ -5099,6 +5085,81 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(WayOf(element, value), Is.EqualTo(0.52f).Within(0.05f));
+        }
+
+        // The second child, 300 ms into the half second its enter on a cubic-bezier of a second waits; its exit takes two.
+        private VisualElement WaitingOnACurve(Func<VNode> component, TransitionType exit, string before, string after, string gone)
+        {
+            s_transition = new StyleTransitionConfig
+            {
+                Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 1f, BezierX2 = 1f, BezierY2 = 0f,
+            };
+            s_poses = Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + gone, new StyleTransitionConfig
+            {
+                Type = exit, DurationSec = 2f, Easing = EasingMode.Linear,
+                BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+            });
+            Mount(component);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(300);
+            return Second;
+        }
+
+        // On the enter's timing the value would be at 0.52.
+        [Test]
+        public void Given_ADrivenEnterWaitingForItsSlot_When_AnExitNamesAValueNoDriverReads_Then_ItPlaysInTheExitsSlot(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit,
+            [Values(Undriven.Blur, Undriven.Backdrop)] Undriven value)
+        {
+            // Arrange
+            var (before, after) = EndsOf(value);
+            var element = WaitingOnACurve(Toggler, exit, before, after, after);
+
+            // Act
+            Remove();
+            Frame(200);
+            Frame(750);
+
+            // Assert
+            Assert.That(WayOf(element, value), Is.EqualTo(0.225f).Within(0.05f));
+        }
+
+        private static Action s_onLeft;
+
+        // Toggler, with an element beside the children once they leave whose ref calls s_onLeft ahead of the commit's end.
+        [Component(Compiler = false)]
+        private static VNode TogglerWithARef()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(key: "children", staggerSec: s_staggerSec, children: shown
+                    ? new[] { Child("a", "visible"), Child("b", "visible") }
+                    : Array.Empty<VNode>()),
+                shown ? null : V.Div(key: "left", refCallback: static _ =>
+                {
+                    s_onLeft();
+                    return null;
+                }),
+            });
+        }
+
+        [Test]
+        public void Given_ADrivenEnterWaitingForItsSlot_When_TheChildIsTakenOffThePanelAsTheExitCommits_Then_TheValueItOmitsLands(
+            [Values(Undriven.Blur, Undriven.Backdrop)] Undriven value)
+        {
+            // Arrange
+            var (before, after) = EndsOf(value);
+            var element = WaitingOnACurve(TogglerWithARef, TransitionType.Tween, before, after, "");
+            s_onLeft = element.RemoveFromHierarchy;
+
+            // Act
+            Commit(() => s_setShown.Invoke(false));
+
+            // Assert — NaN where it is still on the panel.
+            Assert.That(element.panel == null ? WayOf(element, value) : float.NaN, Is.EqualTo(1f).Within(0.001f));
         }
 
         [Test]
@@ -5307,6 +5368,80 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.3f).Within(0.05f));
         }
 
+        // As in motion.dev, where a value the exit's target omits is left alone.
+        [Test]
+        public void Given_APoseOfAnApplicationsClass_When_AnExitOfAnotherIsHalfWay_Then_AValueTheExitOmitsHasNotMoved(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-gone { opacity: 0; } .app-open { opacity: 1; letter-spacing: 10px; }");
+            s_poses = Poses("", "app-open", "app-gone", Exit(type));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            PassSlot(type == TransitionType.Spring ? 120 : 500);
+
+            // Assert — NaN where the exit is not part way.
+            Assert.That(float.IsNaN(PartWay(element.resolvedStyle.opacity)) ? float.NaN : element.resolvedStyle.letterSpacing,
+                Is.EqualTo(10f), "opacity " + element.resolvedStyle.opacity + " of " + string.Join(" ", element.GetClasses()));
+        }
+
+        [Test]
+        public void Given_AnApplicationsClassOfTheMotionsOwn_When_APoseGivesTheSameValue_Then_ThePosesShows(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            (s_transition, s_className, s_poses) = (Exit(type), "app-solid", Poses("", "app-faint", ""));
+
+            // Act
+            MountAtRest(Standalone);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AnApplicationsClassOfAKeywordAndALength_When_ThePlayToItWaits_Then_TheKeywordIsSetAndTheLengthIsNot(
+            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-lifted { position: absolute; letter-spacing: 10px; }");
+
+            // Act
+            var element = Waiting(play, type, "", "app-lifted");
+
+            // Assert — NaN where the keyword waits.
+            Assert.That(element.resolvedStyle.position == Position.Absolute ? element.resolvedStyle.letterSpacing : float.NaN,
+                Is.EqualTo(0f));
+        }
+
+        [TestCase(TransitionType.Tween)]
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        public void Given_AnEnterNotSwappedYet_When_AnExitMovesOneValueOfAnApplicationsClass_Then_TheOthersHeadForRest(
+            TransitionType exit)
+        {
+            // Arrange
+            AttachSheet(".app-wide { padding-left: 40px; letter-spacing: 10px; } .app-lopsided { padding-left: 10px; }");
+            s_poses = Poses("opacity-0 app-wide", "opacity-100", "opacity-0 app-lopsided", Exit(exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+            var element = Second;
+
+            // Act
+            Remove();
+            Frame(300);
+            Frame(400);
+
+            // Assert
+            Assert.That(element.resolvedStyle.letterSpacing, Is.EqualTo(10f * (1f - 0.308f)).Within(0.25f));
+        }
+
         [TestCase(TransitionType.Tween)]
         [TestCase(TransitionType.Bezier)]
         public void Given_APoseThatSkews_When_ThePlayToItIsHalfWay_Then_TheScaleOfAnApplicationsClassIsHalfWay(
@@ -5341,11 +5476,295 @@ namespace Velvet.Tests
             Assert.That(skewed ? AuthoredTransform.Scale(element).value.value.y : float.NaN, Is.EqualTo(1.25f).Within(0.03f));
         }
 
+        // The engine caches a computed style by the rules matched, and each pair of copies matches rules of the same places.
+        [Test]
+        public void Given_TwoClassesOfAnApplicationsInTurn_When_TheChangeBackWaits_Then_TheValueHoldsWhereItShows()
+        {
+            // Arrange
+            AttachSheet(".app-open { position: absolute; opacity: 1; } .app-closed { position: relative; opacity: 0; }");
+            s_poses = Poses("app-closed", "app-open", "");
+            Mount(Labelled);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            SetLabel("visible");
+            Frame(300);
+            Frame(2000);
+            Frame(2000);
+
+            // Act
+            SetLabel("hidden");
+            Frame(300);
+
+            // Assert — NaN where the keyword waits.
+            Assert.That(Second.resolvedStyle.position == Position.Relative ? Second.resolvedStyle.opacity : float.NaN,
+                Is.EqualTo(1f).Within(0.001f));
+        }
+
         public enum SheetChange
         {
             Swapped,
             Added,
             Removed,
+        }
+
+        [Test]
+        public void Given_APoseOverAClassOfTheMotionsOwn_When_TheStylesheetsAboveItChange_Then_ThePoseShowsWhatTheyGiveIt(
+            [Values] SheetChange change, [Values] bool between)
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            var first = _applicationSheet;
+            AttachSheet(".app-faint { opacity: 0.4; } .app-solid { opacity: 0.9; }");
+            var second = _applicationSheet;
+            (s_className, s_poses) = ("app-solid", Poses("", "app-faint", ""));
+            Panel.visualTree.styleSheets.Remove(first);
+            Panel.visualTree.styleSheets.Remove(second);
+            Mount(Toggler);
+            var holder = between ? _window.rootVisualElement.Q("app-room") : Panel.visualTree;
+            using var restoring = new Restoring(() =>
+            {
+                holder.styleSheets.Remove(first);
+                UnityEngine.Object.DestroyImmediate(first);
+            });
+            holder.styleSheets.Add(first);
+            if (change == SheetChange.Removed) holder.styleSheets.Add(second);
+            ForcePanelUpdate(Panel);
+            Frame(2000);
+            Frame(2000);
+            var before = Second.resolvedStyle.opacity;
+
+            // Act
+            if (change != SheetChange.Added) holder.styleSheets.Remove(change == SheetChange.Removed ? second : first);
+            if (change != SheetChange.Removed) holder.styleSheets.Add(second);
+            Frame(FrameMs);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That($"{before:0.0} then {Second.resolvedStyle.opacity:0.0}",
+                Is.EqualTo(change == SheetChange.Removed ? "0.4 then 0.2" : "0.2 then 0.4"));
+        }
+
+        [Test]
+        public void Given_AnExitToAClassOfTheMotionsOwn_When_TheChildIsReAddedMidway_Then_ItComesBackToItsPose()
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_className, s_poses) = ("app-dim", Poses("", "app-lit", "app-dim"));
+            MountAtRest(Toggler);
+            Remove();
+            PassSlot(500);
+            var reached = Second.resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(reached > 0.9f ? float.NaN : Second.resolvedStyle.opacity, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_APoseOverAClassOfTheMotionsOwn_When_AnExitMovesAnotherValue_Then_ThePoseStillShows(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            (s_className, s_poses) = ("app-solid", Poses("", "app-faint", "translate-y-4", Exit(type)));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            PassSlot(type == TransitionType.Spring ? 120 : 500);
+
+            // Assert — NaN where the exit has moved nothing.
+            Assert.That(element.resolvedStyle.translate.y > 0f ? element.resolvedStyle.opacity : float.NaN,
+                Is.EqualTo(0.2f).Within(0.001f));
+        }
+
+        private static string s_gesture;
+
+        // b, whose className s_setLabel gives.
+        [Component(Compiler = false)]
+        private static VNode Classed()
+        {
+            var (className, setClassName) = Hooks.UseState(s_className);
+            s_setLabel = setClassName;
+            return V.Motion(name: "b", className: className, variants: s_poses, initial: "hidden", animate: "visible",
+                transition: s_transition, whileHoverClass: s_gesture);
+        }
+
+        [Test]
+        public void Given_AKeywordSetAheadOfAnEntersDelay_When_TheMotionRendersAgainInTheDelay_Then_ItStaysSet(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-lifted { position: absolute; } .app-placed { position: relative; }");
+            (s_className, s_gesture, s_transition) = ("app-placed", null, Exit(type, 0.5f));
+            s_poses = Poses("opacity-0", "opacity-100 app-lifted", "");
+            Mount(Classed);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            var before = Second.resolvedStyle.position;
+
+            // Act
+            SetLabel("app-placed p-1");
+
+            // Assert
+            Assert.That($"{before} then {Second.resolvedStyle.position}", Is.EqualTo("Absolute then Absolute"));
+        }
+
+        [Test]
+        public void Given_APoseOverAClassOfTheMotionsOwn_When_ThePointerIsOverIt_Then_ItsHoverClassShowsOverThePose()
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 0.5; } .app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            (s_className, s_gesture, s_transition) = ("app-solid", "app-lit", s_linearSecond);
+            s_poses = Poses("", "app-faint", "");
+            MountAtRest(Classed);
+            var before = Second.resolvedStyle.opacity;
+
+            // Act
+            using (var over = PointerOverEvent.GetPooled()) Second.SimulateEvent(over);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That($"{before:0.0} then {Second.resolvedStyle.opacity:0.0}", Is.EqualTo("0.2 then 0.5"));
+        }
+
+        // b, whose change of pose a sibling that never loads gives up.
+        [Component(Compiler = false)]
+        private static VNode GivenUp()
+        {
+            var (label, setLabel) = Hooks.UseState("hidden");
+            s_setLabel = setLabel;
+            return V.Div(children: new VNode[]
+            {
+                V.Motion(name: "b", className: s_className, variants: s_poses, animate: label, transition: s_linearSecond,
+                    enterOnMount: false),
+                label == "hidden" ? null : V.Component(NeverLoads, key: "reader"),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode NeverLoads()
+            => V.Label(text: $"{Hooks.Use<int>(static _ => new VelvetTaskCompletionSource<int>().Task, 1)}");
+
+        [Test]
+        public void Given_APoseOverAClassOfTheMotionsOwn_When_ARenderThatChangesThePoseIsGivenUp_Then_ThePoseStillShows()
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-lit { opacity: 0.5; } .app-solid { opacity: 0.8; }");
+            (s_className, s_poses) = ("app-solid", Poses("app-faint", "app-lit", ""));
+            MountAtRest(GivenUp);
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning,
+                new System.Text.RegularExpressions.Regex("no Suspense boundary"));
+
+            // Act
+            SetLabel("visible");
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(0.001f));
+        }
+
+        private static VNode Tile(string gone)
+        {
+            var poses = new Dictionary<string, MotionVariant> { ["visible"] = "app-lit" };
+            if (gone != null) poses["gone"] = new MotionVariant(gone, s_linearSecond);
+            return V.Motion(name: "a", className: "app-dim", variants: poses, transition: s_linearSecond);
+        }
+
+        [Test]
+        public void Given_AnExitOfAMotionInAChildToAClassOfItsOwn_When_TheChildIsReAddedMidway_Then_ItComesBackToItsPose()
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_direction, s_firstLabel, s_children) = (1, "visible", static () => new[] { Tile("app-dim") });
+            MountAtRest(FamilyOfChildren);
+            Remove();
+            Frame(500);
+            var reached = _window.rootVisualElement.Q("a").resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(reached > 0.9f ? float.NaN : _window.rootVisualElement.Q("a").resolvedStyle.opacity,
+                Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode LeavingAroundATile()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "b", name: "b", variants: s_poses, animate: "visible", exit: "gone", transition: s_linearSecond,
+                            children: new[] { Tile(null) }),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        // GREEN_ON_BASE(characterization): the base ranks no pose's class. Have MotionPoseSheets.MarkOf give every copy one mark
+        // and this reddens: the copy the child leaves by reaches the Motion.
+        [Test]
+        public void Given_AMotionOfAPoseInAChild_When_TheChildLeavesToAClassOfTheMotionsOwn_Then_TheMotionStaysAtItsPose()
+        {
+            // Arrange
+            AttachSheet(".app-dim { opacity: 0.2; } .app-lit { opacity: 1; }");
+            s_poses = Poses("", "app-lit", "app-dim");
+            MountAtRest(LeavingAroundATile);
+
+            // Act
+            Remove();
+            Frame(500);
+
+            // Assert — NaN where the child has not left part way.
+            Assert.That(Second.resolvedStyle.opacity > 0.9f ? float.NaN : _window.rootVisualElement.Q("a").resolvedStyle.opacity,
+                Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AnApplicationsClassOfTheMotionsOwn_When_APoseNamesAnotherAsImportant_Then_ThePosesShows()
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            (s_className, s_poses) = ("app-solid", Poses("", "!app-faint", ""));
+
+            // Act
+            MountAtRest(Standalone);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(0.001f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the whole class off. Have MotionPoseSheets.AddOnce keep a class under
+        // the name the pose gives it and this reddens: the class left on for its spacing shows over the exit's.
+        [Test]
+        public void Given_APoseOfAnApplicationsClass_When_AnExitNamesAnotherAsImportant_Then_TheExitMovesTheValue()
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; letter-spacing: 10px; }");
+            s_poses = Poses("", "app-solid", "!app-faint");
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.05f),
+                string.Join(" ", element.GetClasses()));
         }
 
         // A child an Animator moves from 0 to 100 along one axis over a second, half a second before its label moves it to 40
@@ -5618,6 +6037,115 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.3f).Within(0.05f));
+        }
+
+        [TestCase("", "app-dim")]
+        [TestCase("app-dim", "")]
+        public void Given_AClassOfTheMotionsOwnThatAnotherPoseNames_When_ItIsAtRest_Then_ItsPoseShows(
+            string hidden, string gone)
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_className, s_poses) = ("app-dim", Poses(hidden, "app-lit", gone));
+
+            // Act
+            MountAtRest(Toggler);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AClassOfTheMotionsOwnThatItsPoseNames_When_ItWaitsToEnterFromAnother_Then_ThatOneShows(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-dim { opacity: 0.2; } .app-lit { opacity: 1; }");
+            (s_className, s_transition, s_poses) = ("app-lit", Exit(type), Poses("app-dim", "app-lit", ""));
+
+            // Act
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AnExitToAClassOfTheMotionsOwn_When_TheChildStillWaitsForItsSlot_Then_ItStaysAtItsPose(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_className, s_poses) = ("app-dim", Poses("", "app-lit", "app-dim", Exit(type)));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_ACompletedExitToAClassOfTheMotionsOwn_When_TheChildIsReAddedBeforeItIsDropped_Then_ItRestsAtItsPose()
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_staggerSec, s_className, s_poses) = (0f, "app-dim", Poses("", "app-lit", "app-dim"));
+            MountAtRest(Toggler);
+            var element = Second;
+            Remove();
+            Frame(FrameMs);
+            Frame(2000);
+            var left = element.resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(2000);
+            Frame(2000);
+
+            // Assert — NaN where the exit had not ended, or its child was dropped.
+            Assert.That(left < 0.21f && ReferenceEquals(Second, element) ? element.resolvedStyle.opacity : float.NaN,
+                Is.EqualTo(1f).Within(0.001f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds the class whole. Have MotionPoseSheets.PropertiesOf keep only the
+        // declarations that write nothing beyond the values held and this reddens: the padding heads for rest.
+        [Test]
+        public void Given_AValueOfAnApplicationsClassHeldForAnExit_When_AnEditJoinsItsDeclarationToAnothers_Then_ItStaysHeld()
+        {
+            // Arrange
+            AttachSheet(".app-wide { padding-left: 40px; padding-right: 40px; } .app-lopsided { padding-left: 10px; }");
+            var first = _applicationSheet;
+            AttachSheet(".app-wide { padding: 40px; } .app-lopsided { padding-left: 10px; }");
+            var second = _applicationSheet;
+            Panel.visualTree.styleSheets.Remove(second);
+            using var restoring = new Restoring(() =>
+            {
+                Panel.visualTree.styleSheets.Remove(first);
+                UnityEngine.Object.DestroyImmediate(first);
+            });
+            s_poses = Poses("opacity-0 app-wide", "opacity-100", "opacity-0 app-lopsided");
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+            var element = Second;
+            Remove();
+
+            // Act
+            Panel.visualTree.styleSheets.Remove(first);
+            Panel.visualTree.styleSheets.Add(second);
+            Frame(FrameMs);
+            Frame(200);
+
+            // Assert
+            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(40f).Within(0.01f));
         }
 
         // Where a spring to 60 takes the child along x from about 90, where it stands, and the farthest it has been on the way.
