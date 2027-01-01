@@ -276,7 +276,7 @@ namespace Velvet.Tests
             // Arrange
             var rows = PlainContainerRows();
             using var scope = Mounted(rows);
-            var manipulators = ReconcilerContextProbe.Of(scope).FlexMinSizeManipulators;
+            var manipulators = ReconcilerContextProbe.Of(scope).Host.Styling.FlexMinSizeManipulators;
             var trackedWhileMounted = manipulators.Count > 0;
 
             // Act

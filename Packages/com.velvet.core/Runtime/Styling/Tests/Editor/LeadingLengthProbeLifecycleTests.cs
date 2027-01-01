@@ -44,13 +44,13 @@ namespace Velvet.Tests
             var first = new[] { Owner("leading-[150%]") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), first);
             var owner = scope.Root[0];
-            var before = scope.Reconciler.Context.LeadingLengthProbes[owner];
+            var before = scope.Reconciler.Context.Host.Styling.LeadingLengthProbes[owner];
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, first, new[] { Owner("p-2 leading-[150%]") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.LeadingLengthProbes.TryGetValue(owner, out var after) && after == before,
+            Assert.That(scope.Reconciler.Context.Host.Styling.LeadingLengthProbes.TryGetValue(owner, out var after) && after == before,
                 Is.True);
         }
 
@@ -68,7 +68,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                (scope.Reconciler.Context.LeadingLengthProbes.Count, owner.ClassListContains(LeadingLengthProbe.MarkerClass)),
+                (scope.Reconciler.Context.Host.Styling.LeadingLengthProbes.Count, owner.ClassListContains(LeadingLengthProbe.MarkerClass)),
                 Is.EqualTo((0, false)));
         }
 
@@ -84,7 +84,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, first, Array.Empty<VNode>());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.LeadingLengthProbes.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.Context.Host.Styling.LeadingLengthProbes.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -99,7 +99,7 @@ namespace Velvet.Tests
             scope.Dispose();
 
             // Assert
-            Assert.That(context.LeadingLengthProbes.Count, Is.EqualTo(0));
+            Assert.That(context.Host.Styling.LeadingLengthProbes.Count, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base polls a leading that reads the viewport.
@@ -113,7 +113,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new[] { Owner("leading-[10vw]") });
 
             // Assert
-            Assert.That(PollOf(scope.Reconciler.Context.LeadingLengthProbes[scope.Root[0]])?.isActive, Is.EqualTo((bool?)true));
+            Assert.That(PollOf(scope.Reconciler.Context.Host.Styling.LeadingLengthProbes[scope.Root[0]])?.isActive, Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base stops the poll of a viewport leading swapped for an em one.
@@ -124,7 +124,7 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var viewport = new[] { Owner("leading-[10vw]") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), viewport);
-            var poll = PollOf(scope.Reconciler.Context.LeadingLengthProbes[scope.Root[0]]);
+            var poll = PollOf(scope.Reconciler.Context.Host.Styling.LeadingLengthProbes[scope.Root[0]]);
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, viewport, new[] { Owner("leading-[1.5em]") });
@@ -148,7 +148,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, em, new[] { Owner("leading-[10vw]") });
 
             // Assert
-            Assert.That(PollOf(scope.Reconciler.Context.LeadingLengthProbes[scope.Root[0]])?.isActive, Is.EqualTo((bool?)true));
+            Assert.That(PollOf(scope.Reconciler.Context.Host.Styling.LeadingLengthProbes[scope.Root[0]])?.isActive, Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base takes off the element both callbacks its probe registered.

@@ -6,7 +6,7 @@ namespace Velvet
     // Toggles "ambient condition" variant payloads that do not depend on element-local pointer/focus
     // state: responsive min-width variants (sm:/md:/lg:/xl:/2xl:), driven by the resolved viewport
     // width, and dark:, driven by VelvetTheme.IsDark. Mirrors StyleVariantManipulator's lifecycle (tracked in
-    // ReconcilerContext.ConditionalVariantManipulators, removed on cleanup / dispose). Responsive
+    // StylingState.ConditionalVariantManipulators, removed on cleanup / dispose). Responsive
     // breakpoints watch the width source resolved at attach (the nearest ViewportClass ancestor, else the
     // panel root) via a GeometryChangedEvent registered on that source, attached/detached with the element.
     // Container variants (@md: and the rest) belong to StyleContainerVariantManipulator.

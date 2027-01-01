@@ -151,7 +151,7 @@ namespace Velvet
         // element's custom styles resolving (a theme class toggled above it changes what it reads).
         internal static bool ReadsValues(ReconcilerContext ctx)
         {
-            if (ctx.ThemeScope is not { } scope)
+            if (ctx.Host.Styling.ThemeScope is not { } scope)
             {
                 return false;
             }
@@ -281,8 +281,8 @@ namespace Velvet
             {
                 return;
             }
-            ctx.ThemeScope?.Poll?.Stop();
-            ctx.ThemeScope = null;
+            ctx.Host.Styling.ThemeScope?.Poll?.Stop();
+            ctx.Host.Styling.ThemeScope = null;
             if (ctx.ThemeRoot != null && s_mounts.TryGetValue(ctx.ThemeRoot, out var registered) && ReferenceEquals(registered, ctx))
             {
                 s_mounts.Remove(ctx.ThemeRoot);
@@ -293,13 +293,13 @@ namespace Velvet
         private static void Reread(ReconcilerContext ctx, Scope before)
         {
             var patcher = new FiberNodePatcher(ctx);
-            var elements = new HashSet<VisualElement>(ctx.ThemedClasses.Keys);
+            var elements = new HashSet<VisualElement>(ctx.Host.Styling.ThemedClasses.Keys);
             elements.UnionWith(ctx.StyleAnimationScheduler.ElementsInPlay);
             foreach (var element in elements)
             {
                 patcher.FollowTheme(element, before);
             }
-            if (before.DecidesClasses || ctx.ThemeScope?.DecidesClasses == true)
+            if (before.DecidesClasses || ctx.Host.Styling.ThemeScope?.DecidesClasses == true)
             {
                 patcher.Appliers.FollowThemeOfGestures(before);
                 ctx.ActiveDrag?.FollowTheme(before);
@@ -384,8 +384,8 @@ namespace Velvet
         // handle gives ctx back the scope it has now.
         internal static AsOf Under(Scope earlier, ReconcilerContext ctx, VisualElement element)
         {
-            var now = ctx.ThemeScope;
-            ctx.ThemeScope = earlier;
+            var now = ctx.Host.Styling.ThemeScope;
+            ctx.Host.Styling.ThemeScope = earlier;
             return new AsOf(ctx, now, Use(ctx, element));
         }
 
@@ -405,7 +405,7 @@ namespace Velvet
             public void Dispose()
             {
                 _reading.Dispose();
-                _ctx.ThemeScope = _now;
+                _ctx.Host.Styling.ThemeScope = _now;
             }
         }
 
@@ -446,7 +446,7 @@ namespace Velvet
             if (ctx != null)
             {
                 // A pass nested in a pass of the same mount reads what the outer one did.
-                var held = ctx.ThemeScope;
+                var held = ctx.Host.Styling.ThemeScope;
                 s_current = held == null || (reread && !ReferenceEquals(held, restore.Scope)) ? Refresh(ctx) : held;
             }
             return restore;
@@ -482,7 +482,7 @@ namespace Velvet
                 return null;
             }
             var signature = SignatureAbove(ctx.ThemeRoot);
-            var held = ctx.ThemeScope;
+            var held = ctx.Host.Styling.ThemeScope;
             // While a pass records, the elements cannot be brought to a new scope, so the next reading finds the change.
             if (held != null && (signature == held.Signature || ChildListWrites.IsRecording))
             {
@@ -540,7 +540,7 @@ namespace Velvet
             {
                 scope.DecidesClasses |= StyleThemeClass.IsClassVariable(name.Substring(2));
             }
-            ctx.ThemeScope = scope;
+            ctx.Host.Styling.ThemeScope = scope;
             if (held != null)
             {
                 ScopeChanged?.Invoke(ctx);
@@ -556,13 +556,13 @@ namespace Velvet
         private static void RefreshAfterStyles(ReconcilerContext ctx)
         {
             var found = SignatureAbove(ctx.ThemeRoot!);
-            if (ctx.ThemeScope == null || found == ctx.ThemeScope.Signature)
+            if (ctx.Host.Styling.ThemeScope == null || found == ctx.Host.Styling.ThemeScope.Signature)
             {
                 return;
             }
             ctx.ThemeRoot!.schedule.Execute(() =>
             {
-                if (ctx.ThemeScope == null)
+                if (ctx.Host.Styling.ThemeScope == null)
                 {
                     return;
                 }

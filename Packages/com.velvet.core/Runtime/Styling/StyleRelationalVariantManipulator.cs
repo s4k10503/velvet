@@ -37,7 +37,7 @@ namespace Velvet
     // The manipulator lives on the consuming (child) element. Focus variants use FocusInEvent / FocusOutEvent
     // (focus-within semantics) since group/peer sources are commonly containers or inputs. Sources are
     // resolved on AttachToPanelEvent. Lifecycle mirrors the other variant manipulators
-    // (ReconcilerContext.RelationalVariantManipulators).
+    // (StylingState.RelationalVariantManipulators).
     internal sealed class StyleRelationalVariantManipulator : Manipulator, IRelationalSettleTarget
     {
         internal const string GroupClass = "group";
@@ -58,7 +58,7 @@ namespace Velvet
         // pass that changes nothing relational and nothing else, so no case could hold it to anything.
         internal static void RetargetAll(ReconcilerContext ctx)
         {
-            if (ctx.RelationalVariantManipulators.Count == 0 && ctx.StackedVariantManipulators.Count == 0)
+            if (ctx.Host.Styling.RelationalVariantManipulators.Count == 0 && ctx.StackedVariantManipulators.Count == 0)
             {
                 return;
             }
@@ -67,7 +67,7 @@ namespace Velvet
             var relational = ctx.BufferPool.RentRelationalVariantList();
             try
             {
-                foreach (var manipulator in ctx.RelationalVariantManipulators.Values)
+                foreach (var manipulator in ctx.Host.Styling.RelationalVariantManipulators.Values)
                 {
                     relational.Add(manipulator);
                 }
