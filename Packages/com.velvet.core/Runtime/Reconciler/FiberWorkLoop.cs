@@ -239,8 +239,8 @@ namespace Velvet
             => context != null && (context.HeldUpdates.HoldsATransition
                 || s_waitingForActions.Exists(fiber => ReferenceEquals(fiber.Reconciler?.Context, context)));
 
-        // React's retry lanes rank below its transition lanes: a transition or a deferred value queued anywhere in the tree renders first, and
-        // reads what settled where it reaches the Suspense.
+        // React's retry lanes rank below its transition lanes: a transition or a deferred value queued anywhere in the tree
+        // renders first, and reads what settled where it reaches the Suspense.
         private static bool LeavesTheReadToTheTransition(ComponentFiber boundary)
         {
             if (boundary.Lanes is not { ImmediateLaneIsARead: true } lanes) return false;

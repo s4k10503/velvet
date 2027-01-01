@@ -379,9 +379,9 @@ namespace Velvet
 
         internal void ResetAsyncSlotCursor() => _asyncSlotCursor = 0;
 
-        // Pending resources a transition's or a deferred value's render started, kept by slot index while a render of another lane shows
-        // the slot's other key. The transition's retry takes its resource back; a later transition presenting a
-        // different key, and an unmount, dispose it.
+        // Pending resources a transition's or a deferred value's render started, kept by slot index while a render of
+        // another lane shows the slot's other key. The next render WaitsForALaterRender does not hold one back from takes
+        // it, or disposes it where the slot's key is a different one; an unmount disposes it too.
         private Dictionary<int, IFiberAsyncResource>? _stashedAsync;
 
         // Resources out of their slot by index: Replaced, where the render that asked for another is yet to be kept or
