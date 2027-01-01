@@ -1300,7 +1300,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent): a disposed context runs no pass that walks the table, and a second
             // Release of a scope still listed drops nothing.
             _ctx.Host.Styling.PointerEventsScopes.Clear();
-            // Empties every pure side-table in one call, mirroring the per-element ClearElementSideTables
+            // Empties every enrolled side-table in one call, mirroring the per-element ClearElementSideTables
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
             // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and

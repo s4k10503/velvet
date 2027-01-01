@@ -336,7 +336,7 @@ namespace Velvet
         {
             if (noDrag)
             {
-                _ctx.Host.DragAndDrop.NoDragElements.Add(element);
+                _ctx.Host.DragAndDrop.NoDragElements[element] = true;
             }
             else
             {
@@ -361,7 +361,7 @@ namespace Velvet
         private static void ApplyElementBinding<TSettings, TBinding>(
             VisualElement element,
             TSettings? settings,
-            Dictionary<VisualElement, TBinding> bindings,
+            ElementSideTable<TBinding> bindings,
             Func<VisualElement, TSettings, TBinding> attach,
             Action<VisualElement, TBinding, TSettings> update,
             Action<VisualElement, TBinding> detach)
