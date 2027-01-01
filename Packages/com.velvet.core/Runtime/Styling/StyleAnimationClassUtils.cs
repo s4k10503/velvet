@@ -206,7 +206,6 @@ namespace Velvet
                 return;
             }
             var listed = Listed(cls, out _);
-            MotionPoseSheets.HidePart(dest, listed);
             if (StyleClassProjection.HoldsUnderVariant(dest, listed))
             {
                 StyleClassProjection.RawReleased(dest, listed);
@@ -228,7 +227,6 @@ namespace Velvet
         private static void Add(VisualElement element, string cls, long priority)
         {
             var listed = Listed(cls, out var important);
-            MotionPoseSheets.HidePart(element, listed);
             StyleTransitionBehavior.TrackClass(element, listed);
             if (!StyleClassProjection.Suppresses(element, listed))
             {

@@ -187,8 +187,7 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   `V.Fragment` child holds every element it places until its Motions' exits finish.
 - An `exit` pose moves the values it names. One it omits stays where the `animate` pose has it until the child is
   unmounted, as in Framer, where `animate` stays active under `exit`: a width beside an exit's opacity, the right
-  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y, the letter spacing of a class
-  of your own beside an exit's class that writes the opacity alone. A filter is one value. An `exit`
+  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y. A filter is one value. An `exit`
   pose with no class animates nothing, so the child is unmounted at once, unless a Motion below it plays an exit of its
   own. An `exit` label naming no pose plays the classic exit instead.
 - An `exit` on a Motion outside every `V.AnimatePresence` plays nothing, as in Framer.
@@ -258,8 +257,8 @@ A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from un
 is once the delay has passed or, where a `PropertyOverrides` entry names a shorter one, once that has. As in Framer
 Motion, a keyword (`absolute`, `justify-end`, `overflow-hidden`, `italic`), a `z-*` and a `bg-[url]` are set as the play
 starts, ahead of the delay, and the play completes after it; one held back by a `BeforeChildren` or `AfterChildren`
-wait starts when that ends. A class of your own gives
-its keywords then, and the values it animates once the delay has passed. `hidden` and `invisible`, and a class of your own that gives `display: none` or `visibility: hidden`, take
+wait starts when that ends. A class of your own is set then only where its rules write
+nothing else. `hidden` and `invisible`, and a class of your own that gives `display: none` or `visibility: hidden`, take
 the child away as the play ends, so that it animates out of sight, and a pose without them shows it as the play starts;
 an entry of `PropertyOverrides` for `display` or `visibility` times that on its own. A class a pose shares with the Motion's own
 `className` stays on the element when that pose is left, unless the next pose writes the same property.

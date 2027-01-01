@@ -4251,7 +4251,6 @@ namespace Velvet
             {
                 _ctx.PresenceDescendantExitWaits.Remove(element);
             }
-            MotionPoseSheets.EndExit(element);
             switch (wait.StatusOf(index))
             {
                 case ReconcilerContext.PresenceExitWait.DescendantStatus.Gone:
@@ -4307,7 +4306,6 @@ namespace Velvet
             var scheduler = _ctx.StyleAnimationScheduler;
             var completed = motion != null && !scheduler.IsExiting(anchor.Element())
                 && (motionElement.IsNone || !scheduler.IsExiting(motionElement.Element()));
-            if (!motionElement.IsNone) MotionPoseSheets.EndExit(motionElement.Element());
             // Without a Motion of its own the key plays no exit on its anchor, and that anchor can be the element
             // of an inner presence's child that is exiting for its own reasons (the key rendering nothing but
             // that presence), which a cancel here would strand mid-exit.
@@ -4354,7 +4352,6 @@ namespace Velvet
                 return;
             }
             if (motionElement.IsNone) return;
-            MotionPoseSheets.EndExit(motionElement.Element());
 
             // The completed swap left the element AT variants[exit] with the resting
             // variants[animate] stripped; the no-initial enter branch plays nothing
