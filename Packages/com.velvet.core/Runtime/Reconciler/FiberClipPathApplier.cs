@@ -57,7 +57,7 @@ namespace Velvet
             {
                 // A layoutId correction's wrapper, which takes the one binding slot: the clip replaces it, and
                 // FiberNodePatcher.ReconcileLayoutIdCorrection owns it while no clip applies.
-                _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
+                MotionLayoutIdDriver.BeforeReseatAtCommit(element, _ctx);
                 UnwrapClipPathInPlace(element, binding);
             }
             // The application's own wrapElement opts out of a clip.

@@ -917,6 +917,11 @@ namespace Velvet
             if (box != null) SetEntry(ctx, layoutId, element, box);
         }
 
+        // A method of its own: a lambda here in a caller would have it create the closure for every element it is asked
+        // about, and most have no wrapper to swap. RetextAllocationTests counts it.
+        internal static void BeforeReseatAtCommit(VisualElement element, ReconcilerContext ctx)
+            => ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => BeforeReseat(element, ctx));
+
         // Called from FiberNodePatcher.TrackLayoutId for a Motion patched with no layoutId: one that held an id stops
         // holding it, shown again, and its tween and its wait end.
         internal static void Forget(VisualElement element, ReconcilerContext ctx)
