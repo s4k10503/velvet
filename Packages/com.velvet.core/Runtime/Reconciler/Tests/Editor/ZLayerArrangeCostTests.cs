@@ -109,7 +109,7 @@ namespace Velvet.Tests
             {
                 scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(),
                     new VNode[] { V.Div(className: "relative", name: "elsewhere"), V.Div(name: "rows") });
-                if (!ctx.StackingFacts.ContainsKey(scope.Root.Q("elsewhere"))) return NothingTracked;
+                if (!ctx.Host.ZLayers.StackingFacts.ContainsKey(scope.Root.Q("elsewhere"))) return NothingTracked;
                 parent = scope.Root.Q("rows");
             }
             var before = Labels(rows, "old-");

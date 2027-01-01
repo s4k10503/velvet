@@ -6,9 +6,6 @@ using StatesOfNode = System.Runtime.CompilerServices.ConditionalWeakTable<
 
 namespace Velvet
 {
-    // A same-panel target's synthetic-bubbling bridge: what releases it.
-    internal readonly record struct SamePanelBridge(System.Action Release);
-
     // What ReconcilerContext.PortalState holds for each mounted Portal or WorldSpace placeholder. Container holds its rows,
     // and is null for a Portal no target was found for. Target is the element they stand in, once they do. TargetId is the
     // registered id the Portal names, which ReconcilerContext.OnPortalTargetRegistered matches an incoming registration
@@ -85,37 +82,6 @@ namespace Velvet
             _on.Clear();
         }
     }
-
-    // What FiberZLayerCoordinator last arranged a parent's children into: whether its positioned children paint in the
-    // band after its unpositioned ones, and whether its layout list holds a relocated child's box at another child's
-    // index.
-    internal sealed class ZLayerHostRecord
-    {
-        private bool _swapped;
-
-        public bool Lifted;
-
-        public bool Swapped
-        {
-            get => _swapped;
-            set
-            {
-                if (_swapped && !value) ChildListWrites.KeepForDiscard(this, static record => () => record._swapped = true);
-                _swapped = value;
-            }
-        }
-    }
-
-    // Per-relocated-element bookkeeping: the placeholder standing in its declared slot, the parent both share, and
-    // the z (null for auto) and flex order it was last arranged at. Keyed by the REAL element in
-    // ReconcilerContext.ZLayerMembers; the reverse index (placeholder -> real) is
-    // OccupantState.ZLayerPlaceholders.
-    internal readonly record struct ZLayerMember(
-        VisualElement Placeholder, VisualElement StackingParent, int? Z, int Order);
-
-    // The z (null for auto) and flex order an element's classes give it, recorded for an element whose classes name
-    // either or a position (FiberZLayerCoordinator.Record).
-    internal readonly record struct StackingFacts(int? Z, int Order);
 
     // Per-element bookkeeping for the class-driven passes a variant payload can change, held in
     // VariantGates.VariantGateClasses. An entry is opened by whichever comes first: the reconcile pass
@@ -460,10 +426,6 @@ namespace Velvet
 
         internal UIToolkitHostContext Host { get; }
 
-        // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:
-        // null = idle. See DndActiveDrag for the state machine.
-        internal DndActiveDrag? ActiveDrag { get; set; }
-
         // The mounted Portals and WorldSpaces, by placeholder.
         public PortalTable PortalState { get; } = new();
 
@@ -531,31 +493,6 @@ namespace Velvet
         // (SharedRowContainers); until then a structural pass reads nothing more than its own rules.
         internal bool SharesRowContainers { get; set; }
 
-        // The parents FiberZLayerCoordinator has relocated children of, with how it last arranged them. An entry is
-        // dropped once the parent holds no relocated child.
-        public ElementSideTable<ZLayerHostRecord> ZLayerHosts { get; } = new();
-
-        // The elements whose class list FiberZLayerCoordinator.TryClassify last classified, keyed by the element
-        // carrying the classes, so a z a custom property supplies can stack one that its patch left unstacked.
-        internal System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, object> ZLayerCandidates { get; } = new();
-
-        // The exiting children a PopLayout presence pinned out of flow, keyed by the ghost element, which paint as
-        // positioned children for as long as they exit (FiberZLayerCoordinator.PinnedGhostZ). An entry is taken when
-        // the exit is cancelled or the ghost is removed. A pure side-table, enrolled in _elementSideTables: an
-        // exit's completion removes the ghost without unpinning it.
-        internal ElementSideTable<object> PinnedGhosts { get; } = new();
-
-        // Real element -> its relocation bookkeeping. A pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<ZLayerMember> ZLayerMembers { get; } = new();
-
-        // Slot element -> the z, flex order and position its classes give it, for an element whose classes name
-        // any of them. A pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<StackingFacts> StackingFacts { get; } = new();
-
-        // The elements a pass patched whose stacking FiberZLayerCoordinator.SettlePatched decides once the pass's
-        // recorded writes have applied, from the facts held for each then.
-        internal List<QueuedSettle> PendingSettles { get; } = new();
-
         // The cleanup each element a recording pass has cleaned went through, by its place in the order of cleanups, so
         // a patch op recorded before it can tell the element was cleaned since (RecordedUpdate.Outdated).
         internal Dictionary<HostInstance, int> CleanedElements { get; } = new();
@@ -571,77 +508,17 @@ namespace Velvet
             return CleanedElements.TryGetValue(element, out var cleaned) && cleaned > serial;
         }
 
-        internal readonly struct QueuedSettle
-        {
-            internal QueuedSettle(VisualElement real, FiberNodePatcher? patcher, string[]? declared, bool anchored, int serial,
-                VisualElement? classElement = null)
-            {
-                Real = real;
-                ClassElement = classElement;
-                Patcher = patcher;
-                Declared = declared;
-                Anchored = anchored;
-                Serial = serial;
-            }
-
-            internal VisualElement Real { get; }
-            // The element whose classes Declared names where it is not Real: the Motion or element inside the wrapper
-            // Real is.
-            internal VisualElement? ClassElement { get; }
-            internal FiberNodePatcher? Patcher { get; }
-            internal string[]? Declared { get; }
-            internal bool Anchored { get; }
-            internal int Serial { get; }
-        }
-
-        // The elements given stacking facts or pinned since FiberZLayerCoordinator.ResortLayers last recorded the
-        // parent each stands in (StackingParents). A pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<bool> StackingArrivals { get; } = new();
-
-        // The parents FiberZLayerCoordinator.Arrange looks through for a child with stacking facts or a pin: every
-        // parent such a child's slot stands in is here by the time the parent is arranged, and a parent leaves when
-        // a look finds none. A pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<bool> StackingParents { get; } = new();
-
-        // Retired placeholders and anchors still standing in their parent, removed by
-        // FiberZLayerCoordinator.DrainTeardowns once no diff can be holding a physical index into that parent.
-        public HashSet<VisualElement> PendingZLayerRemovals { get; } = new();
-
         // Relocated elements whose placeholder was torn down while they still stood in their parent, with the
         // element FiberElementCleaner hands back for reuse for each, the root of the run that tore it down
         // (ChildListWrites.RunRootOf) and the component whose output held the row it was torn down with
-        // (ChildListWrites.RemovalOwner); released at the end of the top-level pass for the reason PendingZLayerRemovals
-        // waits.
+        // (ChildListWrites.RemovalOwner); released at the end of the top-level pass for the reason
+        // ZLayerState.PendingZLayerRemovals waits.
         internal List<(HostInstance Real, HostInstance Poolable, ComponentFiber? Root, ComponentFiber? Owner)>
             PendingZLayerDeadReals { get; } = new();
 
         // Removed rows FiberElementCleaner has taken down and not yet reset: they go back to their pools once the pass's
         // recorded removals have landed, in the order the rows were taken down.
         internal Queue<(HostInstance Removed, HostInstance Poolable)> PendingPoolReturns { get; } = new();
-
-        // World-space hosts whose placeholder was torn down while a pass was open, destroyed once the
-        // pass's recorded removals have landed (PanelPortals.ReleaseRetired).
-        internal Queue<PanelHostRecord> RetiredWorldSpaceHosts { get; } = new();
-
-        // The element FiberElementCleaner.RemoveElement is tearing down while nothing pools it afterwards: it and
-        // everything below it are left to the collector. Null for every other teardown.
-        internal VisualElement? DiscardedSubtreeRoot { get; set; }
-
-        // Whether element is below the root of a discarded teardown, as opposed to being that root: a callback
-        // registered on it, or on a parent inside the subtree, goes with the subtree, where the root's parent
-        // outlives the removal.
-        internal bool IsBelowDiscardedRoot(VisualElement element)
-        {
-            var root = DiscardedSubtreeRoot;
-            return root != null && !ReferenceEquals(element, root) && root.Contains(element);
-        }
-
-        // Parents whose children a pass reconciled or whose stacking facts changed; drained by
-        // FiberZLayerCoordinator.ResortLayers at the end of each top-level pass.
-        public HashSet<VisualElement> PendingZLayerResorts { get; } = new();
-
-        // FiberZLayerCoordinator.ResortLayers' working copy of PendingZLayerResorts, kept so a drain allocates nothing.
-        internal List<VisualElement> ZLayerArrangeQueue { get; } = new();
 
         // The parent each time-sliced diff parked over, by the ChildReconciler that parked it. Arrange leaves the slot occupants of
         // such a parent until the diff finishes; a settle outside a pass does not wait, and NoteSlotOccupantChanged
@@ -663,197 +540,13 @@ namespace Velvet
             return false;
         }
 
-        // Guards FiberCrossPanelPointerRouter.AttachToMainPanel against attaching twice on the same
-        // main panel — V.Mount is idempotent-safe to call from a component's own render (uncommon but
-        // not disallowed) and the router's TrickleDown listeners must not stack.
-        internal bool CrossPanelRouterAttached { get; set; }
-
-        // The VisualElement V.Mount attached this context's root fiber to. Recorded so a framework
-        // host panel (layer or world-space) that currently holds focus can hand it back here before
-        // being torn down — the host's own FocusController is destroyed along with its GameObject
-        // (world-space) or reused across children (layer), so without this, focus would either
-        // dangle on a defunct panel or simply vanish, leaving keyboard input going nowhere until the
-        // app author notices and refocuses something manually.
-        internal VisualElement? MainPanelRoot { get; set; }
-
-        // The element whose own and ancestors' stylesheets declare the theme tokens this mount reads (StyleThemeTokens).
-        internal VisualElement? ThemeRoot { get; set; }
-
         internal System.Action<System.Exception, ErrorInfo> OnCaughtError { get; set; } = FiberErrorBoundary.LogCaughtError;
 
         internal System.Action<System.Exception, ErrorInfo> OnUncaughtError { get; set; } = FiberErrorBoundary.LogUncaughtError;
 
-        // Framework-owned layer host panels (V.Portal(layer:)), one per UILayer, created lazily at
-        // the first mount that needs the layer and shared by every portal on it. NOT a pure
-        // side-table: each record owns a live GameObject plus runtime-created panel assets, torn
-        // down by the reconciler dispose sweep. Hosts persist across child removals — a layer whose
-        // last portal left keeps its (empty, cheap) host so toggling portals does not churn panels.
-        public Dictionary<UILayer, PanelHostRecord> LayerHosts { get; } = new();
-
-        // Framework-owned world-space host panels (V.WorldSpace), one per placeholder. NOT a pure
-        // side-table: each record owns a live GameObject plus runtime-created panel assets,
-        // destroyed by FiberElementCleaner when the placeholder leaves the tree and swept at
-        // reconciler disposal.
-        public Dictionary<VisualElement, PanelHostRecord> WorldSpaceBindings { get; } = new();
-
-        // Same-panel portal targets as PortalRecord records them — the content container of the element a
-        // registered id names (V.Portal(targetId:)) or the caller passed (V.Portal(target:)) — mapped to the
-        // bridge each carries, whose Release lets go of the target's hold on FiberCrossPanelEventDispatcher's
-        // synthetic-bubbling listeners and removes the missing-sheet watch. Doubles as the attach-once guard
-        // BindPortalTarget checks, since multiple Portals — or repeated mounts of the same Portal — commonly resolve to the SAME target
-        // and re-attaching would stack
-        // duplicate callbacks. The guard is scoped to
-        // this one context: a second, independently mounted reconciler whose own Portal resolves to the
-        // same registered target attaches its own bridge through its own instance of this dictionary,
-        // since it has no way to see this one. Harmless — each listener's walk attributes rows through its own
-        // context's PortalState and invokes through that context's EventManager, so a row of the other
-        // context's portal resolves to no placeholder here and reaches only physical ancestors, which the walk
-        // leaves to native dispatch — just redundant scanning on every event that reaches the shared target.
-        // Released by FiberElementCleaner.CleanupPortal once no live Portal resolves to the element any
-        // more, and swept at Reconciler.Dispose for whatever the teardown order leaves behind. A target
-        // the caller passed outright is routinely one Velvet itself rendered — an element reached
-        // through a refCallback dies with the row that produced it — so an entry held past the last
-        // Portal pins a dead element and its callbacks for the reconciler's whole life. The Dispose
-        // sweep stays necessary on top: a target the app owns independently commonly outlives this
-        // reconciler, so callbacks left attached past disposal would hold a closure over a dead
-        // ReconcilerContext on still-live app UI — mirroring NavigatorAttachments' identical "panel
-        // roots... can outlive this reconciler" teardown rationale.
-        public Dictionary<VisualElement, SamePanelBridge> SamePanelPortalBridges { get; } = new();
-
-        // For each Portal that starts rendering into an element it does not own: a mount, and a retarget or a heal of one
-        // mounted before its id was registered (PanelPortals.Open).
-        internal void BindPortalTarget(VisualElement target)
-        {
-            if (SamePanelPortalBridges.ContainsKey(target)) return;
-            // Containment follows portal content into the target's panel, which the navigator must listen on.
-            var releaseNavigatorHold = FiberFocusNavigator.HoldAttached(target, this);
-            // On the element whose contentContainer target is, where there is one, so that element's own
-            // callbacks — a ScrollView's scroll — answer an event from the portal's children before the bridge
-            // hands it to the declaring tree, as they answer one from the element's own children.
-            var anchor = ContentOwnerOf(target) ?? target;
-            var detachBridge = FiberCrossPanelEventDispatcher.AttachBridge(anchor, this);
-            var sheetWatch = VelvetStyleUtilities.WatchForMissingSheet(target);
-            SamePanelPortalBridges[target] = new SamePanelBridge(() =>
-            {
-                detachBridge();
-                sheetWatch.Dispose();
-                releaseNavigatorHold?.Invoke();
-            });
-        }
-
-        // The rows a same-panel portal has in its target, each held for the default family (DefaultFamilyRoots) and
-        // for transition-behavior (StyleTransitionBehavior) in place of the target, which other code owns along with
-        // its other children, as createPortal leaves body's alone.
-        private readonly Dictionary<VisualElement, System.IDisposable> _portalRowFamilies = new();
-        private readonly HashSet<VisualElement> _portalRows = new();
-        private readonly List<VisualElement> _portalRowsLeft = new();
-        private readonly List<HostInstance> _portalRowsRead = new();
-
-        // Brings the held rows in line with the rows the portals hold now. Called where a pass has placed every row.
-        internal void SyncPortalRowFamilies()
-        {
-            if (PortalState.Count == 0 && _portalRowFamilies.Count == 0) return;
-
-            _portalRows.Clear();
-            foreach (var info in PortalState.Values)
-            {
-                var target = info.Target;
-                if (target.IsNone || !SamePanelPortalBridges.ContainsKey(target.Element())) continue;
-
-                _portalRowsRead.Clear();
-                ChildLists.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
-                foreach (var row in _portalRowsRead)
-                {
-                    // A row FiberZLayerCoordinator relocates keeps only a placeholder in its slot.
-                    _portalRows.Add(HostConfig.SlotOwnerOf(row).Element());
-                }
-            }
-            _portalRowsRead.Clear();
-
-            _portalRowsLeft.Clear();
-            foreach (var row in _portalRowFamilies.Keys)
-            {
-                if (!_portalRows.Contains(row)) _portalRowsLeft.Add(row);
-            }
-            foreach (var row in _portalRowsLeft)
-            {
-                _portalRowFamilies[row].Dispose();
-                _portalRowFamilies.Remove(row);
-            }
-            foreach (var row in _portalRows)
-            {
-                if (!_portalRowFamilies.ContainsKey(row)) _portalRowFamilies[row] = new RowHolds(row);
-            }
-        }
-
-        private sealed class RowHolds : System.IDisposable
-        {
-            private readonly System.IDisposable _family;
-            private readonly System.IDisposable _transitionBehavior;
-
-            public RowHolds(VisualElement row)
-            {
-                _family = DefaultFamilyRoots.Hold(row);
-                _transitionBehavior = StyleTransitionBehavior.Hold(row);
-            }
-
-            public void Dispose()
-            {
-                _family.Dispose();
-                _transitionBehavior.Dispose();
-            }
-        }
-
-        // Every row's hold, given back when the reconciler is disposed.
-        internal void ReleasePortalRowFamilies()
-        {
-            // MUTANT_SURVIVES(unreachable, line removed): no case leaves a row in the table by now, since the unmount
-            // reconcile ahead of Dispose ends in a pass whose sync releases each row its cleanup took out of
-            // PortalState; this is for a pass parked at Dispose, a shape no fixture builds.
-            foreach (var hold in _portalRowFamilies.Values) hold.Dispose();
-            // MUTANT_SURVIVES(equivalent, line removed): a disposed context runs no pass that reads the table.
-            _portalRowFamilies.Clear();
-        }
-
-        // The Portal row is one of the rows of, or null for a row of its parent's own: the logical parent both the
-        // synthetic-bubbling walk and the focus navigator read.
-        internal VisualElement? PortalHoldingRow(VisualElement row)
-        {
-            if (PortalState.Count == 0 || ElementLists.PortalOf(row) is not { } portal) return null;
-            return PortalState.TryGetValue(portal.Placeholder, out var held) && ReferenceEquals(held.Container, portal)
-                ? portal.Placeholder.Element()
-                : null;
-        }
-
         // HostConfig.SlotHolderOf where at can be a Portal's container, which is no instance of the host's.
         internal HostInstance SlotHolderOf(HostInstance at)
             => at.Value is PortalContainer ? at : HostConfig.SlotHolderOf(at);
-
-        // The ancestor whose contentContainer container is, or null where container is its own.
-        private static VisualElement? ContentOwnerOf(VisualElement container)
-        {
-            var ancestor = ElementLists.Above(container);
-            while (ancestor != null && !ReferenceEquals(ancestor.contentContainer, container))
-            {
-                ancestor = ElementLists.Above(ancestor);
-            }
-            return ancestor;
-        }
-
-        // The declaring panel's driving UIDocument per panel, filled by
-        // PanelHostFactory.ResolveDeclaring so each distinct declaring panel costs one
-        // FindObjectsOfTypeAll scan per reconciler instead of one per host mount. Only the document
-        // lookup is cached — the settings and the sorting base are re-read live so runtime changes
-        // propagate — and only successful resolutions land here (a miss must stay retryable for the
-        // late-declaring upgrade).
-        public Dictionary<IPanel, UIDocument> DeclaringSettingsCache { get; } = new();
-
-        // Declaring panels whose resolution MISSED during the current top-level pass. A miss means a
-        // full FindObjectsOfTypeAll scan found nothing, and every further host mount in the same
-        // pass would repeat that scan for the same answer; the set clears at the top-level boundary
-        // so a panel that gains a driving document later still resolves on the next pass (the
-        // late-declaring upgrade path).
-        public HashSet<IPanel> DeclaringResolveMisses { get; } = new();
 
         // Inline-mounted ComponentFiber whose insertion / layout effect commit is deferred to the
         // post-commit drain. The DOM mutations must complete before layout effect
@@ -3048,12 +2741,7 @@ namespace Velvet
             _elementSideTables.Enroll(Host.VariantGates.VariantGateClasses);
             Host.LayoutId.Enroll(_elementSideTables);
             _elementSideTables.Enroll(Host.DragAndDrop.NoDragElements);
-            _elementSideTables.Enroll(ZLayerHosts);
-            _elementSideTables.Enroll(ZLayerMembers);
-            _elementSideTables.Enroll(StackingFacts);
-            _elementSideTables.Enroll(StackingArrivals);
-            _elementSideTables.Enroll(StackingParents);
-            _elementSideTables.Enroll(PinnedGhosts);
+            Host.ZLayers.Enroll(_elementSideTables);
             _elementSideTables.Enroll(RefsRemoved);
             Host.EnrollReleased(_elementSideTables);
             FiberPortalRegistry.TargetRegistered += OnPortalTargetRegistered;

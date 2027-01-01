@@ -184,7 +184,7 @@ namespace Velvet.Tests
             // Act — the engine's own move lands on the placeholder (physically right after "before"); the
             // FocusIn forwarding hands focus into the real z-managed element.
             SendMove(before, NavigationMoveEvent.Direction.Next);
-            Assume.That(_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(_host.Root.Q<Button>("zmanaged")),
+            Assume.That(_mounted.Root.Reconciler.Context.Host.ZLayers.ZLayerMembers.ContainsKey(_host.Root.Q<Button>("zmanaged")),
                 Is.True, "Precondition: the z-managed button actually relocated into its parent's front band");
 
             // Assert
@@ -204,7 +204,7 @@ namespace Velvet.Tests
 
             // Act
             SendMove(zmanaged, NavigationMoveEvent.Direction.Next);
-            Assume.That(_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(zmanaged),
+            Assume.That(_mounted.Root.Reconciler.Context.Host.ZLayers.ZLayerMembers.ContainsKey(zmanaged),
                 Is.True, "Precondition: the z-managed button actually relocated into its parent's front band");
 
             // Assert — focus continues to "after", the TRUE next sibling at the element's declared position.
@@ -406,7 +406,7 @@ namespace Velvet.Tests
             // Act — the naive one-step ring walk from "zlast"'s placeholder re-enters the trailing front
             // band (its own physical ring-neighbour), landing back on "zlast" itself.
             SendMove(zlast, NavigationMoveEvent.Direction.Next);
-            Assume.That(_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(zlast), Is.True,
+            Assume.That(_mounted.Root.Reconciler.Context.Host.ZLayers.ZLayerMembers.ContainsKey(zlast), Is.True,
                 "Precondition: the z-managed button actually relocated into its parent's front band");
 
             // Assert — RED without the fix: the redirect lands back on "zlast" itself (a no-op) instead of
@@ -441,7 +441,7 @@ namespace Velvet.Tests
             // Act — the naive one-step ring walk from "zfirst"'s placeholder re-enters the leading back
             // band (its own physical ring-neighbour going backward), landing back on "zfirst" itself.
             SendMove(zfirst, NavigationMoveEvent.Direction.Previous);
-            Assume.That(_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(zfirst), Is.True,
+            Assume.That(_mounted.Root.Reconciler.Context.Host.ZLayers.ZLayerMembers.ContainsKey(zfirst), Is.True,
                 "Precondition: the z-managed button actually relocated into its parent's back band");
 
             // Assert — RED without the fix: the redirect lands back on "zfirst" itself (a no-op) instead of
@@ -482,7 +482,7 @@ namespace Velvet.Tests
 
             // Act
             SendMove(zb, NavigationMoveEvent.Direction.Next);
-            Assume.That(_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(zb), Is.True,
+            Assume.That(_mounted.Root.Reconciler.Context.Host.ZLayers.ZLayerMembers.ContainsKey(zb), Is.True,
                 "Precondition: \"zb\" actually relocated into the shared front band");
 
             // Assert — RED without the fix: the walk stops the instant it steps past "zb" itself, landing on

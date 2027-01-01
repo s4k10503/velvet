@@ -193,7 +193,7 @@ namespace Velvet.Tests
 
             // Assert — the replacement's own entry is folded in, since a table that never gained one
             // satisfies the release reading on its own.
-            var bridges = _reconciler.Context.SamePanelPortalBridges;
+            var bridges = _reconciler.Context.Host.Panels.SamePanelPortalBridges;
             Assert.That((bridges.ContainsKey(original), bridges.ContainsKey(replacement)),
                 Is.EqualTo((false, true)));
         }
@@ -226,7 +226,7 @@ namespace Velvet.Tests
             // Assert — releasing the shared element's bridge here would strand the portal still mounted
             // into it with no logical-chain delivery. The move is folded in because a retarget that never
             // ran satisfies the bridge reading on its own.
-            Assert.That((Names(replacement), _reconciler.Context.SamePanelPortalBridges.ContainsKey(shared)),
+            Assert.That((Names(replacement), _reconciler.Context.Host.Panels.SamePanelPortalBridges.ContainsKey(shared)),
                 Is.EqualTo(("gone", true)));
         }
 

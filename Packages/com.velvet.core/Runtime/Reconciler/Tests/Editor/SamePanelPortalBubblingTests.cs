@@ -14,7 +14,7 @@ namespace Velvet.Tests
     /// under the registered target, and the SYNTHETIC bubbling Velvet bridges separately to the LOGICAL
     /// ancestor chain of the <c>V.Portal</c> call site (<see cref="FiberCrossPanelEventDispatcher"/>,
     /// attached per resolved target from <c>ChildReconciler</c>'s same-panel drain branch — see
-    /// <c>ReconcilerContext.SamePanelPortalBridges</c>). The same mechanism <c>V.Portal(layer:)</c>/
+    /// <c>PanelState.SamePanelPortalBridges</c>). The same mechanism <c>V.Portal(layer:)</c>/
     /// <c>V.WorldSpace</c> already had for their separate host panels, extended to this same-panel form.
     /// Beyond the BASIC case (a plain logical-ancestor handler firing at all, and physical bubbling still
     /// working exactly as before), this pins: the truncation guard against a handler that is both a
@@ -130,7 +130,7 @@ namespace Velvet.Tests
             // Arrange — the same mount, plus a raw callback on the target (the portal child's physical ancestor).
             // The portal content here is a BARE V.Div (no enclosing V.Component) and the mount goes through the
             // bare reconciler (no root fiber). The same-panel synthetic bridge that auto-attaches to
-            // _portalTarget on every same-panel portal mount (see ReconcilerContext.SamePanelPortalBridges) runs
+            // _portalTarget on every same-panel portal mount (see PanelState.SamePanelPortalBridges) runs
             // too, and invokes only events: bindings, which nothing on the logical chain carries — so this test
             // pins ordinary native physical bubbling in isolation from the synthetic path.
             var bubbledToPhysical = false;

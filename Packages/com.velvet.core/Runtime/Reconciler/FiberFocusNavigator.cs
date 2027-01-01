@@ -637,7 +637,7 @@ namespace Velvet
         private static List<VisualElement> AppendedOrder(ReconcilerContext ctx)
         {
             var panels = new List<VisualElement>();
-            if (ctx.MainPanelRoot?.panel?.visualTree is not { } main)
+            if (ctx.Host.Panels.MainPanelRoot?.panel?.visualTree is not { } main)
             {
                 return panels;
             }
@@ -689,7 +689,7 @@ namespace Velvet
         private static bool TryZLayerExit(in NavigationMove move)
         {
             var ctx = move.Ctx;
-            if (ctx.ZLayerMembers.Count == 0)
+            if (ctx.Host.ZLayers.ZLayerMembers.Count == 0)
             {
                 return false;
             }
@@ -740,7 +740,7 @@ namespace Velvet
         }
 
         // Walks UP from `element` (inclusive) for the nearest ancestor currently registered as a z-managed
-        // real element (ReconcilerContext.ZLayerMembers), returning it and its placeholder. Physical containment,
+        // real element (ZLayerState.ZLayerMembers), returning it and its placeholder. Physical containment,
         // mirroring ScopeWalk's physical walk — robust across pool reuse and independent of any
         // logical-tree bookkeeping.
         private static VisualElement? FindEnclosingZLayerReal(
@@ -748,7 +748,7 @@ namespace Velvet
         {
             for (var current = element; current != null; current = current.parent)
             {
-                if (ctx.ZLayerMembers.TryGetValue(current, out var member))
+                if (ctx.Host.ZLayers.ZLayerMembers.TryGetValue(current, out var member))
                 {
                     placeholder = member.Placeholder;
                     return current;
@@ -854,7 +854,7 @@ namespace Velvet
 
             // A drag session's keyboard anchor is plumbing, not user intent: recording it would corrupt
             // a scope's roving-stop memory and consume its one-shot restore capture.
-            if (ctx.ActiveDrag != null && ctx.ActiveDrag.IsAnchorFocus(target))
+            if (ctx.Host.DragAndDrop.ActiveDrag != null && ctx.Host.DragAndDrop.ActiveDrag.IsAnchorFocus(target))
             {
                 return;
             }
@@ -1177,7 +1177,7 @@ namespace Velvet
         {
             foreach (var ctx in s_attachedContexts)
             {
-                if (ctx.ZLayerMembers.TryGetValue(element, out var member))
+                if (ctx.Host.ZLayers.ZLayerMembers.TryGetValue(element, out var member))
                 {
                     return member.Placeholder;
                 }
@@ -1214,7 +1214,7 @@ namespace Velvet
             }
             foreach (var ctx in s_attachedContexts)
             {
-                if (ctx.PortalHoldingRow(current) is { } placeholder)
+                if (ctx.Host.Panels.PortalHoldingRow(current) is { } placeholder)
                 {
                     return placeholder;
                 }
@@ -1261,7 +1261,7 @@ namespace Velvet
 
         private static VisualElement? FocusedElementInManagedPanels(ReconcilerContext ctx)
         {
-            if (ctx.MainPanelRoot?.panel?.focusController?.focusedElement is VisualElement main)
+            if (ctx.Host.Panels.MainPanelRoot?.panel?.focusController?.focusedElement is VisualElement main)
             {
                 return main;
             }

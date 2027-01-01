@@ -95,7 +95,7 @@ namespace Velvet.Tests
 
         private ReconcilerContext Context => _mounted.Root.Reconciler.Context;
 
-        private UIDocument Document => Context.LayerHosts[UILayer.Overlay].Document;
+        private UIDocument Document => Context.Host.Panels.LayerHosts[UILayer.Overlay].Document;
 
         private bool Replaced => Document.rootVisualElement?.panel is { } panel && !ReferenceEquals(panel, _oldPanel);
 

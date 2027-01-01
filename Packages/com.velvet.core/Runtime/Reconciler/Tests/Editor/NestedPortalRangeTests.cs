@@ -234,7 +234,7 @@ namespace Velvet.Tests
                 .GetValue(null);
 
         // GREEN_ON_BASE(characterization): the base attributes the row to the inner Portal too.
-        // Having ReconcilerContext.PortalHoldingRow answer null reddens it.
+        // Having PanelState.PortalHoldingRow answer null reddens it.
         [Test]
         public void Given_APortalInsideAnotherOnOneTarget_When_TheLogicalParentOfItsRowIsRead_Then_ItIsTheInnerPortalsPlaceholder()
         {

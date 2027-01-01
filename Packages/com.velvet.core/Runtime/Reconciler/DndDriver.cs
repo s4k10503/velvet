@@ -98,9 +98,9 @@ namespace Velvet
         {
             // A scope disappearing mid-drag takes its session with it (its delegates and collision
             // strategy are gone); teardown-flavored so the user cancel callback lands after the flush.
-            if (ctx.ActiveDrag != null && ReferenceEquals(ctx.ActiveDrag.ScopeElement, element))
+            if (ctx.Host.DragAndDrop.ActiveDrag != null && ReferenceEquals(ctx.Host.DragAndDrop.ActiveDrag.ScopeElement, element))
             {
-                ctx.ActiveDrag.CancelForTeardown();
+                ctx.Host.DragAndDrop.ActiveDrag.CancelForTeardown();
             }
         }
     }
@@ -132,17 +132,17 @@ namespace Velvet
             }
             // Disabling the active source mid-drag cancels its session; the Update runs mid-flush, so the
             // teardown-flavored path (deferred user callback) is the safe one.
-            if (settings.Disabled && ctx.ActiveDrag != null && ReferenceEquals(ctx.ActiveDrag.Source, element))
+            if (settings.Disabled && ctx.Host.DragAndDrop.ActiveDrag != null && ReferenceEquals(ctx.Host.DragAndDrop.ActiveDrag.Source, element))
             {
-                ctx.ActiveDrag.CancelForTeardown();
+                ctx.Host.DragAndDrop.ActiveDrag.CancelForTeardown();
             }
         }
 
         public static void Detach(VisualElement element, DndDraggableBinding binding, ReconcilerContext ctx)
         {
-            if (ctx.ActiveDrag != null && ReferenceEquals(ctx.ActiveDrag.Source, element))
+            if (ctx.Host.DragAndDrop.ActiveDrag != null && ReferenceEquals(ctx.Host.DragAndDrop.ActiveDrag.Source, element))
             {
-                ctx.ActiveDrag.CancelForTeardown();
+                ctx.Host.DragAndDrop.ActiveDrag.CancelForTeardown();
             }
             if (binding.OnPointerDown != null)
             {
@@ -155,7 +155,7 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): only Attach and Detach read the field, and each Detach caller drops the binding.
                 binding.OnKeyDown = null;
             }
-            ctx.ActiveDrag?.OnDraggableDetached(element);
+            ctx.Host.DragAndDrop.ActiveDrag?.OnDraggableDetached(element);
             DndDropAnimator.ForgetSource(element, ctx);
         }
     }
@@ -165,7 +165,7 @@ namespace Velvet
     {
         internal static void Hide(VisualElement element, ReconcilerContext ctx)
         {
-            if (ctx.ActiveDrag is not { } drag || !IsHidden(element)) return;
+            if (ctx.Host.DragAndDrop.ActiveDrag is not { } drag || !IsHidden(element)) return;
             if (ReferenceEquals(drag.Source, element) || ReferenceEquals(drag.ScopeElement, element))
             {
                 drag.CancelForTeardown();
@@ -197,13 +197,13 @@ namespace Velvet
             binding.Reparse();
             if (settings.Disabled)
             {
-                ctx.ActiveDrag?.OnDroppableInvalidated(element);
+                ctx.Host.DragAndDrop.ActiveDrag?.OnDroppableInvalidated(element);
             }
         }
 
         public static void Detach(VisualElement element, ReconcilerContext ctx)
         {
-            ctx.ActiveDrag?.OnDroppableInvalidated(element);
+            ctx.Host.DragAndDrop.ActiveDrag?.OnDroppableInvalidated(element);
         }
     }
 
@@ -225,7 +225,7 @@ namespace Velvet
 
         public static void Detach(VisualElement positioner, ReconcilerContext ctx)
         {
-            ctx.ActiveDrag?.OnOverlayInvalidated(positioner);
+            ctx.Host.DragAndDrop.ActiveDrag?.OnOverlayInvalidated(positioner);
             if (ctx.Host.DragAndDrop.DragOverlayBindings.TryGetValue(positioner, out var binding))
             {
                 DndDropAnimator.Stop(binding);

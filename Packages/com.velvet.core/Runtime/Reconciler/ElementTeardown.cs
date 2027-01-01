@@ -21,14 +21,14 @@ namespace Velvet
         // teardown, whose cleanups can take root out.
         internal void Enter(VisualElement root, VisualElement at, bool discarded)
         {
-            _removals.Push((at.panel, _ctx.DiscardedSubtreeRoot));
-            _ctx.DiscardedSubtreeRoot = discarded ? root : null;
+            _removals.Push((at.panel, _ctx.Host.Occupants.DiscardedSubtreeRoot));
+            _ctx.Host.Occupants.DiscardedSubtreeRoot = discarded ? root : null;
         }
 
         internal void Exit(VisualElement root)
         {
             var (panel, enclosingRoot) = _removals.Pop();
-            _ctx.DiscardedSubtreeRoot = enclosingRoot;
+            _ctx.Host.Occupants.DiscardedSubtreeRoot = enclosingRoot;
             // After the teardown, whose restore focus reads the focus this would drop.
             PanelFocusMemory.Forget(panel, root);
         }
@@ -42,7 +42,7 @@ namespace Velvet
         {
             var wrappers = _ctx.Host.Occupants.WrapperToInnerMap;
             if (wrappers.Count > 0) wrappers.Remove(element);
-            _ctx.ActiveDrag?.ReleaseClassesOf(element);
+            _ctx.Host.DragAndDrop.ActiveDrag?.ReleaseClassesOf(element);
             CleanupEffectAndStyleBindingResources(element);
             CleanupPaintResources(element);
             CleanupFocusAndNavigationResources(element);
@@ -75,7 +75,7 @@ namespace Velvet
             // its in-flight tick / drops its LayoutIdRegistry entry so a departing element's tween
             // never keeps ticking against it.
             MotionLayoutIdDriver.CancelForTeardown(element, _ctx);
-            var belowDiscardedRoot = _ctx.IsBelowDiscardedRoot(element);
+            var belowDiscardedRoot = _ctx.Host.Occupants.IsBelowDiscardedRoot(element);
             if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscardedBindings(element);
             else _ctx.Host.Elements.EventManager.UnbindAll(element);
             // A pooled Button is handed out again as the same instance, so the press origin recorded for it must
@@ -83,7 +83,7 @@ namespace Velvet
             if (element is Button button)
             {
                 if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscarded(button);
-                else if (_ctx.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.Host.Elements.EventManager.Park(button);
+                else if (_ctx.Host.Occupants.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.Host.Elements.EventManager.Park(button);
                 else _ctx.Host.Elements.EventManager.Forget(button);
             }
             RelationalSourceSet.DropDeparted(_ctx, element);
@@ -222,7 +222,7 @@ namespace Velvet
         private void CleanupDndResources(VisualElement element)
         {
             _ctx.ReleaseElementSideTables(element, TeardownStage.DragAndDrop);
-            _ctx.ActiveDrag?.ForgetPressChainElement(element);
+            _ctx.Host.DragAndDrop.ActiveDrag?.ForgetPressChainElement(element);
         }
 
         // The controller-owned bindings: VirtualList, which disposes its own pooled buffer.
@@ -241,11 +241,11 @@ namespace Velvet
         // simply vanish, leaving keyboard input going nowhere until the app author notices.
         private void RescueFocusFromWorldSpaceHost(VisualElement element)
         {
-            if (!_ctx.WorldSpaceBindings.TryGetValue(element, out var record)) return;
+            if (!_ctx.Host.Panels.WorldSpaceBindings.TryGetValue(element, out var record)) return;
             var hostFocusController = record.Document != null ? record.Document.rootVisualElement?.panel?.focusController : null;
             if (hostFocusController?.focusedElement != null)
             {
-                _ctx.MainPanelRoot?.Focus();
+                _ctx.Host.Panels.MainPanelRoot?.Focus();
             }
         }
 

@@ -506,7 +506,7 @@ namespace Velvet.Tests
                 children: new VNode[] { V.Div(name: "in-world") }));
 
             // Assert
-            var hostRoot = _mounted.Root.Reconciler.Context.WorldSpaceBindings.Values.Single().Document.rootVisualElement;
+            var hostRoot = _mounted.Root.Reconciler.Context.Host.Panels.WorldSpaceBindings.Values.Single().Document.rootVisualElement;
             Assert.That(
                 (hostRoot.style.width.keyword, hostRoot.style.width.value.value,
                     hostRoot.ClassListContains("unity-ui-document__root")),

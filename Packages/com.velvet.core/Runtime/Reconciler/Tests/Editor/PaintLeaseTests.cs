@@ -224,7 +224,7 @@ namespace Velvet.Tests
             lease.Release();
 
             // Assert — an element with no recorded facts reads -1, which no z the class names can equal
-            int? z = context.StackingFacts.TryGetValue(card, out var facts) ? facts.Z : -1;
+            int? z = context.Host.ZLayers.StackingFacts.TryGetValue(card, out var facts) ? facts.Z : -1;
             Assert.That(z, Is.EqualTo(10));
         }
 
@@ -503,7 +503,7 @@ namespace Velvet.Tests
             lease.Release();
 
             // Assert
-            int? z = context.StackingFacts.TryGetValue(card, out var facts) ? facts.Z : -1;
+            int? z = context.Host.ZLayers.StackingFacts.TryGetValue(card, out var facts) ? facts.Z : -1;
             Assert.That(z, Is.EqualTo(20));
         }
     }

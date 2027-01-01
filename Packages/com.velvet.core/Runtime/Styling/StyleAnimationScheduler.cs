@@ -2640,7 +2640,7 @@ namespace Velvet
             if (Context == null) return false;
             for (var e = element; e != null; e = e.hierarchy.parent)
             {
-                if (Context.PinnedGhosts.TryGetValue(e, out _)) return true;
+                if (Context.Host.ZLayers.PinnedGhosts.TryGetValue(e, out _)) return true;
             }
             return false;
         }
@@ -2840,7 +2840,7 @@ namespace Velvet
             if (element.panel != null) return false;
             for (var above = element; above != null; above = above.hierarchy.parent)
             {
-                if (ReferenceEquals(above, Context?.ThemeRoot)) return false;
+                if (ReferenceEquals(above, Context?.Host.Panels.ThemeRoot)) return false;
             }
             return true;
         }

@@ -82,26 +82,26 @@ namespace Velvet.Tests
         public void Given_AnEntryWrittenByAdd_When_ItsElementIsTornDown_Then_TheTableDropsIt()
         {
             // Arrange
-            _context.PinnedGhosts.Add(_element, new object());
+            _context.Host.ZLayers.PinnedGhosts.Add(_element, new object());
 
             // Act
             _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
-            Assert.That(_context.PinnedGhosts.ContainsKey(_element), Is.False);
+            Assert.That(_context.Host.ZLayers.PinnedGhosts.ContainsKey(_element), Is.False);
         }
 
         [Test]
         public void Given_AnEntryWrittenByTryAdd_When_ItsElementIsTornDown_Then_TheTableDropsIt()
         {
             // Arrange
-            _context.StackingParents.TryAdd(_element, true);
+            _context.Host.ZLayers.StackingParents.TryAdd(_element, true);
 
             // Act
             _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
-            Assert.That(_context.StackingParents.ContainsKey(_element), Is.False);
+            Assert.That(_context.Host.ZLayers.StackingParents.ContainsKey(_element), Is.False);
         }
 
         [Test]
@@ -231,13 +231,16 @@ namespace Velvet.Tests
             Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
 
-        // Keyed by a parent, a tree or a panel root, or taken down by a step that reads more than its own entry.
+        // Keyed by a parent, a tree, a panel root or a Portal's target or row, weak, or taken down by a step that reads
+        // more than its own entry.
         private static readonly string[] s_mapsOfTheirOwn =
         {
             nameof(LayoutIdState.LayoutIdBoxParents), nameof(LayoutIdState.LayoutIdPendingSettles),
             nameof(LayoutIdState.LayoutIdProjections), nameof(LayoutIdState.LayoutIdFrames),
             nameof(FocusState.FocusScopeBindings), nameof(FocusState.ChainedPlaceholders), nameof(FocusState.ChainedHostRoots),
             nameof(FocusState.AppendedPlaceholders), nameof(FocusState.NavigatorAttachments), "_stackedVariantsByTarget",
+            nameof(PanelState.WorldSpaceBindings), nameof(PanelState.SamePanelPortalBridges), "_portalRowFamilies",
+            nameof(ZLayerState.ZLayerCandidates),
         };
 
         // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.

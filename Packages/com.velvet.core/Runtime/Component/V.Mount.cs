@@ -90,12 +90,12 @@ namespace Velvet
         private static IDisposable Wire(VisualElement target, VNode tree, ComponentFiber rootFiber)
         {
             var ctx = rootFiber.Reconciler!.Context;
-            ctx.MainPanelRoot = target;
+            ctx.Host.Panels.MainPanelRoot = target;
             ctx.Host.Styling.RelationalTreeWatch.WatchPanelOf(target);
-            if (!ctx.CrossPanelRouterAttached)
+            if (!ctx.Host.Panels.CrossPanelRouterAttached)
             {
                 FiberCrossPanelPointerRouter.AttachToMainPanel(target, ctx);
-                ctx.CrossPanelRouterAttached = true;
+                ctx.Host.Panels.CrossPanelRouterAttached = true;
             }
             // Focus navigation (scopes, chained portals): the navigator resolves the target's TRUE panel
             // root and attaches there once; a target with no panel yet defers to its own AttachToPanelEvent

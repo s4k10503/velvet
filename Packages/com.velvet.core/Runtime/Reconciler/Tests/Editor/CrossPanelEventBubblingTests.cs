@@ -294,7 +294,7 @@ namespace Velvet.Tests
             var root = MountPortalIntoTheLayerRoot().rootVisualElement;
             var context = _mounted.Root.Reconciler!.Context;
             PanelHostRecord record = null;
-            foreach (var host in context.LayerHosts.Values) record = host;
+            foreach (var host in context.Host.Panels.LayerHosts.Values) record = host;
 
             // Act
             PanelHostFactory.Destroy(record);

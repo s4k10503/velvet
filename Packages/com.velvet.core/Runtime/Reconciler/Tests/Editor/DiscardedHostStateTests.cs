@@ -166,7 +166,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(mounted.Root.Reconciler.Context.SamePanelPortalBridges.Keys, Is.EqualTo(new[] { s_target }));
+            Assert.That(mounted.Root.Reconciler.Context.Host.Panels.SamePanelPortalBridges.Keys, Is.EqualTo(new[] { s_target }));
         }
 
         [Test]

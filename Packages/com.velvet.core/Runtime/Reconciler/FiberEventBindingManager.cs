@@ -450,7 +450,7 @@ namespace Velvet
         }
 
         // As UnbindAll, leaving the registrations in place: the element is below a discarded teardown root
-        // (ReconcilerContext.IsBelowDiscardedRoot), so they go with it. The one unbind action that also drops state
+        // (OccupantState.IsBelowDiscardedRoot), so they go with it. The one unbind action that also drops state
         // of the manager's own, a Button's click-event slot, is dropped by ForgetDiscarded, which the cleaner calls
         // next for every Button it reaches here.
         internal void ForgetDiscardedBindings(VisualElement element)
@@ -814,7 +814,7 @@ namespace Velvet
         }
 
         // As Forget, leaving the gate's own callbacks registered: the Button is below a discarded teardown root
-        // (ReconcilerContext.IsBelowDiscardedRoot), so they go with it. Also drops the click-event slot the unbind
+        // (OccupantState.IsBelowDiscardedRoot), so they go with it. Also drops the click-event slot the unbind
         // action ForgetDiscardedBindings leaves unrun would have dropped.
         internal void ForgetDiscarded(Button button)
         {

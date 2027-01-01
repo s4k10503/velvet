@@ -110,7 +110,7 @@ namespace Velvet
         {
             // The session first, which holds pointer capture, inline styles and classes on elements. The user's cancel
             // runs inline: a deferred item would fire against the disposed tree, or never where the panel dies with it.
-            _ctx.ActiveDrag?.CancelForTeardown(deferUserCallback: false);
+            _host.DragAndDrop.ActiveDrag?.CancelForTeardown(deferUserCallback: false);
             _host.DragAndDrop.Release(_ctx);
         }
 
@@ -163,25 +163,26 @@ namespace Velvet
 
         internal void ReleaseSurfaces()
         {
-            _ctx.PendingSettles.Clear();
+            _host.ZLayers.PendingSettles.Clear();
             // MUTANT_SURVIVES(equivalent): as at the pass boundary, an entry outliving its queue is never read.
             _ctx.PendingHostPlaceholders.Clear();
             _host.Occupants.ZLayerPlaceholders.Clear();
-            _ctx.PendingZLayerRemovals.Clear();
+            _host.ZLayers.PendingZLayerRemovals.Clear();
             _ctx.PendingZLayerDeadReals.Clear();
-            _ctx.PendingZLayerResorts.Clear();
-            // ReconcilerContext.SamePanelPortalBridges owns why these are released rather than left to their panels.
-            foreach (var bridge in _ctx.SamePanelPortalBridges.Values) bridge.Release();
-            _ctx.SamePanelPortalBridges.Clear();
+            _host.ZLayers.PendingZLayerResorts.Clear();
+            var panels = _host.Panels;
+            // PanelState.SamePanelPortalBridges owns why these are released rather than left to their panels.
+            foreach (var bridge in panels.SamePanelPortalBridges.Values) bridge.Release();
+            panels.SamePanelPortalBridges.Clear();
             // MUTANT_SURVIVES(unreachable, line removed): no fixture leaves a row in the table by now, for the reason
-            // ReconcilerContext.ReleasePortalRowFamilies gives.
-            _ctx.ReleasePortalRowFamilies();
+            // PanelState.ReleasePortalRowFamilies gives.
+            panels.ReleasePortalRowFamilies();
             // A layer's host stays when its last child leaves, so this is where it goes. A world-space host goes with
             // its placeholder, and is here where that was never torn down.
-            foreach (var record in _ctx.LayerHosts.Values) PanelHostFactory.Destroy(record);
-            _ctx.LayerHosts.Clear();
-            foreach (var record in _ctx.WorldSpaceBindings.Values) PanelHostFactory.Destroy(record);
-            _ctx.WorldSpaceBindings.Clear();
+            foreach (var record in panels.LayerHosts.Values) PanelHostFactory.Destroy(record);
+            panels.LayerHosts.Clear();
+            foreach (var record in panels.WorldSpaceBindings.Values) PanelHostFactory.Destroy(record);
+            panels.WorldSpaceBindings.Clear();
             // MUTANT_SURVIVES(unreachable, line removed): no fixture leaves a retired host to the sweep.
             // Each one a fixture retires goes in the FinishPass of the pass it was retired in.
             PanelPortals.ReleaseRetired(_ctx);

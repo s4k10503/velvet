@@ -156,7 +156,7 @@ namespace Velvet.Tests
         private static BandView Band(VisualElement parent, bool front) => new(parent, front);
 
         private static bool IsZManaged(ReconcilerContext ctx, VisualElement element)
-            => element != null && ctx.ZLayerMembers.ContainsKey(element);
+            => element != null && ctx.Host.ZLayers.ZLayerMembers.ContainsKey(element);
 
         private static string Names(BandView band) => band.Names;
 
@@ -369,7 +369,7 @@ namespace Velvet.Tests
             Assert.That((whileHovered, ZBandProbe.PaintOrder(parent)), Is.EqualTo(("b,a", "a,b")));
         }
 
-        // GREEN_ON_BASE(characterization): the base already takes a second pin; deleting `ctx.PinnedGhosts.Remove(ghost);` from PinGhost reddens it.
+        // GREEN_ON_BASE(characterization): the base already takes a second pin; deleting `ctx.Host.ZLayers.PinnedGhosts.Remove(ghost);` from PinGhost reddens it.
         [Test]
         public void Given_AGhostAlreadyPinned_When_ItIsPinnedAgain_Then_ItStaysPinned()
         {
@@ -384,7 +384,7 @@ namespace Velvet.Tests
             FiberZLayerCoordinator.PinGhost(ctx, ghost);
 
             // Assert
-            Assert.That(ctx.PinnedGhosts.TryGetValue(ghost, out _), Is.True);
+            Assert.That(ctx.Host.ZLayers.PinnedGhosts.TryGetValue(ghost, out _), Is.True);
         }
 
         [Test]
@@ -397,13 +397,13 @@ namespace Velvet.Tests
             var ghost = scope.Root[0];
             var ctx = scope.Reconciler.Context;
             FiberZLayerCoordinator.PinGhost(ctx, ghost);
-            var pinned = ctx.PinnedGhosts.TryGetValue(ghost, out _);
+            var pinned = ctx.Host.ZLayers.PinnedGhosts.TryGetValue(ghost, out _);
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, rows, Array.Empty<VNode>());
 
             // Assert — null where the pin never took, which False cannot match
-            bool? stillPinned = pinned ? ctx.PinnedGhosts.TryGetValue(ghost, out _) : null;
+            bool? stillPinned = pinned ? ctx.Host.ZLayers.PinnedGhosts.TryGetValue(ghost, out _) : null;
             Assert.That(stillPinned, Is.False);
         }
 
@@ -471,7 +471,7 @@ namespace Velvet.Tests
             static int FactsOutsideTheTree(ReconcilerContext context)
             {
                 var count = 0;
-                foreach (var element in context.StackingFacts.Keys)
+                foreach (var element in context.Host.ZLayers.StackingFacts.Keys)
                 {
                     if (element.hierarchy.parent == null)
                     {
@@ -646,7 +646,7 @@ namespace Velvet.Tests
             // z-layer case. The unmount teardown the arrange step depends on needs no term of its own: the
             // same instance still registered after it would fail the third.
             Assert.That(
-                (originalMountedZManaged, ReferenceEquals(rented, original), ctx.ZLayerMembers.ContainsKey(rented)),
+                (originalMountedZManaged, ReferenceEquals(rented, original), ctx.Host.ZLayers.ZLayerMembers.ContainsKey(rented)),
                 Is.EqualTo((true, true, false)));
         }
 
@@ -1482,7 +1482,7 @@ namespace Velvet.Tests
             // Placeholder) if the registration itself was lost, so this also proves the "stays registered" half.
             var list = root.Q<VisualElement>("list");
             var memberAfter = default(ZLayerMember);
-            if (zchild != null) { ctx.ZLayerMembers.TryGetValue(zchild, out memberAfter); }
+            if (zchild != null) { ctx.Host.ZLayers.ZLayerMembers.TryGetValue(zchild, out memberAfter); }
             var lastLogicalIndex = RowModelAccess.ToPhysical(list, ElementLists.RenderedCount(list) - 1);
             var stillRegisteredAtTrackedPosition = memberAfter.Placeholder != null
                 && ReferenceEquals(list.ElementAt(lastLogicalIndex), memberAfter.Placeholder);

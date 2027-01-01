@@ -121,7 +121,7 @@ namespace Velvet.Tests
         {
             // Arrange
             using var mounted = MountShowingBothRows();
-            var bridges = mounted.Root.Reconciler.Context.SamePanelPortalBridges;
+            var bridges = mounted.Root.Reconciler.Context.Host.Panels.SamePanelPortalBridges;
             var held = bridges.Count;
 
             // Act

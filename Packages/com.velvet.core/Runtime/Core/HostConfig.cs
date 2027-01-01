@@ -57,6 +57,10 @@ namespace Velvet
         // The way back from NodeInstanceOf: what stands for instance in its parent's child list.
         internal virtual HostInstance RowOf(HostInstance instance) => instance;
 
+        // Ahead of a component's first render at near, which mounts on its own: a tree made without a container learns here
+        // where it stands.
+        internal virtual void MountsAt(HostInstance near) { }
+
         // Around one component's render and the walk of its output. Always paired, and nested where a render runs
         // inside another.
         internal virtual void EnterRender() { }

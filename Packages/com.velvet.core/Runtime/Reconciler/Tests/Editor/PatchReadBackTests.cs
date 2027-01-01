@@ -426,7 +426,7 @@ namespace Velvet.Tests
             using var host = new HeadlessEditorPanelHost();
             var before = WorldTree(Vector3.zero);
             _reconciler.Reconcile(host.Root, Array.Empty<VNode>(), before);
-            var document = _reconciler.Context.WorldSpaceBindings.Values.Single().Document;
+            var document = _reconciler.Context.Host.Panels.WorldSpaceBindings.Values.Single().Document;
             var seen = Vector3.down;
 
             // Act
@@ -446,7 +446,7 @@ namespace Velvet.Tests
             using var host = new HeadlessEditorPanelHost();
             var before = WorldTree(Vector3.zero);
             _reconciler.Reconcile(host.Root, Array.Empty<VNode>(), before);
-            var document = _reconciler.Context.WorldSpaceBindings.Values.Single().Document;
+            var document = _reconciler.Context.Host.Panels.WorldSpaceBindings.Values.Single().Document;
 
             // Act
             _reconciler.Reconcile(host.Root, before, WorldTree(Vector3.one));

@@ -145,7 +145,7 @@ namespace Velvet.Tests
             var ctx = _mounted.Root.Reconciler.Context;
 
             // Act
-            PanelHostFactory.ApplyRootSetup(ctx.LayerHosts[UILayer.Overlay], null, ctx);
+            PanelHostFactory.ApplyRootSetup(ctx.Host.Panels.LayerHosts[UILayer.Overlay], null, ctx);
             var widthSource = StyleResponsiveScope.ResolveWidthSource(child, child.panel.visualTree);
 
             // Assert

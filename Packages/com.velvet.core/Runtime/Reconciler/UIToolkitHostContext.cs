@@ -18,9 +18,12 @@ namespace Velvet
         internal ElementsState Elements { get; }
         internal FocusState Focus { get; } = new();
         internal LayoutIdState LayoutId { get; } = new();
+        internal ZLayerState ZLayers { get; } = new();
+        internal PanelState Panels { get; }
 
         internal UIToolkitHostContext(ReconcilerContext ctx)
         {
+            Panels = new PanelState(ctx);
             Elements = new ElementsState(ctx.BatchScheduler);
             Motion = new MotionState(ctx);
             Styling = new StylingState(ctx);
@@ -109,6 +112,19 @@ namespace Velvet
         // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
         // an entry here always accompanies retiring the real element.
         public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
+
+        // The element FiberElementCleaner.RemoveElement is tearing down while nothing pools it afterwards: it and
+        // everything below it are left to the collector. Null for every other teardown.
+        internal VisualElement? DiscardedSubtreeRoot { get; set; }
+
+        // Whether element is below the root of a discarded teardown, as opposed to being that root: a callback
+        // registered on it, or on a parent inside the subtree, goes with the subtree, where the root's parent
+        // outlives the removal.
+        internal bool IsBelowDiscardedRoot(VisualElement element)
+        {
+            var root = DiscardedSubtreeRoot;
+            return root != null && !ReferenceEquals(element, root) && root.Contains(element);
+        }
     }
 
     internal sealed class StylingState
@@ -638,6 +654,10 @@ namespace Velvet
 
     internal sealed class DragAndDropState
     {
+        // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:
+        // null = idle. See DndActiveDrag for the state machine.
+        internal DndActiveDrag? ActiveDrag { get; set; }
+
         // Drag-and-drop registries (V.DndContext / V.Draggable / V.Droppable / V.DragOverlay), keyed by
         // the carrying element. None are pure side-tables: the draggable binding owns a registered
         // pointer-down armer, the overlay owns forced inline picking/position state, and all four are

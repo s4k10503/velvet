@@ -169,7 +169,7 @@ namespace Velvet.Tests
             var item = Q("item");
             item.SendPointerDownEvent(new Vector2(10, 10));
             item.SendPointerMoveEvent(new Vector2(20, 10));
-            var session = Ctx.ActiveDrag;
+            var session = Ctx.Host.DragAndDrop.ActiveDrag;
             SendKey(item, KeyCode.Escape);
             var onDragMove = (EventCallback<PointerMoveEvent>)System.Delegate.CreateDelegate(
                 typeof(EventCallback<PointerMoveEvent>), session,
@@ -285,7 +285,7 @@ namespace Velvet.Tests
             var item = Q("item");
             var suppressed = SilhouetteFace.IsSentinel(item.style.backgroundColor.value);
             item.SendPointerDownEvent(new Vector2(10, 10));
-            var pending = Ctx.ActiveDrag != null;
+            var pending = Ctx.Host.DragAndDrop.ActiveDrag != null;
             item.style.backgroundColor = Color.red;
 
             // Act
@@ -737,7 +737,7 @@ namespace Velvet.Tests
             SendKey(item, KeyCode.N);
 
             // Assert — a value no offer list equals where the press armed no session.
-            Assert.That(Ctx.ActiveDrag != null ? string.Join(",", s_events) : "the press armed nothing",
+            Assert.That(Ctx.Host.DragAndDrop.ActiveDrag != null ? string.Join(",", s_events) : "the press armed nothing",
                 Is.EqualTo("offered:KeyDownEvent"));
         }
 
@@ -785,7 +785,7 @@ namespace Velvet.Tests
             item.SendPointerDownEvent(new Vector2(10, 10));
 
             // Assert — null stands where the tree holds no drag after the press.
-            Assert.That(Ctx.ActiveDrag?.IsActivePhase, Is.True);
+            Assert.That(Ctx.Host.DragAndDrop.ActiveDrag?.IsActivePhase, Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base already holds a navigation move back for the drag's length; deleting the line registering it on the panel root in the keyboard sensor's listener reddens it.
@@ -805,7 +805,7 @@ namespace Velvet.Tests
             Send(NavigationMoveEvent.GetPooled(NavigationMoveEvent.Direction.None), item);
 
             // Assert — -1 stands where the earlier move was not heard or no drag started.
-            Assert.That(heardBefore == 1 && Ctx.ActiveDrag != null ? heard - heardBefore : -1, Is.EqualTo(0));
+            Assert.That(heardBefore == 1 && Ctx.Host.DragAndDrop.ActiveDrag != null ? heard - heardBefore : -1, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base already holds a navigation submit back for the drag's length; deleting the line registering it on the panel root in the keyboard sensor's listener reddens it.
@@ -825,7 +825,7 @@ namespace Velvet.Tests
             Send(EventBase<NavigationSubmitEvent>.GetPooled(), item);
 
             // Assert — -1 stands where the earlier submit was not heard or no drag started.
-            Assert.That(heardBefore == 1 && Ctx.ActiveDrag != null ? heard - heardBefore : -1, Is.EqualTo(0));
+            Assert.That(heardBefore == 1 && Ctx.Host.DragAndDrop.ActiveDrag != null ? heard - heardBefore : -1, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base already lets a navigation move through once a keyboard drag ends; deleting the navigation move's UnregisterCallback from the listener's Detach reddens it.
@@ -838,14 +838,14 @@ namespace Velvet.Tests
             var heard = 0;
             item.RegisterCallback<NavigationMoveEvent>(_ => heard++);
             SendKey(item, KeyCode.Space);
-            var started = Ctx.ActiveDrag != null;
+            var started = Ctx.Host.DragAndDrop.ActiveDrag != null;
             SendKey(item, KeyCode.Space);
 
             // Act
             Send(NavigationMoveEvent.GetPooled(NavigationMoveEvent.Direction.None), item);
 
             // Assert — -1 stands where no drag started or the drag did not end.
-            Assert.That(started && Ctx.ActiveDrag == null ? heard : -1, Is.EqualTo(1));
+            Assert.That(started && Ctx.Host.DragAndDrop.ActiveDrag == null ? heard : -1, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(characterization): the base already lets a submit through once a keyboard drag ends; deleting the navigation submit's UnregisterCallback from the listener's Detach reddens it.
@@ -858,14 +858,14 @@ namespace Velvet.Tests
             var heard = 0;
             item.RegisterCallback<NavigationSubmitEvent>(_ => heard++);
             SendKey(item, KeyCode.Space);
-            var started = Ctx.ActiveDrag != null;
+            var started = Ctx.Host.DragAndDrop.ActiveDrag != null;
             SendKey(item, KeyCode.Space);
 
             // Act
             Send(EventBase<NavigationSubmitEvent>.GetPooled(), item);
 
             // Assert — -1 stands where no drag started or the drag did not end.
-            Assert.That(started && Ctx.ActiveDrag == null ? heard : -1, Is.EqualTo(1));
+            Assert.That(started && Ctx.Host.DragAndDrop.ActiveDrag == null ? heard : -1, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(characterization): the base already cancels a keyboard drag on Escape; deleting `session.Cancel();` from the keyboard sensor's key listener reddens it.

@@ -140,7 +140,7 @@ namespace Velvet.Tests
             var container = new VisualElement();
             var tree = Tree(container, "hello");
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), tree);
-            var attachedWhileMounted = _reconciler.Context.SamePanelPortalBridges.Count;
+            var attachedWhileMounted = _reconciler.Context.Host.Panels.SamePanelPortalBridges.Count;
 
             // Act
             _reconciler.Reconcile(_root, tree, Array.Empty<VNode>());
@@ -148,7 +148,7 @@ namespace Velvet.Tests
             // Assert — the mounted count is folded in, since a bridge that never attached would otherwise
             // satisfy the release reading on its own.
             Assert.That(
-                (attachedWhileMounted, _reconciler.Context.SamePanelPortalBridges.Count),
+                (attachedWhileMounted, _reconciler.Context.Host.Panels.SamePanelPortalBridges.Count),
                 Is.EqualTo((1, 0)));
         }
 

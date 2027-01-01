@@ -95,9 +95,9 @@ namespace Velvet.Tests
 
         private ReconcilerContext Context => _mounted.Root.Reconciler.Context;
 
-        private UIDocument LayerDocument => Context.LayerHosts[UILayer.Overlay].Document;
+        private UIDocument LayerDocument => Context.Host.Panels.LayerHosts[UILayer.Overlay].Document;
 
-        private UIDocument WorldSpaceDocument => Context.WorldSpaceBindings.Values.Single().Document;
+        private UIDocument WorldSpaceDocument => Context.Host.Panels.WorldSpaceBindings.Values.Single().Document;
 
         // Disables the document for two frames, enough for the engine to drop its panel, and enables it again.
         private static IEnumerator ReplaceRoot(UIDocument document)
@@ -502,13 +502,13 @@ namespace Velvet.Tests
             var oldRoot = document.rootVisualElement;
             var oldPanel = oldRoot.panel;
             oldRoot.Q("item").SendPointerDownEvent(new Vector2(10f, 10f));
-            var pressed = Context.ActiveDrag != null;
+            var pressed = Context.Host.DragAndDrop.ActiveDrag != null;
 
             // Act
             yield return ReplaceRoot(document);
 
             // Assert — false where nothing was pressed or the host kept its panel.
-            Assert.That(pressed && Replaced(document.rootVisualElement, oldRoot, oldPanel) && Context.ActiveDrag == null, Is.True);
+            Assert.That(pressed && Replaced(document.rootVisualElement, oldRoot, oldPanel) && Context.Host.DragAndDrop.ActiveDrag == null, Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base's render of the portal into the new root watches its panel.

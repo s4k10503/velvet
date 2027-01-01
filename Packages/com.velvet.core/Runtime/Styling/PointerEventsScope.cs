@@ -59,9 +59,9 @@ namespace Velvet
         // wave the wave's commit does (OnDrainEnd), so a run of requests costs one walk.
         internal static void RequestSyncAll(ReconcilerContext ctx)
         {
-            if (ctx.MainPanelRoot != null)
+            if (ctx.Host.Panels.MainPanelRoot != null)
             {
-                NoteReconciledInto(ctx, ctx.MainPanelRoot);
+                NoteReconciledInto(ctx, ctx.Host.Panels.MainPanelRoot);
             }
             foreach (var slot in ctx.PortalState.Values)
             {

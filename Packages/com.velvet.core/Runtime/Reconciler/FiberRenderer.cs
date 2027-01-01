@@ -280,12 +280,7 @@ namespace Velvet
             RefuseMounted(fiber);
             if (mountPoint.IsNone) throw new ArgumentNullException(nameof(mountPoint));
             Join(fiber, new Reconciler(sharedContext), mountPoint);
-            // A Reconciler built on its own has no container to read the theme from.
-            if (sharedContext.ThemeRoot == null && sharedContext.HostConfig is UIToolkitHost host)
-            {
-                var inTheTree = mountPoint.Value is PortalContainer portal ? portal.Placeholder : mountPoint;
-                host.ReadThemeFrom(inTheTree.Element());
-            }
+            sharedContext.HostConfig.MountsAt(mountPoint.Value is PortalContainer portal ? portal.Placeholder : mountPoint);
         }
 
         // Mounts fiber as the root of a tree of its own, on the host makeHost builds.
@@ -409,7 +404,7 @@ namespace Velvet
                 if (fiber.Parent == null)
                 {
                     var context = fiber.Reconciler!.Context;
-                    if (fiber.MountPoint.ElementOrNull() is { } container) FiberNodePatcher.RestyleTreeAround(context, container);
+                    if (!fiber.MountPoint.IsNone) HostCommitQueue.RowsTakenOut(context.HostConfig, fiber.MountPoint);
                     // No commit follows the pass that takes a root down.
                     context.RunPendingCompletions();
                 }

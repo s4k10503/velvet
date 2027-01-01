@@ -750,7 +750,7 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var ghost = new VisualElement();
-            ctx.PinnedGhosts.Add(ghost, new object());
+            ctx.Host.ZLayers.PinnedGhosts.Add(ghost, new object());
             var config = new StyleTransitionConfig
             {
                 DurationSec = 0.3f, ExitFromClass = "opacity-100", ExitToClass = "opacity-0",

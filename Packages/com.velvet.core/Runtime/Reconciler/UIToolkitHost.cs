@@ -47,9 +47,15 @@ namespace Velvet
 
         internal override IMotionHost Motion { get; }
 
-        internal void ReadThemeFrom(VisualElement root)
+        // A Reconciler built on its own has no container to read the theme from.
+        internal override void MountsAt(HostInstance near)
         {
-            _ctx.ThemeRoot = root;
+            if (_ctx.Host.Panels.ThemeRoot == null) ReadThemeFrom(near.Element());
+        }
+
+        private void ReadThemeFrom(VisualElement root)
+        {
+            _ctx.Host.Panels.ThemeRoot = root;
             StyleThemeTokens.RegisterMount(root, _ctx);
         }
 
@@ -203,7 +209,7 @@ namespace Velvet
         }
 
         internal override bool UpdatesForTheSameNode(HostInstance instance)
-            => _ctx.StackingFacts.Count > 0 && _ctx.StackingFacts.ContainsKey(instance.Element());
+            => _ctx.Host.ZLayers.StackingFacts.Count > 0 && _ctx.Host.ZLayers.StackingFacts.ContainsKey(instance.Element());
 
         internal override void BeforeRows(HostInstance container)
             => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container.ElementOrNull());
@@ -246,26 +252,26 @@ namespace Velvet
         internal override void PlaceKept(HostInstance row, HostInstance kept)
             => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, row.Element(), kept.Element());
 
-        internal override int Mark() => _ctx.PendingSettles.Count;
+        internal override int Mark() => _ctx.Host.ZLayers.PendingSettles.Count;
 
         internal override void CutTo(int mark, HashSet<HostInstance> created)
         {
-            var settles = _ctx.PendingSettles;
+            var settles = _ctx.Host.ZLayers.PendingSettles;
             if (settles.Count > mark) settles.RemoveRange(mark, settles.Count - mark);
             foreach (var instance in created)
             {
                 if (instance.ElementOrNull() is not { } element) continue;
-                _ctx.PendingZLayerResorts.Remove(element);
+                _ctx.Host.ZLayers.PendingZLayerResorts.Remove(element);
                 _ctx.Host.Styling.TreeRestyleSeeds.Remove(element);
             }
         }
 
         internal override void DropQueued()
         {
-            _ctx.PendingZLayerResorts.Clear();
+            _ctx.Host.ZLayers.PendingZLayerResorts.Clear();
             _ctx.Host.Styling.TreeRestyleSeeds.Clear();
-            _ctx.PendingSettles.Clear();
-            _ctx.DeclaringResolveMisses.Clear();
+            _ctx.Host.ZLayers.PendingSettles.Clear();
+            _ctx.Host.Panels.DeclaringResolveMisses.Clear();
         }
 
         internal override void CommitChildren(HostInstance parent) => _patcher.ApplyStructuralVariants(parent.Element());
@@ -342,7 +348,7 @@ namespace Velvet
                     PointerEventsScope.OnDrainEnd(_ctx);
                     break;
                 case HostStep.LayoutEffectsDone:
-                    _ctx.ActiveDrag?.JoinOverlaysAfterCommit();
+                    _ctx.Host.DragAndDrop.ActiveDrag?.JoinOverlaysAfterCommit();
                     break;
                 case HostStep.RenderCommitted:
                     MotionLayoutIdDriver.EndRender(_ctx);
@@ -367,10 +373,10 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent, line removed): a seed left behind is re-derived again at the end of
             // the next pass, which reads the tree as it stands then.
             _ctx.Host.Styling.TreeRestyleSeeds.Clear();
-            _ctx.PendingSettles.Clear();
+            _ctx.Host.ZLayers.PendingSettles.Clear();
             // Declaring-resolution misses are scoped to one top-level pass: retrying the
             // scan next pass is what lets a late-arriving declaring panel resolve.
-            _ctx.DeclaringResolveMisses.Clear();
+            _ctx.Host.Panels.DeclaringResolveMisses.Clear();
             // After the placement of the Portals' children, which stand in their targets only then.
             StyleRelationalVariantManipulator.RetargetAll(_ctx);
             // For the same reason: a Portal's target can sit inside a scope. Every walk
@@ -390,7 +396,7 @@ namespace Velvet
             BackdropFilterLayer.DrainPendingPlacements(_ctx);
             // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
             _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
-            _ctx.SyncPortalRowFamilies();
+            _ctx.Host.Panels.SyncPortalRowFamilies();
             // After the placement of the Portals' rows, which puts them onto other panels.
             _ctx.Host.Styling.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
         }

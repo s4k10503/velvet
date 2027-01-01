@@ -155,12 +155,12 @@ namespace Velvet
         // classes, which a clip-path wrapper does not.
         internal static bool Stacks(ReconcilerContext ctx, VisualElement classElement, bool classified, ref int resolvedZ)
         {
-            ctx.ZLayerCandidates.Remove(classElement);
+            ctx.Host.ZLayers.ZLayerCandidates.Remove(classElement);
             if (!classified)
             {
                 return false;
             }
-            ctx.ZLayerCandidates.Add(classElement, s_candidate);
+            ctx.Host.ZLayers.ZLayerCandidates.Add(classElement, s_candidate);
             if (!StyleCustomProperties.TryVariableZ(classElement, out var variable))
             {
                 return true;
@@ -252,9 +252,9 @@ namespace Velvet
             if (!anchored && !DeclaresStacking(declared) && !DeclaresStacking(resolved))
             {
                 // A candidate is only ever recorded beside facts.
-                if (ctx.StackingFacts.Remove(real))
+                if (ctx.Host.ZLayers.StackingFacts.Remove(real))
                 {
-                    ctx.ZLayerCandidates.Remove(classElement);
+                    ctx.Host.ZLayers.ZLayerCandidates.Remove(classElement);
                 }
                 return null;
             }
@@ -274,8 +274,8 @@ namespace Velvet
         // in before any parent is arranged.
         private static void Track(ReconcilerContext ctx, VisualElement real, StackingFacts facts)
         {
-            ctx.StackingFacts[real] = facts;
-            ctx.StackingArrivals.TryAdd(real, default);
+            ctx.Host.ZLayers.StackingFacts[real] = facts;
+            ctx.Host.ZLayers.StackingArrivals.TryAdd(real, default);
         }
 
         // Whether facts alone, whatever the siblings, move an element out of its declared slot: a z other than auto
@@ -354,7 +354,7 @@ namespace Velvet
                 return;
             }
             Realign(ctx, parent);
-            if (!IsExplicit(ctx, real, ctx.StackingFacts.TryGetValue(real, out var facts) ? facts : null, parent))
+            if (!IsExplicit(ctx, real, ctx.Host.ZLayers.StackingFacts.TryGetValue(real, out var facts) ? facts : null, parent))
             {
                 ElementLists.HierarchyInsert(parent, ElementLists.HierarchyIndexOf(parent, placeholder), real);
                 ctx.Host.Occupants.ZLayerPlaceholders.Remove(placeholder);
@@ -366,7 +366,7 @@ namespace Velvet
                 return;
             }
             Hold(real, RoleFor(facts.Z), null, placeholder);
-            ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
+            ctx.Host.ZLayers.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
             ElementLists.HierarchyAdd(parent, real);
             MarkPending(ctx, parent);
         }
@@ -392,11 +392,11 @@ namespace Velvet
             {
                 Hold(anchor, Role.Anchor, newReal);
             }
-            if (ctx.ZLayerMembers.Remove(oldReal, out var member))
+            if (ctx.Host.ZLayers.ZLayerMembers.Remove(oldReal, out var member))
             {
-                ctx.ZLayerMembers[newReal] = member;
+                ctx.Host.ZLayers.ZLayerMembers[newReal] = member;
             }
-            if (ctx.StackingFacts.Remove(oldReal, out var facts))
+            if (ctx.Host.ZLayers.StackingFacts.Remove(oldReal, out var facts))
             {
                 Track(ctx, newReal, facts);
             }
@@ -424,7 +424,7 @@ namespace Velvet
         // arrays the applied halves have left.
         internal static void SettlePatched(ReconcilerContext ctx)
         {
-            var pending = ctx.PendingSettles;
+            var pending = ctx.Host.ZLayers.PendingSettles;
             for (var i = 0; i < pending.Count; i++)
             {
                 var entry = pending[i];
@@ -434,7 +434,7 @@ namespace Velvet
                     continue;
                 }
                 var real = entry.Real;
-                SettleNow(ctx, real, ctx.StackingFacts.TryGetValue(real, out var facts) ? facts : null);
+                SettleNow(ctx, real, ctx.Host.ZLayers.StackingFacts.TryGetValue(real, out var facts) ? facts : null);
             }
             pending.Clear();
         }
@@ -444,7 +444,7 @@ namespace Velvet
         internal static void Restack(ReconcilerContext ctx, VisualElement classElement, int? resolvedZ)
         {
             var real = SlotOf(ctx, classElement);
-            if (!ctx.StackingFacts.TryGetValue(real, out var facts))
+            if (!ctx.Host.ZLayers.StackingFacts.TryGetValue(real, out var facts))
             {
                 return;
             }
@@ -458,7 +458,7 @@ namespace Velvet
         internal static void Reorder(ReconcilerContext ctx, VisualElement classElement, int order)
         {
             var real = SlotOf(ctx, classElement);
-            if (!ctx.StackingFacts.TryGetValue(real, out var facts))
+            if (!ctx.Host.ZLayers.StackingFacts.TryGetValue(real, out var facts))
             {
                 return;
             }
@@ -534,7 +534,7 @@ namespace Velvet
             {
                 // MUTANT_SURVIVES(equivalent, literal): an entry with no patcher is settled from the facts held for its
                 // real element, so the anchored flag it carries is never read.
-                ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(real, null, null, false, 0));
+                ctx.Host.ZLayers.PendingSettles.Add(new QueuedSettle(real, null, null, false, 0));
                 return;
             }
             SettleNow(ctx, real, facts);
@@ -575,7 +575,7 @@ namespace Velvet
         // Whether real, no longer relocated by its own facts, still paints in the front band its parent's last
         // arrangement lifted the positioned children into. Arrange revisits it at the end of the pass.
         private static bool StaysLifted(ReconcilerContext ctx, VisualElement real, VisualElement parent, StackingFacts? facts)
-            => facts is { } f && ctx.ZLayerHosts.TryGetValue(parent, out var record) && record.Lifted
+            => facts is { } f && ctx.Host.ZLayers.ZLayerHosts.TryGetValue(parent, out var record) && record.Lifted
                 && (f.Z == 0 || (f.Z == null && IsPositioned(ctx, real)));
 
         // Marks ghost, a child a PopLayout presence has just pinned out of flow, to paint as a positioned element
@@ -583,16 +583,16 @@ namespace Velvet
         // the entry does whatever the ghost's classes say.
         internal static void PinGhost(ReconcilerContext ctx, VisualElement ghost)
         {
-            ctx.PinnedGhosts.Remove(ghost);
-            ctx.PinnedGhosts.Add(ghost, s_candidate);
-            ctx.StackingArrivals.TryAdd(ghost, default);
+            ctx.Host.ZLayers.PinnedGhosts.Remove(ghost);
+            ctx.Host.ZLayers.PinnedGhosts.Add(ghost, s_candidate);
+            ctx.Host.ZLayers.StackingArrivals.TryAdd(ghost, default);
             MarkGhostParent(ctx, ghost);
         }
 
         // A pinned ghost whose exit was cancelled goes back to painting by its own classes.
         internal static void UnpinGhost(ReconcilerContext ctx, VisualElement ghost)
         {
-            if (ctx.PinnedGhosts.Remove(ghost))
+            if (ctx.Host.ZLayers.PinnedGhosts.Remove(ghost))
             {
                 MarkGhostParent(ctx, ghost);
             }
@@ -619,7 +619,7 @@ namespace Velvet
                 : null;
 
         private static VisualElement? ParentOf(ReconcilerContext ctx, VisualElement real)
-            => ctx.ZLayerMembers.TryGetValue(real, out var member) ? member.StackingParent : ElementLists.ParentOf(real);
+            => ctx.Host.ZLayers.ZLayerMembers.TryGetValue(real, out var member) ? member.StackingParent : ElementLists.ParentOf(real);
 
         // Relocates real, still at its declared slot, out of it: a fresh placeholder takes the slot at the same
         // physical index (real becomes invisible to the slot arithmetic in the same step, so the placeholder holds
@@ -631,7 +631,7 @@ namespace Velvet
             Hold(placeholder, Role.Slot, real);
             Hold(real, RoleFor(facts.Z), null, placeholder);
             ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = real;
-            ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
+            ctx.Host.ZLayers.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
             ElementLists.HierarchyInsert(parent, ElementLists.HierarchyIndexOf(parent, real), placeholder);
             ctx.NoteSlotOccupantChanged(real, placeholder);
             ElementLists.PassPortalSlot(real, placeholder);
@@ -651,8 +651,8 @@ namespace Velvet
             RetireAnchorOf(ctx, real);
             Release(real);
             ctx.Host.Occupants.ZLayerPlaceholders.Remove(placeholder);
-            ctx.ZLayerMembers.Remove(real);
-            if (ctx.ZLayerHosts.TryGetValue(parent, out var record))
+            ctx.Host.ZLayers.ZLayerMembers.Remove(real);
+            if (ctx.Host.ZLayers.ZLayerHosts.TryGetValue(parent, out var record))
             {
                 // The sort laid the list out in physical order again.
                 record.Swapped = false;
@@ -672,9 +672,9 @@ namespace Velvet
                 return null;
             }
             // MUTANT_SURVIVES(equivalent, line removed): TakeReal's one caller cleans real up next, and that cleanup's ClearElementSideTables drops the same pin; until then real is held dead or detached, which Arrange passes over, and InsidePinnedGhost, the pin's other reader, asks only as an exit starts, which that teardown cancels.
-            ctx.PinnedGhosts.Remove(real);
+            ctx.Host.ZLayers.PinnedGhosts.Remove(real);
             Release(placeholder);
-            ctx.ZLayerMembers.Remove(real);
+            ctx.Host.ZLayers.ZLayerMembers.Remove(real);
             var parent = ElementLists.ParentOf(real);
             if (parent == null)
             {
@@ -696,7 +696,7 @@ namespace Velvet
         // PLACEHOLDER position (its declared position among its siblings), not its physical one.
         internal static bool TryGetLogicalPosition(ReconcilerContext ctx, VisualElement element, out VisualElement? parent, out int index)
         {
-            if (ctx.ZLayerMembers.TryGetValue(element, out var member))
+            if (ctx.Host.ZLayers.ZLayerMembers.TryGetValue(element, out var member))
             {
                 parent = member.StackingParent;
                 index = ElementLists.PhysicalIndexOf(parent, member.Placeholder);
@@ -711,11 +711,11 @@ namespace Velvet
         // from, where no diff holds a physical index.
         internal static void DrainTeardowns(ReconcilerContext ctx)
         {
-            if (ctx.PendingZLayerRemovals.Count == 0)
+            if (ctx.Host.ZLayers.PendingZLayerRemovals.Count == 0)
             {
                 return;
             }
-            foreach (var retired in ctx.PendingZLayerRemovals)
+            foreach (var retired in ctx.Host.ZLayers.PendingZLayerRemovals)
             {
                 if (ElementLists.ParentOf(retired) is { } parent)
                 {
@@ -725,7 +725,7 @@ namespace Velvet
                 }
                 Release(retired);
             }
-            ctx.PendingZLayerRemovals.Clear();
+            ctx.Host.ZLayers.PendingZLayerRemovals.Clear();
         }
 
         // Called ahead of a diff of parent's children, or a list's rewrite of them: it inserts and removes by index, which UI
@@ -736,7 +736,7 @@ namespace Velvet
             {
                 return;
             }
-            ctx.PendingZLayerResorts.Add(parent);
+            ctx.Host.ZLayers.PendingZLayerResorts.Add(parent);
             Realign(ctx, parent);
         }
 
@@ -744,15 +744,15 @@ namespace Velvet
         // (Arrange), and is arranged again when that diff resumes, which notes its children reconciled.
         internal static void ResortLayers(ReconcilerContext ctx)
         {
-            if (ctx.PendingZLayerResorts.Count == 0)
+            if (ctx.Host.ZLayers.PendingZLayerResorts.Count == 0)
             {
                 return;
             }
             RecordStackingParents(ctx);
-            var queue = ctx.ZLayerArrangeQueue;
+            var queue = ctx.Host.ZLayers.ZLayerArrangeQueue;
             var start = queue.Count;
-            queue.AddRange(ctx.PendingZLayerResorts);
-            ctx.PendingZLayerResorts.Clear();
+            queue.AddRange(ctx.Host.ZLayers.PendingZLayerResorts);
+            ctx.Host.ZLayers.PendingZLayerResorts.Clear();
             try
             {
                 for (var i = start; i < queue.Count; i++)
@@ -766,7 +766,7 @@ namespace Velvet
             }
         }
 
-        private static void MarkPending(ReconcilerContext ctx, VisualElement parent) => ctx.PendingZLayerResorts.Add(parent);
+        private static void MarkPending(ReconcilerContext ctx, VisualElement parent) => ctx.Host.ZLayers.PendingZLayerResorts.Add(parent);
 
         private static readonly List<VisualElement> s_arrivals = new();
 
@@ -774,14 +774,14 @@ namespace Velvet
         // one slice and insert it in a later one.
         private static void RecordStackingParents(ReconcilerContext ctx)
         {
-            foreach (var real in ctx.StackingArrivals.Keys) s_arrivals.Add(real);
+            foreach (var real in ctx.Host.ZLayers.StackingArrivals.Keys) s_arrivals.Add(real);
             foreach (var real in s_arrivals)
             {
                 var parent = ElementLists.ParentOf(PlaceholderOf(ctx, real) ?? real);
                 if (parent != null)
                 {
-                    ctx.StackingParents.TryAdd(parent, default);
-                    ctx.StackingArrivals.Remove(real);
+                    ctx.Host.ZLayers.StackingParents.TryAdd(parent, default);
+                    ctx.Host.ZLayers.StackingArrivals.Remove(real);
                 }
             }
             s_arrivals.Clear();
@@ -819,7 +819,7 @@ namespace Velvet
         private static void Retire(ReconcilerContext ctx, VisualElement element)
         {
             Hold(element, Role.Dead, null);
-            ctx.PendingZLayerRemovals.Add(element);
+            ctx.Host.ZLayers.PendingZLayerRemovals.Add(element);
         }
 
         private static void RetireAnchorOf(ReconcilerContext ctx, VisualElement real)
@@ -835,7 +835,7 @@ namespace Velvet
         // node at another child's index.
         private static void Realign(ReconcilerContext ctx, VisualElement parent)
         {
-            if (!ctx.ZLayerHosts.TryGetValue(parent, out var record) || !record.Swapped)
+            if (!ctx.Host.ZLayers.ZLayerHosts.TryGetValue(parent, out var record) || !record.Swapped)
             {
                 return;
             }
@@ -949,7 +949,7 @@ namespace Velvet
         // relocated, since a parked diff still addresses parent's slot occupants.
         private static void Arrange(ReconcilerContext ctx, VisualElement parent, bool parked)
         {
-            if (!ctx.ZLayerHosts.TryGetValue(parent, out var record) && !HoldsTrackedChild(ctx, parent))
+            if (!ctx.Host.ZLayers.ZLayerHosts.TryGetValue(parent, out var record) && !HoldsTrackedChild(ctx, parent))
             {
                 return;
             }
@@ -975,7 +975,7 @@ namespace Velvet
         // ZLayerArrangeCostTests pins that a parent outside StackingParents is not walked.
         private static bool HoldsTrackedChild(ReconcilerContext ctx, VisualElement parent)
         {
-            if (!ctx.StackingParents.ContainsKey(parent))
+            if (!ctx.Host.ZLayers.StackingParents.ContainsKey(parent))
             {
                 return false;
             }
@@ -987,12 +987,12 @@ namespace Velvet
                     continue;
                 }
                 var real = ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(child, out var placed) ? placed : child;
-                if (ctx.StackingFacts.ContainsKey(real) || ctx.PinnedGhosts.TryGetValue(real, out _))
+                if (ctx.Host.ZLayers.StackingFacts.ContainsKey(real) || ctx.Host.ZLayers.PinnedGhosts.TryGetValue(real, out _))
                 {
                     return true;
                 }
             }
-            ctx.StackingParents.Remove(parent);
+            ctx.Host.ZLayers.StackingParents.Remove(parent);
             return false;
         }
 
@@ -1019,7 +1019,7 @@ namespace Velvet
                     entry.Detached = true;
                     continue;
                 }
-                if (ctx.StackingFacts.TryGetValue(real, out var facts))
+                if (ctx.Host.ZLayers.StackingFacts.TryGetValue(real, out var facts))
                 {
                     entry.Tracked = true;
                     entry.Z = facts.Z;
@@ -1027,7 +1027,7 @@ namespace Velvet
                     entry.Order = entry.Absolute || !IsFlexOrGrid(parent) ? 0 : facts.Order;
                     entry.Positioned = IsPositioned(ctx, real);
                 }
-                if (ctx.PinnedGhosts.TryGetValue(real, out _))
+                if (ctx.Host.ZLayers.PinnedGhosts.TryGetValue(real, out _))
                 {
                     entry.Tracked = true;
                     entry.Z ??= PinnedGhostZ;
@@ -1060,11 +1060,11 @@ namespace Velvet
             record.Lifted = lift;
             if (AnyRelocated(entries))
             {
-                ctx.ZLayerHosts[parent] = record;
+                ctx.Host.ZLayers.ZLayerHosts[parent] = record;
             }
             else
             {
-                ctx.ZLayerHosts.Remove(parent);
+                ctx.Host.ZLayers.ZLayerHosts.Remove(parent);
             }
             if (changed)
             {
@@ -1156,7 +1156,7 @@ namespace Velvet
                 RetireAnchorOf(ctx, entry.Real);
                 Release(entry.Real);
                 ctx.Host.Occupants.ZLayerPlaceholders.Remove(entry.Slot);
-                ctx.ZLayerMembers.Remove(entry.Real);
+                ctx.Host.ZLayers.ZLayerMembers.Remove(entry.Real);
                 ElementLists.PassPortalSlot(entry.Slot, entry.Real);
                 entry.Slot = entry.Real;
                 changed = true;
@@ -1185,7 +1185,7 @@ namespace Velvet
                 RetireAnchorOf(ctx, entry.Real);
             }
             Hold(entry.Real, entry.Band, entry.Partner, entry.Slot);
-            ctx.ZLayerMembers[entry.Real] = new ZLayerMember(entry.Slot, parent, entry.Z, entry.Order);
+            ctx.Host.ZLayers.ZLayerMembers[entry.Real] = new ZLayerMember(entry.Slot, parent, entry.Z, entry.Order);
             return changed;
         }
 
@@ -1444,12 +1444,12 @@ namespace Velvet
         // Removes the retired children of parent at once: Arrange runs where no diff holds an index into it.
         private static void DrainTeardownsUnder(ReconcilerContext ctx, VisualElement parent)
         {
-            if (ctx.PendingZLayerRemovals.Count == 0)
+            if (ctx.Host.ZLayers.PendingZLayerRemovals.Count == 0)
             {
                 return;
             }
             s_retiredHere.Clear();
-            foreach (var retired in ctx.PendingZLayerRemovals)
+            foreach (var retired in ctx.Host.ZLayers.PendingZLayerRemovals)
             {
                 if (ReferenceEquals(ElementLists.ParentOf(retired), parent))
                 {
@@ -1460,7 +1460,7 @@ namespace Velvet
             {
                 ElementLists.RemoveFromHierarchy(retired);
                 Release(retired);
-                ctx.PendingZLayerRemovals.Remove(retired);
+                ctx.Host.ZLayers.PendingZLayerRemovals.Remove(retired);
             }
             s_retiredHere.Clear();
         }

@@ -137,7 +137,7 @@ namespace Velvet.Tests
             var ctx = mounted.Root.Reconciler.Context;
             var scheduler = ctx.BatchScheduler;
             var item = _window.rootVisualElement.Q<VisualElement>("item-b");
-            Assume.That(ctx.ZLayerMembers.ContainsKey(item), Is.True,
+            Assume.That(ctx.Host.ZLayers.ZLayerMembers.ContainsKey(item), Is.True,
                 "Precondition: item-b actually relocated into the front band");
             Assume.That(float.IsFinite(item.layout.width), Is.True,
                 "Precondition: item-b's pre-exit rect is finite");
@@ -173,7 +173,7 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base already unpins it; deleting `ctx.PinnedGhosts.Remove(real);` from TakeReal reddens it.
+        // GREEN_ON_BASE(characterization): the base already unpins it; deleting `ctx.Host.ZLayers.PinnedGhosts.Remove(real);` from TakeReal reddens it.
         [Test]
         public void Given_AZManagedGhostPinnedByAPopLayoutExit_When_ThePresenceLeavesTheTree_Then_TheGhostIsNoLongerPinned()
         {
@@ -188,14 +188,14 @@ namespace Velvet.Tests
             var item = _window.rootVisualElement.Q<VisualElement>("item-b");
             store.Set("ac");
             scheduler.DrainImmediateForTest();
-            var pinned = ctx.PinnedGhosts.TryGetValue(item, out _);
+            var pinned = ctx.Host.ZLayers.PinnedGhosts.TryGetValue(item, out _);
 
             // Act
             store.Set("-");
             scheduler.DrainImmediateForTest();
 
             // Assert — a ghost the exit never pinned reads as null, which the expected value is not
-            bool? stillPinned = pinned ? ctx.PinnedGhosts.TryGetValue(item, out _) : null;
+            bool? stillPinned = pinned ? ctx.Host.ZLayers.PinnedGhosts.TryGetValue(item, out _) : null;
             Assert.That(stillPinned, Is.EqualTo(false));
         }
 

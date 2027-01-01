@@ -552,7 +552,7 @@ namespace Velvet
             var real = ResolveOuter(element);
             if (ChildListWrites.PassIsOpen)
             {
-                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(real, this, declared, anchored,
+                _ctx.Host.ZLayers.PendingSettles.Add(new QueuedSettle(real, this, declared, anchored,
                     _ctx.CleanupSerial, element));
                 return;
             }
@@ -563,7 +563,7 @@ namespace Velvet
 
         // The stacking of an element whose patch halves were recorded, decided once they have applied: the class source
         // is composed from the tables the applied halves left, which the walk could not read while they were pending.
-        internal void CommitStacking(in ReconcilerContext.QueuedSettle entry)
+        internal void CommitStacking(in QueuedSettle entry)
         {
             if (_ctx.CleanedSince(entry.Real.AsInstance(), entry.Serial))
             {
@@ -1859,7 +1859,7 @@ namespace Velvet
                 // Ownership of the flag moves with the declaration, in both directions — the branch also
                 // fires when the prop goes away, which is the moment the anchor has to take it back.
                 // Ordering: after the applier, whose write is what the session reads.
-                _ctx.ActiveDrag?.OnSourceFocusableDeclarationChanged(element, focusable.HasValue);
+                _ctx.Host.DragAndDrop.ActiveDrag?.OnSourceFocusableDeclarationChanged(element, focusable.HasValue);
             }
 
             var tabIndex = FiberPropApplier.TabIndexOf(newNode);
