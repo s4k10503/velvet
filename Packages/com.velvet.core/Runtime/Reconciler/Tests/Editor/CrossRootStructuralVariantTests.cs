@@ -20,11 +20,13 @@ namespace Velvet.Tests
         private VisualElement _targetRoot;
         private VisualElement _otherRoot;
         private static StateUpdater<bool> s_setShown;
+        private static VisualElement s_portalTarget;
 
         [SetUp]
         public void SetUp()
         {
             (_targetRoot, _otherRoot, s_setShown) = (new VisualElement(), new VisualElement(), default);
+            s_portalTarget = null;
         }
 
         private VisualElement Target => _targetRoot.Q<VisualElement>("target");
@@ -75,6 +77,51 @@ namespace Velvet.Tests
             var (shown, setShown) = Hooks.UseState(true);
             s_setShown = setShown;
             return V.Div(name: "target", children: shown ? new VNode[] { V.Div(name: "own") } : Array.Empty<VNode>());
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SwitchablePortal()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Portal(s_portalTarget, shown ? new VNode[] { V.Div(name: "portalled") } : Array.Empty<VNode>());
+        }
+
+        // GREEN_ON_BASE(characterization): dropping `|| _ctx.SharesRowContainers` from UIToolkitHost.FollowsRows reddens it.
+        [Test]
+        public void Given_AnotherRootsPortalRowBesideAChild_When_ThePortalRerendersWithoutTheRow_Then_TheChildMatchesOnly()
+        {
+            // Arrange — the Portal's root registers no rule.
+            using var targetTree = V.Mount(_targetRoot, TargetTree());
+            s_portalTarget = Target;
+            using var portalling = V.Mount(_otherRoot, V.Component(SwitchablePortal, key: "portal"));
+            var notOnlyBeforeTheRemoval = !Own.ClassListContains("bg-mark");
+
+            // Act
+            s_setShown.Invoke(false);
+            portalling.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert — null where "own" matched only: while the Portal's row stood beside it.
+            Assert.That(notOnlyBeforeTheRemoval ? Own.ClassListContains("bg-mark") : (bool?)null, Is.True);
+        }
+
+        // GREEN_ON_BASE(characterization): dropping `|| _ctx.SharesRowContainers` from UIToolkitHost.FollowsRows reddens it.
+        [Test]
+        public void Given_ABudgetedReconcileOfAnotherRootAheadOfAChild_When_ItIsResumedToTheEnd_Then_TheChildMatchesItsPlace()
+        {
+            // Arrange — "own" is the fourth child once the three rows are in.
+            using var targetTree = V.Mount(_targetRoot,
+                V.Div(name: "target", children: new VNode[] { V.Div(name: "own", className: "nth-4:bg-mark") }));
+            using var reconciler = new Reconciler();
+            SharedRowContainers.NotePlacer(reconciler.Context.HostConfig, reconciler.Context, Target);
+            reconciler.Reconcile(Target, Array.Empty<VNode>(), new VNode[] { V.Div(), V.Div(), V.Div() }, frameBudgetMs: 0.001);
+            var parked = reconciler.HasPendingWork;
+
+            // Act
+            reconciler.ContinueReconcile();
+
+            // Assert — null where the budget did not park the diff.
+            Assert.That(parked ? Own.ClassListContains("bg-mark") : (bool?)null, Is.True);
         }
 
         [Test]

@@ -113,7 +113,8 @@ namespace Velvet
 
         internal override void CommitChildren(HostInstance parent) => _patcher.ApplyStructuralVariants(parent.Element());
 
-        internal override bool FollowsRows => _ctx.Host.Styling.StructuralVariants.Count > 0;
+        // A root without a rule of its own still moves the rows of another root that has one, where the two share a container.
+        internal override bool FollowsRows => _ctx.Host.Styling.StructuralVariants.Count > 0 || _ctx.SharesRowContainers;
 
         internal override void PrepareLayoutRead(HostInstance instance)
             => FiberLayoutReflow.LayOutFor(_ctx, instance.ElementOrNull());

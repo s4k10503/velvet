@@ -264,6 +264,31 @@ namespace Velvet.Tests
                 + "WritesApplied"));
         }
 
+        // Calling ChildrenReconciled behind UpdateAfterChildren in NodePatchWalk.PatchElement reddens it.
+        [Test]
+        public void Given_AnElementPatchedOutsideAPass_When_TheHostWritesItAsTheWalkRuns_Then_TheWrapperIsSettledAheadOfItsClassesAndTheTailComesLast()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var reconciler = new Reconciler();
+            var bridge = (IReconcilerBridge)reconciler;
+            var before = V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "before") });
+            var element = bridge.CreateElementForController(before);
+            var host = reconciler.Context.HostConfig;
+            reconciler.Context.HostConfig = new RecordingHost(host, log);
+
+            // Act
+            bridge.PatchNodeForController(element, before,
+                V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "after") }));
+            reconciler.Context.HostConfig = host;
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "Prepare:outer BeforeChildren:outer EnterChildren:outer Prepare:inner BeforeChildren:inner EnterChildren:inner "
+                + "ExitChildren:inner ChildrenReconciled:inner AfterChildren:inner Tail:inner ExitChildren:outer "
+                + "ChildrenReconciled:outer AfterChildren:outer Tail:outer"));
+        }
+
         // Dropping the rethrow of what WritesApplied threw reddens it.
         [Test]
         public void Given_AHostThatThrowsAtWritesApplied_When_ThePassEnds_Then_ItSkipsToTheEndOfThePass()
