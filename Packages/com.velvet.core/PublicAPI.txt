@@ -212,6 +212,8 @@
 [Velvet] event Velvet.Router.OnNavigationChanged: System.Action`1[Velvet.NavigationState]
 [Velvet] event Velvet.VelvetFonts.FontsChanged: System.Action?
 [Velvet] event Velvet.VelvetTheme.DarkModeChanged: System.Action?
+[Velvet] field Velvet.ActivityMode.Hidden: Velvet.ActivityMode
+[Velvet] field Velvet.ActivityMode.Visible: Velvet.ActivityMode
 [Velvet] field Velvet.AnimatePresenceMode.PopLayout: Velvet.AnimatePresenceMode
 [Velvet] field Velvet.AnimatePresenceMode.Sync: Velvet.AnimatePresenceMode
 [Velvet] field Velvet.AnimatePresenceMode.Wait: Velvet.AnimatePresenceMode
@@ -833,6 +835,7 @@
 [Velvet] method Velvet.Unit.Equals(Velvet.Unit): System.Boolean
 [Velvet] method Velvet.Unit.GetHashCode(): System.Int32
 [Velvet] method Velvet.Unit.ToString(): System.String
+[Velvet] method Velvet.V.Activity(Velvet.ActivityMode, Velvet.VNode?[]?, System.String?): Velvet.ComponentNode
 [Velvet] method Velvet.V.Anchored(UnityEngine.Transform?, UnityEngine.Camera?, System.Nullable`1[UnityEngine.Vector2], System.Boolean, System.Boolean, System.Nullable`1[UnityEngine.LayerMask], System.Nullable`1[System.Single], System.String?, System.String?, System.String?, Velvet.FiberElementProps?, Velvet.StyleOverrides?, System.Func`2[UnityEngine.UIElements.VisualElement, System.Action]?, Velvet.VNode?[]?, System.String?, System.String?, System.String?, System.Collections.Generic.IReadOnlyDictionary`2[System.String, System.String]?, System.Collections.Generic.IReadOnlyDictionary`2[System.String, System.String]?, Velvet.FiberEventBinding[]?): Velvet.ElementNode
 [Velvet] method Velvet.V.AnimatePresence(Velvet.VNode?[]?, System.String?, System.Boolean, System.Single, System.Single, System.Int32, Velvet.AnimatePresenceMode, System.Action?, System.Boolean): Velvet.AnimatePresenceNode
 [Velvet] method Velvet.V.Await`1(Velvet.Deferred`1[T], System.Func`2[T, Velvet.VNode?], Velvet.VNode?, System.String?): Velvet.ComponentNode
@@ -1894,6 +1897,7 @@
 [Velvet] property protected Velvet.Store`1[TState].CancellationToken: System.Threading.CancellationToken
 [Velvet] property protected Velvet.Store`1[TState].Logger: Velvet.StoreLogger
 [Velvet] type System.Runtime.CompilerServices.ModuleInitializerAttribute
+[Velvet] type Velvet.ActivityMode
 [Velvet] type Velvet.AnchoredSettings
 [Velvet] type Velvet.AnimateAt
 [Velvet] type Velvet.AnimateControls
