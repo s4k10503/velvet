@@ -21,7 +21,7 @@ namespace Velvet
 
         // Ahead of the fiber's own layout effects and handles, whose error starts above it as an effect's does
         // (ComponentBoundarySearch.PropagateException).
-        internal static void Prepare(ReconcilerContext ctx, ComponentFiber fiber)
+        internal static void Prepare(RuntimeContext ctx, ComponentFiber fiber)
         {
             try
             {
@@ -33,9 +33,9 @@ namespace Velvet
             }
         }
 
-        // Ahead of a callback ref on instance, rendered by owner, which ReconcilerContext.ContainUserCallbackFailure gives
+        // Ahead of a callback ref on instance, rendered by owner, which RuntimeContext.ContainUserCallbackFailure gives
         // a failing callback.
-        internal static void Prepare(ReconcilerContext ctx, HostInstance instance, ComponentFiber? owner)
+        internal static void Prepare(RuntimeContext ctx, HostInstance instance, ComponentFiber? owner)
         {
             try
             {
@@ -43,7 +43,7 @@ namespace Velvet
             }
             catch (Exception exception)
             {
-                ReconcilerContext.ContainUserCallbackFailure(owner, exception);
+                RuntimeContext.ContainUserCallbackFailure(owner, exception);
             }
         }
     }

@@ -42,7 +42,7 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
             RuntimeStateProbe.ClearPortalRegistry();
         }
@@ -685,7 +685,7 @@ namespace Velvet.Tests
                 "Precondition: H is stale because the deferred Portal mount ran after H's own post-children pass");
 
             // Act — the sweep runs with a region (the Portal owner's MountPoint) that excludes H.
-            FiberNodePatcher.RefreshHasVariants(_reconciler.Context, _root);
+            FiberNodePatcher.RefreshHasVariants(_reconciler.HostContext(), _root);
 
             // Assert
             Assert.That(hasElement.ClassListContains("bg-mark"), Is.True,

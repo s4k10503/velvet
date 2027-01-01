@@ -40,12 +40,20 @@ namespace Velvet.Tests
             "Hooks/PositionalHookNames", "Hooks/QueryCache", "Hooks/QueryClient", "Hooks/QueryFilters",
             "Hooks/QueryKey", "Hooks/QueryKeyParts", "Hooks/QueryStructuralSharing", "Hooks/StateUpdater",
             "Hooks/TransitionStarter", "Hooks/Unit",
-            "Reconciler/ChildElementPlacement", "Reconciler/ContainerRows", "Reconciler/DeletionPlan",
-            "Reconciler/FiberAsyncResource", "Reconciler/FiberKeying", "Reconciler/FiberLogger",
-            "Reconciler/FiberMemoCache", "Reconciler/HiddenTierQueue", "Reconciler/IReconcilerHost",
-            "Reconciler/InstanceTable", "Reconciler/PlacementUnit", "Reconciler/PortalContainer",
-            "Reconciler/ReconcileKeying", "Reconciler/ReconcileState", "Reconciler/RenderedChildrenCache",
-            "Reconciler/StagedRows", "Reconciler/TurnAnchor", "Reconciler/UndoLog", "Reconciler/WalkLog",
+            "Reconciler/ChildElementPlacement", "Reconciler/ChildReconciler", "Reconciler/ContainerRows",
+            "Reconciler/DeletionPlan", "Reconciler/DetachedHost",
+            "Reconciler/FiberAsyncResource", "Reconciler/FiberElementProps", "Reconciler/FiberEventBinding",
+            "Reconciler/FiberKeying", "Reconciler/FiberLogger",
+            "Reconciler/FiberMemoCache", "Reconciler/FiberRenderer", "Reconciler/FiberStrictMode",
+            "Reconciler/FiberWorkLoop", "Reconciler/GeneralPathReconciler", "Reconciler/GeneralPathReconciler.Activity",
+            "Reconciler/HiddenTierQueue", "Reconciler/IReconcilerBridge", "Reconciler/IReconcilerHost",
+            "Reconciler/InstanceTable", "Reconciler/NodeCreateWalk", "Reconciler/PassSpan",
+            "Reconciler/PlacementUnit", "Reconciler/PortalContainer",
+            "Reconciler/PortalRowOrder", "Reconciler/PresenceChildren",
+            "Reconciler/ReconcileKeying", "Reconciler/ReconcileState", "Reconciler/Reconciler",
+            "Reconciler/RenderedChildrenCache", "Reconciler/RuntimeContext",
+            "Reconciler/StagedRows", "Reconciler/TurnAnchor", "Reconciler/TurnPlacements", "Reconciler/UndoLog",
+            "Reconciler/WalkLog", "Reconciler/WaveOrder", "Reconciler/WeakContextList",
         };
 
         private static readonly string[] NeutralTypes =
@@ -57,10 +65,9 @@ namespace Velvet.Tests
             "HookDeferredValueSlot", "OptimisticEntry", "HookEffectSlot", "HookIdSlot", "HookImperativeHandleSlot",
             "HookMemoSlot", "HookMutationSlot", "HookContextMutationSlot", "HookRefSlot", "HookStateSlot",
             "HookUpdate", "StateAction", "ReducerSlot", "HookStoreSlot", "AsyncReads", "MountedInPass",
-            "DetachedHostCapture", "DetachedRow", "TeardownStage", "InstanceSideTable", "FiberElementProps",
-            "QueuedErrorBoundaryReset", "BoundaryCaughtSignal", "CaughtErrorReport", "FiberEventBinding",
-            "ClickedBinding", "ChangeEventBinding", "ClickedEventBinding", "ClickedEvent",
-            "FiberDispatchedEventBinding", "HiddenLanes", "FiberInputs", "FiberTrees", "FiberBoundaryState",
+            "DetachedHostCapture", "DetachedRow", "TeardownStage", "InstanceSideTable",
+            "QueuedErrorBoundaryReset", "BoundaryCaughtSignal", "CaughtErrorReport",
+            "HiddenLanes", "FiberInputs", "FiberTrees", "FiberBoundaryState",
             "TransitionBefore", "FiberLanesBefore", "SubsumedRender", "PendingRefAttach", "LayoutStep",
             "FiberStrictMode", "PlacementAnchors", "PortalRecord", "PortalTable", "OffscreenEnd",
         };
@@ -96,7 +103,7 @@ namespace Velvet.Tests
             return resolver;
         }
 
-        // GREEN_ON_BASE(refactor): the base declares what is listed as well.
+        // GREEN_ON_BASE(refactor): the base declares each of the listed types too.
         [Test]
         public void Given_TheSourcesOfTheCore_When_TheTypesTheyDeclareAreLookedUp_Then_EachIsReadFromTheAssembly()
         {
@@ -139,6 +146,19 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", Unsourced().Concat(offenders)), Is.Empty);
         }
 
+        // A cast down to it would hold for a tree of this host alone.
+        [Test]
+        public void Given_TheTypesOfTheCore_When_WhatTheyNameIsRead_Then_NoneNamesTheContextWithTheHostsState()
+        {
+            // Act
+            var offenders = CoreTypes()
+                .Where(type => Named(type).Any(named => named.FullName == typeof(ReconcilerContext).FullName))
+                .Select(type => type.FullName);
+
+            // Assert
+            Assert.That(string.Join("\n", Unsourced().Concat(offenders)), Is.Empty);
+        }
+
         private static class NamesAPublicNode
         {
             internal static object? KeyOf(object node) => (node as BaseElementNode)?.Key;
@@ -168,8 +188,8 @@ namespace Velvet.Tests
                 .Select(line => line.Split('/')[1]).ToList();
         }
 
-        // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Drop
-        // `!MayBeNamed(named)` from NamingAnInternalTypeOfTheHost and this is what reddens.
+        // GREEN_ON_BASE(construction): this fixture declares the rule and what it reads. Drop
+        // `!MayBeNamed(named)` from NamingAnInternalTypeOfTheHost and this reddens.
         [Test]
         public void Given_ThreeTypesThatNameOneWithElementMembers_When_TheyAreRead_Then_TheOneThatNamesItsPublicTypeAlonePasses()
         {
@@ -182,8 +202,8 @@ namespace Velvet.Tests
                 + "NamesAnInternalType names Velvet.FiberNodePatcher"));
         }
 
-        // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Drop
-        // `!IsAnElement(type)` from MayBeNamed and this is what reddens.
+        // GREEN_ON_BASE(construction): this fixture declares the rule and what it reads. Drop
+        // `!IsAnElement(type)` from MayBeNamed and this reddens.
         [Test]
         public void Given_ATypeThatNamesAPublicElementClass_When_ItIsRead_Then_ItIsAnOffender()
         {

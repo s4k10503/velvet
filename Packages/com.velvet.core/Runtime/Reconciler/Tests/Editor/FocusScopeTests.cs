@@ -946,7 +946,7 @@ namespace Velvet.Tests
             Q("opener").Focus();
             Show(s_setShowScope);
             Q("inner").Focus();
-            var binding = _mounted.Root.Reconciler.Context.Host.Focus.FocusScopeBindings[Q("scope")];
+            var binding = _mounted.Root.Reconciler.HostContext().Host.Focus.FocusScopeBindings[Q("scope")];
             Assume.That(binding.RestoreTarget, Is.Not.Null,
                 "Precondition: the opener was captured as the restore target");
 
@@ -983,7 +983,7 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
 
             // Assert — one attachment, keyed by the panel's true root, never the mount target.
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Focus.NavigatorAttachments.Keys,
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Focus.NavigatorAttachments.Keys,
                 Is.EquivalentTo(new[] { _host.Panel.visualTree }));
         }
 

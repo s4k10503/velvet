@@ -15,7 +15,7 @@ namespace Velvet.Tests
         }
 
         private static (bool Transformed, StyleKeyword Rotate) Read(ReconcilerScope scope, VisualElement card)
-            => (scope.Reconciler.Context.Host.Paint.SkewTransformed.ContainsKey(card), card.style.rotate.keyword);
+            => (scope.Reconciler.HostContext().Host.Paint.SkewTransformed.ContainsKey(card), card.style.rotate.keyword);
 
         // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
         [TestCase("skew-x-12", TestName = "Given_APlainSkew_When_Mounted_Then_ItIsTheElementsTransform")]
@@ -174,7 +174,7 @@ namespace Velvet.Tests
             var card = Mount(scope, "-skew-x-6 shadow-md");
 
             // Assert — the shear is the element's transform, which the shadow is drawn under.
-            Assert.That((scope.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(card), scope.Reconciler.Context.Host.Paint.SkewTransformed.ContainsKey(card)),
+            Assert.That((scope.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(card), scope.Reconciler.HostContext().Host.Paint.SkewTransformed.ContainsKey(card)),
                 Is.EqualTo((true, true)));
         }
 
@@ -234,7 +234,7 @@ namespace Velvet.Tests
             var card = Mount(scope, "-skew-x-6 " + Gradient);
 
             // Assert — the transform shears the background-image with the element.
-            Assert.That(scope.Reconciler.Context.Host.Paint.GradientBackgrounds.ContainsKey(card), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.GradientBackgrounds.ContainsKey(card), Is.True);
         }
 
         [Test]
@@ -250,7 +250,7 @@ namespace Velvet.Tests
                 new VNode[] { V.Div(className: "-skew-x-6 " + Gradient, name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.GradientBackgrounds.ContainsKey(scope.Root[0]), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.GradientBackgrounds.ContainsKey(scope.Root[0]), Is.True);
         }
 
         [Test]
@@ -265,7 +265,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, first, System.Array.Empty<VNode>());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.SkewTransformed.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.SkewTransformed.Count, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base already drops the shape the skew gave the element.
@@ -287,7 +287,7 @@ namespace Velvet.Tests
         }
 
         // A play's skew goes through an applier of its own over the context, as StyleAnimationScheduler's does.
-        private static FiberSkewApplier PlayApplier(ReconcilerScope scope) => new(scope.Reconciler.Context);
+        private static FiberSkewApplier PlayApplier(ReconcilerScope scope) => new(scope.Reconciler.HostContext());
 
         // GREEN_ON_BASE(characterization): the base already lands a cut play on the angle the patched classes name.
         [Test]

@@ -125,9 +125,9 @@ namespace Velvet
             Clear();
             _hasSignature = false;
             // Below a discarded teardown root the target and its parent leave together, and so do the callbacks
-            // registered on either (ReconcilerContext.IsBelowDiscardedRoot). The leaf still leaves its hub's
+            // registered on either (OccupantState.IsBelowDiscardedRoot). The leaf still leaves its hub's
             // list, so a parent that is mounted again finds no leaf of a removed element there.
-            if (_ctx.IsBelowDiscardedRoot(target))
+            if (_ctx.Host.Occupants.IsBelowDiscardedRoot(target))
             {
                 if (_subscribedParent != null && s_hubs.TryGetValue(_subscribedParent, out var hub))
                 {

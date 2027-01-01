@@ -29,7 +29,7 @@ namespace Velvet
         // a Portal, so what it renders into the Portal and what it renders outside it agree on the rest
         // of the key; the scope is the whole of what separates them. It is part of the key rather than a
         // fallback the lookup tries second, so which of the two mounts first cannot decide which one owns
-        // the shared spelling. ReconcilerContext.PortalChildKeyScope owns which levels carry it.
+        // the shared spelling. RuntimeContext.PortalChildKeyScope owns which levels carry it.
         private readonly Dictionary<(ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity), ComponentFiber> _inlineInstances = new();
         // O(1) reverse index inline fiber → its key, so disposal removes the entry without scanning.
         private readonly Dictionary<ComponentFiber, (ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity)> _inlineFiberToKey = new();
@@ -65,14 +65,14 @@ namespace Velvet
         // wrapper (see RemoveIfDifferentIdentity).
         private readonly Dictionary<HostInstance, ComponentFiber> _wrapperIndex = new();
         private readonly Dictionary<ComponentFiber, (HostInstance wrapper, object identity)> _wrapperFiberInfo = new();
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         // Disposals a recorded teardown reaches while the pass applies its writes, held until the pass
         // ends: disposing a wrapper-mounted fiber reconciles its own rows, and a reconcile cannot begin
         // while another pass is applying. Drained by Reconciler.FinishPass through DrainDeferredDisposals.
         private readonly List<ComponentFiber> _deferredDisposals = new();
         private bool _drainingDeferredDisposals;
 
-        internal ComponentRegistry(ReconcilerContext ctx)
+        internal ComponentRegistry(RuntimeContext ctx)
         {
             _ctx = ctx;
         }
@@ -237,7 +237,7 @@ namespace Velvet
             RestampOwningPortal(existingFiber, _ctx.CurrentPortalPlaceholder);
             // Synchronously re-render when props changed or the fiber is dirty
             // (setState / async resolve / context invalidation) so the caller's parent walk
-            // observes the fresh PreviousTree. The shared ReconcilerContext keeps the registry /
+            // observes the fresh PreviousTree. The shared RuntimeContext keeps the registry /
             // FiberStack consistent across the root and descendant Reconcilers, so a synchronous
             // render here does not collide with a subsequent FlushState pass: clearing IsDirty
             // makes the later traversal short-circuit while the rendered output is already committed.

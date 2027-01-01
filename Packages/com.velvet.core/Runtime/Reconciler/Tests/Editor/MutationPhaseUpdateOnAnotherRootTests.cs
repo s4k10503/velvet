@@ -250,7 +250,7 @@ namespace Velvet.Tests
                 itemHeight: 50f,
                 renderer: item => V.Div(key: item, children: new VNode[] { row() }),
                 overscan: 0)));
-            var list = s_mounts[s_mounts.Count - 1].Root.Reconciler.Context.VirtualListControllers[host.Q<ScrollView>()];
+            var list = s_mounts[s_mounts.Count - 1].Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[host.Q<ScrollView>()];
             list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
             return list;
         }
@@ -338,7 +338,7 @@ namespace Velvet.Tests
             // Arrange
             var host = new VisualElement();
             s_mounts.Add(V.Mount(host, V.Component(HostsAList)));
-            var list = s_mounts[0].Root.Reconciler.Context.VirtualListControllers[host.Q<ScrollView>()];
+            var list = s_mounts[0].Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[host.Q<ScrollView>()];
             list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
 
             // Act

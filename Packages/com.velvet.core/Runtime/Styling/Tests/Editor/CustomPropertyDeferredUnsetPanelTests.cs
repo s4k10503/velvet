@@ -33,7 +33,7 @@ namespace Velvet.Tests
             return binding == null ? 0f : binding.Spec.RingSpread;
         }
 
-        private ReconcilerContext Context => _mounted.Root.Reconciler.Context;
+        private ReconcilerContext Context => _mounted.Root.Reconciler.HostContext();
 
         // The reader of a stylesheet variable, read at a tick that comes before the element's first style pass: the
         // variable is known only once that pass has run, which the reader forces itself.

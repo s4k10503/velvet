@@ -33,7 +33,7 @@ namespace Velvet.Tests
             string className, string winner)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -50,7 +50,7 @@ namespace Velvet.Tests
             string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -69,7 +69,7 @@ namespace Velvet.Tests
             string className, string winner)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -88,7 +88,7 @@ namespace Velvet.Tests
             string className, string winner)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -106,7 +106,7 @@ namespace Velvet.Tests
             string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -123,7 +123,7 @@ namespace Velvet.Tests
             string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -140,7 +140,7 @@ namespace Velvet.Tests
             string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -161,7 +161,7 @@ namespace Velvet.Tests
         public void Given_AMlClassAndAnMsClass_When_Reconciled_Then_TheMlHoldsTheLeftMarginInline(string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -182,7 +182,7 @@ namespace Velvet.Tests
             string className, float expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -212,7 +212,7 @@ namespace Velvet.Tests
         public void Given_TheWinningClassOfAPairRemoved_When_Reconciled_Then_TheInlineTokenHoldsTheWidth()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("w-px w-[10px]") };
             var newTree = new VNode[] { V.Div("w-[10px]") };
@@ -232,7 +232,7 @@ namespace Velvet.Tests
         public void Given_TheLosingTokenOfAPairRemoved_When_Reconciled_Then_TheClassStillHoldsTheWidth()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("w-px w-[10px]") };
             var newTree = new VNode[] { V.Div("w-px") };
@@ -254,7 +254,7 @@ namespace Velvet.Tests
         public void Given_TheMsClassOfAnMlPairRemoved_When_Reconciled_Then_TheMlClassHoldsTheMarginAgain()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("ml-8 ms-4") };
             var newTree = new VNode[] { V.Div("ml-8") };

@@ -88,7 +88,7 @@ namespace Velvet.Tests
         private static readonly StyleTransitionConfig s_shortSwap = new() { DurationSec = 0.1f, Layout = s_layoutSpring };
 
         private bool LayoutIdSpringRuns(VisualElement element)
-            => _mounted!.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.ContainsKey(element);
+            => _mounted!.Root.Reconciler.HostContext().Host.LayoutId.LayoutIdProjections.ContainsKey(element);
 
         // Frame by frame rather than in one step, so the spring integrates the way a live panel would drive it.
         private void RunFrames(int count)
@@ -108,7 +108,7 @@ namespace Velvet.Tests
 
         private StyleAnimateBinding BindingOf(VisualElement element)
         {
-            _mounted!.Root.Reconciler.Context.Host.Paint.AnimationBindings.TryGetValue(element, out var binding);
+            _mounted!.Root.Reconciler.HostContext().Host.Paint.AnimationBindings.TryGetValue(element, out var binding);
             return binding;
         }
 

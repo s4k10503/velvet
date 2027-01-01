@@ -101,7 +101,7 @@ namespace Velvet.Tests
 
             // Act
             bool read;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.HostContext()))
             {
                 read = StyleNamedTextSize.TryParseLineHeight("text-sm/gutter", out _, out _);
             }

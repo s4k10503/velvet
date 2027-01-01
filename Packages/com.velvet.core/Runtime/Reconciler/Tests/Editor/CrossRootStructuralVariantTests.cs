@@ -112,7 +112,7 @@ namespace Velvet.Tests
             // Arrange — "own" is the fourth child once the three rows are in.
             using var targetTree = V.Mount(_targetRoot,
                 V.Div(name: "target", children: new VNode[] { V.Div(name: "own", className: "nth-4:bg-mark") }));
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             SharedRowContainers.NotePlacer(reconciler.Context.HostConfig, reconciler.Context, Target.AsInstance());
             reconciler.Reconcile(Target, Array.Empty<VNode>(), new VNode[] { V.Div(), V.Div(), V.Div() }, frameBudgetMs: 0.001);
             var parked = reconciler.HasPendingWork;

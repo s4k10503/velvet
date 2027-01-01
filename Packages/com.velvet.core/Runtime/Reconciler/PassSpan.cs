@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -10,7 +9,7 @@ namespace Velvet
     // the pass had recorded ahead of it; Keep makes it the pass's own. Spans nest, as Suspenses do.
     internal sealed class PassSpan
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly ReconcilePass _pass;
         private readonly PassSpan? _enclosing;
         private readonly FiberPassJournal.SpanStart _journal;
@@ -24,9 +23,9 @@ namespace Velvet
         private readonly Dictionary<HostInstance, bool> _hidesBefore;
         private readonly HashSet<HostInstance> _realignedBefore;
         private readonly int _ops, _patches, _teardowns, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
-        private readonly int _layoutFibers, _drainFibers, _reports, _regions, _portals, _settles, _poolReturns;
+        private readonly int _layoutFibers, _drainFibers, _reports, _regions, _portals, _hostMark, _poolReturns;
 
-        internal PassSpan(ReconcilerContext ctx)
+        internal PassSpan(RuntimeContext ctx)
         {
             UnityEngine.Debug.Assert(ChildListWrites.UndoablePass == ctx.Pass,
                 "A span was opened outside a recording pass.");
@@ -56,7 +55,7 @@ namespace Velvet
             _reports = ctx.PendingCaughtErrorReports.Count;
             _regions = ctx.WaveHasVariantRegions.Count;
             _portals = ctx.PendingPortalMounts.Count;
-            _settles = ctx.PendingSettles.Count;
+            _hostMark = ctx.HostConfig.Mark();
             _poolReturns = ctx.PendingPoolReturns.Count;
         }
 
@@ -132,7 +131,6 @@ namespace Velvet
             CutTo(_ctx.PendingDrainLayoutEffects, _drainFibers);
             CutTo(_ctx.PendingCaughtErrorReports, _reports);
             CutTo(_ctx.WaveHasVariantRegions, _regions);
-            CutTo(_ctx.PendingSettles, _settles);
             for (var i = _portals; i < _ctx.PendingPortalMounts.Count; i++)
             {
                 _ctx.PendingHostPlaceholders.Remove(_ctx.PendingPortalMounts[i].Placeholder);
@@ -182,12 +180,7 @@ namespace Velvet
             foreach (var (element, hidden) in _hidesBefore) _pass.HidesDecided[element] = hidden;
             _pass.Realigned.Clear();
             _pass.Realigned.UnionWith(_realignedBefore);
-            foreach (var element in created)
-            {
-                if (element.Value is not VisualElement visual) continue;
-                _ctx.PendingZLayerResorts.Remove(visual);
-                _ctx.Host.Styling.TreeRestyleSeeds.Remove(visual);
-            }
+            _ctx.HostConfig.CutTo(_hostMark, created);
         }
 
         // With nothing recording, as a discarded pass releases what it created: what these write is their own.

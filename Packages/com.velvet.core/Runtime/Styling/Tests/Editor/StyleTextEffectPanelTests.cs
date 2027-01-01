@@ -538,7 +538,7 @@ namespace Velvet.Tests
         {
             var label = MountAndFindLabel(V.Label(className: "overline", text: "hi"));
 
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
         }
 
         [Test]
@@ -548,7 +548,7 @@ namespace Velvet.Tests
             // transform/decoration cascade onto a class-less V.Text leaf.
             var label = MountAndFindLabel(V.Div(className: "overline", V.Text("hi")));
 
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
         }
 
         [Test]
@@ -557,7 +557,7 @@ namespace Velvet.Tests
             // Tailwind emits overline after no-underline, so the plain pair ends on overline in either order.
             var label = MountAndFindLabel(V.Label(className: "overline no-underline", text: "hi"));
 
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base resolves an important no-underline to None whichever comes first.
@@ -569,14 +569,14 @@ namespace Velvet.Tests
             // overline, which Tailwind emits after no-underline, so the important modifier decides it here.
             var label = MountAndFindLabel(V.Label(className: "overline !no-underline", text: "hi"));
 
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.False);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Styling.TextOverlineBindings.ContainsKey(label), Is.False);
         }
 
         [Test]
         public void Given_OverlineClassRemoved_When_Patched_Then_BindingIsDetached()
         {
             Mount(V.Component(RenderOverlineToggle));
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             var label = _window.rootVisualElement.Q<Label>("leaf");
             Assume.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True,
                 "Precondition: the overline binding attached at mount");
@@ -597,7 +597,7 @@ namespace Velvet.Tests
             // generateVisualContent subscription it left behind would survive forever instead of clearing
             // along with the text (mirrors the PreLine inline-whitespace sibling case for the same transition).
             Mount(V.Component(RenderOverlineTextPropToggle));
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             var label = _window.rootVisualElement.Q<Label>("leaf");
             Assume.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True,
                 "Precondition: the overline binding attached at mount");
@@ -616,7 +616,7 @@ namespace Velvet.Tests
             // label. VNodePool's Label pool is LIFO and nothing else rents a Label in between, so this
             // deterministically hands the same instance back, mirroring the PreLine/Leading pool-reuse tests.
             Mount(V.Component(RenderOverlinePoolReuseHost));
-            var ctx = _mounted.Root.Reconciler.Context;
+            var ctx = _mounted.Root.Reconciler.HostContext();
             var scheduler = ctx.BatchScheduler;
             var firstLabel = _window.rootVisualElement.Q<Label>("leaf");
             Assume.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(firstLabel), Is.True,

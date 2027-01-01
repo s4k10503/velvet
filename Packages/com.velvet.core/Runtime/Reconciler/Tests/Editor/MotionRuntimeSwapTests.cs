@@ -72,7 +72,7 @@ namespace Velvet.Tests
             // variants name must actually resolve (opacity-0 -> 0); the inline-slot and class-list
             // assertions elsewhere don't care, and no element here declares transition utilities.
             VelvetStyleUtilities.AttachTo(_sim.rootVisualElement);
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             s_labelStore = null;
             s_keyStore = null;
         }

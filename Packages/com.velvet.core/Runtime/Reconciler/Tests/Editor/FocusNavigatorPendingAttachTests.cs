@@ -22,7 +22,7 @@ namespace Velvet.Tests
         public override void SetUp()
         {
             base.SetUp();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _element = new VisualElement();
             s_setVictimShown = default;
         }
@@ -49,8 +49,8 @@ namespace Velvet.Tests
             var before = CallbackRegistryProbe.BubbleUpCallbackCount(_element);
 
             // Act
-            FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
-            FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
+            FiberFocusNavigator.EnsureAttached(_element, _reconciler.HostContext());
+            FiberFocusNavigator.EnsureAttached(_element, _reconciler.HostContext());
 
             // Assert
             Assert.That(CallbackRegistryProbe.BubbleUpCallbackCount(_element) - before, Is.EqualTo(1));
@@ -63,7 +63,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var before = CallbackRegistryProbe.BubbleUpCallbackCount(_element);
-            FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
+            FiberFocusNavigator.EnsureAttached(_element, _reconciler.HostContext());
 
             // Act
             _window.rootVisualElement.Add(_element);
@@ -71,7 +71,7 @@ namespace Velvet.Tests
             // Assert — the attachment is read beside the count, because a hook that never fired leaves the
             // count where firing should have.
             Assert.That(
-                (_reconciler.Context.Host.Focus.NavigatorAttachments.ContainsKey(_element.panel.visualTree),
+                (_reconciler.HostContext().Host.Focus.NavigatorAttachments.ContainsKey(_element.panel.visualTree),
                     CallbackRegistryProbe.BubbleUpCallbackCount(_element) - before),
                 Is.EqualTo((true, 0)));
         }
@@ -82,10 +82,10 @@ namespace Velvet.Tests
         public void Given_ADeferredAttachThatFired_When_TheDetachedElementIsAskedForAgain_Then_TheNavigatorAttachesToItsNextPanel()
         {
             // Arrange
-            FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
+            FiberFocusNavigator.EnsureAttached(_element, _reconciler.HostContext());
             _window.rootVisualElement.Add(_element);
             _element.RemoveFromHierarchy();
-            FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
+            FiberFocusNavigator.EnsureAttached(_element, _reconciler.HostContext());
             _secondWindow = ScriptableObject.CreateInstance<SecondHostWindow>();
             _secondWindow.Show();
 
@@ -94,7 +94,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                _reconciler.Context.Host.Focus.NavigatorAttachments.ContainsKey(_secondWindow.rootVisualElement.panel.visualTree),
+                _reconciler.HostContext().Host.Focus.NavigatorAttachments.ContainsKey(_secondWindow.rootVisualElement.panel.visualTree),
                 Is.True);
         }
 
@@ -104,16 +104,16 @@ namespace Velvet.Tests
         public void Given_ADeferredAttachThatFired_When_AnotherAttachEventReachesTheElement_Then_TheNavigatorIsNotAttachedAgain()
         {
             // Arrange — the attachment is dropped after the first event, so a handler that ran again would make it anew.
-            FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
+            FiberFocusNavigator.EnsureAttached(_element, _reconciler.HostContext());
             _window.rootVisualElement.Add(_element);
-            _reconciler.Context.Host.Focus.NavigatorAttachments.Clear();
+            _reconciler.HostContext().Host.Focus.NavigatorAttachments.Clear();
 
             // Act
             using var again = AttachToPanelEvent.GetPooled();
             _element.SimulateEvent(again);
 
             // Assert
-            Assert.That(_reconciler.Context.Host.Focus.NavigatorAttachments, Is.Empty);
+            Assert.That(_reconciler.HostContext().Host.Focus.NavigatorAttachments, Is.Empty);
         }
 
         // GREEN_ON_BASE(refactor): the base's DetachAll unregisters a hook that never fired too; moving
@@ -123,7 +123,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var before = CallbackRegistryProbe.BubbleUpCallbackCount(_element);
-            FiberFocusNavigator.EnsureAttached(_element, _reconciler.Context);
+            FiberFocusNavigator.EnsureAttached(_element, _reconciler.HostContext());
             var held = CallbackRegistryProbe.BubbleUpCallbackCount(_element) - before;
 
             // Act
@@ -152,7 +152,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(mountRoot, V.Component(VictimHostRender, key: "host"));
             var victim = mountRoot.Q<VisualElement>("victim");
             var before = CallbackRegistryProbe.BubbleUpCallbackCount(victim);
-            FiberFocusNavigator.EnsureAttached(victim, _mounted.Root.Reconciler.Context);
+            FiberFocusNavigator.EnsureAttached(victim, _mounted.Root.Reconciler.HostContext());
             var held = CallbackRegistryProbe.BubbleUpCallbackCount(victim) - before;
 
             // Act

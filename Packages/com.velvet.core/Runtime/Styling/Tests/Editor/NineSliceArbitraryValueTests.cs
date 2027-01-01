@@ -31,7 +31,7 @@ namespace Velvet.Tests
         public void Given_ASliceInsetClass_When_Mounted_Then_ItWritesTheEdgesItNames(string className, string expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -46,7 +46,7 @@ namespace Velvet.Tests
         public void Given_ASliceScaleClass_When_Mounted_Then_ItWritesTheScale(string className, float expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
 
             // Act
@@ -108,7 +108,7 @@ namespace Velvet.Tests
         public void Given_AnEdgeSliceClassOverASliceShorthand_When_TheEdgeClassIsRemoved_Then_TheShorthandHoldsThatEdgeAgain()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("slice-[12] slice-t-[3]") };
             var newTree = new VNode[] { V.Div("slice-[12]") };
@@ -126,7 +126,7 @@ namespace Velvet.Tests
         public void Given_SliceClasses_When_TheyAreRemoved_Then_EverySliceSlotIsUnsetAgain()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("slice-[12] slice-scale-[2]") };
             var newTree = new VNode[] { V.Div() };
@@ -145,7 +145,7 @@ namespace Velvet.Tests
         public void Given_AHoverSliceOverABaseSlice_When_ThePointerEntersAndLeaves_Then_TheInsetsFollowTheVariant()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             reconciler.Reconcile(root, System.Array.Empty<VNode>(),
                 new VNode[] { V.Div("slice-[12] hover:slice-[4]") });

@@ -23,7 +23,7 @@ namespace Velvet.Tests
 
             // Act
             StyleCustomProperties.Toggle(box, "w-[var(--velvet-undeclared)]", true, StyleLayerPriority.Base, 0,
-                _mounted.Root.Reconciler.Context);
+                _mounted.Root.Reconciler.HostContext());
 
             // Assert — true where the panel was not current to begin with, which the expected value is not.
             Assert.That(current ? FiberLayoutReflow.IsCurrent(box.panel) : true, Is.False);

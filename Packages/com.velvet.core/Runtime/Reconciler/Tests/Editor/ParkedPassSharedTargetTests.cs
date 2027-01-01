@@ -27,7 +27,7 @@ namespace Velvet.Tests
         private sealed class Root : IDisposable
         {
             private readonly VisualElement _host = new();
-            private readonly Reconciler _reconciler = new();
+            private readonly Reconciler _reconciler = HostReconciler.Create();
             private readonly Dictionary<string, VisualElement> _elements = new();
             private VNode[] _committed = Array.Empty<VNode>();
             private VNode[] _next = Array.Empty<VNode>();

@@ -99,7 +99,7 @@ namespace Velvet.Tests
             VelvetTheme.IsDark = true;
 
             // Assert — shadow-2xl is one layer of blur 50, shadow-sm two layers of blur 3 and 2.
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(card, out var binding)
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.TryGetValue(card, out var binding)
                 ? binding.Layers.Length + " " + binding.Layers[0].Blur
                 : "none", Is.EqualTo("1 50"));
         }
@@ -257,7 +257,7 @@ namespace Velvet.Tests
 
             // Assert — the shadow arrived AND the dashed layer stood down; an element where neither ran
             // would satisfy the second half alone.
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             Assert.That((context.Host.Paint.ShadowBindings.ContainsKey(card), context.Host.Paint.BorderStyleBindings.ContainsKey(card)),
                 Is.EqualTo((true, false)));
         }
@@ -274,7 +274,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), first);
             var card = scope.Root.Q<VisualElement>("card");
             VelvetTheme.IsDark = true;
-            var before = scope.Reconciler.Context.Host.VariantGates.VariantGateClasses[card].Resolved;
+            var before = scope.Reconciler.HostContext().Host.VariantGates.VariantGateClasses[card].Resolved;
             ClassNameCacheTestAccess.ClearForTest();
             var second = new VNode[] { V.Div(className: "bg-[#FFFFFF] dark:shadow-lg", name: "card") };
 
@@ -282,7 +282,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, first, second);
 
             // Assert — the same array instance, so the patch composed nothing and allocated nothing.
-            Assert.That(scope.Reconciler.Context.Host.VariantGates.VariantGateClasses[card].Resolved, Is.SameAs(before));
+            Assert.That(scope.Reconciler.HostContext().Host.VariantGates.VariantGateClasses[card].Resolved, Is.SameAs(before));
         }
 
         [Test]
@@ -319,7 +319,7 @@ namespace Velvet.Tests
             VelvetTheme.IsDark = true;
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count, Is.EqualTo(1));
         }
     }
 
@@ -354,7 +354,7 @@ namespace Velvet.Tests
             // Assert — a create pass that read the reconciled array alone would carry no shadow token, and
             // nothing re-runs the paint afterwards, so the element would mount unshadowed and stay that way.
             var card = scope.Root.Q<VisualElement>("card");
-            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(card), Is.True);
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ShadowBindings.ContainsKey(card), Is.True);
         }
 
         [Test]
@@ -376,7 +376,7 @@ namespace Velvet.Tests
                 });
 
             // Assert
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             var text = scope.Root[0].Children().OfType<Label>().Last();
             Assert.That((context.Host.Paint.ShadowBindings.ContainsKey(scope.Root.Q<Label>("element")),
                 context.Host.Paint.ShadowBindings.ContainsKey(text)), Is.EqualTo((true, true)));
@@ -543,7 +543,7 @@ namespace Velvet.Tests
             // shadow owns the whole face and repaints the border itself, so the dashed layer must stand
             // down — which only holds if the two are applied in the reconcile path's order.
             var card = MountAndResolveAt(WidePanel, "bg-[#FFFFFF] md:shadow-lg md:border-dashed");
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
 
             // Assert — the shadow arrived AND the dashed layer stood down; an element where neither ran
             // would satisfy the second half alone.

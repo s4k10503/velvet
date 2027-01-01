@@ -452,7 +452,7 @@ namespace Velvet.Tests
             // Arrange
             var log = new EventLog();
             using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(ListOfWhatItsStateHolds)));
-            foreach (var list in mounted.Root.Reconciler.Context.VirtualListControllers.Values.ToArray())
+            foreach (var list in mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers.Values.ToArray())
             {
                 // The height a geometry pass would have left, without which a render keeps to the rows the list holds.
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);

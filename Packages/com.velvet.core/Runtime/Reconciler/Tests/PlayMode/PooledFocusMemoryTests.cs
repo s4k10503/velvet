@@ -275,7 +275,7 @@ namespace Velvet.Tests
             // Arrange
             var released = new VisualElement[2];
             yield return MountAndFocus(released, V.Component(ZIndexedButton, key: "released"));
-            var zManaged = _released.Root.Reconciler.Context.ZLayerMembers.ContainsKey(released[0]);
+            var zManaged = _released.Root.Reconciler.HostContext().Host.ZLayers.ZLayerMembers.ContainsKey(released[0]);
             Release();
 
             // Act

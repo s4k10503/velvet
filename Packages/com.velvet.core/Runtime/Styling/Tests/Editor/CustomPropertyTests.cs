@@ -597,7 +597,7 @@ namespace Velvet.Tests
         }
 
         // Whether child stacks out of its declared slot.
-        private bool IsRelocated(VisualElement child) => _mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(child);
+        private bool IsRelocated(VisualElement child) => _mounted.Root.Reconciler.HostContext().Host.ZLayers.ZLayerMembers.ContainsKey(child);
 
         [Test]
         public void Given_AClipPathWrappedZIndexReadingADeclaration_When_Resolved_Then_TheWrapperRestacks()

@@ -49,10 +49,10 @@ namespace Velvet.Tests
 
         private const string SuspenseRetargetId = "suspense-retarget-target";
 
-        private static IEnumerable<(ComponentFiber Boundary, object? Container, VisualElement? PortalScope, object Position)>
+        private static IEnumerable<(ComponentFiber Boundary, VisualElement? Container, VisualElement? PortalScope, object Position)>
             BoundedFallbackRows(ReconcilerContext ctx)
         {
-            var map = (IDictionary)typeof(ReconcilerContext)
+            var map = (IDictionary)typeof(RuntimeContext)
                 .GetField("_suspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(ctx);
             foreach (DictionaryEntry boundary in map)
@@ -61,17 +61,23 @@ namespace Velvet.Tests
                 {
                     var type = key.GetType();
                     yield return ((ComponentFiber)boundary.Key,
-                        ((HostInstance)type.GetField("Item1").GetValue(key)).Value,
+                        ((HostInstance)type.GetField("Item1").GetValue(key)).ElementOrNull(),
                         ((HostInstance)type.GetField("Item2").GetValue(key)).ElementOrNull(),
                         type.GetField("Item3").GetValue(key));
                 }
             }
         }
 
-        private static int SuspenseFallbackEntriesForContainer(ReconcilerContext ctx, object container)
-            => BoundedFallbackRows(ctx).Count(row => ReferenceEquals(row.Container, container));
+        private static List<HostInstance> FallbackContainers(ReconcilerContext ctx)
+        {
+            var map = (IDictionary)typeof(RuntimeContext)
+                .GetField("_suspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(ctx);
+            return map.Values.Cast<IDictionary>().SelectMany(records => records.Keys.Cast<object>())
+                .Select(key => (HostInstance)key.GetType().GetField("Item1").GetValue(key)).ToList();
+        }
 
-        private static (ComponentFiber Boundary, object? Container, VisualElement? PortalScope, object Position)
+        private static (ComponentFiber Boundary, VisualElement? Container, VisualElement? PortalScope, object Position)
             FirstBoundedFallbackKey(ReconcilerContext ctx)
         {
             foreach (var row in BoundedFallbackRows(ctx)) return row;
@@ -205,7 +211,7 @@ namespace Velvet.Tests
 
         private static int RootlessFallbackCount(Reconciler reconciler)
         {
-            var entries = typeof(ReconcilerContext)
+            var entries = typeof(RuntimeContext)
                 .GetField("_rootlessSuspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(reconciler.Context);
             return (int)entries.GetType().GetProperty("Count").GetValue(entries);
@@ -304,12 +310,12 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_root, V.Component(Host));
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             var sample = FirstBoundedFallbackKey(context);
             var ready = _root.Q<VisualElement>("ready");
 
             // Act
-            var onReady = typeof(ReconcilerContext)
+            var onReady = typeof(RuntimeContext)
                 .GetMethod(nameof(ReconcilerContext.SuspenseRecordAt), BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(context, new object[] { sample.Boundary, ready.AsInstance(), sample.PortalScope.AsInstance(), sample.Position });
 
@@ -572,8 +578,8 @@ namespace Velvet.Tests
         private static VNode RegistryPortalSuspenseHost()
             => V.Portal(SuspenseRetargetId, new VNode[] { WaitingBoundary() });
 
-        // GREEN_ON_BASE(characterization): the base keys the entry on the element itself and releases it too. Keeping the
-        // entries of a Portal that moves to another element reddens it.
+        // GREEN_ON_BASE(refactor): the base releases the entry too, whose container is an element there.
+        // Keeping the entries of a Portal that moves to another element reddens it.
         [Test]
         public void Given_ASuspendedBoundaryInARetargetedRegistryPortal_When_TheIdNamesADifferentElement_Then_ItsPriorContainerFallbackEntryIsReleased()
         {
@@ -582,8 +588,8 @@ namespace Velvet.Tests
             var other = new VisualElement();
             FiberPortalRegistry.Register(SuspenseRetargetId, overlay);
             _mounted = V.Mount(_root, V.Component(RegistryPortalSuspenseHost));
-            var context = _mounted.Root.Reconciler.Context;
-            var container = FirstBoundedFallbackKey(context).Container!;
+            var context = _mounted.Root.Reconciler.HostContext();
+            var container = FallbackContainers(context).Single();
 
             // Act
             s_resource = new VelvetTaskCompletionSource<string>();
@@ -593,7 +599,7 @@ namespace Velvet.Tests
             _mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(SuspenseFallbackEntriesForContainer(context, container), Is.EqualTo(0));
+            Assert.That(FallbackContainers(context), Has.None.EqualTo(container));
         }
 
         private static StateUpdater<int> s_setReadyTintCount;

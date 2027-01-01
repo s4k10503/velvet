@@ -211,7 +211,7 @@ namespace Velvet.Tests
                 var log = new EventLog();
                 var root = new VisualElement();
                 using var mounted = V.Mount(root, log.Provide(V.Component(OuterOfARefusingRowList)), log.ReportingErrors());
-                var controller = mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>("rows")];
+                var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>("rows")];
                 typeof(FiberVirtualListController)
                     .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)
                     ?.SetValue(controller, 100f);

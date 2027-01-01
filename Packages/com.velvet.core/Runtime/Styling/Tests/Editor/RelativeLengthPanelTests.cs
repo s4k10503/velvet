@@ -908,7 +908,7 @@ namespace Velvet.Tests
         private object ManipulatorPollOf<T>(Func<ReconcilerContext, ElementSideTable<T>> table)
             where T : Manipulator
         {
-            if (!table(_mounted.Root.Reconciler.Context).TryGetValue(Parent, out var manipulator))
+            if (!table(_mounted.Root.Reconciler.HostContext()).TryGetValue(Parent, out var manipulator))
             {
                 return "no manipulator";
             }

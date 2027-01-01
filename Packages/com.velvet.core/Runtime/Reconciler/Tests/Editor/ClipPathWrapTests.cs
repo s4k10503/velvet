@@ -119,7 +119,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Div(className: Triangle, name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
@@ -215,7 +215,7 @@ namespace Velvet.Tests
             // shadow layer is dead; two says the clip did not suppress.
             Assert.That(
                 (IsClipWrapped(scope.Root.Q<VisualElement>("card")),
-                    scope.Reconciler.Context.Host.Paint.ShadowBindings.Count),
+                    scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count),
                 Is.EqualTo((true, 1)));
         }
 
@@ -227,14 +227,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: "shadow-lg", name: "card") };
             Mount(scope, before);
-            var boundBeforeClip = scope.Reconciler.Context.Host.Paint.ShadowBindings.Count;
+            var boundBeforeClip = scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count;
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before,
                 new VNode[] { V.Div(className: $"shadow-lg {Triangle}", name: "card") });
 
             // Assert
-            Assert.That((boundBeforeClip, scope.Reconciler.Context.Host.Paint.ShadowBindings.Count), Is.EqualTo((1, 0)));
+            Assert.That((boundBeforeClip, scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count), Is.EqualTo((1, 0)));
         }
 
         [Test]
@@ -244,7 +244,7 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: Triangle, name: "card") };
             Mount(scope, before);
-            var clippedBeforePatch = scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count;
+            var clippedBeforePatch = scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count;
 
             // Act: the clip class goes away and a shadow class appears in the same render.
             scope.Reconciler.Reconcile(scope.Root, before,
@@ -252,7 +252,7 @@ namespace Velvet.Tests
 
             // Assert: clipped first, then shadowed — asserting only the shadow would hold equally for an
             // element that was never clipped, which is a plain shadow mount rather than a hand-over.
-            Assert.That((clippedBeforePatch, scope.Reconciler.Context.Host.Paint.ShadowBindings.Count), Is.EqualTo((1, 1)));
+            Assert.That((clippedBeforePatch, scope.Reconciler.HostContext().Host.Paint.ShadowBindings.Count), Is.EqualTo((1, 1)));
         }
 
         // Patch: spec change
@@ -271,7 +271,7 @@ namespace Velvet.Tests
 
             // Assert
             var inner = Wrapper(scope.Root)[0];
-            Assert.That(scope.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Spec.Kind,
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ClipPathBindings[inner].Spec.Kind,
                 Is.EqualTo(ClipPathKind.Circle));
         }
 
@@ -286,7 +286,7 @@ namespace Velvet.Tests
 
             // Assert
             var inner = scope.Root.Q<VisualElement>("card");
-            Assert.That(scope.Reconciler.Context.Host.Paint.ClipPathBindings.TryGetValue(inner, out var binding)
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.TryGetValue(inner, out var binding)
                 ? binding.Spec?.Kind.ToString()
                 : "unbound", Is.EqualTo(ClipPathKind.Polygon.ToString()));
         }
@@ -342,14 +342,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: Triangle, name: "card") };
             Mount(scope, before);
-            var boundBeforeRemoval = scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count;
+            var boundBeforeRemoval = scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count;
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before,
                 new VNode[] { V.Div(className: "", name: "card") });
 
             // Assert
-            Assert.That((boundBeforeRemoval, scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count), Is.EqualTo((1, 0)));
+            Assert.That((boundBeforeRemoval, scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count), Is.EqualTo((1, 0)));
         }
 
         // Patch: steady state
@@ -363,14 +363,14 @@ namespace Velvet.Tests
             var before = new VNode[] { V.Div(className: Triangle, name: "card") };
             Mount(scope, before);
             var inner = Wrapper(scope.Root)[0];
-            var specBefore = scope.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Spec;
+            var specBefore = scope.Reconciler.HostContext().Host.Paint.ClipPathBindings[inner].Spec;
 
             // Act: a re-render carries the identical clip class.
             scope.Reconciler.Reconcile(scope.Root, before,
                 new VNode[] { V.Div(className: Triangle, name: "card") });
 
             // Assert
-            Assert.That(ReferenceEquals(specBefore, scope.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Spec), Is.True);
+            Assert.That(ReferenceEquals(specBefore, scope.Reconciler.HostContext().Host.Paint.ClipPathBindings[inner].Spec), Is.True);
         }
 
         // Reconciler disposal
@@ -383,13 +383,13 @@ namespace Velvet.Tests
             // destroy any baked VectorImage), symmetric with its ShadowBindings teardown.
             var scope = new ReconcilerScope();
             Mount(scope, new VNode[] { V.Div(className: Triangle, name: "card") });
-            var boundWhileMounted = scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count;
+            var boundWhileMounted = scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count;
 
             // Act
             scope.Dispose();
 
             // Assert
-            Assert.That((boundWhileMounted, scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count), Is.EqualTo((1, 0)));
+            Assert.That((boundWhileMounted, scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count), Is.EqualTo((1, 0)));
         }
 
         // Unmount
@@ -401,13 +401,13 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: Triangle, name: "card") };
             Mount(scope, before);
-            var boundWhileMounted = scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count;
+            var boundWhileMounted = scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count;
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before, Array.Empty<VNode>());
 
             // Assert
-            Assert.That((boundWhileMounted, scope.Reconciler.Context.Host.Paint.ClipPathBindings.Count), Is.EqualTo((1, 0)));
+            Assert.That((boundWhileMounted, scope.Reconciler.HostContext().Host.Paint.ClipPathBindings.Count), Is.EqualTo((1, 0)));
         }
 
         [Test]
@@ -417,13 +417,13 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: Triangle, name: "card") };
             Mount(scope, before);
-            var mappedWhileMounted = scope.Reconciler.Context.Host.Occupants.WrapperToInnerMap.Count;
+            var mappedWhileMounted = scope.Reconciler.HostContext().Host.Occupants.WrapperToInnerMap.Count;
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before, Array.Empty<VNode>());
 
             // Assert
-            Assert.That((mappedWhileMounted, scope.Reconciler.Context.Host.Occupants.WrapperToInnerMap.Count), Is.EqualTo((1, 0)));
+            Assert.That((mappedWhileMounted, scope.Reconciler.HostContext().Host.Occupants.WrapperToInnerMap.Count), Is.EqualTo((1, 0)));
         }
 
         // User wrapElement opt-out
@@ -457,7 +457,7 @@ namespace Velvet.Tests
             // Assert: patch must honor the opt-out and NOT stack a clip wrapper on the user wrapper. This
             // also covers the CREATE-path opt-out, which nothing else in the suite pins — a create that
             // ignored it binds the element, and the patch then leaves that binding in place for this to find.
-            var bindings = scope.Reconciler.Context.Host.Paint.ClipPathBindings;
+            var bindings = scope.Reconciler.HostContext().Host.Paint.ClipPathBindings;
             Assert.That(
                 (bindings.ContainsKey(scope.Root.Q<VisualElement>("user")),
                     bindings.ContainsKey(scope.Root.Q<VisualElement>("plain"))),
@@ -512,7 +512,7 @@ namespace Velvet.Tests
 
             Mount(scope, new VNode[] { V.Div(className: "ring-2", name: "card") });
 
-            Assert.That(scope.Reconciler.Context.Host.Paint.RingBindings[scope.Root.Q<VisualElement>("card")].Spec.Ring.Width,
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.RingBindings[scope.Root.Q<VisualElement>("card")].Spec.Ring.Width,
                 Is.EqualTo(2f));
         }
 
@@ -526,7 +526,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Div(className: "ring", name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.Host.Paint.RingBindings[scope.Root.Q<VisualElement>("card")].Spec.Ring.Width,
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.RingBindings[scope.Root.Q<VisualElement>("card")].Spec.Ring.Width,
                 Is.EqualTo(1f));
         }
 
@@ -538,7 +538,7 @@ namespace Velvet.Tests
 
             Mount(scope, new VNode[] { V.Div(className: "ring-2 ring-red-500", name: "card") });
 
-            Assert.That(scope.Reconciler.Context.Host.Paint.RingBindings[scope.Root.Q<VisualElement>("card")].RingTint,
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.RingBindings[scope.Root.Q<VisualElement>("card")].RingTint,
                 Is.EqualTo(red));
         }
 
@@ -591,7 +591,7 @@ namespace Velvet.Tests
                 V.Div(className: "ring-2", name: "card", key: "c"),
             });
 
-            var bindings = scope.Reconciler.Context.Host.Paint.RingBindings;
+            var bindings = scope.Reconciler.HostContext().Host.Paint.RingBindings;
             Assert.That(
                 (bindings.ContainsKey(scope.Root.Q<VisualElement>("motion")),
                     bindings.ContainsKey(scope.Root.Q<VisualElement>("card"))),
@@ -608,7 +608,7 @@ namespace Velvet.Tests
 
             scope.Reconciler.Reconcile(scope.Root, before, new VNode[] { V.Motion("ring-2", key: "m", name: "motion") });
 
-            Assert.That(scope.Reconciler.Context.Host.Paint.RingBindings.ContainsKey(scope.Root.Q<VisualElement>("motion")),
+            Assert.That(scope.Reconciler.HostContext().Host.Paint.RingBindings.ContainsKey(scope.Root.Q<VisualElement>("motion")),
                 Is.True);
         }
 
@@ -663,14 +663,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: "ring-2", name: "card") };
             Mount(scope, before);
-            var boundBeforeClip = scope.Reconciler.Context.Host.Paint.RingBindings.Count;
+            var boundBeforeClip = scope.Reconciler.HostContext().Host.Paint.RingBindings.Count;
 
             scope.Reconciler.Reconcile(scope.Root, before, new VNode[]
             {
                 V.Div(className: "ring-2 " + Triangle, name: "card"),
             });
 
-            Assert.That((boundBeforeClip, scope.Reconciler.Context.Host.Paint.RingBindings.Count), Is.EqualTo((1, 0)));
+            Assert.That((boundBeforeClip, scope.Reconciler.HostContext().Host.Paint.RingBindings.Count), Is.EqualTo((1, 0)));
         }
 
         [Test]
@@ -777,11 +777,11 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var tree = new VNode[] { V.Div(className: "ring-2", name: "card") };
             Mount(scope, tree);
-            var boundWhileMounted = scope.Reconciler.Context.Host.Paint.RingBindings.Count;
+            var boundWhileMounted = scope.Reconciler.HostContext().Host.Paint.RingBindings.Count;
 
             scope.Reconciler.Reconcile(scope.Root, tree, Array.Empty<VNode>());
 
-            Assert.That((boundWhileMounted, scope.Reconciler.Context.Host.Paint.RingBindings.Count), Is.EqualTo((1, 0)));
+            Assert.That((boundWhileMounted, scope.Reconciler.HostContext().Host.Paint.RingBindings.Count), Is.EqualTo((1, 0)));
         }
 
         [Test]

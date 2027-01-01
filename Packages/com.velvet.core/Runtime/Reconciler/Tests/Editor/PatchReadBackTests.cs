@@ -21,7 +21,7 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
         }
 
@@ -53,7 +53,7 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_root, before, Tree("open"));
 
             // Assert
-            Assert.That(FiberZLayerCoordinator.PlaceholderOf(_reconciler.Context, lit), Is.Not.Null);
+            Assert.That(FiberZLayerCoordinator.PlaceholderOf(_reconciler.HostContext(), lit), Is.Not.Null);
         }
 
         private static VNode[] KeyedRows(bool lifted, params string[] keys)
@@ -84,7 +84,7 @@ namespace Velvet.Tests
             var order = new List<string>();
             foreach (var child in parent.Children())
             {
-                order.Add(_reconciler.Context.Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
+                order.Add(_reconciler.HostContext().Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
             }
             Assert.That(string.Join(",", order), Is.EqualTo("c,placeholder,b,a"));
         }
@@ -117,7 +117,7 @@ namespace Velvet.Tests
             var order = new List<string>();
             foreach (var child in parent.Children())
             {
-                order.Add(_reconciler.Context.Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
+                order.Add(_reconciler.HostContext().Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
             }
             Assert.That(string.Join(",", order), Is.EqualTo("x,a"));
         }
@@ -190,7 +190,7 @@ namespace Velvet.Tests
             var before = LiftedTree(motion, "p-1");
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
             var lifted = _root.Q<VisualElement>("lifted");
-            var relocated = FiberZLayerCoordinator.PlaceholderOf(_reconciler.Context, lifted) != null;
+            var relocated = FiberZLayerCoordinator.PlaceholderOf(_reconciler.HostContext(), lifted) != null;
             var seen = true;
 
             // Act
@@ -354,7 +354,7 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_root, before, CardTree(false, "clip-path-[circle(20%)]", null));
 
             // Assert
-            Assert.That(_reconciler.Context.Host.Paint.ClipPathBindings[card].Spec?.Source, Does.Contain("20%"));
+            Assert.That(_reconciler.HostContext().Host.Paint.ClipPathBindings[card].Spec?.Source, Does.Contain("20%"));
         }
 
         private static VNode[] PortalRowsTree(VisualElement target, VNode? later, params string[] keys)
@@ -426,7 +426,7 @@ namespace Velvet.Tests
             using var host = new HeadlessEditorPanelHost();
             var before = WorldTree(Vector3.zero);
             _reconciler.Reconcile(host.Root, Array.Empty<VNode>(), before);
-            var document = _reconciler.Context.WorldSpaceBindings.Values.Single().Document;
+            var document = _reconciler.HostContext().Host.Panels.WorldSpaceBindings.Values.Single().Document;
             var seen = Vector3.down;
 
             // Act
@@ -446,7 +446,7 @@ namespace Velvet.Tests
             using var host = new HeadlessEditorPanelHost();
             var before = WorldTree(Vector3.zero);
             _reconciler.Reconcile(host.Root, Array.Empty<VNode>(), before);
-            var document = _reconciler.Context.WorldSpaceBindings.Values.Single().Document;
+            var document = _reconciler.HostContext().Host.Panels.WorldSpaceBindings.Values.Single().Document;
 
             // Act
             _reconciler.Reconcile(host.Root, before, WorldTree(Vector3.one));

@@ -40,7 +40,7 @@ namespace Velvet.Tests
             using var store = new ClassStore(className);
             s_classStore = store;
             using var mounted = V.Mount(_root, V.Component(Host, key: "host"));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var leaf = _root.Q<Label>("leaf");
             var before = ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(leaf);
 

@@ -203,7 +203,7 @@ namespace Velvet
             return true;
         }
 
-        private bool Parks(ReconcilerContext ctx)
+        private bool Parks(RuntimeContext ctx)
         {
             if (!ctx.HasParkedRender) return false;
             _scheduler.ParkedHiddenPass = this;

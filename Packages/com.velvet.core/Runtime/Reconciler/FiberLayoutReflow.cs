@@ -81,8 +81,8 @@ namespace Velvet
         private static void LayOutContextPanels(ReconcilerContext ctx)
         {
             EnsureLaidOut(ctx.BatchScheduler.Anchor.ElementOrNull()?.panel);
-            foreach (var host in ctx.LayerHosts.Values) EnsureLaidOut(PanelOf(host));
-            foreach (var host in ctx.WorldSpaceBindings.Values) EnsureLaidOut(PanelOf(host));
+            foreach (var host in ctx.Host.Panels.LayerHosts.Values) EnsureLaidOut(PanelOf(host));
+            foreach (var host in ctx.Host.Panels.WorldSpaceBindings.Values) EnsureLaidOut(PanelOf(host));
         }
 
         private static IPanel? PanelOf(PanelHostRecord host)

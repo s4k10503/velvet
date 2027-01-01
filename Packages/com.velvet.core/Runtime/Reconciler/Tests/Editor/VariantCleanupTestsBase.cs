@@ -69,7 +69,7 @@ namespace Velvet.Tests
             s_store = store;
             var mounted = V.Mount(_root, V.Component(VariantHost, key: "host"));
             scheduler = mounted.Root.Reconciler.Context.BatchScheduler;
-            ctx = mounted.Root.Reconciler.Context;
+            ctx = mounted.Root.Reconciler.HostContext();
             return mounted;
         }
 

@@ -702,7 +702,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_host.Root, V.Div());
 
             // Act
-            var scope = StyleThemeTokens.Refresh(_mounted.Root.Reconciler.Context);
+            var scope = StyleThemeTokens.Refresh(_mounted.Root.Reconciler.HostContext());
 
             // Assert — null where no scope was read, which the expected value never is.
             Assert.That(scope?.Project.Contains("--velvet-font-inherit"), Is.False);

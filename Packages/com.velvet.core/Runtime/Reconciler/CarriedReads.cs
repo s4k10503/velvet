@@ -39,14 +39,14 @@ namespace Velvet
         // its disposal clears.
         private readonly record struct Taken(Mount Mount, ComponentFiber? Parent, ComponentNode? Node, VNode?[]? Tree);
 
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly Dictionary<ComponentFiber, List<Mount>> _below = new();
         // Of the components the pass mounted and then disposed, as a catch disposes the failed output: whether the pass
         // commits is known only as it ends.
         private readonly Dictionary<ComponentFiber, Taken> _dropped = new();
         private readonly Action _onSettled;
 
-        internal CarriedReads(ReconcilerContext ctx)
+        internal CarriedReads(RuntimeContext ctx)
         {
             _ctx = ctx;
             _onSettled = OnSettled;
@@ -185,22 +185,13 @@ namespace Velvet
 
         private bool HoldsList(VNode? node, DetachedHost list)
         {
-            if (node is VirtualListNode) return IsNodeOf(list, node);
+            if (node is VirtualListNode) return ReferenceEquals(list.Node, node);
             foreach (var children in ChildrenAt(node))
             {
                 foreach (var child in children)
                 {
                     if (HoldsList(child, list)) return true;
                 }
-            }
-            return false;
-        }
-
-        private bool IsNodeOf(DetachedHost list, VNode node)
-        {
-            foreach (var controller in _ctx.VirtualListControllers.Values)
-            {
-                if (ReferenceEquals(controller.DetachedHost, list)) return ReferenceEquals(controller.Node, node);
             }
             return false;
         }

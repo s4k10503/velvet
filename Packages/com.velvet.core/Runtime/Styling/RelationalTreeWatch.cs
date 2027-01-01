@@ -82,7 +82,7 @@ namespace Velvet
         internal void SyncPanels(VisualElement? reconciledInto)
         {
             Need(_host?.panel);
-            Need(_ctx.MainPanelRoot?.panel);
+            Need(_ctx.Host.Panels.MainPanelRoot?.panel);
             Need(reconciledInto?.panel);
             if (_ctx.PortalState.Count > 0)
             {

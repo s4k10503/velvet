@@ -836,7 +836,7 @@ namespace Velvet.Tests
         {
             // Arrange — the sibling's mount effect is pending, and no layout pass has given the list a range
             _mounted = V.Mount(_root, V.Component(ListBesideAnEffectRender, key: "host"));
-            var controller = _mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            var controller = _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
             s_log.Clear();
 
             // Act — what a scroll to the top of a 100-unit viewport renders
@@ -1008,7 +1008,7 @@ namespace Velvet.Tests
             _mounted.FlushEffectsForTest();
             s_setWriterDep.Invoke(1);
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var controller = _mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            var controller = _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
             s_log.Clear();
 
             // Act — what a scroll to the top of a 100-unit viewport renders

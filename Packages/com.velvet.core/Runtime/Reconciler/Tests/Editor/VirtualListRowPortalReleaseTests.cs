@@ -62,7 +62,7 @@ namespace Velvet.Tests
             var mounted = V.Mount(_root, V.Component(ListHost));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 200f);
             Render(mounted);
             return mounted;
         }
@@ -116,12 +116,14 @@ namespace Velvet.Tests
             Assert.That(shown + " then " + s_target.childCount, Is.EqualTo("2 then 0"));
         }
 
+        // GREEN_ON_BASE(refactor): the base lets the target go from its element cleaner rather than through the host.
+        // UIToolkitHost.ReleaseTarget doing nothing reddens it.
         [Test]
         public void Given_ComponentRowsHoldingPortals_When_TheListIsRemoved_Then_TheTargetKeepsNoBridge()
         {
             // Arrange
             using var mounted = MountShowingBothRows();
-            var bridges = mounted.Root.Reconciler.Context.SamePanelPortalBridges;
+            var bridges = mounted.Root.Reconciler.HostContext().Host.Panels.SamePanelPortalBridges;
             var held = bridges.Count;
 
             // Act

@@ -50,7 +50,7 @@ namespace Velvet
 
         // release undoes what an entry holds on its element, ahead of the entry's removal.
         internal void Enroll<TKey, TValue>(SideTable<TKey, TValue> table, TeardownStage stage,
-            Action<ReconcilerContext, TKey, TValue> release) where TKey : class
+            Action<RuntimeContext, TKey, TValue> release) where TKey : class
         {
             table.Enroll(this, _tables.Count, release);
             _tables.Add((table, stage));
@@ -166,7 +166,7 @@ namespace Velvet
 
         // Releases the element's entry in each table of the stage. The record is read again behind each release, since
         // one can write the element's other entries.
-        internal void Release(ReconcilerContext ctx, object element, TeardownStage stage)
+        internal void Release(RuntimeContext ctx, object element, TeardownStage stage)
         {
             for (var table = Next(element, stage, -1, out var place); table >= 0; table = Next(element, stage, table, out place))
             {
@@ -214,7 +214,7 @@ namespace Velvet
         void DropAll();
 
         // For a table enrolled with a release.
-        void Release(ReconcilerContext ctx, object element, int place);
+        void Release(RuntimeContext ctx, object element, int place);
     }
 
     // A table keyed by element whose entries are found through the record the ElementSideTables it is enrolled in keeps
@@ -228,7 +228,7 @@ namespace Velvet
     {
         private ElementSideTables? _owner;
         private int _index;
-        private Action<ReconcilerContext, TKey, TValue>? _release;
+        private Action<RuntimeContext, TKey, TValue>? _release;
         // A place given up has a null key.
         private TKey?[] _keys = Array.Empty<TKey?>();
         private TValue[] _values = Array.Empty<TValue>();
@@ -362,10 +362,10 @@ namespace Velvet
 
         void IElementSideTable.Enroll(ElementSideTables owner, int index) => (_owner, _index) = (owner, index);
 
-        internal void Enroll(ElementSideTables owner, int index, Action<ReconcilerContext, TKey, TValue> release)
+        internal void Enroll(ElementSideTables owner, int index, Action<RuntimeContext, TKey, TValue> release)
             => (_owner, _index, _release) = (owner, index, release);
 
-        void IElementSideTable.Release(ReconcilerContext ctx, object element, int place)
+        void IElementSideTable.Release(RuntimeContext ctx, object element, int place)
         {
             var key = (TKey)element;
             _release!(ctx, key, _values[place]);

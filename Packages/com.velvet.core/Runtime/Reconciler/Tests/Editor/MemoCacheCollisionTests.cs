@@ -1111,7 +1111,7 @@ namespace Velvet.Tests
         public void Given_AReconcilerHoldingMemoEntries_When_ItIsDisposed_Then_TheCacheHoldsNothing()
         {
             // Arrange
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             reconciler.Reconcile(new VisualElement(), Array.Empty<VNode>(), new VNode[]
             {
                 V.Div(children: new VNode?[] { V.Memoized(() => V.Label(text: "held"), 1) }),

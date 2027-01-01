@@ -21,9 +21,6 @@ namespace Velvet
         internal static void NoteHierarchyChange(VisualElement element)
             => Lists.NoteHierarchyChange(element.AsInstance());
 
-        internal static VisualElement ContentOf(VisualElement parent)
-            => Lists.ContentOf(parent.AsInstance()).Element();
-
         internal static int RenderedCount(VisualElement container)
             => Lists.RenderedCount(container.AsInstance());
 

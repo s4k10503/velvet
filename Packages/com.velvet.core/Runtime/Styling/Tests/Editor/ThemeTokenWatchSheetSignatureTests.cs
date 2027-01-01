@@ -18,7 +18,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Div());
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             using (StyleThemeTokens.Pass(context))
             {
             }

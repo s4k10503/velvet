@@ -167,7 +167,7 @@ namespace Velvet.Tests
             // Act
             try
             {
-                V.Mount(_ => host = new ThrowingHost(_log), _log.Provide(V.Component(Counter)), new MountOptions());
+                V.Mount(new RuntimeContext(), _ => host = new ThrowingHost(_log), _log.Provide(V.Component(Counter)), new MountOptions());
             }
             catch (InvalidOperationException)
             {
@@ -363,6 +363,21 @@ namespace Velvet.Tests
             Assert.That(HostWrites(), Is.EqualTo("host:remove:held"));
         }
 
+        [Test]
+        public void Given_APortalIntoTheElementItIsWrittenIn_When_ARowIsPutAheadOfIt_Then_TheRowStandsBehindThePortals()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(PortalIntoItsOwnParent));
+            renderer.Act(() => _log.Setter<TestNode?>("target").Invoke(renderer.Host.Root.Rows[0]));
+
+            // Act
+            renderer.Act(() => _log.Setter<bool>("grown").Invoke(true));
+
+            // Assert
+            var names = renderer.Host.Root.Rows[0].Rows.Where(static row => !row.IsAnchor).Select(static row => row.Label);
+            Assert.That(string.Join(" ", names), Is.EqualTo("first held new"));
+        }
+
         // The test host has no IMotionHost.
         [Test]
         public void Given_APresenceOnAHostThatPlaysNothing_When_ItsMotionMounts_Then_TheEnterCompletes()
@@ -459,6 +474,19 @@ namespace Velvet.Tests
             return V.Div(children: new VNode?[]
             {
                 shown ? new PortalNode { HostTarget = target, Children = new VNode[] { V.Label(text: "held", name: "held") } } : null,
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode PortalIntoItsOwnParent()
+        {
+            var (target, _) = EventLog.UseState<TestNode?>("target", null);
+            var (grown, _) = EventLog.UseState("grown", false);
+            return V.Div(children: new VNode?[]
+            {
+                V.Div(name: "first", key: "first"),
+                grown ? V.Div(name: "new", key: "new") : null,
+                target == null ? null : new PortalNode { Key = "portal", HostTarget = target, Children = new VNode[] { V.Div(name: "held") } },
             });
         }
 

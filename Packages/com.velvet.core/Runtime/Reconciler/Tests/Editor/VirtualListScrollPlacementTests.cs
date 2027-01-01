@@ -204,7 +204,7 @@ namespace Velvet.Tests
                         : V.Portal(s_target, new VNode[] { V.Label(text: item, name: item) }),
                     overscan: 0),
             }));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[List];
 
             // Act
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
@@ -231,7 +231,7 @@ namespace Velvet.Tests
                             : V.Div(name: item),
                     overscan: 0),
             }));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[List];
             try
             {
                 controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
@@ -257,7 +257,7 @@ namespace Velvet.Tests
         {
             s_suspendingRows = rows;
             var mounted = V.Mount(_root, host);
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[List];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 10f);
             return (mounted, controller);
         }
@@ -384,7 +384,7 @@ namespace Velvet.Tests
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(SlicedHostOfAList, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[List];
             ScrollerAt(controller, value: 0f, viewportHeight: 10f);
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 10f);
             s_start.Invoke(() => s_setReads.Invoke(true));
@@ -443,7 +443,7 @@ namespace Velvet.Tests
                     },
                     overscan: 0),
             }));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[List];
 
             // Act
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
@@ -476,7 +476,7 @@ namespace Velvet.Tests
             }, overscan: 0, listRef: s_otherList));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[host.Root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[host.Root.Q<ScrollView>()], 200f);
             s_written = "before the owner's commit";
             return mounted;
         }
@@ -558,7 +558,7 @@ namespace Velvet.Tests
             s_ownList = List;
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[List], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[List], 200f);
             s_setVersion.Invoke(1);
 
             // Act
@@ -706,13 +706,13 @@ namespace Velvet.Tests
         {
             // Arrange
             s_ownList = null;
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var empty = ListWithRowsReadingTheirContainer(0);
             reconciler.Reconcile(_root, Array.Empty<VNode>(), empty);
             s_ownList = List;
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(reconciler.Context.VirtualListControllers[List], 200f);
+                .SetValue(reconciler.HostContext().Host.Elements.VirtualListControllers[List], 200f);
             var first = ListWithRowsReadingTheirContainer(1);
             reconciler.Reconcile(_root, empty, first);
 
@@ -751,10 +751,10 @@ namespace Velvet.Tests
         private static void SetViewport(MountedTree mounted, ScrollView scrollView, float height)
             => typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[scrollView], height);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView], height);
 
         private static FiberVirtualListController ControllerOf(MountedTree mounted, ScrollView scrollView)
-            => mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            => mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
 
         private static readonly string[] HundredItems = Enumerable.Range(0, 100).Select(i => "item-" + i).ToArray();
 
@@ -1316,7 +1316,7 @@ namespace Velvet.Tests
         private void ScrollToTheFirstTwoRows()
         {
             var scrollView = _window.rootVisualElement.Q<ScrollView>("vlist");
-            _mounted.Root.Reconciler.Context.VirtualListControllers[scrollView].UpdateVisibleRange(scrollY: 0f, viewportHeight: 15f);
+            _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView].UpdateVisibleRange(scrollY: 0f, viewportHeight: 15f);
             ForcePanelUpdate(_window.rootVisualElement.panel);
         }
 
@@ -1324,7 +1324,7 @@ namespace Velvet.Tests
         private int BandOffset(VisualElement rows, string name)
         {
             var row = _window.rootVisualElement.Q<VisualElement>(name);
-            return row == null || !_mounted.Root.Reconciler.Context.Host.Paint.RingBindings.TryGetValue(row, out var ring)
+            return row == null || !_mounted.Root.Reconciler.HostContext().Host.Paint.RingBindings.TryGetValue(row, out var ring)
                 ? int.MinValue
                 : rows.IndexOf(ring.Overlay) - rows.IndexOf(row);
         }

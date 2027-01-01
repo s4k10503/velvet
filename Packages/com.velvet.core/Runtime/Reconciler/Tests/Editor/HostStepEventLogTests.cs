@@ -43,6 +43,16 @@ namespace Velvet.Tests
 
             internal override HostRows Rows => _inner.Rows;
 
+            internal override void MountsAt(HostInstance near) => _inner.MountsAt(near);
+
+            internal override bool HoldsRows(HostInstance instance) => _inner.HoldsRows(instance);
+
+            internal override HostInstance NodeInstanceOf(HostInstance row) => _inner.NodeInstanceOf(row);
+
+            internal override HostInstance RowOf(HostInstance instance) => _inner.RowOf(instance);
+
+            internal override void RenderOwnRows(in HostUpdate update, OwnRows which) => _inner.RenderOwnRows(update, which);
+
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override HostInstance SlotOwnerOf(HostInstance row) => _inner.SlotOwnerOf(row);
@@ -100,6 +110,46 @@ namespace Velvet.Tests
             }
 
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override bool UpdatesForTheSameNode(HostInstance instance) => _inner.UpdatesForTheSameNode(instance);
+
+            internal override void BeforeRows(HostInstance container) => _inner.BeforeRows(container);
+
+            internal override bool EnterRows(HostInstance container) => _inner.EnterRows(container);
+
+            internal override void ExitRows() => _inner.ExitRows();
+
+            internal override void EnterNewPortal(HostInstance target) => _inner.EnterNewPortal(target);
+
+            internal override void ExitNewPortal() => _inner.ExitNewPortal();
+
+            internal override void BeforeFirstPortalRow(HostInstance target) => _inner.BeforeFirstPortalRow(target);
+
+            internal override void RowsReconciled(HostInstance container) => _inner.RowsReconciled(container);
+
+            internal override void PlaceKept(HostInstance row, HostInstance kept) => _inner.PlaceKept(row, kept);
+
+            internal override int Mark() => _inner.Mark();
+
+            internal override void CutTo(int mark, HashSet<HostInstance> created) => _inner.CutTo(mark, created);
+
+            internal override void DropQueued() => _inner.DropQueued();
+
+            internal override void BeginRelease() => _inner.BeginRelease();
+
+            internal override void ReleaseInstances() => _inner.ReleaseInstances();
+
+            internal override void ReleaseSurfaces() => _inner.ReleaseSurfaces();
+
+            internal override void BeforePass(HostInstance into) => _inner.BeforePass(into);
+
+            internal override void RangePlaced() => _inner.RangePlaced();
+
+            internal override void RangeEnded() => _inner.RangeEnded();
+
+            internal override void CommitChildren(HostInstance parent) => _inner.CommitChildren(parent);
+
+            internal override bool FollowsRows => _inner.FollowsRows;
 
             internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner)
             {
@@ -232,6 +282,16 @@ namespace Velvet.Tests
 
             internal override HostRows Rows => _inner.Rows;
 
+            internal override void MountsAt(HostInstance near) => _inner.MountsAt(near);
+
+            internal override bool HoldsRows(HostInstance instance) => _inner.HoldsRows(instance);
+
+            internal override HostInstance NodeInstanceOf(HostInstance row) => _inner.NodeInstanceOf(row);
+
+            internal override HostInstance RowOf(HostInstance instance) => _inner.RowOf(instance);
+
+            internal override void RenderOwnRows(in HostUpdate update, OwnRows which) => _inner.RenderOwnRows(update, which);
+
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
             internal override HostInstance SlotOwnerOf(HostInstance row) => _inner.SlotOwnerOf(row);
@@ -265,6 +325,46 @@ namespace Velvet.Tests
             internal override void ClosePortal(HostInstance anchor) => _inner.ClosePortal(anchor);
 
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override bool UpdatesForTheSameNode(HostInstance instance) => _inner.UpdatesForTheSameNode(instance);
+
+            internal override void BeforeRows(HostInstance container) => _inner.BeforeRows(container);
+
+            internal override bool EnterRows(HostInstance container) => _inner.EnterRows(container);
+
+            internal override void ExitRows() => _inner.ExitRows();
+
+            internal override void EnterNewPortal(HostInstance target) => _inner.EnterNewPortal(target);
+
+            internal override void ExitNewPortal() => _inner.ExitNewPortal();
+
+            internal override void BeforeFirstPortalRow(HostInstance target) => _inner.BeforeFirstPortalRow(target);
+
+            internal override void RowsReconciled(HostInstance container) => _inner.RowsReconciled(container);
+
+            internal override void PlaceKept(HostInstance row, HostInstance kept) => _inner.PlaceKept(row, kept);
+
+            internal override int Mark() => _inner.Mark();
+
+            internal override void CutTo(int mark, HashSet<HostInstance> created) => _inner.CutTo(mark, created);
+
+            internal override void DropQueued() => _inner.DropQueued();
+
+            internal override void BeginRelease() => _inner.BeginRelease();
+
+            internal override void ReleaseInstances() => _inner.ReleaseInstances();
+
+            internal override void ReleaseSurfaces() => _inner.ReleaseSurfaces();
+
+            internal override void BeforePass(HostInstance into) => _inner.BeforePass(into);
+
+            internal override void RangePlaced() => _inner.RangePlaced();
+
+            internal override void RangeEnded() => _inner.RangeEnded();
+
+            internal override void CommitChildren(HostInstance parent) => _inner.CommitChildren(parent);
+
+            internal override bool FollowsRows => _inner.FollowsRows;
 
             internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _inner.CreateInstance(node, owner);
 
@@ -304,7 +404,7 @@ namespace Velvet.Tests
             internal override void At(HostStep step, HostInstance at = default) => _inner.At(step, at);
         }
 
-        private static ReconcilerContext ContextOf(MountedTree mounted) => mounted.Root.Reconciler!.Context;
+        private static ReconcilerContext ContextOf(MountedTree mounted) => mounted.Root.Reconciler!.HostContext();
 
         [Component]
         private static VNode Counter()
@@ -354,7 +454,7 @@ namespace Velvet.Tests
         private static string ReconcileInto(VisualElement container, HostStep failing)
         {
             var log = new EventLog();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var context = reconciler.Context;
             var host = context.HostConfig;
             context.HostConfig = new RecordingHost(host, log, container, failing);
@@ -428,7 +528,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var bridge = (IReconcilerBridge)reconciler;
             var before = V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "before") });
             var element = bridge.CreateElementForController(before);
@@ -453,7 +553,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var bridge = (IReconcilerBridge)reconciler;
             var host = reconciler.Context.HostConfig;
             reconciler.Context.HostConfig = new RecordingHost(host, log);

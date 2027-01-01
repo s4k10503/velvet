@@ -178,7 +178,7 @@ namespace Velvet.Tests
         }
 
         // RaiseLayerHost's ordering constraint, from the far side: a host whose record never reached
-        // ReconcilerContext.LayerHosts is one no destroy sweep iterates to.
+        // PanelState.LayerHosts is one no destroy sweep iterates to.
         // GREEN_ON_BASE(refactor): the host-parts accounting this case pins is the base's own. What changed
         // is the route to it: V.Portal now refuses the layer at construction, so the node is assembled directly.
         [Test]
@@ -727,7 +727,7 @@ namespace Velvet.Tests
         {
             // Arrange
             MountAndLayout(V.Component(ConditionalWorldSpaceHost, key: "root"));
-            var events = _mounted.Root.Reconciler!.Context.Host.Elements.EventManager;
+            var events = _mounted.Root.Reconciler!.HostContext().Host.Elements.EventManager;
             var root = NewDocs()[0].rootVisualElement;
             var bridgedWhileMounted = events.IsBridgeAnchor(root);
 

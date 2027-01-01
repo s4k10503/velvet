@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -28,7 +27,7 @@ namespace Velvet
         }
 
         // Runs while the pass still records, so the tree read is the one its writes lead to.
-        internal static void Arrange(ReconcilerContext ctx)
+        internal static void Arrange(RuntimeContext ctx)
         {
             var pass = ctx.Pass;
             if (!pass.SegmentsOutOfOrder || pass.Ops.Count == 0) return;
@@ -227,7 +226,7 @@ namespace Velvet
             }
         }
 
-        private static void Rewrite(ReconcilerContext ctx, ReconcilePass pass, List<Placed> arranged)
+        private static void Rewrite(RuntimeContext ctx, ReconcilePass pass, List<Placed> arranged)
         {
             var places = new Places(pass, arranged);
             foreach (var element in new List<HostInstance>(pass.Owners.Keys))

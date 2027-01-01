@@ -235,7 +235,7 @@ namespace Velvet.Tests
             // decides nothing.
             s_initialValueInput = "beta";
             var fiber = FiberRenderer.CreateRoot(InitialValueDeferredRender);
-            FiberRenderer.Mount(fiber, _root);
+            HostReconciler.Mount(fiber, _root);
             FiberWorkLoop.FlushState(fiber);
             Assume.That(s_initialValueObserved, Is.EqualTo("beta"),
                 "Precondition: the transition committed, so the slot no longer holds initialValue");
@@ -243,7 +243,7 @@ namespace Velvet.Tests
             FiberRenderer.Unmount(fiber);
 
             // Act
-            FiberRenderer.Mount(fiber, _root);
+            HostReconciler.Mount(fiber, _root);
 
             // Assert — the render count rides along because the observed value survives the unmount, so a
             // remount that rendered nothing at all would report the first mount's answer as its own.

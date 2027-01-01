@@ -268,7 +268,7 @@ namespace Velvet.Tests
         public void Given_APortalIntoAContainer_When_ItUnmounts_Then_TheContainerKeepsNoBridgeListener()
         {
             // Arrange
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var container = new VisualElement();
             var listenersBefore = CallbackRegistryProbe.BubbleUpCallbackCount(container);
@@ -293,7 +293,7 @@ namespace Velvet.Tests
         public void Given_APortalIntoAContainer_When_TheReconcilerIsDisposedWithItMounted_Then_TheContainerKeepsNoBridgeListener()
         {
             // Arrange
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var container = new VisualElement();
             var listenersBefore = CallbackRegistryProbe.BubbleUpCallbackCount(container);
             reconciler.Reconcile(new VisualElement(), Array.Empty<VNode>(),

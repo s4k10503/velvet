@@ -567,7 +567,7 @@ namespace Velvet.Tests
         public void Given_ANameUnregisteredAfterApply_When_TheClassesAreReordered_Then_NoFilterIsDrawn()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
 
             // Act
             var el = ElementWhoseNameIsUnregistered(reconciler, reorder: true, out _);
@@ -582,7 +582,7 @@ namespace Velvet.Tests
         public void Given_ANameUnregisteredAfterApply_When_TheClassesAreReordered_Then_TheOtherUtilitiesStillApply()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
 
             // Act — the dropped chain must not take the padding utilities with it.
             var el = ElementWhoseNameIsUnregistered(reconciler, reorder: true, out _);
@@ -597,7 +597,7 @@ namespace Velvet.Tests
         public void Given_ANameUnregisteredAfterApply_When_TheClassesAreReordered_Then_NothingWarns()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
 
             // Act
             ElementWhoseNameIsUnregistered(reconciler, reorder: true, out var warnings);
@@ -614,7 +614,7 @@ namespace Velvet.Tests
         {
             // Arrange — the clear has to remove the layer whatever the registry now holds under its name, or an
             // unregister-while-applied leaves the chain dropped after the class is gone.
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var el = ElementWhoseNameIsUnregistered(reconciler, reorder, out _);
 
             // Act

@@ -158,7 +158,7 @@ namespace Velvet
             var cmp = comparer ?? ObjectIsEqualityComparer<TSel>.Instance;
 
             // Tearing guard: readers committed in one drain pass read the snapshot the pass pinned (see
-            // ReconcilerContext.PinStoreSnapshot) rather than the live store.Current.
+            // RuntimeContext.PinStoreSnapshot) rather than the live store.Current.
             var snapshot = PinStoreSnapshot(fiber, store);
 
             if (index >= fiber.StoreSlots.Count)
@@ -262,7 +262,7 @@ namespace Velvet
         }
 
         // Returns the store snapshot pinned for the current batch drain wave (see
-        // ReconcilerContext.PinStoreSnapshot), or the live store.Current when the fiber has no Reconciler
+        // RuntimeContext.PinStoreSnapshot), or the live store.Current when the fiber has no Reconciler
         // context yet. Pinning is reference-keyed on the store, so distinct stores never collide.
         private static TStore PinStoreSnapshot<TStore>(ComponentFiber fiber, Store<TStore> store)
         {

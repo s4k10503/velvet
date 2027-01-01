@@ -527,7 +527,7 @@ namespace Velvet.Tests
             using var portalling = V.Mount(new VisualElement(), V.Component(PortalOpener, key: "opener"));
 
             // Assert
-            Assert.That((s_layer.Q<VisualElement>("portalled-first")?.pickingMode, PendingWalkAnchors(portalling.Root.Reconciler!.Context)),
+            Assert.That((s_layer.Q<VisualElement>("portalled-first")?.pickingMode, PendingWalkAnchors(portalling.Root.Reconciler!.HostContext())),
                 Is.EqualTo(((PickingMode?)PickingMode.Ignore, 0)));
         }
 
@@ -545,7 +545,7 @@ namespace Velvet.Tests
                 V.VirtualList(items, item => item, itemHeight: 20f, renderer: item => V.Label(text: item), overscan: 0),
             }));
             var scrollView = _root.Q<ScrollView>();
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
 
             // Act
             controller.UpdateVisibleRange(400f, 200f);

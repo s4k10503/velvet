@@ -1542,14 +1542,14 @@ namespace Velvet.Tests
             // Unbounded on purpose: the parked await is the arrangement, and a bound on it would end
             // the thing the case is about.
             var fiber = FiberRenderer.CreateRoot(TransitionRender);
-            FiberRenderer.Mount(fiber, _root);
+            HostReconciler.Mount(fiber, _root);
             var gate = new VelvetTaskCompletionSource();
             Func<VelvetTask> asyncUpdates = async () => await gate.Task;
             s_transitionStarter.Invoke(asyncUpdates);
             Assume.That(fiber.IsTransitionPending, Is.True, "Precondition: the async transition is awaiting");
             var slotBeforeUnmount = fiber.TransitionSlots[0];
             FiberRenderer.Unmount(fiber);
-            FiberRenderer.Mount(fiber, _root);
+            HostReconciler.Mount(fiber, _root);
             var pendingAfterRemount = fiber.IsTransitionPending;
 
             // Act — the remounted fiber starts a fresh transition on that same slot
@@ -1572,7 +1572,7 @@ namespace Velvet.Tests
             // Arrange — two roots, so disposing the one that declared the transition leaves the one holding
             // the state it writes mounted
             var declaring = FiberRenderer.CreateRoot(OutlivedStarterRender);
-            FiberRenderer.Mount(declaring, _root);
+            HostReconciler.Mount(declaring, _root);
             using var live = V.Mount(_liveRoot, V.Component(OutlivedTargetRender, key: "outlived-target"));
             var starter = s_outlivedStarter;
             FiberRenderer.Dispose(declaring);
@@ -1599,7 +1599,7 @@ namespace Velvet.Tests
             // Arrange — the shape the guide asks callers to write: an action that outlives its own component
             // wraps its post-await write in the starter again, and reaches this overload disposed
             var declaring = FiberRenderer.CreateRoot(OutlivedStarterRender);
-            FiberRenderer.Mount(declaring, _root);
+            HostReconciler.Mount(declaring, _root);
             using var live = V.Mount(_liveRoot, V.Component(OutlivedTargetRender, key: "outlived-target"));
             var starter = s_outlivedStarter;
             var gate = new VelvetTaskCompletionSource();

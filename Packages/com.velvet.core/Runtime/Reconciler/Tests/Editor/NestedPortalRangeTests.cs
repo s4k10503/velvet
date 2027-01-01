@@ -234,13 +234,13 @@ namespace Velvet.Tests
                 .GetValue(null);
 
         // GREEN_ON_BASE(characterization): the base attributes the row to the inner Portal too.
-        // Having ReconcilerContext.PortalHoldingRow answer null reddens it.
+        // Having PanelState.PortalHoldingRow answer null reddens it.
         [Test]
         public void Given_APortalInsideAnotherOnOneTarget_When_TheLogicalParentOfItsRowIsRead_Then_ItIsTheInnerPortalsPlaceholder()
         {
             // Arrange — the navigator reads only the contexts attached to a panel.
             using var mounted = V.Mount(new VisualElement(), V.Component(Shaped, "inner grows at the end", key: "host"));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             AttachedContexts().Add(ctx);
 
             // Act

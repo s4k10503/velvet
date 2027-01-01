@@ -452,7 +452,7 @@ namespace Velvet.Tests
                 Is.GreaterThan(0.4f));
         }
 
-        private ReconcilerContext Context => _mounted.Root.Reconciler.Context;
+        private ReconcilerContext Context => _mounted.Root.Reconciler.HostContext();
 
         [Test]
         public void Given_AnEnterShowingAShadowClass_When_ItPlays_Then_TheShadowPaintsWhileItShows()

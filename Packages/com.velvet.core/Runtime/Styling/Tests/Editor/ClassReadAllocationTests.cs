@@ -46,7 +46,7 @@ namespace Velvet.Tests
         private int WarmBlocksInScope(Action once)
         {
             _mounted = V.Mount(new VisualElement(), V.Div());
-            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.Context))
+            using (StyleThemeTokens.Use(_mounted.Root.Reconciler.HostContext()))
             {
                 return StyleThemeTokens.Current == null ? -1 : WarmBlocks(once);
             }
@@ -388,7 +388,7 @@ namespace Velvet.Tests
             // Arrange
             _mounted = V.Mount(new VisualElement(), V.Div());
             var configure = (Action<VisualElement, string[]>)Delegate.CreateDelegate(typeof(Action<VisualElement, string[]>),
-                new FiberNodePatcher(_mounted.Root.Reconciler.Context),
+                new FiberNodePatcher(_mounted.Root.Reconciler.HostContext()),
                 typeof(FiberNodePatcher).GetMethod("ApplyCustomPropertyConfig",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance));
             var element = new VisualElement();
@@ -409,7 +409,7 @@ namespace Velvet.Tests
             // Arrange
             _mounted = V.Mount(new VisualElement(), V.Div());
             var track = (Action<VisualElement, string[]>)Delegate.CreateDelegate(typeof(Action<VisualElement, string[]>),
-                new FiberNodePatcher(_mounted.Root.Reconciler.Context),
+                new FiberNodePatcher(_mounted.Root.Reconciler.HostContext()),
                 typeof(FiberNodePatcher).GetMethod("TrackThemed",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance));
             var element = new VisualElement();

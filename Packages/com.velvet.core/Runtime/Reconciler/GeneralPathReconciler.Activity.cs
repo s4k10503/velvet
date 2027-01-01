@@ -17,7 +17,7 @@ namespace Velvet
                 _ctx.BoundariesReproduced, walk.Providers?.Count ?? 0);
             // MUTANT_SURVIVES(equivalent, literal): the old-side walk carries no Commit, so the bracket is not recorded either way.
             ExpandFiberPreviousTree(walk, activity, component, position, nodeIndex, brackets: false);
-            _ctx.MarkActivityReproduced(activity, walk.Parent, new ReconcilerContext.CommittedPrimary(
+            _ctx.MarkActivityReproduced(activity, walk.Parent, new RuntimeContext.CommittedPrimary(
                 activity.PreviousTree ?? Array.Empty<VNode>(), activity.ActivityHidden, row..walk.Result!.Count,
                 fiber..walk.OldFibers.Count, reproduced.._ctx.BoundariesReproduced,
                 (walk.Providers?.Count ?? 0) - providers));
@@ -106,7 +106,7 @@ namespace Velvet
         // As React's hidden Offscreen takes a suspend no Suspense inside it does: nothing of the render is committed, and
         // the children it last committed stay until the read settles.
         private void ExpandInTheHiddenTier(
-            InlineWalk walk, in ReachedActivity reached, ReconcilerContext.CommittedPrimary? committed)
+            InlineWalk walk, in ReachedActivity reached, RuntimeContext.CommittedPrimary? committed)
         {
             var activity = reached.Fiber;
             if (!_ctx.WaveCanBeGivenUp || !ChildListWrites.Undoable)
@@ -161,7 +161,7 @@ namespace Velvet
             return _ctx.CloseSuspensePrimary();
         }
 
-        private void AdoptActivity(InlineWalk walk, ComponentFiber activity, ReconcilerContext.CommittedPrimary? committed)
+        private void AdoptActivity(InlineWalk walk, ComponentFiber activity, RuntimeContext.CommittedPrimary? committed)
         {
             _ctx.CarriedReads.KeepUnreached(activity);
             if (committed is not { } kept) return;

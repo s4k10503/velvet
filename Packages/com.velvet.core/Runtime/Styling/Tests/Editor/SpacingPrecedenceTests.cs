@@ -47,7 +47,7 @@ namespace Velvet.Tests
             string className, string side, float expected)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div(className) };
 
@@ -62,7 +62,7 @@ namespace Velvet.Tests
         public void Given_AShorthandStepAndAnotherSideOfItsLonghand_When_Reconciled_Then_TheShorthandKeepsTheRest()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("pt-2 p-[52px]") };
 
@@ -78,7 +78,7 @@ namespace Velvet.Tests
         public void Given_ALonghandRemovedBesideAnInlineShorthand_When_Reconciled_Then_TheShorthandReturnsToTheSide()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("p-[52px] pt-2") };
             var newTree = new VNode[] { V.Div("p-[52px]") };
@@ -178,7 +178,7 @@ namespace Velvet.Tests
         public void Given_AutoMarginOnASideBesideAnInlineMarginShorthand_When_Reconciled_Then_TheSideIsAuto()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("m-[52px] mx-auto") };
 
@@ -193,7 +193,7 @@ namespace Velvet.Tests
         public void Given_AutoMarginTopBesideABracketMarginShorthand_When_Reconciled_Then_TheTopIsAuto()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("m-[8px] mt-auto") };
 
@@ -209,7 +209,7 @@ namespace Velvet.Tests
         public void Given_FullWidthBesideAnInlineSize_When_Reconciled_Then_TheWidthIsAllOfTheParent(string className)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div(className) };
 
@@ -225,7 +225,7 @@ namespace Velvet.Tests
         public void Given_FullHeightWrittenBeforeAnInlineSize_When_Reconciled_Then_TheHeightIsAllOfTheParent()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("h-full size-[52px]") };
 
@@ -241,7 +241,7 @@ namespace Velvet.Tests
         public void Given_AnAutoBracketOnAMinimumWidth_When_Reconciled_Then_TheMinimumWidthIsAuto()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("min-w-[auto]") };
 

@@ -97,7 +97,7 @@ namespace Velvet.Tests
         private static int PlaceholderLookupsOfASlicedPass(int rows, Shape shape)
         {
             using var scope = new ReconcilerScope();
-            var ctx = scope.Reconciler.Context;
+            var ctx = scope.Reconciler.HostContext();
             var counter = new CountingComparer();
             // Sized, so that a lookup is hashed before anything has been written to the table; the count checked below
             // fails where it is not.
@@ -109,7 +109,7 @@ namespace Velvet.Tests
             {
                 scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(),
                     new VNode[] { V.Div(className: "relative", name: "elsewhere"), V.Div(name: "rows") });
-                if (!ctx.StackingFacts.ContainsKey(scope.Root.Q("elsewhere"))) return NothingTracked;
+                if (!ctx.Host.ZLayers.StackingFacts.ContainsKey(scope.Root.Q("elsewhere"))) return NothingTracked;
                 parent = scope.Root.Q("rows");
             }
             var before = Labels(rows, "old-");

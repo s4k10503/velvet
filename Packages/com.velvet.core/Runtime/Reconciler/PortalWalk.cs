@@ -7,10 +7,10 @@ namespace Velvet
     // container (PortalContainer) under the scopes of the placeholder, wherever the host shows them.
     internal sealed class PortalWalk
     {
-        private readonly ReconcilerContext _ctx;
+        private readonly RuntimeContext _ctx;
         private readonly IReconcilerHost _host;
 
-        internal PortalWalk(ReconcilerContext ctx, IReconcilerHost host)
+        internal PortalWalk(RuntimeContext ctx, IReconcilerHost host)
         {
             _ctx = ctx;
             _host = host;
@@ -128,10 +128,7 @@ namespace Velvet
             var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
             try
             {
-                if (_ctx.ChildLists.HostOf(container.AsInstance()).ElementOrNull() is { } target)
-                {
-                    PointerEventsScope.NoteReconciledInto(_ctx, target);
-                }
+                _ctx.HostConfig.RowsReconciled(_ctx.ChildLists.HostOf(container.AsInstance()));
                 _host.ReconcileChildren(container.AsInstance(), oldChildren, newChildren);
                 if (declaringFiber != null) StampNewTopLevelChildren(placeholder, declaringFiber, appendedFrom, newChildren);
             }
@@ -185,9 +182,6 @@ namespace Velvet
             var detachedHost = DetachedHost.OfPlaceholder(placeholder, declaringFiber);
             detachedHost.Capture(_ctx, children);
             var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
-            // A layoutId Motion around the Portal is no ancestor of the children on their target.
-            var enclosingLayoutIds = _ctx.Host.LayoutId.LayoutIdMotionDepth;
-            _ctx.Host.LayoutId.LayoutIdMotionDepth = 0;
             try
             {
                 _host.ReconcileChildren(staging.AsInstance(), Array.Empty<VNode>(), children);
@@ -195,7 +189,6 @@ namespace Velvet
             }
             finally
             {
-                _ctx.Host.LayoutId.LayoutIdMotionDepth = enclosingLayoutIds;
                 declaringFiber?.EndAppendLog();
                 _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
                 _ctx.ExitPortalChildKeyScope(enclosingChildScope);

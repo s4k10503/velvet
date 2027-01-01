@@ -216,7 +216,7 @@ namespace Velvet
         /// via <see cref="FiberTreeTraversal.NotifyContextChanged"/>.
         /// Sentinel for deduping double render-request of a consumer that depends on multiple keys within the same
         /// reconcile pass. The production path passes a positive generation from
-        /// <see cref="ReconcilerContext.ContextPropagationGeneration"/>, so the comparison with the initial value -1
+        /// <see cref="RuntimeContext.ContextPropagationGeneration"/>, so the comparison with the initial value -1
         /// (never fired) guarantees dispatch on the first invocation.
         /// Tests that do not require dedup pass through the <see cref="int.MinValue"/> sentinel without updating this field.
         /// </summary>
@@ -737,7 +737,7 @@ namespace Velvet
         internal FiberLaneSet RetryLanes;
         internal FiberLaneSet RetryBodyLanes;
 
-        // ReconcilerContext.CountSuspenseWork as the children of the Suspenses this fiber renders were last asked for.
+        // RuntimeContext.CountSuspenseWork as the children of the Suspenses this fiber renders were last asked for.
         internal int SuspenseAskedAt { get; set; }
 
         // How the render a retry asks for takes a suspend.
@@ -1174,7 +1174,7 @@ namespace Velvet
         // The presence and key of the AnimatePresence child this fiber was last expanded inside. A presence this
         // fiber, or a fiber below it, first mounts in a render of its own has no emission of that child around
         // it, and reads the child from here (GeneralPathReconciler.ReadEnclosingPresence).
-        internal ReconcilerContext.PresenceBoundaryState? EnclosingPresence
+        internal RuntimeContext.PresenceBoundaryState? EnclosingPresence
         {
             get => _enclosingPresence;
             set
@@ -1184,7 +1184,7 @@ namespace Velvet
             }
         }
 
-        private ReconcilerContext.PresenceBoundaryState? _enclosingPresence;
+        private RuntimeContext.PresenceBoundaryState? _enclosingPresence;
 
         internal string? EnclosingPresenceKey
         {

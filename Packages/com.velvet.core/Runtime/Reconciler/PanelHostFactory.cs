@@ -42,7 +42,7 @@ namespace Velvet
     // DeclaringResolved is false while the host was configured from defaults because no declaring
     // panel settings were resolvable yet; the passes that touch the host keep re-syncing through
     // PanelHostFactory.SyncDeclaring (late resolution and runtime drift alike). Held in
-    // ReconcilerContext.LayerHosts / WorldSpaceBindings; destroyed by FiberElementCleaner
+    // PanelState.LayerHosts / WorldSpaceBindings; destroyed by FiberElementCleaner
     // (world-space, behind its placeholder) and the reconciler dispose sweep.
     internal sealed class PanelHostRecord
     {
@@ -120,9 +120,9 @@ namespace Velvet
         public static PanelHostRecord RaiseLayerHost(UILayer layer, IPanel? declaringPanel, ReconcilerContext ctx)
         {
             // Ahead of the parts it is applied to: a layer naming no offset throws here, and the record
-            // goes into ReconcilerContext.LayerHosts only at the end.
+            // goes into PanelState.LayerHosts only at the end.
             var offset = SortingOffset(layer);
-            if (!ctx.LayerHosts.TryGetValue(layer, out var record)) record = new PanelHostRecord();
+            if (!ctx.Host.Panels.LayerHosts.TryGetValue(layer, out var record)) record = new PanelHostRecord();
             var (declaring, baseOrder) = ResolveDeclaring(declaringPanel, ctx);
             var settings = CreateHostParts(record, $"VelvetLayer-{layer}", declaring);
             if (declaring != null)
@@ -131,7 +131,7 @@ namespace Velvet
             }
             settings.sortingOrder = baseOrder + offset;
             Open(record, settings, declaringPanel, declaring != null, baseOrder, ctx);
-            ctx.LayerHosts[layer] = record;
+            ctx.Host.Panels.LayerHosts[layer] = record;
             return record;
         }
 
@@ -201,7 +201,7 @@ namespace Velvet
             if (previousRoot == null) return;
             ctx.Host.Styling.RelationalTreeWatch.Watch(root.panel);
             // It holds the root its panel had, which no pointer event reaches any more.
-            var drag = ctx.ActiveDrag;
+            var drag = ctx.Host.DragAndDrop.ActiveDrag;
             if (drag != null && record.Content.Contains(drag.Source)) drag.CancelForTeardown();
         }
 
@@ -371,7 +371,7 @@ namespace Velvet
             {
                 return (null, 0f);
             }
-            if (ctx.DeclaringSettingsCache.TryGetValue(declaringPanel, out var cachedDocument)
+            if (ctx.Host.Panels.DeclaringSettingsCache.TryGetValue(declaringPanel, out var cachedDocument)
                 && cachedDocument != null && cachedDocument.panelSettings != null)
             {
                 // Only the document lookup is cached; the settings and the sorting base are re-read
@@ -379,7 +379,7 @@ namespace Velvet
                 // later syncs. A cached document killed externally falls through to a fresh scan.
                 return (cachedDocument.panelSettings, DeriveBaseOrder(cachedDocument, ctx));
             }
-            if (ctx.DeclaringResolveMisses.Contains(declaringPanel))
+            if (ctx.Host.Panels.DeclaringResolveMisses.Contains(declaringPanel))
             {
                 return (null, 0f);
             }
@@ -391,10 +391,10 @@ namespace Velvet
                 {
                     continue;
                 }
-                ctx.DeclaringSettingsCache[declaringPanel] = document;
+                ctx.Host.Panels.DeclaringSettingsCache[declaringPanel] = document;
                 return (document.panelSettings, DeriveBaseOrder(document, ctx));
             }
-            ctx.DeclaringResolveMisses.Add(declaringPanel);
+            ctx.Host.Panels.DeclaringResolveMisses.Add(declaringPanel);
             return (null, 0f);
         }
 
@@ -404,14 +404,14 @@ namespace Velvet
         // user panel anchors to its settings' current sortingOrder.
         private static float DeriveBaseOrder(UIDocument document, ReconcilerContext ctx)
         {
-            foreach (var record in ctx.LayerHosts.Values)
+            foreach (var record in ctx.Host.Panels.LayerHosts.Values)
             {
                 if (record.Document == document)
                 {
                     return record.BaseOrder;
                 }
             }
-            foreach (var record in ctx.WorldSpaceBindings.Values)
+            foreach (var record in ctx.Host.Panels.WorldSpaceBindings.Values)
             {
                 if (record.Document == document)
                 {

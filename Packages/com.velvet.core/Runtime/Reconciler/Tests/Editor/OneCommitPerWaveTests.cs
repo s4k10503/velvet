@@ -553,7 +553,7 @@ namespace Velvet.Tests
                 itemHeight: 50f,
                 renderer: item => V.Component(PortalRow, item, key: item),
                 overscan: 0));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()];
             s_rowLog.Clear();
 
             // Act

@@ -121,7 +121,7 @@ namespace Velvet
             var exits = _ctx.Host.Motion.StyleAnimationScheduler.IsExiting(element);
             (entry.Left, entry.Paint) = _ctx.Host.Motion.StyleAnimationScheduler.Stop(element);
             _patcher.LandInlineHold(element);
-            if (!exits || !_ctx.PresenceDescendantExitPlans.Remove(element, out var exit)) return;
+            if (!exits || !_ctx.Host.Motion.PresenceDescendantExitPlans.Remove(element, out var exit)) return;
             _patcher.RestoreInlineAfterExit(element, _ctx.Host.Motion.MotionNodes.GetValueOrDefault(element)?.ClassNames);
             exit.TearDown(element);
         }

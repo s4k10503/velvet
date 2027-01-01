@@ -300,7 +300,7 @@ namespace Velvet.Tests
                 // Arrange — hover: gates a dark: manipulator, which gates a focus: one of its own.
                 VelvetTheme.IsDark = true;
                 var leaf = MountLeaf("hover:dark:focus:bg-hot");
-                var context = _mounted.Root.Reconciler.Context;
+                var context = _mounted.Root.Reconciler.HostContext();
                 var built = new HashSet<StyleStackedVariantManipulator>();
 
                 // Act — each leave drops the dark: manipulator, and each hover builds a new one.
@@ -326,7 +326,7 @@ namespace Velvet.Tests
                 // when its own gate closes.
                 VelvetTheme.IsDark = true;
                 var leaf = MountLeaf("hover:focus:dark:bg-hot");
-                var context = _mounted.Root.Reconciler.Context;
+                var context = _mounted.Root.Reconciler.HostContext();
                 using (var over = PointerOverEvent.GetPooled()) leaf.SimulateEvent(over);
                 using (var focus = FocusEvent.GetPooled()) leaf.SimulateEvent(focus);
                 var built = new List<StyleStackedVariantManipulator>(context.Host.StackedVariants.StackedVariantManipulators.Values);

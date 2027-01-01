@@ -385,6 +385,6 @@ namespace Velvet.Tests
         }
 
         private static StyleChildVariantManipulator GetManipulator(ReconcilerScope scope, VisualElement element)
-            => scope.Reconciler.Context.Host.Styling.ChildVariantManipulators.TryGetValue(element, out var m) ? m : null;
+            => scope.Reconciler.HostContext().Host.Styling.ChildVariantManipulators.TryGetValue(element, out var m) ? m : null;
     }
 }

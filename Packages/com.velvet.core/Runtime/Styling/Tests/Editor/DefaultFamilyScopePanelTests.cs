@@ -256,13 +256,13 @@ namespace Velvet.Tests
             Assert.That(ResolvedFont(target, "own"), Is.Not.SameAs(_sans));
         }
 
-        // The rows ReconcilerContext holds for the default family; -1 where the table is missing, which no count of
+        // The rows PanelState holds for the default family; -1 where the table is missing, which no count of
         // rows can equal.
         private int HeldPortalRows()
         {
-            var table = typeof(ReconcilerContext).GetField("_portalRowFamilies",
+            var table = typeof(PanelState).GetField("_portalRowFamilies",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            var held = table?.GetValue(_mounted.Root.Reconciler.Context) as System.Collections.ICollection;
+            var held = table?.GetValue(_mounted.Root.Reconciler.HostContext().Host.Panels) as System.Collections.ICollection;
             return held?.Count ?? -1;
         }
 

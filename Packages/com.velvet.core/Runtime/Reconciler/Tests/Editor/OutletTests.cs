@@ -43,7 +43,7 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
             s_store = null;
             s_errorsSeen = null;
@@ -459,7 +459,7 @@ namespace Velvet.Tests
 
             // Act — dispose the whole Reconciler, not the individual Outlet
             _reconciler.Dispose();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
 
             // Assert — the scope's creation rides along: the Outlet reaches the factory through the router
             // published above it, and a scope never created would otherwise read as nothing to dispose.

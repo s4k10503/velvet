@@ -19,19 +19,19 @@ namespace Velvet
         internal VisualElement? Find(VisualElement placeholder, VNode node)
             => node switch
             {
-                PortalNode { Layer: { } layer } => _ctx.LayerHosts.TryGetValue(layer, out var host) ? host.Content : null,
+                PortalNode { Layer: { } layer } => _ctx.Host.Panels.LayerHosts.TryGetValue(layer, out var host) ? host.Content : null,
                 PortalNode { TargetElement: { } held } => FiberNodePatcher.GetChildContainer(held),
                 PortalNode { TargetId: { } id } => FiberPortalRegistry.Get(id) is { } registered
                     ? FiberNodePatcher.GetChildContainer(registered)
                     : null,
-                _ => _ctx.WorldSpaceBindings.TryGetValue(placeholder, out var record) ? record.Content : null,
+                _ => _ctx.Host.Panels.WorldSpaceBindings.TryGetValue(placeholder, out var record) ? record.Content : null,
             };
 
         internal VisualElement Open(VisualElement placeholder, VNode node, VisualElement? found, IPanel? panel)
         {
             if (found != null)
             {
-                _ctx.BindPortalTarget(found);
+                _ctx.Host.Panels.BindPortalTarget(found);
                 return found;
             }
             return node is PortalNode portal
@@ -41,7 +41,7 @@ namespace Velvet
 
         private VisualElement OpenLayer(VisualElement placeholder, IPanel? panel, PortalNode node, UILayer layer)
         {
-            if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost) || layerHost.Document == null)
+            if (!_ctx.Host.Panels.LayerHosts.TryGetValue(layer, out var layerHost) || layerHost.Document == null)
             {
                 layerHost = PanelHostFactory.RaiseLayerHost(layer, panel, _ctx);
             }
@@ -58,7 +58,7 @@ namespace Velvet
         {
             var record = new PanelHostRecord();
             PanelHostFactory.RaiseWorldSpaceHost(record, node, panel, _ctx);
-            _ctx.WorldSpaceBindings[placeholder] = record;
+            _ctx.Host.Panels.WorldSpaceBindings[placeholder] = record;
             return Join(placeholder, record, node.FocusOrder);
         }
 
@@ -75,11 +75,11 @@ namespace Velvet
         // disposal.
         internal void Close(VisualElement placeholder)
         {
-            if (!_ctx.WorldSpaceBindings.Remove(placeholder, out var record)) return;
+            if (!_ctx.Host.Panels.WorldSpaceBindings.Remove(placeholder, out var record)) return;
             // Focus, if the host held any, was already rescued (ElementTeardown.RescueFocusFromWorldSpaceHost).
             if (ChildListWrites.PassIsOpen)
             {
-                _ctx.RetiredWorldSpaceHosts.Enqueue(record);
+                _ctx.Host.Panels.RetiredWorldSpaceHosts.Enqueue(record);
                 return;
             }
             PanelHostFactory.Destroy(record);
@@ -89,17 +89,17 @@ namespace Velvet
         // dispose sweep.
         internal static void ReleaseRetired(ReconcilerContext ctx)
         {
-            var retired = ctx.RetiredWorldSpaceHosts;
+            var retired = ctx.Host.Panels.RetiredWorldSpaceHosts;
             while (retired.Count > 0)
             {
                 PanelHostFactory.Destroy(retired.Dequeue());
             }
         }
 
-        // ReconcilerContext.SamePanelPortalBridges owns why a target is let go of at all.
+        // PanelState.SamePanelPortalBridges owns why a target is let go of at all.
         internal void ReleaseTarget(VisualElement target)
         {
-            if (_ctx.SamePanelPortalBridges.Remove(target, out var bridge)) bridge.Release();
+            if (_ctx.Host.Panels.SamePanelPortalBridges.Remove(target, out var bridge)) bridge.Release();
         }
 
         private void Carry(VisualElement placeholder, PanelHostRecord host)
@@ -114,13 +114,13 @@ namespace Velvet
             switch (newNode)
             {
                 case PortalNode { Layer: { } layer }:
-                    if (_ctx.LayerHosts[layer].Document == null)
+                    if (_ctx.Host.Panels.LayerHosts[layer].Document == null)
                     {
                         PanelHostFactory.RaiseLayerHost(layer, placeholder.panel, _ctx);
                     }
                     return new HostUpdate(instance, oldNode, newNode);
                 case WorldSpaceNode newSpace:
-                    var record = _ctx.WorldSpaceBindings[placeholder];
+                    var record = _ctx.Host.Panels.WorldSpaceBindings[placeholder];
                     if (record.Document == null)
                     {
                         PanelHostFactory.RaiseWorldSpaceHost(record, newSpace, placeholder.panel, _ctx);
@@ -145,7 +145,7 @@ namespace Velvet
         private void SyncLayerHost(VisualElement placeholder, PortalNode oldNode, PortalNode newNode)
         {
             var layer = newNode.Layer!.Value;
-            if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost) || layerHost.Document == null)
+            if (!_ctx.Host.Panels.LayerHosts.TryGetValue(layer, out var layerHost) || layerHost.Document == null)
             {
                 return;
             }
@@ -161,7 +161,7 @@ namespace Velvet
         // resolution and runtime drift (null layer: world-space panels depth-sort in the scene, not by sorting order).
         private void PlaceWorldSpaceHost(VisualElement placeholder, WorldSpaceNode oldNode, WorldSpaceNode newNode)
         {
-            if (!_ctx.WorldSpaceBindings.TryGetValue(placeholder, out var record) || record.Document == null)
+            if (!_ctx.Host.Panels.WorldSpaceBindings.TryGetValue(placeholder, out var record) || record.Document == null)
             {
                 return;
             }

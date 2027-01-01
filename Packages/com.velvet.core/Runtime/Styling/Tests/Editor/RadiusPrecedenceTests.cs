@@ -26,7 +26,7 @@ namespace Velvet.Tests
 
         private static string CornersOf(string className)
         {
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             reconciler.Reconcile(root, System.Array.Empty<VNode>(), new VNode[] { V.Div(className) });
             return Corners(root.ElementAt(0));

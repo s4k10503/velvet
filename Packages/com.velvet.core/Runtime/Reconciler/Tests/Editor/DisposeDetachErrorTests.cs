@@ -234,14 +234,14 @@ namespace Velvet.Tests
         // EditMode runs no layout, so the list is given the range its scroll would give it, rows of it tall.
         private void ShowTheListsRows(MountedTree mounted, int rows = 1)
         {
-            mounted.Root.Reconciler!.Context.VirtualListControllers[_mountPoint.Q<ScrollView>()]
+            mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[_mountPoint.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f * rows);
             mounted.DrainForTest();
         }
 
         // As ShowTheListsRows, for a list a reconciler no root owns renders, sized for two rows.
         private static void ShowTwoRows(ReconcilerScope scope)
-            => scope.Reconciler.Context.VirtualListControllers[scope.Root.Q<ScrollView>()]
+            => scope.Reconciler.HostContext().Host.Elements.VirtualListControllers[scope.Root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);
 
         // The button is plain until Lift is set, when it is relocated where it stands, with no attach behind it.

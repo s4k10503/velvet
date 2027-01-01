@@ -175,7 +175,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var root = new VisualElement();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var before = new VNode[]
             {
                 V.Custom<Toggle>(name: "host", children: new VNode[] { V.Portal(new VisualElement(), new VNode[] { V.Div() }) }),

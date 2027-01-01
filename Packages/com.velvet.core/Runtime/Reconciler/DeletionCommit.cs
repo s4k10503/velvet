@@ -63,7 +63,7 @@ namespace Velvet
         // A deletion that a pass records its writes for runs at its owner's turn (Queue): the nearest fiber or construct of
         // the walk that kept what it deleted, or the container's own where there is none. A container whose deletions that
         // wait for the apply have several owners holds one DeletionCommit for each, chained through NextGroup.
-        internal static DeletionCommit Begin(ReconcilerContext ctx, FiberElementCleaner cleaner, HostInstance container,
+        internal static DeletionCommit Begin(RuntimeContext ctx, FiberElementCleaner cleaner, HostInstance container,
             int slotStart, OldSlotOccupants? occupants, TurnAnchor? anchor = null)
         {
             var commit = s_pool.Count > 0 ? s_pool.Pop() : new DeletionCommit();
@@ -206,7 +206,7 @@ namespace Velvet
         // The rows of a Portal whose children leave its target while the Portal stays (FiberElementCleaner.
         // ReleasePortalRangeForRetarget), deleted as a removed row's are: out of the model here, taken down and removed
         // where the pass applies its recorded writes.
-        internal static void ReleasePortalRows(ReconcilerContext ctx, FiberElementCleaner cleaner, HostInstance placeholder)
+        internal static void ReleasePortalRows(RuntimeContext ctx, FiberElementCleaner cleaner, HostInstance placeholder)
         {
             var commit = Begin(ctx, cleaner, container: default, slotStart: 0, occupants: null);
             commit._releasedPortal = placeholder;
@@ -414,7 +414,7 @@ namespace Velvet
         // An element leaving outside a container reconcile's deletion, or a Portal placeholder whose children leave
         // its target where no pass records (FiberElementCleaner.ReleasePortalRangeForRetarget), for which it returns the fibers mounted under
         // the element.
-        internal static List<ComponentFiber>? TakeDownLeaving(ReconcilerContext ctx, FiberElementCleaner cleaner,
+        internal static List<ComponentFiber>? TakeDownLeaving(RuntimeContext ctx, FiberElementCleaner cleaner,
             HostInstance element)
         {
             var commit = Begin(ctx, cleaner, ctx.ChildLists.ContainerOf(element), slotStart: 0, occupants: null);

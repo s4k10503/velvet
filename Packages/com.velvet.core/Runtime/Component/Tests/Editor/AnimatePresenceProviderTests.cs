@@ -306,7 +306,7 @@ namespace Velvet.Tests
             var providerWithMotion = V.Provider(ThemeContext, "v", new VNode[] { motion });
 
             // Act
-            var resolved = FiberNodeFactory.FindFirstMotionDescendant(providerWithMotion);
+            var resolved = PresenceChildren.FindFirstMotionDescendant(providerWithMotion);
 
             // Assert
             Assert.That(resolved, Is.SameAs(motion),

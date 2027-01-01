@@ -392,7 +392,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Paint.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
         }
 
         // GREEN_ON_BASE(characterization): the base shows the child at the slot too, by taking the whole resting pose off,
@@ -938,7 +938,7 @@ namespace Velvet.Tests
             PassSlot(2000);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings.ContainsKey(element), Is.False);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Paint.BackdropBindings.ContainsKey(element), Is.False);
         }
 
         public enum Painted { Skew, BlankSkew, Shadow, BlankShadow, Gradient, Scale }
@@ -946,7 +946,7 @@ namespace Velvet.Tests
         // What a play draws of layer on element, NaN where it draws none.
         private float Shows(VisualElement element, Painted layer)
         {
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             return layer switch
             {
                 Painted.Skew or Painted.BlankSkew => AuthoredTransform.TryGetSkew(element, out var x, out _) ? x : float.NaN,
@@ -2089,7 +2089,7 @@ namespace Velvet.Tests
             // Assert — NaN where the first change was not part way.
             Assert.That(Brightness(), Is.EqualTo(reached).Within(0.02f));
 
-            float Brightness() => _mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[Second].Layer.Shown()[0].A;
+            float Brightness() => _mounted.Root.Reconciler.HostContext().Host.Paint.BackdropBindings[Second].Layer.Shown()[0].A;
         }
 
         [Test]
@@ -3366,7 +3366,7 @@ namespace Velvet.Tests
         private float WayOf(VisualElement element, Undriven value)
             => value switch
             {
-                Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[element].Layer.Shown()[0].A,
+                Undriven.Backdrop => 1f - _mounted.Root.Reconciler.HostContext().Host.Paint.BackdropBindings[element].Layer.Shown()[0].A,
                 Undriven.LetterSpacing => element.resolvedStyle.letterSpacing / 10f,
                 Undriven.GrowByItsShorthand => element.resolvedStyle.flexGrow,
                 _ => Blur(element) / 8f,
@@ -3978,7 +3978,7 @@ namespace Velvet.Tests
         // Gives each list the range a layout of its own would have it render.
         private void ShowRows()
         {
-            foreach (var list in _mounted.Root.Reconciler.Context.VirtualListControllers.Values)
+            foreach (var list in _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers.Values)
             {
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             }

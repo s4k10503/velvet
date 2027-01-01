@@ -24,7 +24,7 @@ namespace Velvet.Tests
         // rather than reading as one whose index names nothing.
         private static (bool Indexed, bool Names) IndexNames(ReconcilerContext ctx, string field, VisualElement element)
         {
-            var index = typeof(ReconcilerContext).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(ctx)
+            var index = typeof(RuntimeContext).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(ctx)
                 as HashSet<HostInstance>;
             return (index != null, index != null && index.Contains(element.AsInstance()));
         }

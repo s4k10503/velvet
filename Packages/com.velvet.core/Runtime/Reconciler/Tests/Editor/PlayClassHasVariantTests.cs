@@ -89,11 +89,11 @@ namespace Velvet.Tests
                 }),
             });
             var (field, classes) = (Root.Q<VisualElement>("m"), new[] { "text-ellipsis" });
-            StyleAnimationClassUtils.AddClasses(field, classes, StyleLayerPriority.Animation, _reconciler.Context);
+            StyleAnimationClassUtils.AddClasses(field, classes, StyleLayerPriority.Animation, _reconciler.HostContext());
             var matchedWhileClipped = Root.Q<VisualElement>("parent").ClassListContains("bg-mark");
 
             // Act
-            StyleAnimationClassUtils.RemoveClasses(field, classes, ctx: _reconciler.Context);
+            StyleAnimationClassUtils.RemoveClasses(field, classes, ctx: _reconciler.HostContext());
 
             // Assert — null where "parent" did not match while the box was clipped.
             Assert.That(matchedWhileClipped ? Root.Q<VisualElement>("parent").ClassListContains("bg-mark") : (bool?)null,

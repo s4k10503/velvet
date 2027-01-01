@@ -12,7 +12,6 @@ namespace Velvet
         private readonly ReconcilerContext _ctx;
         private readonly WrapperInfrastructure _wrappers;
         private readonly FiberWrapperElementAppliers _appliers;
-        private IReconcilerHost _host = null!;
 
         // The child lists of the host it patches on.
         internal ChildListWrites ChildLists => _ctx.ChildLists;
@@ -38,17 +37,6 @@ namespace Velvet
         // Exposed so the node factory can run the create-time appliers; the patch halves call the patch-time
         // ones directly through _appliers.
         internal FiberWrapperElementAppliers Appliers => _appliers;
-
-        internal void SetHost(IReconcilerHost host)
-        {
-            // Throw an exception (not Assert) so that release builds detect the issue.
-            // Double invocation indicates a Reconciler wiring-order bug, so fail fast.
-            if (_host != null)
-            {
-                throw new System.InvalidOperationException("[FiberNodePatcher] SetHost called twice");
-            }
-            _host = host;
-        }
 
         #region Node Patching
 
@@ -100,7 +88,7 @@ namespace Velvet
                     StyleTextEffectResolver.NoteTextSet(_ctx, element, newText.Text);
                     break;
                 case VirtualListNode:
-                    if (!_ctx.VirtualListControllers.ContainsKey(element))
+                    if (!_ctx.Host.Elements.VirtualListControllers.ContainsKey(element))
                     {
                         FiberLogger.LogWarning("FiberNodePatcher", "Controller not found for ScrollView during patch. This should not happen.");
                         return default;
@@ -346,7 +334,7 @@ namespace Velvet
             {
                 return false;
             }
-            var classified = FiberZLayerCoordinator.TryClassify(resolved, out var z);
+            var classified = StyleZIndexClass.TryClassify(resolved, out var z);
             var stacked = FiberZLayerCoordinator.Stacks(_ctx, classElement, classified, ref z);
             _ctx.Host.Paint.PaintLeases.NoteZ(classElement, stacked, z);
             return true;
@@ -564,7 +552,7 @@ namespace Velvet
             var real = ResolveOuter(element);
             if (ChildListWrites.PassIsOpen)
             {
-                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(real, this, declared, anchored,
+                _ctx.Host.ZLayers.PendingSettles.Add(new QueuedSettle(real, this, declared, anchored,
                     _ctx.CleanupSerial, element));
                 return;
             }
@@ -575,7 +563,7 @@ namespace Velvet
 
         // The stacking of an element whose patch halves were recorded, decided once they have applied: the class source
         // is composed from the tables the applied halves left, which the walk could not read while they were pending.
-        internal void CommitStacking(in ReconcilerContext.QueuedSettle entry)
+        internal void CommitStacking(in QueuedSettle entry)
         {
             if (_ctx.CleanedSince(entry.Real.AsInstance(), entry.Serial))
             {
@@ -802,7 +790,7 @@ namespace Velvet
 
         // The variant exit element has finished while the child it is of waits for another.
         private StyleTransitionConfig? CompletedExitOf(VisualElement element, MotionNode node)
-            => _ctx.PresenceDescendantExitPlans.TryGetValue(element, out var plan) ? plan.CompletedExitOf(element)
+            => _ctx.Host.Motion.PresenceDescendantExitPlans.TryGetValue(element, out var plan) ? plan.CompletedExitOf(element)
                 : ReferenceEquals(node, _ctx.PresenceAnchorMotion) && _ctx.EnclosingPresenceChild is { } child
                     && child.State.ExitWaits.TryGetValue(child.Key, out var own) ? (own.Plan as PresenceMotions.ExitPlan)?.CompletedAnchorExit
                 : null;
@@ -1871,7 +1859,7 @@ namespace Velvet
                 // Ownership of the flag moves with the declaration, in both directions — the branch also
                 // fires when the prop goes away, which is the moment the anchor has to take it back.
                 // Ordering: after the applier, whose write is what the session reads.
-                _ctx.ActiveDrag?.OnSourceFocusableDeclarationChanged(element, focusable.HasValue);
+                _ctx.Host.DragAndDrop.ActiveDrag?.OnSourceFocusableDeclarationChanged(element, focusable.HasValue);
             }
 
             var tabIndex = FiberPropApplier.TabIndexOf(newNode);
@@ -2061,21 +2049,6 @@ namespace Velvet
         // wrap/unwrap during the patch swaps which element occupies the slot.
         internal VisualElement ResolveOuter(VisualElement element)
             => _wrappers.ResolveOuter(element);
-
-        #endregion
-
-        #region Component Handling
-
-        internal void HandleComponentMount(VisualElement wrapper, ComponentNode? componentNode)
-        {
-            if (componentNode == null) return;
-            // The wrapper-mounted Component is mounted during the reconcile walk's commit while its
-            // enclosing Providers are live on the ComponentContextStack. UseContext reads that live
-            // cursor, so no snapshot is captured here; an isolated re-render reconstructs the enclosing
-            // Providers via FiberContextSpine.
-            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper.AsInstance(), out var reusedAsIs);
-            if (reusedAsIs && _ctx.PatchesEveryNode) FiberRenderer.WalkCommittedOutput(fiber);
-        }
 
         #endregion
 
@@ -2673,7 +2646,7 @@ namespace Velvet
             ApplyVariantManipulators(element, declared);
             ApplyFontLayer(element, before.Written, written);
             // A list's ScrollView gets none of them where it is created and patched (CommitVirtualList).
-            if (!_ctx.VirtualListControllers.ContainsKey(element))
+            if (!_ctx.Host.Elements.VirtualListControllers.ContainsKey(element))
             {
                 ApplyPostChildrenClassPasses(element, before.Written, written,
                     StyleClipPathClass.WantsClipWrapper(ResolveGateClasses(element, written)));
@@ -3237,7 +3210,7 @@ namespace Velvet
                 ctx!.Host.Styling.TreeRestyleSeeds.Add(element);
                 return;
             }
-            if (ctx is { IsDisposed: false }) ctx.Root?.ApplyStructuralVariantsOf(element);
+            if (ctx is { IsDisposed: false, Root: not null }) ctx.HostConfig.CommitChildren(element.AsInstance());
             ReevaluateHasOnAncestorChain(element);
         }
 
@@ -3328,7 +3301,7 @@ namespace Velvet
         // The contexts that have held a has- rule. A walk up from an element reads all of them rather than the
         // walking context's tables alone: a Portal and a root mounted inside another root's element write into a
         // tree whose has- elements another context registered.
-        private static readonly WeakContextList s_hasContexts = new();
+        private static readonly WeakContextList<ReconcilerContext> s_hasContexts = new();
 
         // Re-derives every registered has- element on the ancestor chain from root (inclusive) up to the DOM
         // root. O(depth) O(1) lookups for each context s_hasContexts holds — see RefreshHasVariants for why only this
@@ -3658,7 +3631,7 @@ namespace Velvet
                 // it again reads the same tree.
                 if (placers.TryGet(i, out var other) && !ReferenceEquals(other, _ctx))
                 {
-                    ApplyStructuralVariantsOf(other, container, _structuralRows, _expandedRows);
+                    ApplyStructuralVariantsOf((ReconcilerContext)other, container, _structuralRows, _expandedRows);
                 }
             }
         }
@@ -3879,7 +3852,7 @@ namespace Velvet
                 _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             }
             // As ApplyPointerEventsOfList.
-            if (_ctx.VirtualListControllers.ContainsKey(element))
+            if (_ctx.Host.Elements.VirtualListControllers.ContainsKey(element))
             {
                 ApplyPointerEvents(element, resolved);
             }

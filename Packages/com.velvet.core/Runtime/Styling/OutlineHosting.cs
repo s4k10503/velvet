@@ -261,7 +261,7 @@ namespace Velvet
         // The container the tree was mounted in, where the element is inside it; null for content rendered elsewhere,
         // as a V.Portal does, whose own root is the top it is hosted under.
         private static VisualElement? MountRootOf(VisualElement element, RingBinding binding)
-            => binding.Context?.MainPanelRoot is { } root && root.Contains(element) ? root : null;
+            => binding.Context?.Host.Panels.MainPanelRoot is { } root && root.Contains(element) ? root : null;
 
         // The stacking context's root: the nearest ancestor that composites, transforms, hides or z-stacks what it
         // holds; failing one, the topmost ancestor under the panel's root, or the mount container where the tree
@@ -290,7 +290,7 @@ namespace Velvet
             return rs.display == DisplayStyle.None || rs.opacity < 1f || rs.translate != Vector3.zero
                 || rs.scale.value != Vector3.one || rs.rotate.angle.value != 0f
                 || (filter.keyword == StyleKeyword.Undefined && filter.value is { Count: > 0 })
-                || (context != null && context.StackingFacts.TryGetValue(e, out var facts) && facts.Z != null);
+                || (context != null && context.Host.ZLayers.StackingFacts.TryGetValue(e, out var facts) && facts.Z != null);
         }
 
         // Whether e clips its children: as UI Toolkit decides it, or by an inline overflow: hidden, which its computed

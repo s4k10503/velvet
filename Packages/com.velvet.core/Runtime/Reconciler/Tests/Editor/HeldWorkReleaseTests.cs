@@ -33,8 +33,8 @@ namespace Velvet.Tests
             s_kickerMounted = false;
             s_kicksServed = 0;
             s_onKick = null;
-            _walker = new Reconciler();
-            _holder = new Reconciler();
+            _walker = HostReconciler.Create();
+            _holder = HostReconciler.Create();
         }
 
         [TearDown]
@@ -332,7 +332,7 @@ namespace Velvet.Tests
             WalkAsking(() =>
             {
                 HoldFor(_walker.Context.BatchScheduler, () => FiberRenderer.Unmount(fiber));
-                FiberRenderer.Mount(fiber, new VisualElement(), _holder.Context);
+                HostReconciler.Mount(fiber, new VisualElement(), _holder.Context);
             });
 
             // Assert
@@ -349,7 +349,7 @@ namespace Velvet.Tests
             var fiber = FiberRenderer.CreateRoot(CountsItsFirstRender);
 
             // Act
-            WalkAsking(() => FiberRenderer.Mount(fiber, new VisualElement(), _holder.Context));
+            WalkAsking(() => HostReconciler.Mount(fiber, new VisualElement(), _holder.Context));
 
             // Assert
             Assert.That(s_firstRenders, Is.EqualTo(1));
@@ -1127,7 +1127,7 @@ namespace Velvet.Tests
             var mounted = V.Mount(host.Root, V.VirtualList(SixItems, item => item, itemHeight: 50f,
                 renderer: item => V.Div(children: new VNode[] { row(item) }), overscan: 0, listRef: s_rowListRef));
             var scrollView = host.Root.Q<ScrollView>();
-            var list = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var list = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             typeof(FiberVirtualListController).GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(list, 200f);
             scrollView.verticalScroller.highValue = 4800f;
@@ -1701,7 +1701,7 @@ namespace Velvet.Tests
             var mounted = V.Mount(root, V.VirtualList(items, item => item, itemHeight: 50f,
                 renderer: item => V.Label(text: item), overscan: 0));
             _roots.Add(mounted);
-            var controller = mounted.Root.Reconciler!.Context.VirtualListControllers[root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()];
             var body = typeof(FiberVirtualListController).GetMethod(
                 "UpdateVisibleRangeWork", BindingFlags.Instance | BindingFlags.NonPublic)!;
             LogAssert.Expect(LogType.Assert, "A VirtualList range ran with no entry on the stack.");

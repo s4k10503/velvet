@@ -55,7 +55,7 @@ namespace Velvet.Tests
             var scrollView = (ScrollView)Root.ElementAt(0);
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(Reconciler.Context.VirtualListControllers[scrollView], 200f);
+                .SetValue(Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView], 200f);
             return scrollView;
         }
 
@@ -159,7 +159,7 @@ namespace Velvet.Tests
             var vertical = new VNode[] { List(horizontal: false, emptyFirstRow: emptyFirstRow) };
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), vertical);
             var scrollView = (ScrollView)Root.ElementAt(0);
-            var controller = Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var row = scrollView.contentContainer.ElementAt(1).ElementAt(0);
 

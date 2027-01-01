@@ -100,7 +100,7 @@ namespace Velvet.Tests
             var contains = FocusScopeRange.Contains(StartInRow(), zp);
 
             // Assert
-            Assert.That((_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(zp), contains), Is.EqualTo((true, true)));
+            Assert.That((_mounted.Root.Reconciler.HostContext().Host.ZLayers.ZLayerMembers.ContainsKey(zp), contains), Is.EqualTo((true, true)));
         }
 
         [Test]
@@ -116,7 +116,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                (_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(zp), starts.Count == 1 && ReferenceEquals(starts[0], StartInRow())),
+                (_mounted.Root.Reconciler.HostContext().Host.ZLayers.ZLayerMembers.ContainsKey(zp), starts.Count == 1 && ReferenceEquals(starts[0], StartInRow())),
                 Is.EqualTo((true, true)));
         }
 
@@ -132,7 +132,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                (_mounted.Root.Reconciler.Context.ZLayerMembers.ContainsKey(Q("zp")),
+                (_mounted.Root.Reconciler.HostContext().Host.ZLayers.ZLayerMembers.ContainsKey(Q("zp")),
                     string.Join(",", content.ConvertAll(element => element.name))),
                 Is.EqualTo((true, "s1,zp")));
         }

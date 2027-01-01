@@ -2166,7 +2166,7 @@ namespace Velvet.Tests
                 new MountOptions { OnCaughtError = (exception, _) => s_swapReports.Add(exception.Message) });
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()], 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()], 50f);
             s_setListTick.Invoke(1);
             mounted.FlushStateForTest();
             mounted.FlushEffectsForTest();

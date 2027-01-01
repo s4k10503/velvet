@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -21,8 +20,7 @@ namespace Velvet
     // FiberPortalRegistry.
     internal sealed class ChildReconciler
     {
-        private readonly ReconcilerContext _ctx;
-        private readonly FiberNodePatcher _patcher;
+        private readonly RuntimeContext _ctx;
         private readonly NodePatchWalk _patchWalk;
         private readonly NodeCreateWalk _createWalk;
         private readonly FiberElementCleaner _cleaner;
@@ -68,7 +66,7 @@ namespace Velvet
         private IndexedReconcileState? _pendingIndexedState;
         private KeyedReconcileState? _pendingKeyedState;
 
-        // Tells the context which parent this instance's diff is parked over, if any (ReconcilerContext.ParkedDiffParents).
+        // Tells the context which parent this instance's diff is parked over, if any (RuntimeContext.ParkedDiffParents).
         private void NoteParkedParent()
         {
             var parent = _pendingIndexedState?.Parent ?? _pendingKeyedState?.Parent ?? default;
@@ -89,13 +87,12 @@ namespace Velvet
         // The boundary reproductions the state above still owes a removal pass, carried until the slice
         // that resumes it runs them. Instance state rather than context state like the lists it feeds,
         // because the park it answers for is this instance's own while the context is shared.
-        private readonly List<ReconcilerContext.BoundaryReproductionKey> _boundaryOwedByThisPark = new();
+        private readonly List<RuntimeContext.BoundaryReproductionKey> _boundaryOwedByThisPark = new();
 
-        public ChildReconciler(ReconcilerContext ctx, FiberNodePatcher patcher, NodePatchWalk patchWalk,
-            NodeCreateWalk createWalk, FiberElementCleaner cleaner)
+        public ChildReconciler(RuntimeContext ctx, NodePatchWalk patchWalk, NodeCreateWalk createWalk,
+            FiberElementCleaner cleaner)
         {
             _ctx = ctx;
-            _patcher = patcher;
             _patchWalk = patchWalk;
             _createWalk = createWalk;
             _cleaner = cleaner;
@@ -192,7 +189,7 @@ namespace Velvet
             _ctx.ReconcileParent = parent;
             try
             {
-                using var host = _ctx.Host.Styling.OpenChildVariantHost(_ctx.Host.Styling.HostsChildVariant(PortalContainer.HostOf(parent).ElementOrNull()));
+                using var rows = new RowsBracket(_ctx.HostConfig, PortalContainer.HostOf(parent));
                 ReconcileUnder(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
             }
             finally
@@ -205,7 +202,7 @@ namespace Velvet
             double frameBudgetMs, int slotStart, int slotLimit)
         {
             if (_ctx.IsAborted) return;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(parent).ElementOrNull());
+            _ctx.HostConfig.BeforeRows(PortalContainer.HostOf(parent));
 
             // Slot indices are LOGICAL throughout: a slot counts rendered children only, and the
             // reconciler-invisible ones (a relocated z-* element, a filter bounds spacer, a ring band)
@@ -227,7 +224,7 @@ namespace Velvet
             if (PendingIndexedState != null || PendingKeyedState != null)
             {
                 _ctx.SettleBoundaryReproductionsOwedByAPark(
-                    ReconcilerContext.BoundaryRemovalOutcome.Skipped, _boundaryOwedByThisPark);
+                    RuntimeContext.BoundaryRemovalOutcome.Skipped, _boundaryOwedByThisPark);
             }
             DiscardPendingIndexedState();
             DiscardPendingKeyedState();
@@ -267,10 +264,10 @@ namespace Velvet
             };
             VNode?[] oldNodes;
             // The boundary reproductions this container's own walk takes, retirable only once the removal
-            // pass below has run — see ReconcilerContext.EndBoundaryReproductionScope.
+            // pass below has run — see RuntimeContext.EndBoundaryReproductionScope.
             var boundaryScope = _ctx.BeginBoundaryReproductionScope();
             // Only an exception unwinding out of the try below reads this, since both branches assign first.
-            var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+            var removals = RuntimeContext.BoundaryRemovalOutcome.Skipped;
             try
             {
                 // Old side is always expanded structurally into the flat leaf array used for matching.
@@ -290,8 +287,8 @@ namespace Velvet
                     // element descendants render in-scope without a pre-captured snapshot. Orphan
                     // effect-cleanup + sweep and the reorder are performed inside.
                     removals = _general.ReconcileGeneral(parent, oldNodes, newChildren, slotStart, in pairing)
-                        ? ReconcilerContext.BoundaryRemovalOutcome.Ran
-                        : ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+                        ? RuntimeContext.BoundaryRemovalOutcome.Ran
+                        : RuntimeContext.BoundaryRemovalOutcome.Skipped;
                 }
                 else
                 {
@@ -374,8 +371,7 @@ namespace Velvet
             for (var i = 0; i < pending.Count;)
             {
                 var (placeholder, relocated) = pending[i];
-                if (relocated != null && relocated.Place <= place && _ctx.HostConfig.ParentOf(placeholder).ElementOrNull() is { } parent
-                    && _ctx.ChildLists.ParentOf(placeholder) == parent.AsInstance())
+                if (relocated != null && relocated.Place <= place && StandsInItsParent(placeholder))
                 {
                     pending.RemoveAt(i);
                     PlaceRelocated(placeholder, relocated, _ctx.Pass, relocated.Owner);
@@ -383,6 +379,12 @@ namespace Velvet
                 }
                 i++;
             }
+        }
+
+        private bool StandsInItsParent(HostInstance placeholder)
+        {
+            var parent = _ctx.HostConfig.ParentOf(placeholder);
+            return !parent.IsNone && parent.Value is not PortalContainer && _ctx.ChildLists.ParentOf(placeholder) == parent;
         }
 
         private PortalContainer? StagingOf(HostInstance placeholder)
@@ -431,12 +433,9 @@ namespace Velvet
             var placeholder = staging.Placeholder;
             if (staging.Rows.Count == 0)
             {
-                if (!target.IsNone) SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target);
-                if (target.ElementOrNull() is { } element)
-                {
-                    PointerEventsScope.NoteReconciledInto(_ctx, element);
-                    FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, element);
-                }
+                _ctx.HostConfig.BeforeFirstPortalRow(target);
+                _ctx.HostConfig.RowsReconciled(target);
+                _ctx.HostConfig.BeforeRows(target);
             }
             var declaring = _ctx.PortalState[placeholder].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
             var rows = new List<HostInstance>();
@@ -495,10 +494,10 @@ namespace Velvet
             }
         }
 
-        private void PlaceRelocated(HostInstance placeholder, ZLayerMountNode node, ReconcilePass? wave,
+        private void PlaceRelocated(HostInstance placeholder, KeptPlacement kept, ReconcilePass? wave,
             ComponentFiber? owner)
         {
-            void Place() => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder.Element(), node);
+            void Place() => _ctx.HostConfig.PlaceKept(placeholder, kept.Instance);
             if (wave == null || owner == null)
             {
                 _ctx.ChildLists.AtOnce(Place);
@@ -510,8 +509,8 @@ namespace Velvet
             }
             catch (Exception exception)
             {
-                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal.AsInstance()), owner, exception,
-                    node.Real.AsInstance(), node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
+                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, kept.Portal), owner, exception, kept.Instance,
+                    kept.Place != ReconcilePass.NoPlace ? kept.Place : wave.PlaceNow);
             }
         }
 
@@ -520,12 +519,12 @@ namespace Velvet
         // leaf rendered stops the state machine between phases, and an exhausted frame budget parks it. The
         // two differ in who pays the debt — the abort's next pass expands both sides again, while a park is
         // resumed from the old side this one already expanded — which is why the outcome is three-valued.
-        private ReconcilerContext.BoundaryRemovalOutcome FastPathRemovalOutcome()
+        private RuntimeContext.BoundaryRemovalOutcome FastPathRemovalOutcome()
             => PendingIndexedState != null || PendingKeyedState != null
-                ? ReconcilerContext.BoundaryRemovalOutcome.OwedByAContinuation
+                ? RuntimeContext.BoundaryRemovalOutcome.OwedByAContinuation
                 : _ctx.IsAborted
-                    ? ReconcilerContext.BoundaryRemovalOutcome.Skipped
-                    : ReconcilerContext.BoundaryRemovalOutcome.Ran;
+                    ? RuntimeContext.BoundaryRemovalOutcome.Skipped
+                    : RuntimeContext.BoundaryRemovalOutcome.Ran;
 
         // The structural pass of the Reconciler entry that parked, which ran over the children committed so far
         // and cannot see the rest; a resume that parks again leaves it to the one that finishes.
@@ -545,11 +544,11 @@ namespace Velvet
 
             var state = PendingIndexedState.Value;
             PendingIndexedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(state.Parent).ElementOrNull());
+            _ctx.HostConfig.BeforeRows(PortalContainer.HostOf(state.Parent));
             // Read only when the resume unwinds, for the reason Reconcile's own initialiser carries.
             // Deriving the outcome inside the finally instead is what this shape rejects: measured, the
             // unwound resume then retires an entry whose slots the unfinished diff never emptied.
-            var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+            var removals = RuntimeContext.BoundaryRemovalOutcome.Skipped;
             try
             {
                 ReconcileIndexedFrom(state.Parent, state.OldNodes, state.NewNodes,
@@ -572,9 +571,9 @@ namespace Velvet
 
             var state = PendingKeyedState;
             PendingKeyedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(state.Parent).ElementOrNull());
+            _ctx.HostConfig.BeforeRows(PortalContainer.HostOf(state.Parent));
             // Same initialiser discipline as ContinueIndexed.
-            var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
+            var removals = RuntimeContext.BoundaryRemovalOutcome.Skipped;
             try
             {
                 ReconcileKeyedFrom(state, frameBudgetMs);
@@ -639,7 +638,7 @@ namespace Velvet
             }
         }
 
-        // ReconcilerContext.NoteSlotOccupantChanged, for the old rows a parked keyed Pass 2 already took.
+        // RuntimeContext.NoteSlotOccupantChanged, for the old rows a parked keyed Pass 2 already took.
         internal void ReplaceParkedRow(HostInstance from, HostInstance to)
         {
             var rows = _pendingKeyedState?.NewElements;
@@ -704,7 +703,7 @@ namespace Velvet
             var rows = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
-                rows.Resolve(parent, slotStart, available, slotLimit, _patcher);
+                rows.Resolve(parent, slotStart, available, slotLimit, _ctx);
                 for (var i = 0; i < available; i++)
                 {
                     var row = rows.Occupant(i);
@@ -790,7 +789,7 @@ namespace Velvet
             if (occupants == null)
             {
                 occupants = _ctx.BufferPool.RentOldSlotOccupants();
-                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _patcher);
+                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _ctx);
             }
             var inputs = new IndexedPassInputs(parent, oldNodes, newNodes, slotStart, slotLimit, occupants);
 
@@ -1063,7 +1062,7 @@ namespace Velvet
             var occupants = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
-                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _patcher);
+                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _ctx);
                 var pass = new KeyedSyncPass
                 {
                     Parent = parent,
@@ -1432,7 +1431,7 @@ namespace Velvet
             if (state.OldOccupants == null && !state.Parent.IsNone)
             {
                 state.OldOccupants = _ctx.BufferPool.RentOldSlotOccupants();
-                state.OldOccupants.Defer(state.Parent, state.SlotStart, state.OldNodes.Length, state.SlotLimit, _patcher);
+                state.OldOccupants.Defer(state.Parent, state.SlotStart, state.OldNodes.Length, state.SlotLimit, _ctx);
             }
 
             if (frameBudgetMs > 0)

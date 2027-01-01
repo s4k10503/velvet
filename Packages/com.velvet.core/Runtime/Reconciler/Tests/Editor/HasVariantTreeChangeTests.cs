@@ -195,7 +195,7 @@ namespace Velvet.Tests
             using var other = V.Mount(_root, V.Div());
 
             // Act
-            FiberNodePatcher.RefreshHasVariants(other.Root.Reconciler.Context, regionRoot: null);
+            FiberNodePatcher.RefreshHasVariants(other.Root.Reconciler.HostContext(), regionRoot: null);
 
             // Assert
             Assert.That(holderRoot.Q<VisualElement>("holder").ClassListContains("bg-mark"), Is.True);

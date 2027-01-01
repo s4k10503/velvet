@@ -35,7 +35,7 @@ namespace Velvet.Tests
             PanelSimulator.ResetCurrentTime();
             _sim = new EditorPanelSimulator { panelSize = new Vector2(800, 600) };
             _sim.ResetTimePerSimulatedFrameToDefault();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
         }
 
         [TearDown]

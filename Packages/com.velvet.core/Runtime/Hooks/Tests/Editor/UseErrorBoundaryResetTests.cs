@@ -527,7 +527,7 @@ namespace Velvet.Tests
         public void Given_ABoundaryWithASuspenseFallbackRecordedAgainstIt_When_ItTakesAQueuedReset_Then_TheRecordIsGone()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var boundary = new ComponentFiber { Reconciler = reconciler, QueuedReset = QueuedErrorBoundaryReset.AnyLane };
             var suspense = new SuspenseNode { Fallback = V.Label(text: "loading") };
             reconciler.Context.SetSuspenseFallbackShown(boundary, default, default, 0, new ReconcilerContext.SuspenseFallbackRecord(suspense, true));

@@ -22,7 +22,7 @@ namespace Velvet
     //   "entry" side. Screen-space layer hosts only (see its own comment); irrelevant to
     //   V.Portal(targetId:), which never creates a separate panel to route into.
     //
-    // Both share ReconcilerContext.LayerHosts / WorldSpaceBindings (which panels exist) and
+    // Both share PanelState.LayerHosts / WorldSpaceBindings (which panels exist) and
     // FiberEventBindingManager.TryInvokeSynthetic (how a handler is invoked once the right element is
     // found) — see those for the rest of the mechanism this file builds on.
 
@@ -32,8 +32,8 @@ namespace Velvet
     //     on that host's rootVisualElement. A host panel has no physical parent for native bubbling to
     //     continue into (a wholly separate Panel/PanelSettings/UIDocument), so this is the only way
     //     further bubbling can happen at all. The returned Action is invoked by PanelHostFactory.Destroy.
-    //   - ReconcilerContext.BindPortalTarget, ONCE per resolved target of a V.Portal(targetId:)
-    //     or V.Portal(target:) (see ReconcilerContext.SamePanelPortalBridges). A same-panel target DOES
+    //   - PanelState.BindPortalTarget, ONCE per resolved target of a V.Portal(targetId:)
+    //     or V.Portal(target:) (see PanelState.SamePanelPortalBridges). A same-panel target DOES
     //     have a physical parent chain that keeps bubbling on its own, but that chain reflects the
     //     target's OWN position, not the Portal's LOGICAL one, so this bridge still needs to run to
     //     reach the latter. The returned Action is invoked when the last Portal on that target
@@ -103,7 +103,7 @@ namespace Velvet
 
         // Registers the listeners above on bridgeAnchor — either a host panel's new root (called
         // once, from PanelHostFactory) or a resolved same-panel target (once per target, from
-        // ReconcilerContext.BindPortalTarget, which owns the attach-once guard and which element it listens
+        // PanelState.BindPortalTarget, which owns the attach-once guard and which element it listens
         // on). Returns the delegate that releases this hold on the anchor.
         internal static System.Action AttachBridge(VisualElement bridgeAnchor, ReconcilerContext ctx)
         {
@@ -315,10 +315,10 @@ namespace Velvet
         // z-managed element. Null for any other element.
         private static VisualElement? RelocatedParent(VisualElement element, ReconcilerContext ctx)
         {
-            var slot = ctx.ZLayerMembers.TryGetValue(element, out var member) ? member.Placeholder : element;
+            var slot = ctx.Host.ZLayers.ZLayerMembers.TryGetValue(element, out var member) ? member.Placeholder : element;
             var parent = ElementLists.ParentOf(slot);
             if (parent == null) return null;
-            return ctx.PortalHoldingRow(slot) ?? (ReferenceEquals(slot, element) ? null : slot);
+            return ctx.Host.Panels.PortalHoldingRow(slot) ?? (ReferenceEquals(slot, element) ? null : slot);
         }
 
         // A portal's child answers to the placeholder standing at the portal's call site, whatever element it
@@ -326,10 +326,10 @@ namespace Velvet
         // to its parent.
         private static VisualElement? LogicalParent(VisualElement element, ReconcilerContext ctx)
         {
-            var slot = ctx.ZLayerMembers.TryGetValue(element, out var member) ? member.Placeholder : element;
+            var slot = ctx.Host.ZLayers.ZLayerMembers.TryGetValue(element, out var member) ? member.Placeholder : element;
             var parent = ElementLists.ParentOf(slot);
             if (parent == null) return null;
-            var placeholder = ctx.PortalHoldingRow(slot);
+            var placeholder = ctx.Host.Panels.PortalHoldingRow(slot);
             return placeholder != null ? LogicalParent(placeholder, ctx) : parent;
         }
     }
@@ -353,7 +353,7 @@ namespace Velvet
     // Key events also route by FOCUS, not position — a separate concern from this class.
     internal static class FiberCrossPanelPointerRouter
     {
-        // Registered once per main panel (ReconcilerContext.CrossPanelRouterAttached guards against a
+        // Registered once per main panel (PanelState.CrossPanelRouterAttached guards against a
         // second V.Mount call onto the same target re-registering). TrickleDown so this runs BEFORE the
         // main panel's own element handlers get a chance — rerouting must preempt them, not race them.
         internal static void AttachToMainPanel(VisualElement mainPanelRoot, ReconcilerContext ctx)
@@ -371,7 +371,7 @@ namespace Velvet
             if (mainPanel == null || mainPanel.contextType != ContextType.Player) return;
 
             List<PanelHostRecord>? candidates = null;
-            foreach (var kvp in ctx.LayerHosts)
+            foreach (var kvp in ctx.Host.Panels.LayerHosts)
             {
                 (candidates ??= new List<PanelHostRecord>()).Add(kvp.Value);
             }

@@ -556,7 +556,7 @@ namespace Velvet.Tests
             // update below.
             s_child = () => V.Component(RefThrowingListRender, key: "list-host");
             _mounted = V.Mount(_root, V.Component(LayoutFallbackBoundaryRender, key: "boundary"), RecordingOrder);
-            var controller = _mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>("rows")];
+            var controller = _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>("rows")];
 
             // Act
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
@@ -569,10 +569,10 @@ namespace Velvet.Tests
         public void Given_AFallbackWithALayoutEffect_When_ABoundaryAboveAVirtualListCatchesARenderErrorInsideAnItemInARangeRenderedOutsideAPass_Then_TheFallbacksLayoutEffectRunsAndTheReportFollowsIt()
         {
             // Arrange — the throwing component sits in the element the item returns rather than being the item:
-            // a component item mounts through FiberRenderer.Mount, whose own end commits what the catch left.
+            // a component item mounts through FiberRenderer.MountWork, whose own end commits what the catch left.
             s_child = () => V.Component(RenderThrowingItemListRender, key: "list-host");
             _mounted = V.Mount(_root, V.Component(LayoutFallbackBoundaryRender, key: "boundary"), RecordingOrder);
-            var controller = _mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>("rows")];
+            var controller = _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>("rows")];
 
             // Act
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
@@ -661,7 +661,7 @@ namespace Velvet.Tests
 
         private int OwedCaptureBoundaries()
         {
-            var field = typeof(ReconcilerContext)
+            var field = typeof(RuntimeContext)
                 .GetField("BoundariesOwedCaptures", BindingFlags.NonPublic | BindingFlags.Instance);
             return field == null ? -1 : ((ICollection)field.GetValue(_mounted.Root.Reconciler.Context)).Count;
         }
@@ -723,7 +723,7 @@ namespace Velvet.Tests
             // entry of its own waiting; the new item mounts through a mount of its own, whose commit is
             // scoped to that item.
             _mounted = V.Mount(_root, V.Component(PatchedRowListHostRender, key: "host"), RecordingOrder);
-            var controller = _mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>("rows")];
+            var controller = _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>("rows")];
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .SetValue(controller, 100f);
@@ -743,16 +743,16 @@ namespace Velvet.Tests
         // of raising out of these helpers.
         private long CatchesSoFar()
         {
-            var field = typeof(ReconcilerContext)
+            var field = typeof(RuntimeContext)
                 .GetField("NextCaughtErrorSequence", BindingFlags.NonPublic | BindingFlags.Instance);
             return field == null ? -1 : (long)field.GetValue(_mounted.Root.Reconciler.Context);
         }
 
-        private int ReportsKept() => ReportsKept(_mounted.Root.Reconciler.Context);
+        private int ReportsKept() => ReportsKept(_mounted.Root.Reconciler.HostContext());
 
         private static int ReportsKept(ReconcilerContext context)
         {
-            var field = typeof(ReconcilerContext)
+            var field = typeof(RuntimeContext)
                 .GetField("PendingCaughtErrorReports", BindingFlags.NonPublic | BindingFlags.Instance);
             return field == null ? -1 : ((ICollection)field.GetValue(context)).Count;
         }
@@ -762,7 +762,7 @@ namespace Velvet.Tests
         {
             // Arrange — recorded directly, because a pending report is hard to reach through a mount.
             _mounted = V.Mount(_root, V.Label(text: "ok"), CaughtErrors.Unlogged);
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             FiberErrorBoundary.RecordCatch(context, new ComponentFiber(), new InvalidOperationException("boom"), new ErrorInfo(""));
             var keptBefore = ReportsKept(context);
 

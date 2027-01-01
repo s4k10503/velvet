@@ -96,7 +96,7 @@ namespace Velvet.Tests
         {
             s_disposeAttempts = 0;
             s_throwOnDispose = true;
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
             _scopeFactory = new ThrowingRouteScopeFactory();
             _router = new Router(
@@ -304,7 +304,7 @@ namespace Velvet.Tests
 
             // Act — the teardown that disposes every fiber still registered.
             _reconciler.Dispose();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
 
             // Assert
             Assert.That(_scopeFactory.Scopes[0].DisposeCount, Is.EqualTo(1));
@@ -380,7 +380,7 @@ namespace Velvet.Tests
 
             // Act
             _reconciler.Dispose();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
 
             // Assert — one attempt means the first throw stranded the rest of the teardown.
             Assert.That(s_disposeAttempts, Is.EqualTo(2));
@@ -495,7 +495,7 @@ namespace Velvet.Tests
         private static (string Escaped, string Names) PresenceNamesAfterRemovalBeside(bool throwOnDispose)
         {
             s_throwOnDispose = throwOnDispose;
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var committed = new VNode[] { Presence("a"), RoutedOutlet() };
             reconciler.Reconcile(root, Array.Empty<VNode>(), committed);

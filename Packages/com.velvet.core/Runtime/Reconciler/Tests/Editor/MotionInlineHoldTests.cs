@@ -37,7 +37,7 @@ namespace Velvet.Tests
         public void SetUp()
         {
             _root = new VisualElement();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             s_keyStore = null;
             s_child = null;
         }
@@ -212,7 +212,7 @@ namespace Velvet.Tests
                 ["right"] = $"translate-x-[40px] {token}",
             };
             var card = Render(variants, null, "left", "right");
-            return (card, _reconciler.Context);
+            return (card, _reconciler.HostContext());
         }
 
         // GREEN_ON_BASE(characterization): the base configures a pose's variant tokens at the render.

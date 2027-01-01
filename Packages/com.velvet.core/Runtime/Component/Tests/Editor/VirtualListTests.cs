@@ -277,7 +277,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(ComponentAheadOfListHostRender, key: "host"));
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()], 50f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()], 50f);
             s_setRefHostTick.Invoke(1);
 
             // Act
@@ -309,7 +309,7 @@ namespace Velvet.Tests
                 itemHeight: 50f,
                 renderer: item => V.Div(key: item, children: new VNode[] { V.Component(LayoutEffectItemRender, key: "row") }),
                 overscan: 0));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()];
 
             // Act
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
@@ -380,7 +380,7 @@ namespace Velvet.Tests
             controller.UpdateVisibleRange(scrollY: 150f, viewportHeight: 200f);
 
             // Assert: exactly one clip binding per rendered item — no double-wrap residue.
-            Assert.That(Reconciler.Context.Host.Paint.ClipPathBindings.Count, Is.EqualTo(visibleContainer.childCount));
+            Assert.That(Reconciler.HostContext().Host.Paint.ClipPathBindings.Count, Is.EqualTo(visibleContainer.childCount));
         }
 
         // GREEN_ON_BASE(refactor): the update runs as an entry here, and the base replaces the row in the range that follows it.
@@ -463,7 +463,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(RendererKeyedRowsHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
             var visibleContainer = scrollView.contentContainer.ElementAt(1);
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var markSetterCaptured = !s_keptRowMark.Equals(default(StateUpdater<string>));
             s_keptRowMark.Invoke("b");
@@ -497,7 +497,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(UnkeyedRowsHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
             var visibleContainer = scrollView.contentContainer.ElementAt(1);
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var markSetterCaptured = !s_keptRowMark.Equals(default(StateUpdater<string>));
             s_keptRowMark.Invoke("b");
@@ -569,7 +569,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(NullKeyedRowsHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
             var visibleContainer = scrollView.contentContainer.ElementAt(1);
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var markSetterCaptured = !s_keptRowMark.Equals(default(StateUpdater<string>));
             s_keptRowMark.Invoke("b");
@@ -599,7 +599,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(NullKeyedRowsHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var markSetterCaptured = !s_keptRowMark.Equals(default(StateUpdater<string>));
             s_keptRowMark.Invoke("b");
@@ -765,7 +765,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(SharedKeyRowsHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
             var visibleContainer = scrollView.contentContainer.ElementAt(1);
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var markSetterCaptured = !s_keptRowMark.Equals(default(StateUpdater<string>));
             s_keptRowMark.Invoke("b");
@@ -811,7 +811,7 @@ namespace Velvet.Tests
             s_marksById.Clear();
             mounted = V.Mount(root, V.Component(SharedKeyMarkedByIdHostRender, key: "host"));
             scrollView = root.Q<ScrollView>();
-            controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var captured = s_marksById.TryGetValue("item-1", out var first)
                 & s_marksById.TryGetValue("item-2", out var second);
@@ -934,7 +934,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(FourMarkedRowsHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
             var captured = s_marksById.TryGetValue("item-2", out var second)
                 & s_marksById.TryGetValue("item-3", out var third);
@@ -1640,7 +1640,7 @@ namespace Velvet.Tests
             ResetRowRecords();
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(HalfBuiltComponentChildHostRender, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()];
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 250f);
             s_refusingRowId = "item-5";
             var thrown = "nothing";
@@ -1682,7 +1682,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(RowBoundaryListHostRender, key: "host"), CaughtErrors.Unlogged);
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()], 200f);
 
             // Act
             s_rowBoundaryHostSetTick.Invoke(1);
@@ -1708,7 +1708,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root, V.Component(RowFailureCatcherHostRender, key: "host"), CaughtErrors.Unlogged);
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()], 200f);
             UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
                 new System.Text.RegularExpressions.Regex("reconciling the fallback UI threw"));
             UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
@@ -1746,7 +1746,7 @@ namespace Velvet.Tests
                     }),
                 }),
                 overscan: 0));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()];
 
             // Act
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
@@ -1768,7 +1768,7 @@ namespace Velvet.Tests
                 root, V.Component(EnterRowListHostRender, key: "host"), CaughtErrors.Unlogged);
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()], 200f);
 
             // Act
             s_enterRowHostSetTick.Invoke(1);
@@ -1793,7 +1793,7 @@ namespace Velvet.Tests
                 root, V.Component(OuterBoundaryListHostRender, key: "host"), CaughtErrors.Unlogged);
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()], 200f);
+                .SetValue(mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()], 200f);
 
             // Act
             s_outerBoundarySetTick.Invoke(1);
@@ -1967,7 +1967,7 @@ namespace Velvet.Tests
             ResetRowRecords();
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(BoundaryOverListRender, key: "host"), CaughtErrors.Unlogged);
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()];
             s_refusingRowId = "item-2";
 
             // Act
@@ -1988,7 +1988,7 @@ namespace Velvet.Tests
             ResetRowRecords();
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(BoundaryOverListRender, key: "host"), CaughtErrors.Unlogged);
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[root.Q<ScrollView>()];
             s_refusingRowId = "item-2";
 
             // Act
@@ -2050,7 +2050,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(ItemHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
 
             // Act: the visible range renders items (no live panel; drive the range directly).
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
@@ -2068,7 +2068,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(RerenderItemHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
-            mounted.Root.Reconciler.Context.VirtualListControllers[scrollView].UpdateVisibleRange(0f, 200f);
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView].UpdateVisibleRange(0f, 200f);
             Assume.That(s_lastSeen, Is.EqualTo("provided"), "Precondition: the item mounted under the provided context");
 
             // Act: an item re-renders on its own setState (no host / controller re-render).
@@ -2089,7 +2089,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             var mounted = V.Mount(root, V.Component(ItemHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
-            mounted.Root.Reconciler.Context.VirtualListControllers[scrollView].UpdateVisibleRange(0f, 200f);
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView].UpdateVisibleRange(0f, 200f);
             Assume.That(s_lastSeen, Is.EqualTo("provided"), "Precondition: items mounted under the host context");
 
             // Act + Assert: tearing down disposes items via both the VE-anchored sweep and the controller
@@ -2136,7 +2136,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(InnerProviderItemHostRender, key: "host"));
             var scrollView = root.Q<ScrollView>();
-            mounted.Root.Reconciler.Context.VirtualListControllers[scrollView].UpdateVisibleRange(0f, 200f);
+            mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView].UpdateVisibleRange(0f, 200f);
             Assume.That(s_innerSeen, Is.EqualTo("inner-provided"), "Precondition: the item read its own Provider on mount");
 
             // Act: the consumer re-renders on its own setState (no host / controller re-render).

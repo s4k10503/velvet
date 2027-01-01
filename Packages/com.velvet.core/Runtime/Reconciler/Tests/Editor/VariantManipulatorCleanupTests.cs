@@ -228,9 +228,9 @@ namespace Velvet.Tests
                 "Precondition: the two renders carry distinct (content-identical) class array instances");
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), oldTree);
             var leaf = scope.Root[0];
-            Assume.That(scope.Reconciler.Context.Host.Styling.VariantManipulators.ContainsKey(leaf), Is.True,
+            Assume.That(scope.Reconciler.HostContext().Host.Styling.VariantManipulators.ContainsKey(leaf), Is.True,
                 "Precondition: the hover: leaf is tracked while mounted");
-            var manipulator = scope.Reconciler.Context.Host.Styling.VariantManipulators[leaf];
+            var manipulator = scope.Reconciler.HostContext().Host.Styling.VariantManipulators[leaf];
             var payloadsBefore = HoverPayloadsOf(manipulator);
 
             // Act — patch with the content-identical, freshly allocated class array.
@@ -255,14 +255,14 @@ namespace Velvet.Tests
             var newTree = new VNode[] { V.Label(name: "leaf", className: "flex", text: "x") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), oldTree);
             var leaf = scope.Root[0];
-            var trackedBefore = scope.Reconciler.Context.Host.Styling.VariantManipulators.ContainsKey(leaf);
+            var trackedBefore = scope.Reconciler.HostContext().Host.Styling.VariantManipulators.ContainsKey(leaf);
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, oldTree, newTree);
 
             // Assert
             Assert.That(
-                (trackedBefore, ReferenceEquals(scope.Root[0], leaf), scope.Reconciler.Context.Host.Styling.VariantManipulators.ContainsKey(leaf)),
+                (trackedBefore, ReferenceEquals(scope.Root[0], leaf), scope.Reconciler.HostContext().Host.Styling.VariantManipulators.ContainsKey(leaf)),
                 Is.EqualTo((true, true, false)));
         }
     }

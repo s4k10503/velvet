@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using Unity.Profiling;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -58,34 +57,13 @@ namespace Velvet
 
         #region Lifecycle
 
-        // Attaches the fiber to mountPoint and runs the initial render + layout effects.
-        // fiber: Fiber to mount. Must not already be mounted.
-        // mountPoint: VisualElement that hosts the rendered tree. Must not be null.
-        // sharedContext: see SetupMount.
-        // onCaughtError, onUncaughtError, motionClock: read only where this mount makes the context.
-        public static void Mount(
-            ComponentFiber fiber, VisualElement mountPoint, ReconcilerContext? sharedContext = null,
-            Action<Exception, ErrorInfo>? onCaughtError = null, MotionClock? motionClock = null,
-            Action<Exception, ErrorInfo>? onUncaughtError = null)
-        {
-            if (mountPoint == null) throw new ArgumentNullException(nameof(mountPoint));
-            var context = sharedContext ?? fiber.Parent?.Reconciler?.Context;
-            if (context != null) SetupMount(fiber, mountPoint.AsInstance(), context);
-            else
-            {
-                SetupRoot(fiber, callbacks => new UIToolkitHost((Reconciler)callbacks, mountPoint, motionClock),
-                    onCaughtError, onUncaughtError);
-            }
-            RenderMounted(fiber);
-        }
-
-        internal static void MountWork(ComponentFiber fiber, HostInstance mountPoint, ReconcilerContext sharedContext)
+        internal static void MountWork(ComponentFiber fiber, HostInstance mountPoint, RuntimeContext sharedContext)
         {
             SetupMount(fiber, mountPoint, sharedContext);
             RenderMountedWork(fiber, opensWave: false);
         }
 
-        private static void RenderMounted(ComponentFiber fiber)
+        internal static void RenderMounted(ComponentFiber fiber)
         {
             if (FiberExecutionContext.IsSet)
             {
@@ -150,7 +128,7 @@ namespace Velvet
         // no Reconcile is issued from the fiber itself. The caller is responsible for placing the
         // output VEs into parent.children at slotStart.
         // sharedContext: see SetupMount.
-        public static void MountInline(ComponentFiber fiber, HostInstance parent, int slotStart, ReconcilerContext sharedContext)
+        public static void MountInline(ComponentFiber fiber, HostInstance parent, int slotStart, RuntimeContext sharedContext)
         {
             SetupMount(fiber, parent, sharedContext);
             fiber.IsInlineMounted = true;
@@ -263,7 +241,7 @@ namespace Velvet
             fiber.Reconciler?.Context.BatchScheduler.Remove(fiber);
         }
 
-        // sharedContext: the ReconcilerContext this fiber must join, when its creator already knows
+        // sharedContext: the RuntimeContext this fiber must join, when its creator already knows
         // one authoritatively — ComponentRegistry passes its own _ctx here (both its inline and
         // wrapper-mounted GetOrCreate paths), since a fiber it creates always belongs to that
         // context regardless of tree position. Deriving the context from fiber.Parent?.Reconciler?.Context
@@ -273,29 +251,25 @@ namespace Velvet
         // through V.Mount, e.g. a hand-authored tree in a test — has nothing on FiberStack, so a nested
         // ComponentNode's fiber.Parent stays null even though ComponentRegistry itself is unambiguously
         // running inside a real, non-orphaned context. Falling back to bootstrapping a fresh, unrelated
-        // Reconciler+ReconcilerContext there silently detaches the fiber from the caller's registries /
+        // Reconciler+RuntimeContext there silently detaches the fiber from the caller's registries /
         // FiberStack / IsAborted flag.
-        private static void SetupMount(ComponentFiber fiber, HostInstance mountPoint, ReconcilerContext sharedContext)
+        internal static void SetupMount(ComponentFiber fiber, HostInstance mountPoint, RuntimeContext sharedContext)
         {
             RefuseMounted(fiber);
             if (mountPoint.IsNone) throw new ArgumentNullException(nameof(mountPoint));
             Join(fiber, new Reconciler(sharedContext), mountPoint);
-            // A Reconciler built on its own has no container to read the theme from.
-            if (sharedContext.ThemeRoot == null && sharedContext.HostConfig is UIToolkitHost host)
-            {
-                host.ReadThemeFrom(mountPoint.Element());
-            }
+            sharedContext.HostConfig.MountsAt(mountPoint.Value is PortalContainer portal ? portal.Placeholder : mountPoint);
         }
 
-        // Mounts fiber as the root of a tree of its own, on the host makeHost builds.
+        // Mounts fiber as the root of a tree of its own, on the host makeHost builds for context.
         // onCaughtError, onUncaughtError: written before the render that follows, since that first render can already
         // throw into a boundary.
-        internal static void SetupRoot(ComponentFiber fiber, Func<IHostCallbacks, HostConfig> makeHost,
+        internal static void SetupRoot(ComponentFiber fiber, RuntimeContext context,
+            Func<IHostCallbacks, HostConfig> makeHost,
             Action<Exception, ErrorInfo>? onCaughtError, Action<Exception, ErrorInfo>? onUncaughtError)
         {
             RefuseMounted(fiber);
-            var reconciler = new Reconciler(makeHost);
-            var context = reconciler.Context;
+            var reconciler = new Reconciler(context, makeHost);
             var container = context.HostConfig.Container;
             Join(fiber, reconciler, container);
             // The batch scheduler registers its single drain callback on a tree-stable anchor: the
@@ -329,7 +303,7 @@ namespace Velvet
             fiber.IsDisposed = false;
         }
 
-        // Unmounts the fiber and runs child VisualElement removal and effect cleanup.
+        // Unmounts the fiber and runs child element removal and effect cleanup.
         // Returns immediately if the fiber is not mounted.
         // fiber: Fiber to unmount.
         public static void Unmount(ComponentFiber fiber)
@@ -408,7 +382,7 @@ namespace Velvet
                 if (fiber.Parent == null)
                 {
                     var context = fiber.Reconciler!.Context;
-                    if (fiber.MountPoint.ElementOrNull() is { } container) FiberNodePatcher.RestyleTreeAround(context, container);
+                    if (!fiber.MountPoint.IsNone) HostCommitQueue.RowsTakenOut(context.HostConfig, fiber.MountPoint);
                     // No commit follows the pass that takes a root down.
                     context.RunPendingCompletions();
                 }
@@ -766,13 +740,13 @@ namespace Velvet
         }
 
         // Takes the context rather than the fiber, whose own a render can clear by disposing it.
-        private static void LeaveSuspendedPrimary((ReconcilerContext? Context, SuspendedPrimary Primary) enclosing)
+        private static void LeaveSuspendedPrimary((RuntimeContext? Context, SuspendedPrimary Primary) enclosing)
         {
             if (enclosing.Context != null) enclosing.Context.SuspendedPrimary = enclosing.Primary;
         }
 
         // The outermost render decides how every Suspense its walk reaches takes a suspend. Returns what to put back.
-        private static (ReconcilerContext? Context, SuspendedPrimary Primary) EnterSuspendedPrimary(
+        private static (RuntimeContext? Context, SuspendedPrimary Primary) EnterSuspendedPrimary(
             ComponentFiber fiber, SuspenseRetry retry, bool outermost)
         {
             if (fiber.Reconciler?.Context is not { } context) return default;
@@ -1066,7 +1040,7 @@ namespace Velvet
                 && !owner.Reconciler!.Context.IsBoundaryShowingFallback(boundary);
 
         private static void GiveUpTheWave(
-            ReconcilerContext context, ComponentFiber owner, bool transitionPass, ComponentFiber? boundary)
+            RuntimeContext context, ComponentFiber owner, bool transitionPass, ComponentFiber? boundary)
         {
             if (context.SuspendDiscardsWave) return;
             context.SuspendDiscardsWave = true;
@@ -1076,7 +1050,7 @@ namespace Velvet
 
         // Whether the wave gives itself up at a suspend that no Suspense shows a fallback for, and renders on. One whose
         // Suspense is above the pass stops instead, since the wave behind it renders the updates again from there.
-        internal static bool GoesOnInAPassGivenUp(ReconcilerContext context)
+        internal static bool GoesOnInAPassGivenUp(RuntimeContext context)
         {
             if (!context.WaveCanBeGivenUp || context.GivenUpWaveStops || !context.EveryOpenPrimaryDeclines) return false;
             var (reader, read) = (context.SuspendingReader, context.SuspendingRead);
@@ -1086,7 +1060,7 @@ namespace Velvet
             return true;
         }
 
-        private static bool GivesTheWaveUp(ReconcilerContext context)
+        private static bool GivesTheWaveUp(RuntimeContext context)
         {
             if (context.PassOwner is not { } owner) return false;
             var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
@@ -1104,7 +1078,7 @@ namespace Velvet
 
         // A render error met in a wave already given up. A transition's waits with the wave, unless a boundary its own walk
         // renders takes it; an update's is shown at once where the boundary taking it replaces all that suspended.
-        internal static void MeetTheGiveUp(ReconcilerContext? context, ComponentFiber? boundary)
+        internal static void MeetTheGiveUp(RuntimeContext? context, ComponentFiber? boundary)
         {
             if (context is not { WaveOpen: true, SuspendDiscardsWave: true, SuspendedPass: { } given }) return;
             if (boundary != null && !context.SuspendedInTransition

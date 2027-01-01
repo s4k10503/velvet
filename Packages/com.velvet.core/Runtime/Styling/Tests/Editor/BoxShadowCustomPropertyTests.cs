@@ -27,7 +27,7 @@ namespace Velvet.Tests
         {
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new VNode[] { V.Div(className: classes) });
-            return scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(scope.Root[0], out var binding)
+            return scope.Reconciler.HostContext().Host.Paint.ShadowBindings.TryGetValue(scope.Root[0], out var binding)
                 ? string.Join(",", Array.ConvertAll(binding.Layers, Describe))
                 : "none";
         }
@@ -226,7 +226,7 @@ namespace Velvet.Tests
         {
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new VNode[] { V.Div(className: classes) });
-            var composed = scope.Reconciler.Context.Host.VariantGates.VariantGateClasses[scope.Root[0]].Resolved ?? Array.Empty<string>();
+            var composed = scope.Reconciler.HostContext().Host.VariantGates.VariantGateClasses[scope.Root[0]].Resolved ?? Array.Empty<string>();
             var payload = Array.FindIndex(composed,
                 token => token.StartsWith(prefix, StringComparison.Ordinal) && token != literal && token != reader);
             return payload < 0 ? int.MinValue : payload - Array.IndexOf(composed, literal);
@@ -527,7 +527,7 @@ namespace Velvet.Tests
         {
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new VNode[] { V.Div(className: classes) });
-            return scope.Reconciler.Context.Host.VariantGates.VariantGateClasses.TryGetValue(scope.Root[0], out var state)
+            return scope.Reconciler.HostContext().Host.VariantGates.VariantGateClasses.TryGetValue(scope.Root[0], out var state)
                 ? state.Resolved ?? Array.Empty<string>()
                 : Array.Empty<string>();
         }

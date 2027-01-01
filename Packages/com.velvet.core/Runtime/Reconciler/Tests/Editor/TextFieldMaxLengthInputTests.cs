@@ -20,7 +20,7 @@ namespace Velvet.Tests
         public void SetUp()
         {
             _host = new HeadlessEditorPanelHost();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             _root = new VisualElement();
             _host.Root.Add(_root);
             _clipboard = GUIUtility.systemCopyBuffer;

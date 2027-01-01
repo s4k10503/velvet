@@ -156,7 +156,7 @@ namespace Velvet.Tests
         private static BandView Band(VisualElement parent, bool front) => new(parent, front);
 
         private static bool IsZManaged(ReconcilerContext ctx, VisualElement element)
-            => element != null && ctx.ZLayerMembers.ContainsKey(element);
+            => element != null && ctx.Host.ZLayers.ZLayerMembers.ContainsKey(element);
 
         private static string Names(BandView band) => band.Names;
 
@@ -369,7 +369,7 @@ namespace Velvet.Tests
             Assert.That((whileHovered, ZBandProbe.PaintOrder(parent)), Is.EqualTo(("b,a", "a,b")));
         }
 
-        // GREEN_ON_BASE(characterization): the base already takes a second pin; deleting `ctx.PinnedGhosts.Remove(ghost);` from PinGhost reddens it.
+        // GREEN_ON_BASE(characterization): the base already takes a second pin; deleting `ctx.Host.ZLayers.PinnedGhosts.Remove(ghost);` from PinGhost reddens it.
         [Test]
         public void Given_AGhostAlreadyPinned_When_ItIsPinnedAgain_Then_ItStaysPinned()
         {
@@ -377,14 +377,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new VNode[] { V.Div(name: "ghost") });
             var ghost = scope.Root.Q<VisualElement>("ghost");
-            var ctx = scope.Reconciler.Context;
+            var ctx = scope.Reconciler.HostContext();
             FiberZLayerCoordinator.PinGhost(ctx, ghost);
 
             // Act
             FiberZLayerCoordinator.PinGhost(ctx, ghost);
 
             // Assert
-            Assert.That(ctx.PinnedGhosts.TryGetValue(ghost, out _), Is.True);
+            Assert.That(ctx.Host.ZLayers.PinnedGhosts.TryGetValue(ghost, out _), Is.True);
         }
 
         [Test]
@@ -395,15 +395,15 @@ namespace Velvet.Tests
             var rows = new VNode[] { V.Label(text: "ghost") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), rows);
             var ghost = scope.Root[0];
-            var ctx = scope.Reconciler.Context;
+            var ctx = scope.Reconciler.HostContext();
             FiberZLayerCoordinator.PinGhost(ctx, ghost);
-            var pinned = ctx.PinnedGhosts.TryGetValue(ghost, out _);
+            var pinned = ctx.Host.ZLayers.PinnedGhosts.TryGetValue(ghost, out _);
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, rows, Array.Empty<VNode>());
 
             // Assert — null where the pin never took, which False cannot match
-            bool? stillPinned = pinned ? ctx.PinnedGhosts.TryGetValue(ghost, out _) : null;
+            bool? stillPinned = pinned ? ctx.Host.ZLayers.PinnedGhosts.TryGetValue(ghost, out _) : null;
             Assert.That(stillPinned, Is.False);
         }
 
@@ -444,7 +444,7 @@ namespace Velvet.Tests
         {
             // Arrange — as above, with x wrapped for its clip-path, and parked once x is created and before it is placed.
             using var scope = new ReconcilerScope();
-            var ctx = scope.Reconciler.Context;
+            var ctx = scope.Reconciler.HostContext();
             var before = new VNode[] { V.Div(key: "a", name: "a"), V.Div(key: "b", name: "b"), V.Div(key: "c", name: "c") };
             var after = new VNode[]
             {
@@ -471,7 +471,7 @@ namespace Velvet.Tests
             static int FactsOutsideTheTree(ReconcilerContext context)
             {
                 var count = 0;
-                foreach (var element in context.StackingFacts.Keys)
+                foreach (var element in context.Host.ZLayers.StackingFacts.Keys)
                 {
                     if (element.hierarchy.parent == null)
                     {
@@ -545,7 +545,7 @@ namespace Velvet.Tests
             // Act
             store.Set("absolute z-10");
             mounted.FlushStateForTest();
-            var relocated = IsZManaged(mounted.Root.Reconciler.Context, child);
+            var relocated = IsZManaged(mounted.Root.Reconciler.HostContext(), child);
             store.Set("absolute -z-10");
             mounted.FlushStateForTest();
             store.Set("absolute");
@@ -628,7 +628,7 @@ namespace Velvet.Tests
             s_reuseStore = store;
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(ReuseHost, key: "root"));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var original = root.Q<Button>("b");
             var originalMountedZManaged = IsZManaged(ctx, original);
             store.Set(1);
@@ -646,7 +646,7 @@ namespace Velvet.Tests
             // z-layer case. The unmount teardown the arrange step depends on needs no term of its own: the
             // same instance still registered after it would fail the third.
             Assert.That(
-                (originalMountedZManaged, ReferenceEquals(rented, original), ctx.ZLayerMembers.ContainsKey(rented)),
+                (originalMountedZManaged, ReferenceEquals(rented, original), ctx.Host.ZLayers.ZLayerMembers.ContainsKey(rented)),
                 Is.EqualTo((true, true, false)));
         }
 
@@ -701,7 +701,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(ZToNoneHost, key: "root"));
             var child = root.Q<VisualElement>("child");
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var zManagedBeforeTheChange = IsZManaged(ctx, child);
 
             // Act
@@ -734,7 +734,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(NoneToZHost, key: "root"));
             var child = root.Q<VisualElement>("child");
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var startedAsAnOrdinaryDirectChild = ReferenceEquals(root.Q<VisualElement>("parent").ElementAt(0), child);
 
             // Act
@@ -906,7 +906,7 @@ namespace Velvet.Tests
             s_clipAddedStore = store;
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(ClipAddedHost, key: "root"));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var card = root.Q<VisualElement>("card");
             var stacked = new[] { "z-10" };
             ctx.Host.Paint.PaintLeases.Open(card, stacked, stacked, isExit: false);
@@ -1225,7 +1225,7 @@ namespace Velvet.Tests
                 V.Div(name: "a", className: "absolute z-10"),
                 V.Div(name: "b", className: "absolute z-10"),
             }));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var parent = root.Q<VisualElement>("parent");
             void MarkPending() => FiberZLayerCoordinator.NoteChildrenReconciled(ctx, parent);
             MarkPending();
@@ -1300,7 +1300,7 @@ namespace Velvet.Tests
                 V.Div(name: "b", className: "absolute z-20"),
                 V.Div(name: "c", className: "absolute -z-10"),
             }));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
 
             // Act
             FiberZLayerCoordinator.Restack(ctx, root.Q<VisualElement>(moved), newZ);
@@ -1319,7 +1319,7 @@ namespace Velvet.Tests
             {
                 V.Div(name: "a"),
             }));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var parent = root.Q<VisualElement>("parent");
             var queued = new VisualElement { name = "queued" };
             queued.AddToClassList("absolute");
@@ -1353,7 +1353,7 @@ namespace Velvet.Tests
                 V.Div(name: "consumer", className: "absolute z-10"),
                 V.Div(name: "later", className: "peer"),
             }));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
 
             // Act
             var found = new List<VisualElement>();
@@ -1374,7 +1374,7 @@ namespace Velvet.Tests
                 V.Div(name: "source", className: "peer absolute z-10"),
                 V.Div(name: "consumer"),
             }));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var source = root.Q<VisualElement>("source");
 
             // Act
@@ -1435,7 +1435,7 @@ namespace Velvet.Tests
             {
                 V.Anchored(target: null, name: "child", className: "z-10"),
             }));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             // The wrapper V.Anchored renders holds the z-* class, and the element named below sits inside it.
             var child = root.Q<VisualElement>("child").parent;
             var carriesNoAbsoluteClass = child != null && !child.ClassListContains("absolute");
@@ -1469,7 +1469,7 @@ namespace Velvet.Tests
             s_moveStore = store;
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(MoveZManagedHost, key: "root"));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var zchild = root.Q<VisualElement>("zchild");
             var registeredBeforeTheMove = IsZManaged(ctx, zchild);
 
@@ -1482,7 +1482,7 @@ namespace Velvet.Tests
             // Placeholder) if the registration itself was lost, so this also proves the "stays registered" half.
             var list = root.Q<VisualElement>("list");
             var memberAfter = default(ZLayerMember);
-            if (zchild != null) { ctx.ZLayerMembers.TryGetValue(zchild, out memberAfter); }
+            if (zchild != null) { ctx.Host.ZLayers.ZLayerMembers.TryGetValue(zchild, out memberAfter); }
             var lastLogicalIndex = RowModelAccess.ToPhysical(list, ElementLists.RenderedCount(list) - 1);
             var stillRegisteredAtTrackedPosition = memberAfter.Placeholder != null
                 && ReferenceEquals(list.ElementAt(lastLogicalIndex), memberAfter.Placeholder);
@@ -1512,7 +1512,7 @@ namespace Velvet.Tests
             s_moveStore = store;
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(ReverseZManagedHost, key: "root"));
-            var placeholders = mounted.Root.Reconciler.Context.Host.Occupants.ZLayerPlaceholders;
+            var placeholders = mounted.Root.Reconciler.HostContext().Host.Occupants.ZLayerPlaceholders;
 
             // Act
             store.Set(true);
@@ -1594,7 +1594,7 @@ namespace Velvet.Tests
             // Assert
             var m = root.Q<VisualElement>("m");
             Assert.That(
-                (IsZManaged(mounted.Root.Reconciler.Context, m),
+                (IsZManaged(mounted.Root.Reconciler.HostContext(), m),
                     Band(root.Q<VisualElement>("parent"), front: true).Contains(m)),
                 Is.EqualTo((true, true)));
         }
@@ -1615,7 +1615,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                (startedAsAnOrdinaryDirectChild, IsZManaged(mounted.Root.Reconciler.Context, m)),
+                (startedAsAnOrdinaryDirectChild, IsZManaged(mounted.Root.Reconciler.HostContext(), m)),
                 Is.EqualTo((true, true)));
         }
 
@@ -1627,7 +1627,7 @@ namespace Velvet.Tests
             var (mounted, root) = MountMotion(store);
             using var _ = mounted;
             var m = root.Q<VisualElement>("m");
-            var zManagedBeforeTheChange = IsZManaged(mounted.Root.Reconciler.Context, m);
+            var zManagedBeforeTheChange = IsZManaged(mounted.Root.Reconciler.HostContext(), m);
 
             // Act
             store.Set("absolute");
@@ -1812,13 +1812,13 @@ namespace Velvet.Tests
         }
 
         private static bool IsRelocated(VisualElement element)
-            => FiberZLayerCoordinator.PlaceholderOf(s_restackFiber.Reconciler!.Context, element) != null;
+            => FiberZLayerCoordinator.PlaceholderOf(s_restackFiber.Reconciler!.HostContext(), element) != null;
 
         // Every physical child in order: a row by its name, a live placeholder as the row it holds in brackets,
         // anything else as "?".
         private static string RowsOf(VisualElement root)
         {
-            var placeholders = s_restackFiber.Reconciler!.Context.Host.Occupants.ZLayerPlaceholders;
+            var placeholders = s_restackFiber.Reconciler!.HostContext().Host.Occupants.ZLayerPlaceholders;
             return string.Join(",", root.Children().Select(child =>
                 placeholders.TryGetValue(child, out var held) ? "[" + held.name + "]"
                 : child.name is { Length: > 0 } n ? n : "?"));
@@ -1945,7 +1945,7 @@ namespace Velvet.Tests
 
             // Assert — the first child holding a slot, rendered as RowsOf renders it; null where an arrangement did
             // not hold, which the expected value cannot equal.
-            var placeholders = s_restackFiber.Reconciler!.Context.Host.Occupants.ZLayerPlaceholders;
+            var placeholders = s_restackFiber.Reconciler!.HostContext().Host.Occupants.ZLayerPlaceholders;
             var first = root.Children().FirstOrDefault(child => !LogicalChildSlots.IsInvisible(child));
             var firstRow = first == null ? "none"
                 : placeholders.TryGetValue(first, out var held) ? "[" + held.name + "]"
@@ -2710,7 +2710,7 @@ namespace Velvet.Tests
                 V.Div(name: "ordinary"),
                 V.Div(name: "zlast", className: "absolute z-10 last:bg-mark"),
             }));
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var zlast = root.Q<VisualElement>("zlast");
 
             // Assert — the relocation is a term: left at its ordinary slot, zlast is parent's own last child
@@ -2787,7 +2787,7 @@ namespace Velvet.Tests
             }) };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
             var child = scope.Root.Q<VisualElement>("child");
-            var placeholder = FiberZLayerCoordinator.PlaceholderOf(scope.Reconciler.Context, child);
+            var placeholder = FiberZLayerCoordinator.PlaceholderOf(scope.Reconciler.HostContext(), child);
             var heldWhileMounted = placeholder != null && IsHeld(placeholder);
             var unmounted = new VNode[] { V.Div(name: "parent", className: "relative") };
 
@@ -2811,7 +2811,7 @@ namespace Velvet.Tests
             }) };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), stacked);
             var child = scope.Root.Q<VisualElement>("child");
-            var placeholder = FiberZLayerCoordinator.PlaceholderOf(scope.Reconciler.Context, child);
+            var placeholder = FiberZLayerCoordinator.PlaceholderOf(scope.Reconciler.HostContext(), child);
             var heldWhileStacked = placeholder != null && IsHeld(placeholder);
             var plain = new VNode[] { V.Div(name: "parent", className: "relative", children: new VNode[]
             {
@@ -2840,7 +2840,7 @@ namespace Velvet.Tests
             }) };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), lifted);
             var zero = scope.Root.Q<VisualElement>("zero");
-            var placeholder = FiberZLayerCoordinator.PlaceholderOf(scope.Reconciler.Context, zero);
+            var placeholder = FiberZLayerCoordinator.PlaceholderOf(scope.Reconciler.HostContext(), zero);
             var heldWhileLifted = placeholder != null && IsHeld(placeholder);
             var alone = new VNode[] { V.Div(name: "parent", className: "relative", children: new VNode[]
             {

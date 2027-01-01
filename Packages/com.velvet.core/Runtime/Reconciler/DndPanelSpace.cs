@@ -117,7 +117,7 @@ namespace Velvet
 
         private static UIDocument? WorldSpaceDocument(IPanel panel, ReconcilerContext ctx)
         {
-            foreach (var record in ctx.WorldSpaceBindings.Values)
+            foreach (var record in ctx.Host.Panels.WorldSpaceBindings.Values)
             {
                 if (record.Document != null && ReferenceEquals(record.Document.rootVisualElement?.panel, panel))
                 {

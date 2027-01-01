@@ -21,7 +21,7 @@ namespace Velvet.TestUtilities.Rendering
         {
             TestHost? host = null;
             IHostCallbacks? core = null;
-            var mounted = V.Mount(callbacks =>
+            var mounted = V.Mount(new RuntimeContext(), callbacks =>
             {
                 core = callbacks;
                 return host = new TestHost(log ?? new EventLog());

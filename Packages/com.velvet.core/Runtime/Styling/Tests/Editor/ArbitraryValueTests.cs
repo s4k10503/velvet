@@ -1167,7 +1167,7 @@ namespace Velvet.Tests
 
         private static SliceChange ArrangeSliceChange(bool important, bool largeList, string change)
         {
-            var reconciler = new Reconciler();
+            var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var bang = important ? "!" : "";
             var extra = largeList ? " flex relative items-start justify-start overflow-hidden opacity-50 bg-red-500" : "";
@@ -1225,7 +1225,7 @@ namespace Velvet.Tests
         public void Given_ASurvivingInlineShorthand_When_ALonghandIsInsertedBeforeIt_Then_TheLonghandTakesTheTop(bool important)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var bang = important ? "!" : "";
             var oldTree = new VNode[] { V.Div($"{bang}p-[8px]") };
@@ -1309,7 +1309,7 @@ namespace Velvet.Tests
         public void Given_AnUnchangedInlineTokenWithAForeignWrite_When_AnUnrelatedClassIsAdded_Then_TheForeignWriteIsPreserved(string addedClass, float height)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var padding = addedClass == "reorder-filter";
             var oldTree = new VNode[] { V.Div(padding ? "blur-[2px] p-[8px] pt-[2px] p-[8px]" : "w-[20px]") };
@@ -1342,7 +1342,7 @@ namespace Velvet.Tests
         public void Given_ActiveOverlappingHoverPayloads_When_TheirClassesAreReordered_Then_TheLonghandKeepsItsRulePriority(bool important)
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var bang = important ? "!" : "";
             var oldTree = new VNode[] { V.Div($"p-[0px] hover:{bang}p-[8px] hover:{bang}pt-[2px]") };
@@ -1356,7 +1356,7 @@ namespace Velvet.Tests
             // Act
             reconciler.Reconcile(root, oldTree, newTree);
 
-            var manipulator = reconciler.Context.Host.Styling.VariantManipulators[root.ElementAt(0)];
+            var manipulator = reconciler.HostContext().Host.Styling.VariantManipulators[root.ElementAt(0)];
             var payloads = (string[])typeof(StyleVariantManipulator).GetField("_hover",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(manipulator)!;
 
@@ -1373,7 +1373,7 @@ namespace Velvet.Tests
         public void Given_ArbitraryClassAdded_When_Reconciled_Then_AppliesInlineStyle()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div() };
             var newTree = new VNode[] { V.Div("h-[15%]") };
@@ -1392,7 +1392,7 @@ namespace Velvet.Tests
         public void Given_ArbitraryClassAdded_When_Reconciled_Then_DoesNotEnterClassList()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div() };
             var newTree = new VNode[] { V.Div("h-[15%]") };
@@ -1409,7 +1409,7 @@ namespace Velvet.Tests
         public void Given_PositionFractionClassAdded_When_Reconciled_Then_AppliesInlinePercentLeft()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div() };
             var newTree = new VNode[] { V.Div("left-1/2") };
@@ -1428,7 +1428,7 @@ namespace Velvet.Tests
         public void Given_PositionFractionClass_When_Mounted_Then_DoesNotEnterClassList()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("-top-1/2") };
 
@@ -1443,7 +1443,7 @@ namespace Velvet.Tests
         public void Given_ArbitraryClassRemoved_When_Reconciled_Then_ClearsInlineStyle()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("h-[15%]") };
             var newTree = new VNode[] { V.Div() };
@@ -1460,7 +1460,7 @@ namespace Velvet.Tests
         public void Given_ArbitraryColorClassRemoved_When_Reconciled_Then_ClearsInlineColor()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("text-[#ff0000]") };
             var newTree = new VNode[] { V.Div() };
@@ -1479,7 +1479,7 @@ namespace Velvet.Tests
         public void Given_MixedClassesAndArbitraryValues_When_Reconciled_Then_RegularClassesEnterClassList()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("absolute top-0 h-[15%] min-h-[60px]") };
 
@@ -1496,7 +1496,7 @@ namespace Velvet.Tests
         public void Given_MixedClassesAndArbitraryValues_When_Reconciled_Then_ArbitraryValuesApplyInlineStyle()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("absolute top-0 h-[15%] min-h-[60px]") };
 
@@ -1513,7 +1513,7 @@ namespace Velvet.Tests
         public void Given_DuplicateSamePropertyClass_When_OneRemoved_Then_SurvivingValueIsPreserved()
         {
             // Arrange — both h-[10%] and h-[20%] are present (last wins); removing h-[10%] re-applies h-[20%]
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("h-[10%] h-[20%]") };
             var newTree = new VNode[] { V.Div("h-[20%]") };
@@ -1532,7 +1532,7 @@ namespace Velvet.Tests
         public void Given_ArbitraryValueChanged_When_Reconciled_Then_UpdatesInlineStyle()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("h-[15%]") };
             var newTree = new VNode[] { V.Div("h-[20%]") };
@@ -1551,7 +1551,7 @@ namespace Velvet.Tests
         public void Given_HashSetDiffPath_When_DuplicateSamePropertyClassRemoved_Then_SurvivingValueIsPreserved()
         {
             // Arrange — 9+ classes select the hash-set diff path (linear threshold is 8)
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("a b c d e f g h h-[10%] h-[20%]") };
             var newTree = new VNode[] { V.Div("a b c d e f g h h-[20%]") };
@@ -1570,7 +1570,7 @@ namespace Velvet.Tests
         public void Given_NegativeArbitraryValues_When_Reconciled_Then_AppliesNegativeInlineStyles()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("absolute top-[50%] left-[50%] -mt-[20px] -ml-[50%]") };
 
@@ -1589,7 +1589,7 @@ namespace Velvet.Tests
         public void Given_BorderRadiusClass_When_Reconciled_Then_AppliesAllFourCorners()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("rounded-[36px]") };
 
@@ -1608,7 +1608,7 @@ namespace Velvet.Tests
         public void Given_PaddingShorthandClasses_When_Reconciled_Then_AppliesAllFourSides()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("py-[24px] px-[32px]") };
 
@@ -1627,7 +1627,7 @@ namespace Velvet.Tests
         public void Given_FontSizeClass_When_Reconciled_Then_AppliesInlineFontSize()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("text-[18px]") };
 
@@ -1642,7 +1642,7 @@ namespace Velvet.Tests
         public void Given_TextColorClass_When_Reconciled_Then_AppliesInlineColor()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("text-[#ff0000]") };
 
@@ -1657,7 +1657,7 @@ namespace Velvet.Tests
         public void Given_BackgroundColorClass_When_Reconciled_Then_AppliesInlineBackgroundColor()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("bg-[#00ff00]") };
 
@@ -2093,7 +2093,7 @@ namespace Velvet.Tests
         public void Given_ScaleArbitraryClass_When_Reconciled_Then_AppliesInlineScale()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var tree = new VNode[] { V.Div("scale-[1.4]") };
 
@@ -2109,7 +2109,7 @@ namespace Velvet.Tests
         public void Given_ScaleArbitraryClassRemoved_When_Reconciled_Then_ClearsInlineScale()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("scale-[1.4]") };
             var newTree = new VNode[] { V.Div() };
@@ -2431,7 +2431,7 @@ namespace Velvet.Tests
         public void Given_PositionAutoClassAdded_When_Reconciled_Then_WritesTheAutoKeywordInline()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div() };
             var newTree = new VNode[] { V.Div("top-auto") };
@@ -2448,7 +2448,7 @@ namespace Velvet.Tests
         public void Given_PositionAutoClassRemoved_When_Reconciled_Then_ClearsTheInlineKeyword()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var root = new VisualElement();
             var oldTree = new VNode[] { V.Div("left-auto") };
             var newTree = new VNode[] { V.Div() };

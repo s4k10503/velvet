@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // The drag-gesture state machine — the single owner of one drag session per mounted tree, referenced solely
-    // from ReconcilerContext.ActiveDrag (null = idle). A sensor starts it: the pointer sensor arms it (PENDING)
+    // from DragAndDropState.ActiveDrag (null = idle). A sensor starts it: the pointer sensor arms it (PENDING)
     // from a draggable's pointer-down and promotes it to ACTIVE when the activation constraint is crossed; any
     // other sensor starts it ACTIVE and drives it through DndSensorSession. It returns to idle on drop, cancel,
     // or teardown. Two engine facts shape the pointer sensor's event wiring (both verified against engine
@@ -228,7 +228,7 @@ namespace Velvet
                 ?? DragActivation.Default;
             // The session is INSTALLED before it begins: DragActivation.None activates immediately, and
             // its OnDragStart runs a synchronous discrete flush — a teardown that flush causes (the
-            // activeId recipe swapping the source out) must find ctx.ActiveDrag set, or every teardown
+            // activeId recipe swapping the source out) must find ctx.Host.DragAndDrop.ActiveDrag set, or every teardown
             // interlock is bypassed and the closed session would be installed afterward, wedging arming
             // for the tree's lifetime.
             var session = new DndActiveDrag(ctx, in origin, new Drive
@@ -241,7 +241,7 @@ namespace Velvet
                 ActivatorCoordinates = evt.position,
                 AutoScroll = true,
             });
-            ctx.ActiveDrag = session;
+            ctx.Host.DragAndDrop.ActiveDrag = session;
             session.Begin();
             return true;
         }
@@ -278,7 +278,7 @@ namespace Velvet
                 AutoScroll = autoScroll,
                 OnClose = onClose,
             });
-            ctx.ActiveDrag = session;
+            ctx.Host.DragAndDrop.ActiveDrag = session;
             var handle = new DndSensorSession(session);
             session.Activate();
             return handle;
@@ -289,15 +289,15 @@ namespace Velvet
         // future drag. An ACTIVE session never yields — one drag per tree, as dnd-kit's active is singular.
         private static bool TryTakeSlot(ReconcilerContext ctx)
         {
-            if (ctx.ActiveDrag != null)
+            if (ctx.Host.DragAndDrop.ActiveDrag != null)
             {
-                if (ctx.ActiveDrag.IsActivePhase)
+                if (ctx.Host.DragAndDrop.ActiveDrag.IsActivePhase)
                 {
                     return false;
                 }
-                ctx.ActiveDrag.DiscardForRearm();
+                ctx.Host.DragAndDrop.ActiveDrag.DiscardForRearm();
             }
-            return ctx.ActiveDrag == null;
+            return ctx.Host.DragAndDrop.ActiveDrag == null;
         }
 
         private static DragOrigin OriginOf(DndSensorActivation sensorActivation, VisualElement panelRoot) => new()
@@ -1310,9 +1310,9 @@ namespace Velvet
                 _scope.Store.State.Publish(DndContextState.Idle);
                 _scope.Store.Transform.Publish(default);
             }
-            if (ReferenceEquals(_ctx.ActiveDrag, this))
+            if (ReferenceEquals(_ctx.Host.DragAndDrop.ActiveDrag, this))
             {
-                _ctx.ActiveDrag = null;
+                _ctx.Host.DragAndDrop.ActiveDrag = null;
             }
             var onClose = _onSensorClose;
             _onSensorClose = null;
@@ -1523,15 +1523,15 @@ namespace Velvet
             }
 
             AddRoot(_panelRoot);
-            AddRoot(_ctx.MainPanelRoot?.panel?.visualTree);
-            foreach (var host in _ctx.LayerHosts.Values)
+            AddRoot(_ctx.Host.Panels.MainPanelRoot?.panel?.visualTree);
+            foreach (var host in _ctx.Host.Panels.LayerHosts.Values)
             {
                 if (host.Document != null)
                 {
                     AddRoot(host.Document.rootVisualElement?.panel?.visualTree);
                 }
             }
-            foreach (var record in _ctx.WorldSpaceBindings.Values)
+            foreach (var record in _ctx.Host.Panels.WorldSpaceBindings.Values)
             {
                 if (record.Document != null)
                 {

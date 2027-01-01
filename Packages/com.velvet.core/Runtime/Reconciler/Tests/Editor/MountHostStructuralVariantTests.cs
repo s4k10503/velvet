@@ -245,7 +245,7 @@ namespace Velvet.Tests
         public void Given_AProviderWrapperBuiltForAController_When_ItHoldsRows_Then_FirstAndLastLandOnItsEnds()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var bridge = (IReconcilerBridge)reconciler;
 
             // Act
@@ -253,14 +253,14 @@ namespace Velvet.Tests
                 V.Provider(s_context, "value", Rows(3, "first:w-[10px] last:w-[30px]")));
 
             // Assert
-            Assert.That(Widths(wrapper), Is.EqualTo("10|-|30"));
+            Assert.That(Widths(wrapper.Element()), Is.EqualTo("10|-|30"));
         }
 
         [Test]
         public void Given_AProviderWrapperBuiltForAController_When_ItIsPatchedWithAnotherRow_Then_LastMovesToIt()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var bridge = (IReconcilerBridge)reconciler;
             var before = V.Provider(s_context, "value", Rows(2, "last:w-[30px]"));
             var wrapper = bridge.CreateElementForController(before);
@@ -269,14 +269,14 @@ namespace Velvet.Tests
             bridge.PatchNodeForController(wrapper, before, V.Provider(s_context, "value", Rows(3, "last:w-[30px]")));
 
             // Assert
-            Assert.That(Widths(wrapper), Is.EqualTo("-|-|30"));
+            Assert.That(Widths(wrapper.Element()), Is.EqualTo("-|-|30"));
         }
 
         [Test]
         public void Given_ABudgetedReconcileUnderAHost_When_ItIsResumedToTheEnd_Then_FirstAndLastLandOnTheEnds()
         {
             // Arrange
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var host = new VisualElement();
             reconciler.Reconcile(host, Array.Empty<VNode>(), Rows(3, "first:w-[10px] last:w-[30px]"),
                 frameBudgetMs: 0.001);

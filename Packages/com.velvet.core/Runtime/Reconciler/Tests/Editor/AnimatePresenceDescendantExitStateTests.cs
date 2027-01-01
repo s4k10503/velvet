@@ -124,10 +124,10 @@ namespace Velvet.Tests
         // the key's roots, its wait, and the descendants registered with a wait.
         private static string Entries(MountedTree mounted)
         {
-            var ctx = mounted.Root.Reconciler.Context;
+            var ctx = mounted.Root.Reconciler.HostContext();
             var state = ctx.PresenceStates.Values.Single();
             return $"{state.MotionElements.Count},{state.ChildRoots.Count},{state.ExitWaits.Count},"
-                + $"{ctx.PresenceDescendantExitPlans.Count}";
+                + $"{ctx.Host.Motion.PresenceDescendantExitPlans.Count}";
         }
 
         [Test]
@@ -201,7 +201,7 @@ namespace Velvet.Tests
             {
                 var item = _sim.rootVisualElement.Q<VisualElement>("item");
                 whileParked = Entries(mounted) + ","
-                    + mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(item);
+                    + mounted.Root.Reconciler.HostContext().Host.Motion.StyleAnimationScheduler.IsExiting(item);
                 keys.Set("a");
             };
             keys.Set(string.Empty);

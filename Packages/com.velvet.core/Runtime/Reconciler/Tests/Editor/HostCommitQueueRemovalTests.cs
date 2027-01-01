@@ -15,7 +15,7 @@ namespace Velvet.Tests
         private HostCommitQueue Host => _reconciler.Context.HostCommit;
 
         [SetUp]
-        public void SetUp() => _reconciler = new Reconciler();
+        public void SetUp() => _reconciler = HostReconciler.Create();
 
         [TearDown]
         public void TearDown() => _reconciler.Dispose();

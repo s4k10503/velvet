@@ -60,14 +60,14 @@ namespace Velvet
         void ReleaseDescendants(ComponentFiber? boundary, PresenceExitPlan plan, PresenceReturnPlays? plays);
 
         // In the render, under the contexts the Motion's labels are read from. The enter plays in the commit, behind the
-        // child's own writes, and completes through ReconcilerContext.EnterCompletion.
+        // child's own writes, and completes through RuntimeContext.EnterCompletion.
         void StartEnter(in PresenceEnter enter);
     }
 
     internal readonly struct PresenceExit
     {
         // The topmost rows of the child, as its last committed emission placed them, each of which can since be another's
-        // (ReconcilerContext.PresenceChildRoots). Null where none was recorded.
+        // (RuntimeContext.PresenceChildRoots). Null where none was recorded.
         internal List<HostInstance>? Roots { get; init; }
 
         // The child was mounted already leaving, so it rests at its initial pose.

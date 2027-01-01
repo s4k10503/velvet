@@ -37,7 +37,7 @@ namespace Velvet
 
         // Makes what a wave held (ReconcilePass.HoldsCaptures) in the order of their places (ReconcilePass.Meets). A tie
         // keeps the order they were held in.
-        internal static void TakeHeld(ReconcilerContext ctx)
+        internal static void TakeHeld(RuntimeContext ctx)
         {
             var pass = ctx.Pass;
             pass.HoldsCaptures = false;
@@ -59,7 +59,7 @@ namespace Velvet
             }
         }
 
-        private static void Take(ReconcilerContext ctx, ComponentFiber boundary, Exception error, ErrorInfo info)
+        private static void Take(RuntimeContext ctx, ComponentFiber boundary, Exception error, ErrorInfo info)
         {
             (boundary.PendingCaptures ??= new()).Add((error, info, ctx.NextCaptureSequence++));
             if (!ctx.BoundariesOwedCaptures.Contains(boundary)) ctx.BoundariesOwedCaptures.Add(boundary);
@@ -70,7 +70,7 @@ namespace Velvet
         }
 
         // A boundary an ancestor's fallback replaced holds its captures no longer.
-        internal static void DropUnmounted(ReconcilerContext ctx)
+        internal static void DropUnmounted(RuntimeContext ctx)
         {
             var owed = ctx.BoundariesOwedCaptures;
             for (var i = owed.Count - 1; i >= 0; i--)
@@ -80,7 +80,7 @@ namespace Velvet
         }
 
         // The sequence of the oldest capture a mounted boundary holds, or long.MaxValue where none does.
-        internal static long OldestOwed(ReconcilerContext ctx)
+        internal static long OldestOwed(RuntimeContext ctx)
         {
             DropUnmounted(ctx);
             var oldest = long.MaxValue;

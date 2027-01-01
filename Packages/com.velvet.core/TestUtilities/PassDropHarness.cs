@@ -36,7 +36,7 @@ namespace Velvet.TestUtilities
 
         /// <summary>Takes the snapshot and opens the journal, with the tree's root fiber as the owner.</summary>
         internal static PassDropHarness Open(MountedTree mounted)
-            => new(mounted.Root.Reconciler.Context, mounted.Root);
+            => new(mounted.Root.Reconciler.HostContext(), mounted.Root);
 
         private static readonly MethodInfo s_rollback = typeof(FiberPassJournal).GetMethod("Rollback",
             BindingFlags.Instance | BindingFlags.NonPublic)

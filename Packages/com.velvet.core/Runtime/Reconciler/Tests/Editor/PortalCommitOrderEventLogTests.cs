@@ -334,7 +334,7 @@ namespace Velvet.Tests
                 using var mounted = V.Mount(new VisualElement(),
                     log.Provide(V.Component(VirtualListInAPortalThenSibling, new ParentProps(target, false))));
                 mounted.DrainForTest();
-                var list = mounted.Root.Reconciler!.Context.VirtualListControllers[target.Q<ScrollView>()];
+                var list = mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[target.Q<ScrollView>()];
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
                 mounted.DrainForTest();
                 log.Clear();
@@ -358,7 +358,7 @@ namespace Velvet.Tests
                 var container = new VisualElement();
                 using var mounted = V.Mount(container, log.Provide(V.Component(VirtualListThenSibling)));
                 mounted.DrainForTest();
-                var list = mounted.Root.Reconciler!.Context.VirtualListControllers[container.Q<ScrollView>()];
+                var list = mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[container.Q<ScrollView>()];
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
                 mounted.DrainForTest();
                 log.Clear();
@@ -442,7 +442,7 @@ namespace Velvet.Tests
                 using var mounted = V.Mount(new VisualElement(),
                     log.Provide(V.Component(ListThenChildInAPortalThenSibling, new ParentProps(target, false))));
                 mounted.DrainForTest();
-                var list = mounted.Root.Reconciler!.Context.VirtualListControllers[target.Q<ScrollView>()];
+                var list = mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[target.Q<ScrollView>()];
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
                 typeof(FiberVirtualListController)
                     .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!

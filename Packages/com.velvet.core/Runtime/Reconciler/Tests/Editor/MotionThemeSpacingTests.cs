@@ -680,7 +680,7 @@ namespace Velvet.Tests
             // Arrange
             var box = Mount(RootSheet, "", "", s_bezier);
             Ticks(2);
-            var scheduler = _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler;
+            var scheduler = _mounted.Root.Reconciler.HostContext().Host.Motion.StyleAnimationScheduler;
             var enter = new StyleTransitionConfig { DurationSec = 1f, Easing = EasingMode.Linear };
             scheduler.PlayVariantEnter(box, new[] { "opacity-0", "scale-50" }, new[] { "opacity-100", "p-guttertest" }, enter);
             Ticks(30);

@@ -565,6 +565,8 @@ namespace Velvet.Tests
             throw new InvalidOperationException("no inline fiber renders into " + mountPoint.Value);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the two fibers the same keys; only how the case names their mount points
+        // changed.
         [Test]
         public void Given_APortalChildComponentNestedUnderAHostElement_When_TheSameShapeIsRenderedOutsideThePortal_Then_TheyAgreeOnParentPositionAndIdentityAndOnlyOneNamesThePortal()
         {
@@ -615,8 +617,8 @@ namespace Velvet.Tests
                 }),
             });
 
-        // GREEN_ON_BASE(characterization): the base scopes the two keys apart as well. Registering a Portal's component
-        // without the Portal's scope reddens it.
+        // GREEN_ON_BASE(refactor): the base scopes the two keys apart as well, where the Portal's mount point is an element.
+        // Registering a Portal's component without the Portal's scope reddens it.
         [Test]
         public void Given_APortalChildComponentNestedUnderAProvider_When_TheSameShapeIsRenderedOutsideThePortal_Then_TheyAgreeOnParentPositionAndIdentityAndOnlyOneNamesThePortal()
         {
@@ -853,7 +855,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(new VisualElement(), V.Component(VirtualListPortalHost, key: "host"));
             _mounted.FlushEffectsForTest();
             var scrollView = target.Q<ScrollView>();
-            var controller = _mounted.Root.Reconciler.Context.VirtualListControllers[scrollView];
+            var controller = _mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView];
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .SetValue(controller, 200f);

@@ -18,9 +18,12 @@ namespace Velvet
         internal ElementsState Elements { get; }
         internal FocusState Focus { get; } = new();
         internal LayoutIdState LayoutId { get; } = new();
+        internal ZLayerState ZLayers { get; } = new();
+        internal PanelState Panels { get; }
 
         internal UIToolkitHostContext(ReconcilerContext ctx)
         {
+            Panels = new PanelState(ctx);
             Elements = new ElementsState(ctx.BatchScheduler);
             Motion = new MotionState(ctx);
             Styling = new StylingState(ctx);
@@ -28,8 +31,20 @@ namespace Velvet
             VariantGates = new VariantGates(ctx);
         }
 
+        internal void Enroll(ElementSideTables tables)
+        {
+            Styling.Enroll(tables);
+            Paint.Enroll(tables);
+            Motion.Enroll(tables);
+            tables.Enroll(VariantGates.VariantGateClasses);
+            LayoutId.Enroll(tables);
+            tables.Enroll(DragAndDrop.NoDragElements);
+            ZLayers.Enroll(tables);
+            EnrollReleased(tables);
+        }
+
         // The tables whose entries hold something on their element, in the order its teardown lets go of them.
-        internal void EnrollReleased(ElementSideTables tables)
+        private void EnrollReleased(ElementSideTables tables)
         {
             const TeardownStage variants = TeardownStage.Variants;
             EnrollManipulators(tables, Styling.GestureManipulators, variants);
@@ -66,8 +81,9 @@ namespace Velvet
             tables.Enroll(Styling.TextOverlineBindings, paint,
                 static (_, element, binding) => TextOverlineSilhouette.Detach(element, binding));
             tables.Enroll(Styling.LeadingLengthProbes, paint,
-                static (context, element, probe) => LeadingLengthProbe.Detach(context, element, probe));
-            tables.Enroll(Styling.TextShownWatches, paint, static (context, element, _) => TextShownWatch.Detach(context, element));
+                static (context, element, probe) => LeadingLengthProbe.Detach((ReconcilerContext)context, element, probe));
+            tables.Enroll(Styling.TextShownWatches, paint,
+                static (context, element, _) => TextShownWatch.Detach((ReconcilerContext)context, element));
 
             const TeardownStage drivers = TeardownStage.Drivers;
             tables.Enroll(Paint.GradientBackgrounds, drivers, static (_, element, binding) =>
@@ -83,13 +99,14 @@ namespace Velvet
             tables.Enroll(Scene.AnchoredBindings, drivers, static (_, element, binding) => AnchoredDriver.Detach(element, binding));
 
             const TeardownStage dragAndDrop = TeardownStage.DragAndDrop;
-            tables.Enroll(DragAndDrop.DndScopeBindings, dragAndDrop, static (context, element, _) => DndScopeDriver.Detach(element, context));
+            tables.Enroll(DragAndDrop.DndScopeBindings, dragAndDrop,
+                static (context, element, _) => DndScopeDriver.Detach(element, (ReconcilerContext)context));
             tables.Enroll(DragAndDrop.DraggableBindings, dragAndDrop,
-                static (context, element, binding) => DndDraggableDriver.Detach(element, binding, context));
+                static (context, element, binding) => DndDraggableDriver.Detach(element, binding, (ReconcilerContext)context));
             tables.Enroll(DragAndDrop.DroppableBindings, dragAndDrop,
-                static (context, element, _) => DndDroppableDriver.Detach(element, context));
+                static (context, element, _) => DndDroppableDriver.Detach(element, (ReconcilerContext)context));
             tables.Enroll(DragAndDrop.DragOverlayBindings, dragAndDrop,
-                static (context, element, _) => DndOverlayDriver.Detach(element, context));
+                static (context, element, _) => DndOverlayDriver.Detach(element, (ReconcilerContext)context));
         }
 
         private static void EnrollManipulators<T>(ElementSideTables tables, ElementSideTable<T> table, TeardownStage stage)
@@ -109,6 +126,19 @@ namespace Velvet
         // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
         // an entry here always accompanies retiring the real element.
         public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
+
+        // The element FiberElementCleaner.RemoveElement is tearing down while nothing pools it afterwards: it and
+        // everything below it are left to the collector. Null for every other teardown.
+        internal VisualElement? DiscardedSubtreeRoot { get; set; }
+
+        // Whether element is below the root of a discarded teardown, as opposed to being that root: a callback
+        // registered on it, or on a parent inside the subtree, goes with the subtree, where the root's parent
+        // outlives the removal.
+        internal bool IsBelowDiscardedRoot(VisualElement element)
+        {
+            var root = DiscardedSubtreeRoot;
+            return root != null && !ReferenceEquals(element, root) && root.Contains(element);
+        }
     }
 
     internal sealed class StylingState
@@ -139,34 +169,6 @@ namespace Velvet
         // (FiberNodePatcher.RecordVariantGateSource). Nested containers raise it further; it is a superset of the
         // direct children, which costs a record per descendant and nothing else.
         internal int ChildVariantHostDepth;
-
-        // Raises ChildVariantHostDepth for the span of a using, when hosts says the children being reconciled
-        // belong to a container carrying a [&>*]: token.
-        internal ChildVariantHostScope OpenChildVariantHost(bool hosts) => new(this, hosts);
-
-        internal readonly struct ChildVariantHostScope : System.IDisposable
-        {
-            private readonly StylingState _styling;
-            private readonly bool _hosts;
-
-            public ChildVariantHostScope(StylingState styling, bool hosts)
-            {
-                _styling = styling;
-                _hosts = hosts;
-                if (hosts)
-                {
-                    styling.ChildVariantHostDepth++;
-                }
-            }
-
-            public void Dispose()
-            {
-                if (_hosts)
-                {
-                    _styling.ChildVariantHostDepth--;
-                }
-            }
-        }
 
         // Whether parent, as a reconcile target, is the child container of an element that carries a manipulator.
         internal bool HostsChildVariant(VisualElement? parent)
@@ -599,6 +601,7 @@ namespace Velvet
 
     internal sealed class ElementsState
     {
+        public Dictionary<VisualElement, FiberVirtualListController> VirtualListControllers { get; } = new();
         public FiberEventBindingManager EventManager { get; }
         public FiberElementFactory FiberElementFactory { get; }
 
@@ -644,6 +647,12 @@ namespace Velvet
 
         internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
 
+        // The plan each descendant Motion of an exiting presence child belongs to, by that Motion's element, so
+        // a descendant torn down before its exit completes stops holding the child, and one torn down at all is
+        // left alone by a later re-entry. FiberElementCleaner reaches it; it is not a pure side-table, because
+        // its teardown tells the plan.
+        public WalkTable<VisualElement, PresenceMotions.ExitPlan> PresenceDescendantExitPlans { get; } = new();
+
         // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
         internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
 
@@ -666,6 +675,10 @@ namespace Velvet
 
     internal sealed class DragAndDropState
     {
+        // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:
+        // null = idle. See DndActiveDrag for the state machine.
+        internal DndActiveDrag? ActiveDrag { get; set; }
+
         // Drag-and-drop registries (V.DndContext / V.Draggable / V.Droppable / V.DragOverlay), keyed by
         // the carrying element. None are pure side-tables: the draggable binding owns a registered
         // pointer-down armer, the overlay owns forced inline picking/position state, and all four are

@@ -72,7 +72,7 @@ namespace Velvet.Tests
         private VisualElement Main(string name) => MainRoot.Q<VisualElement>(name);
 
         private VisualElement HostElement(string name)
-            => _mounted.Root.Reconciler.Context.LayerHosts[UILayer.Overlay].Document.rootVisualElement.Q<VisualElement>(name);
+            => _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement.Q<VisualElement>(name);
 
         private IEnumerator MountOnMain(VNode root)
         {
@@ -92,7 +92,7 @@ namespace Velvet.Tests
             foreach (var mounted in new[] { _mounted, _otherMounted })
             {
                 if (mounted == null) continue;
-                foreach (var host in mounted.Root.Reconciler.Context.LayerHosts.Values)
+                foreach (var host in mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts.Values)
                 {
                     if (host.Document != null) roots.Add(host.Document.rootVisualElement);
                 }
@@ -536,7 +536,7 @@ namespace Velvet.Tests
             readings[0] = FocusAndRead(m1);
             m1.Blur();
             inner.Focus();
-            var group = _mounted.Root.Reconciler.Context.Host.Focus.FocusScopeBindings[HostElement("group")];
+            var group = _mounted.Root.Reconciler.HostContext().Host.Focus.FocusScopeBindings[HostElement("group")];
 
             // Act
             SendMove(inner, NavigationMoveEvent.Direction.Next);

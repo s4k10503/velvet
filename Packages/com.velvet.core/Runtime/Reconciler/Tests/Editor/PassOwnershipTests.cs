@@ -17,8 +17,8 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUp()
         {
-            _first = new Reconciler();
-            _second = new Reconciler();
+            _first = HostReconciler.Create();
+            _second = HostReconciler.Create();
         }
 
         [TearDown]

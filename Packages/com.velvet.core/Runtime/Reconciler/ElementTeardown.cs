@@ -21,14 +21,14 @@ namespace Velvet
         // teardown, whose cleanups can take root out.
         internal void Enter(VisualElement root, VisualElement at, bool discarded)
         {
-            _removals.Push((at.panel, _ctx.DiscardedSubtreeRoot));
-            _ctx.DiscardedSubtreeRoot = discarded ? root : null;
+            _removals.Push((at.panel, _ctx.Host.Occupants.DiscardedSubtreeRoot));
+            _ctx.Host.Occupants.DiscardedSubtreeRoot = discarded ? root : null;
         }
 
         internal void Exit(VisualElement root)
         {
             var (panel, enclosingRoot) = _removals.Pop();
-            _ctx.DiscardedSubtreeRoot = enclosingRoot;
+            _ctx.Host.Occupants.DiscardedSubtreeRoot = enclosingRoot;
             // After the teardown, whose restore focus reads the focus this would drop.
             PanelFocusMemory.Forget(panel, root);
         }
@@ -42,7 +42,7 @@ namespace Velvet
         {
             var wrappers = _ctx.Host.Occupants.WrapperToInnerMap;
             if (wrappers.Count > 0) wrappers.Remove(element);
-            _ctx.ActiveDrag?.ReleaseClassesOf(element);
+            _ctx.Host.DragAndDrop.ActiveDrag?.ReleaseClassesOf(element);
             CleanupEffectAndStyleBindingResources(element);
             CleanupPaintResources(element);
             CleanupFocusAndNavigationResources(element);
@@ -66,7 +66,7 @@ namespace Velvet
             _ctx.Host.Motion.StyleAnimationScheduler.CancelExitForTeardown(element);
             // A descendant Motion leaving before its presence exit completes stops holding the exiting child;
             // the cancel above keeps that exit from completing as well.
-            if (_ctx.PresenceDescendantExitPlans.Remove(element, out var exitPlan))
+            if (_ctx.Host.Motion.PresenceDescendantExitPlans.Remove(element, out var exitPlan))
             {
                 exitPlan.TearDown(element);
             }
@@ -75,7 +75,7 @@ namespace Velvet
             // its in-flight tick / drops its LayoutIdRegistry entry so a departing element's tween
             // never keeps ticking against it.
             MotionLayoutIdDriver.CancelForTeardown(element, _ctx);
-            var belowDiscardedRoot = _ctx.IsBelowDiscardedRoot(element);
+            var belowDiscardedRoot = _ctx.Host.Occupants.IsBelowDiscardedRoot(element);
             if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscardedBindings(element);
             else _ctx.Host.Elements.EventManager.UnbindAll(element);
             // A pooled Button is handed out again as the same instance, so the press origin recorded for it must
@@ -83,11 +83,11 @@ namespace Velvet
             if (element is Button button)
             {
                 if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscarded(button);
-                else if (_ctx.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.Host.Elements.EventManager.Park(button);
+                else if (_ctx.Host.Occupants.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.Host.Elements.EventManager.Park(button);
                 else _ctx.Host.Elements.EventManager.Forget(button);
             }
             RelationalSourceSet.DropDeparted(_ctx, element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Variants);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Variants);
             // Must run before SweepElementSideTables: that drops the claim, after which the [&>*]: container
             // that applied the payloads can no longer release them from this element.
             if (_ctx.Host.Styling.ChildVariantOwners.TryGetValue(element, out var variantOwner))
@@ -104,11 +104,11 @@ namespace Velvet
             // Cleared through one mechanism so a new such side-table is wired by enrolling it in
             // ReconcilerContext, not by adding a line here. Dropping these also prevents a pooled widget from
             // ghosting a prior consumer's attributes / propagated-variant classes into its next mount.
-            _ctx.SweepElementSideTables(element);
+            _ctx.SweepElementSideTables(element.AsInstance());
             // Detaching the element's stacked manipulators releases their inner-variant subscriptions (incl. a
             // stacked dark:'s process-wide VelvetTheme.DarkModeChanged), which would otherwise outlive unmount.
             _ctx.Host.StackedVariants.DetachStackedVariants(element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Layout);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Layout);
             // Before the pool return, which resets a control's own picking mode and not its internals'.
             PointerEventsScope.ReleaseTorn(element);
             // Must run before ClearAll, which drops the holds and the layers the hand-back resolves to.
@@ -134,10 +134,10 @@ namespace Velvet
             // The colours a ring class named, whether or not a band was drawn: a reused element would hand them to
             // a descendant's -inherit.
             BandColourInheritance.Forget(element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Paint);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Paint);
             _ctx.Host.Styling.FontScope.Forget(element);
             StyleTransitionBehavior.Unwatch(element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Drivers);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Drivers);
             if (StyleInputBoxSurface.IsBox(element))
             {
                 // The reconciler never binds a field's input box up front, and the pool reset scrubs the
@@ -221,17 +221,17 @@ namespace Velvet
         // mid-flush are safe — they schedule a follow-up render.)
         private void CleanupDndResources(VisualElement element)
         {
-            _ctx.ReleaseElementSideTables(element, TeardownStage.DragAndDrop);
-            _ctx.ActiveDrag?.ForgetPressChainElement(element);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.DragAndDrop);
+            _ctx.Host.DragAndDrop.ActiveDrag?.ForgetPressChainElement(element);
         }
 
         // The controller-owned bindings: VirtualList, which disposes its own pooled buffer.
         private void CleanupControllerResources(VisualElement element)
         {
-            if (_ctx.VirtualListControllers.TryGetValue(element, out var virtualListController))
+            if (_ctx.Host.Elements.VirtualListControllers.TryGetValue(element, out var virtualListController))
             {
                 virtualListController.Dispose();
-                _ctx.VirtualListControllers.Remove(element);
+                _ctx.Host.Elements.VirtualListControllers.Remove(element);
             }
         }
 
@@ -241,11 +241,11 @@ namespace Velvet
         // simply vanish, leaving keyboard input going nowhere until the app author notices.
         private void RescueFocusFromWorldSpaceHost(VisualElement element)
         {
-            if (!_ctx.WorldSpaceBindings.TryGetValue(element, out var record)) return;
+            if (!_ctx.Host.Panels.WorldSpaceBindings.TryGetValue(element, out var record)) return;
             var hostFocusController = record.Document != null ? record.Document.rootVisualElement?.panel?.focusController : null;
             if (hostFocusController?.focusedElement != null)
             {
-                _ctx.MainPanelRoot?.Focus();
+                _ctx.Host.Panels.MainPanelRoot?.Focus();
             }
         }
 

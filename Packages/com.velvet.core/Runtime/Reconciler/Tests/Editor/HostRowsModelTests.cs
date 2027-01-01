@@ -39,6 +39,8 @@ namespace Velvet.Tests
 
             internal override bool IsAttached(HostInstance instance) => true;
 
+            internal override bool IsPortalPlace(HostInstance instance) => false;
+
             internal override ComponentFiber? OwnerOf(HostInstance instance) => null;
 
             internal override RowKind Classify(HostInstance instance)

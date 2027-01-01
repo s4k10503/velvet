@@ -13,17 +13,22 @@ namespace Velvet
         private readonly FiberElementCleaner _cleaner;
         private readonly PanelPortals _portals;
         private readonly ElementTeardown _teardown;
+        private readonly TreeRelease _release;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
+        private readonly Stack<(bool Entered, int EnclosingLayoutIds)> _newPortals = new();
 
         // A Reconciler built on its own has no container: it is handed one with each reconcile.
-        internal UIToolkitHost(Reconciler core, VisualElement? container = null, MotionClock? motionClock = null)
+        internal UIToolkitHost(Reconciler core, ReconcilerContext context, VisualElement? container = null,
+            MotionClock? motionClock = null)
         {
-            _ctx = core.Context;
-            _factory = core.NodeFactory;
-            _patcher = core.NodePatcher;
-            _cleaner = core.ElementCleaner;
+            _ctx = context;
+            _patcher = new FiberNodePatcher(_ctx);
+            _ctx.Host.Motion.Motions = new ActivityMotions(_ctx, _patcher);
+            _factory = new FiberNodeFactory(_ctx, _patcher, core);
+            _cleaner = new FiberElementCleaner(_ctx);
             _portals = new PanelPortals(_ctx);
             _teardown = new ElementTeardown(_ctx);
+            _release = new TreeRelease(_ctx);
             Motion = new PresenceMotions(_ctx, _patcher);
             Container = container.AsInstance();
             FrameClock = new PanelFrameClock(_ctx.Host.Motion.StyleAnimationScheduler);
@@ -33,7 +38,11 @@ namespace Velvet
                 SharedRowContainers.NotePlacer(this, _ctx, Container);
             }
             if (motionClock != null) _ctx.Host.Motion.StyleAnimationScheduler.MountOn(motionClock);
+            FiberPortalRegistry.TargetRegistered += TargetRegistered;
         }
+
+        private void TargetRegistered(string id, VisualElement target)
+            => _ctx.PortalTargetRegistered(id, FiberNodePatcher.GetChildContainer(target).AsInstance());
 
         internal override HostInstance Container { get; }
 
@@ -43,20 +52,41 @@ namespace Velvet
 
         internal override IMotionHost Motion { get; }
 
-        internal void ReadThemeFrom(VisualElement root)
+        // A Reconciler built on its own has no container to read the theme from.
+        internal override void MountsAt(HostInstance near)
         {
-            _ctx.ThemeRoot = root;
+            if (_ctx.Host.Panels.ThemeRoot == null) ReadThemeFrom(near.Element());
+        }
+
+        private void ReadThemeFrom(VisualElement root)
+        {
+            _ctx.Host.Panels.ThemeRoot = root;
             StyleThemeTokens.RegisterMount(root, _ctx);
         }
 
         public override void Dispose()
         {
+            FiberPortalRegistry.TargetRegistered -= TargetRegistered;
             // Released with the tree already, but for one whose first render threw.
             _ctx.Host.Motion.StyleAnimationScheduler.ReleaseClock();
             StyleThemeTokens.Release(_ctx);
             // After the unmount, which releases what the tree itself holds.
             DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
         }
+
+        internal override void BeginRelease() => _release.Begin();
+
+        internal override void ReleaseInstances() => _release.ReleaseInstances();
+
+        internal override void ReleaseSurfaces() => _release.ReleaseSurfaces();
+
+        internal override void BeforePass(HostInstance into)
+            => _ctx.Host.Styling.RelationalTreeWatch.Watch(into.ElementOrNull()?.panel);
+
+        internal override void RangePlaced()
+            => _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
+
+        internal override void RangeEnded() => PointerEventsScope.RequestSyncAll(_ctx);
 
         internal override HostRows Rows => LiveRows.Instance;
 
@@ -127,7 +157,7 @@ namespace Velvet
 
         internal override void RenderOwnRows(in HostUpdate update, OwnRows which)
         {
-            var list = _ctx.VirtualListControllers[update.Instance.Element()];
+            var list = _ctx.Host.Elements.VirtualListControllers[update.Instance.Element()];
             // Ahead of the rows, which render under it, and for the same node too, whose next rows a scroll renders.
             list.DetachedHost?.Capture(_ctx, null);
             if (which == OwnRows.Render) list.Update((VirtualListNode)update.NewNode!);
@@ -182,6 +212,72 @@ namespace Velvet
         {
             if (PanelPortals.IsPortal(update.NewNode)) _portals.CommitUpdate(update);
             else _patcher.CommitUpdate(update, step);
+        }
+
+        internal override bool UpdatesForTheSameNode(HostInstance instance)
+            => _ctx.Host.ZLayers.StackingFacts.Count > 0 && _ctx.Host.ZLayers.StackingFacts.ContainsKey(instance.Element());
+
+        internal override void BeforeRows(HostInstance container)
+            => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container.ElementOrNull());
+
+        internal override bool EnterRows(HostInstance container)
+        {
+            var styling = _ctx.Host.Styling;
+            if (!styling.HostsChildVariant(container.ElementOrNull())) return false;
+            styling.ChildVariantHostDepth++;
+            return true;
+        }
+
+        internal override void ExitRows() => _ctx.Host.Styling.ChildVariantHostDepth--;
+
+        internal override void EnterNewPortal(HostInstance target)
+        {
+            var layoutIds = _ctx.Host.LayoutId;
+            _newPortals.Push((EnterRows(target), layoutIds.LayoutIdMotionDepth));
+            // A layoutId Motion around the Portal is no ancestor of the children on their target.
+            layoutIds.LayoutIdMotionDepth = 0;
+        }
+
+        internal override void ExitNewPortal()
+        {
+            var (entered, enclosingLayoutIds) = _newPortals.Pop();
+            _ctx.Host.LayoutId.LayoutIdMotionDepth = enclosingLayoutIds;
+            if (entered) ExitRows();
+        }
+
+        internal override void BeforeFirstPortalRow(HostInstance target)
+        {
+            if (!target.IsNone) SharedRowContainers.NotePlacer(this, _ctx, target);
+        }
+
+        internal override void RowsReconciled(HostInstance container)
+        {
+            if (container.ElementOrNull() is { } element) PointerEventsScope.NoteReconciledInto(_ctx, element);
+        }
+
+        internal override void PlaceKept(HostInstance row, HostInstance kept)
+            => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, row.Element(), kept.Element());
+
+        internal override int Mark() => _ctx.Host.ZLayers.PendingSettles.Count;
+
+        internal override void CutTo(int mark, HashSet<HostInstance> created)
+        {
+            var settles = _ctx.Host.ZLayers.PendingSettles;
+            if (settles.Count > mark) settles.RemoveRange(mark, settles.Count - mark);
+            foreach (var instance in created)
+            {
+                if (instance.ElementOrNull() is not { } element) continue;
+                _ctx.Host.ZLayers.PendingZLayerResorts.Remove(element);
+                _ctx.Host.Styling.TreeRestyleSeeds.Remove(element);
+            }
+        }
+
+        internal override void DropQueued()
+        {
+            _ctx.Host.ZLayers.PendingZLayerResorts.Clear();
+            _ctx.Host.Styling.TreeRestyleSeeds.Clear();
+            _ctx.Host.ZLayers.PendingSettles.Clear();
+            _ctx.Host.Panels.DeclaringResolveMisses.Clear();
         }
 
         internal override void CommitChildren(HostInstance parent) => _patcher.ApplyStructuralVariants(parent.Element());
@@ -258,7 +354,7 @@ namespace Velvet
                     PointerEventsScope.OnDrainEnd(_ctx);
                     break;
                 case HostStep.LayoutEffectsDone:
-                    _ctx.ActiveDrag?.JoinOverlaysAfterCommit();
+                    _ctx.Host.DragAndDrop.ActiveDrag?.JoinOverlaysAfterCommit();
                     break;
                 case HostStep.RenderCommitted:
                     MotionLayoutIdDriver.EndRender(_ctx);
@@ -280,6 +376,13 @@ namespace Velvet
 
         private void EndPass(HostInstance reconciledInto)
         {
+            // MUTANT_SURVIVES(equivalent, line removed): a seed left behind is re-derived again at the end of
+            // the next pass, which reads the tree as it stands then.
+            _ctx.Host.Styling.TreeRestyleSeeds.Clear();
+            _ctx.Host.ZLayers.PendingSettles.Clear();
+            // Declaring-resolution misses are scoped to one top-level pass: retrying the
+            // scan next pass is what lets a late-arriving declaring panel resolve.
+            _ctx.Host.Panels.DeclaringResolveMisses.Clear();
             // After the placement of the Portals' children, which stand in their targets only then.
             StyleRelationalVariantManipulator.RetargetAll(_ctx);
             // For the same reason: a Portal's target can sit inside a scope. Every walk
@@ -299,7 +402,7 @@ namespace Velvet
             BackdropFilterLayer.DrainPendingPlacements(_ctx);
             // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
             _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
-            _ctx.SyncPortalRowFamilies();
+            _ctx.Host.Panels.SyncPortalRowFamilies();
             // After the placement of the Portals' rows, which puts them onto other panels.
             _ctx.Host.Styling.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
         }

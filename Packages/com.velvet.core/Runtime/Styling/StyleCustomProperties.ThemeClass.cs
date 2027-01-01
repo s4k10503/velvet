@@ -40,7 +40,7 @@ namespace Velvet
             s_readsDeclared = !HasStylesheetContext(element);
             try
             {
-                resolved = Builds(s_readsDeclared && context?.ThemeRoot is { } root ? root : element, consumer);
+                resolved = Builds(s_readsDeclared && context?.Host.Panels.ThemeRoot is { } root ? root : element, consumer);
             }
             finally
             {

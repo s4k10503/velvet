@@ -61,7 +61,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), renderedUnchecked);
             if (withUnrelated)
             {
-                OpenUnrelated(scope.Reconciler.Context, new object());
+                OpenUnrelated(scope.Reconciler.HostContext(), new object());
             }
 
             void Uncheck() => scope.Reconciler.Reconcile(scope.Root, renderedChecked, renderedUnchecked);

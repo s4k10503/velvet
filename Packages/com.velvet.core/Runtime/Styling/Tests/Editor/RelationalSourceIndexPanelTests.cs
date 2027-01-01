@@ -46,7 +46,7 @@ namespace Velvet.Tests
         {
             s_store = new MarksStore(new Marks(NearMarked: true, Renders: 0));
             _mounted = V.Mount(_window.rootVisualElement, V.Component(Screen, key: "screen"));
-            return _mounted.Root.Reconciler.Context;
+            return _mounted.Root.Reconciler.HostContext();
         }
 
         private void Change(System.Func<Marks, Marks> change)

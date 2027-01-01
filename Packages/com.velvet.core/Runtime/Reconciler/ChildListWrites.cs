@@ -135,6 +135,8 @@ namespace Velvet
 
         internal HostInstance SlotHolderOf(HostInstance instance) => _host.SlotHolderOf(instance);
 
+        internal bool IsPortalPlace(HostInstance instance) => _host.IsPortalPlace(instance);
+
         private HostInstance[] LiveChildren(HostInstance container)
         {
             var children = new HostInstance[_host.Count(container)];
@@ -1830,7 +1832,7 @@ namespace Velvet
         }
 
         // Records the detach of the ref the element's queued setup replaces, where the walk has reconciled the element's
-        // children, for a pass whose wave runs turn ends to run there (ReconcilerContext.DetachReplacedRefAtItsTurn).
+        // children, for a pass whose wave runs turn ends to run there (RuntimeContext.DetachReplacedRefAtItsTurn).
         internal static void RecordRefDetach(HostInstance element, ComponentFiber owner)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return;
@@ -2551,7 +2553,7 @@ namespace Velvet
         // costs the walk the square of the child count. They wait there, out of reach of the passes that run between
         // the slices, until a pass ends with no walk of the context parked.
         [Conditional("UNITY_ASSERTIONS")]
-        internal static void VerifyPass(ReconcilerContext context, bool passParked)
+        internal static void VerifyPass(RuntimeContext context, bool passParked)
         {
             if (s_open > 0) return;
             if (context.ParkedDiffParents.Count == 0)

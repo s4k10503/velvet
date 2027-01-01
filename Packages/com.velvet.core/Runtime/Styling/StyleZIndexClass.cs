@@ -33,6 +33,13 @@ namespace Velvet
             return StyleIntegerUtility.TryExtract(classNames, s_parse, out z, out winnerClass);
         }
 
+        // TryExtract behind the cheap gate.
+        internal static bool TryClassify(string[] classNames, out int resolvedZ)
+        {
+            resolvedZ = 0;
+            return HasZIndexClass(classNames) && TryExtract(classNames, out resolvedZ);
+        }
+
         private static readonly StyleIntegerUtility.Parse s_parse = TryParse;
 
         // The utility a z-* class reading a custom property is read as, for a class with its important bang stripped;

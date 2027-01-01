@@ -165,7 +165,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(mountAt, log.Provide(tree));
             _mounted.DrainForTest();
             log.Clear();
-            return _mounted.Root.Reconciler.Context;
+            return _mounted.Root.Reconciler.HostContext();
         }
 
         [Test]
@@ -261,14 +261,14 @@ namespace Velvet.Tests
             // Arrange
             var log = new EventLog();
             var ctx = Mounted(log, V.Component(KindBesideAWatcher, new Held("probed", new VisualElement())), new VisualElement());
-            var bound = ctx.SamePanelPortalBridges.Count;
+            var bound = ctx.Host.Panels.SamePanelPortalBridges.Count;
 
             // Act
             log.Setter<bool>("Shown").Invoke(false);
             _mounted.DrainForTest();
 
             // Assert — a target that never held a bridge reads as its own value, which the expected one is not
-            Assert.That(bound > 0 ? ctx.SamePanelPortalBridges.Count : -1, Is.EqualTo(0));
+            Assert.That(bound > 0 ? ctx.Host.Panels.SamePanelPortalBridges.Count : -1, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(refactor): the base returns the Portal's rows to their pools in the same pass too.
@@ -315,14 +315,14 @@ namespace Velvet.Tests
         {
             // Arrange
             var container = new VisualElement();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var before = new VNode[]
             {
                 V.Div(children: new VNode[] { V.Portal(new VisualElement(), new VNode[] { V.Div() }), RowOf("hover") }),
             };
             reconciler.Reconcile(container, Array.Empty<VNode>(), before);
             var hovered = container.Q<VisualElement>("hovered");
-            var manipulators = reconciler.Context.Host.Styling.VariantManipulators;
+            var manipulators = reconciler.HostContext().Host.Styling.VariantManipulators;
             var attached = manipulators.ContainsKey(hovered);
 
             // Act
@@ -357,7 +357,7 @@ namespace Velvet.Tests
             _host = new HeadlessEditorPanelHost();
             var log = new EventLog();
             var ctx = Mounted(log, V.Component(WorldSpaceBesideAWatcher), _host.Root);
-            s_read = () => ctx.WorldSpaceBindings.Count.ToString();
+            s_read = () => ctx.Host.Panels.WorldSpaceBindings.Count.ToString();
 
             // Act
             log.Setter<bool>("Shown").Invoke(false);
@@ -381,7 +381,7 @@ namespace Velvet.Tests
             _mounted.DrainForTest();
 
             // Assert
-            Assert.That(ctx.WorldSpaceBindings.Count, Is.EqualTo(0));
+            Assert.That(ctx.Host.Panels.WorldSpaceBindings.Count, Is.EqualTo(0));
         }
     }
 }

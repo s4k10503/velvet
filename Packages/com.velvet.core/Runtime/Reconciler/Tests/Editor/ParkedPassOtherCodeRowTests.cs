@@ -36,7 +36,7 @@ namespace Velvet.Tests
             int slices, bool inAChild, string before, string row, int index, string after)
         {
             var root = new VisualElement();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             reconciler.Reconcile(root, Array.Empty<VNode>(), Tree(before, inAChild));
             var container = inAChild ? root[0] : root;
             if (before.Contains('m')) Change(container, "m", before.IndexOf('m'));
@@ -107,7 +107,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var root = new VisualElement();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var panel = MoveIntoAPanelOfItsOwn(reconciler, root, "abcdef", () => { }, className);
 
             // Act
@@ -124,7 +124,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var root = new VisualElement();
-            using var reconciler = new Reconciler();
+            using var reconciler = HostReconciler.Create();
             var cleaned = 0;
 
             // Act

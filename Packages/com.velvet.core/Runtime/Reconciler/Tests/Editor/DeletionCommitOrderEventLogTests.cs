@@ -898,7 +898,7 @@ namespace Velvet.Tests
                 mounted.DrainForTest();
                 log.Setter<int>("Phase").Invoke(1);
                 mounted.DrainForTest();
-                mounted.Root.Reconciler!.Context.VirtualListControllers[inner.Q<ScrollView>()]
+                mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[inner.Q<ScrollView>()]
                     .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
                 mounted.DrainForTest();
                 log.Clear();

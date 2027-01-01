@@ -16,7 +16,7 @@ namespace Velvet.Tests
         {
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new[] { node });
             var label = scope.Root.Q<Label>();
-            return StyleTextEffectResolver.DisplayedText(scope.Reconciler.Context, label);
+            return StyleTextEffectResolver.DisplayedText(scope.Reconciler.HostContext(), label);
         }
 
         // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
@@ -59,7 +59,7 @@ namespace Velvet.Tests
             ShownBy(scope, V.Label(className: "p-2", text: "hi"));
 
             // Assert
-            Assert.AreEqual(0, scope.Reconciler.Context.Host.Styling.TextShownWatches.Count);
+            Assert.AreEqual(0, scope.Reconciler.HostContext().Host.Styling.TextShownWatches.Count);
         }
     }
 }

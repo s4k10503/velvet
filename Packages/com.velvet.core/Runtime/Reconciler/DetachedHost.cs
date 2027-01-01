@@ -50,6 +50,9 @@ namespace Velvet
         internal HostInstance Placeholder { get; private set; }
         internal HostInstance RowContainer { get; set; }
 
+        // The node a mounted list renders its rows from. Null for a Portal or a WorldSpace.
+        internal VirtualListNode? Node { get; set; }
+
         // FiberStack.Current where the walk reaches the node: the fiber the detached children parent under while it is
         // mounted.
         internal ComponentFiber? Owner { get; }
@@ -88,7 +91,7 @@ namespace Velvet
         }
 
         // Taken with the cursor as it stands around the node, before anything below the node reconciles.
-        internal void Capture(ReconcilerContext ctx, VNode?[]? children)
+        internal void Capture(RuntimeContext ctx, VNode?[]? children)
         {
             var stack = ctx.ComponentContextStack;
             var frame = stack.Frame;

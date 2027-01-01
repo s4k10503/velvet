@@ -71,7 +71,7 @@ namespace Velvet
 
         private readonly ClearablePool<OldSlotOccupants> _oldSlotOccupantsPool = new(o => o.Clear());
 
-        // Every instance rented and not yet returned, parked passes' among them: ReconcilerContext
+        // Every instance rented and not yet returned, parked passes' among them: RuntimeContext
         // .NoteSlotOccupantChanged reaches each one through it.
         internal List<OldSlotOccupants> RentedOldSlotOccupants { get; } = new();
 
@@ -238,7 +238,7 @@ namespace Velvet
 
         #endregion
 
-        #region FiberNodeFactory.BuildKeyedMapCopy — indexByKey
+        #region PresenceChildren.BuildKeyedMapCopy — indexByKey
 
         private readonly ClearablePool<Dictionary<string, int>> _indexByKeyMapPool = new(m => m.Clear());
 

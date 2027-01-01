@@ -80,7 +80,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable, key: "switchable"));
-            var records = _mounted.Root.Reconciler.Context.Host.Styling.ThemedClasses;
+            var records = _mounted.Root.Reconciler.HostContext().Host.Styling.ThemedClasses;
             var before = records.Count;
 
             // Act
@@ -98,12 +98,12 @@ namespace Velvet.Tests
             var leaf = Mount("flex");
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.ThemedClasses.ContainsKey(leaf), Is.False);
+            Assert.That(_mounted.Root.Reconciler.HostContext().Host.Styling.ThemedClasses.ContainsKey(leaf), Is.False);
         }
 
         // The list Decide gives classNames under the mount's scope.
         private string[] Decided(string classNames)
-            => StyleThemeTokens.Decide(_mounted.Root.Reconciler.Context, ((ElementNode)V.Div(className: classNames)).ClassNames);
+            => StyleThemeTokens.Decide(_mounted.Root.Reconciler.HostContext(), ((ElementNode)V.Div(className: classNames)).ClassNames);
 
         [Test]
         public void Given_AThemeThatDecidesAClassListAnotherWay_When_TwoRendersAskForIt_Then_BothGetOneArray()
@@ -129,7 +129,7 @@ namespace Velvet.Tests
             var decided = Decided("p-13 pt-2");
 
             // Act
-            var again = StyleThemeTokens.Decide(_mounted.Root.Reconciler.Context, decided);
+            var again = StyleThemeTokens.Decide(_mounted.Root.Reconciler.HostContext(), decided);
 
             // Assert
             Assert.That(ReferenceEquals(decided, V.Div(className: "p-13 pt-2").ClassNames) ? null : again, Is.SameAs(decided));
@@ -143,7 +143,7 @@ namespace Velvet.Tests
             var parsed = V.Div(className: "p-13 pt-2").ClassNames;
 
             // Act
-            var decided = StyleThemeTokens.Decide(_mounted.Root.Reconciler.Context, parsed);
+            var decided = StyleThemeTokens.Decide(_mounted.Root.Reconciler.HostContext(), parsed);
 
             // Assert
             Assert.That(decided, Is.SameAs(parsed));
@@ -152,7 +152,7 @@ namespace Velvet.Tests
         // The blocks one more read of an element's classes allocates, as each render of the element makes it.
         private int BlocksPerRead(VisualElement element, string[] classNames)
         {
-            using var scope = StyleThemeTokens.Use(_mounted.Root.Reconciler.Context);
+            using var scope = StyleThemeTokens.Use(_mounted.Root.Reconciler.HostContext());
             Action read = () => FiberNodePatcher.AsWritten(element, classNames);
             for (var i = 0; i < 64; i++)
             {
@@ -200,7 +200,7 @@ namespace Velvet.Tests
             {
                 Sheet("--spacing: " + (i + 3) + "px;");
                 Settle();
-                scopes.Add(new WeakReference(_mounted.Root.Reconciler.Context.Host.Styling.ThemeScope));
+                scopes.Add(new WeakReference(_mounted.Root.Reconciler.HostContext().Host.Styling.ThemeScope));
             }
             return scopes;
         }
@@ -237,7 +237,7 @@ namespace Velvet.Tests
             for (var i = 0; i < 64; i++)
             {
                 var parsed = StyleClassOrigin.Parsed(new[] { "p-13", "pt-2", "left-[" + i + "px]" });
-                decided.Add(new WeakReference(StyleThemeTokens.Decide(_mounted.Root.Reconciler.Context, parsed)));
+                decided.Add(new WeakReference(StyleThemeTokens.Decide(_mounted.Root.Reconciler.HostContext(), parsed)));
             }
             return decided;
         }

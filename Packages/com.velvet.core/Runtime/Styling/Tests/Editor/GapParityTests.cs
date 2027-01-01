@@ -645,7 +645,7 @@ namespace Velvet.Tests
             var container = Container(scope.Root);
 
             // Act — re-apply the row now that the overlay is in place.
-            scope.Reconciler.Context.Host.Styling.GapManipulators[container].Apply();
+            scope.Reconciler.HostContext().Host.Styling.GapManipulators[container].Apply();
 
             // Assert — the overlay's presence and the second child's margin ride along, so a row whose ring
             // never landed or whose space never ran cannot pass.

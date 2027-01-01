@@ -283,9 +283,9 @@ namespace Velvet
             }
             ctx.Host.Styling.ThemeScope?.Poll?.Stop();
             ctx.Host.Styling.ThemeScope = null;
-            if (ctx.ThemeRoot != null && s_mounts.TryGetValue(ctx.ThemeRoot, out var registered) && ReferenceEquals(registered, ctx))
+            if (ctx.Host.Panels.ThemeRoot != null && s_mounts.TryGetValue(ctx.Host.Panels.ThemeRoot, out var registered) && ReferenceEquals(registered, ctx))
             {
-                s_mounts.Remove(ctx.ThemeRoot);
+                s_mounts.Remove(ctx.Host.Panels.ThemeRoot);
             }
         }
 
@@ -303,7 +303,7 @@ namespace Velvet
             if (before.DecidesClasses || ctx.Host.Styling.ThemeScope?.DecidesClasses == true)
             {
                 patcher.Appliers.FollowThemeOfGestures(before);
-                ctx.ActiveDrag?.FollowTheme(before);
+                ctx.Host.DragAndDrop.ActiveDrag?.FollowTheme(before);
             }
         }
 
@@ -478,11 +478,11 @@ namespace Velvet
         // stylesRan is false for a caller that can come between an edit and the style pass that follows it.
         internal static Scope? Refresh(ReconcilerContext? ctx, bool stylesRan = false)
         {
-            if (ctx?.ThemeRoot == null)
+            if (ctx?.Host.Panels.ThemeRoot == null)
             {
                 return null;
             }
-            var signature = SignatureAbove(ctx.ThemeRoot);
+            var signature = SignatureAbove(ctx.Host.Panels.ThemeRoot);
             var held = ctx.Host.Styling.ThemeScope;
             // While a pass records, the elements cannot be brought to a new scope, so the next reading finds the change.
             if (held != null && (signature == held.Signature || ChildListWrites.IsRecording))
@@ -491,7 +491,7 @@ namespace Velvet
             }
             // Until the style pass, the values an element holds are handles into the sheet as it was before the edit, so
             // the poll takes the edit up after it. A theme root off its panel has neither.
-            if (held != null && !stylesRan && ctx.ThemeRoot.panel != null && HoldsAnEditedSheet(held))
+            if (held != null && !stylesRan && ctx.Host.Panels.ThemeRoot.panel != null && HoldsAnEditedSheet(held))
             {
                 return held;
             }
@@ -502,13 +502,13 @@ namespace Velvet
         private static Scope Rebuild(ReconcilerContext ctx, Scope? held, int signature)
         {
             var weak = new WeakReference<ReconcilerContext>(ctx);
-            RadiusWatchSheets.EnsureAbove(ctx.ThemeRoot);
+            RadiusWatchSheets.EnsureAbove(ctx.Host.Panels.ThemeRoot);
             // A scope is not written again once it is read, so an element's record of the one its classes were written
             // under (ThemedClassList) still says what each of them meant.
             var scope = new Scope
             {
                 Signature = signature,
-                Poll = held?.Poll ?? new ElementPoll(ctx.ThemeRoot, () =>
+                Poll = held?.Poll ?? new ElementPoll(ctx.Host.Panels.ThemeRoot, () =>
                 {
                     if (weak.TryGetTarget(out var live))
                     {
@@ -517,7 +517,7 @@ namespace Velvet
                 }, PollMs, onChange: true),
             };
             scope.Poll.Start();
-            for (var element = ctx.ThemeRoot; element != null; element = element.hierarchy.parent)
+            for (var element = ctx.Host.Panels.ThemeRoot; element != null; element = element.hierarchy.parent)
             {
                 for (var i = 0; i < element.styleSheets.count; i++)
                 {
@@ -556,19 +556,19 @@ namespace Velvet
         // holds the values they gave it before.
         private static void RefreshAfterStyles(ReconcilerContext ctx)
         {
-            var found = SignatureAbove(ctx.ThemeRoot!);
+            var found = SignatureAbove(ctx.Host.Panels.ThemeRoot!);
             if (ctx.Host.Styling.ThemeScope == null || found == ctx.Host.Styling.ThemeScope.Signature)
             {
                 return;
             }
-            ctx.ThemeRoot!.schedule.Execute(() =>
+            ctx.Host.Panels.ThemeRoot!.schedule.Execute(() =>
             {
                 if (ctx.Host.Styling.ThemeScope == null)
                 {
                     return;
                 }
                 // Changed again since, so the style pass between was the earlier change's.
-                if (SignatureAbove(ctx.ThemeRoot!) != found)
+                if (SignatureAbove(ctx.Host.Panels.ThemeRoot!) != found)
                 {
                     RefreshAfterStyles(ctx);
                     return;

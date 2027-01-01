@@ -66,7 +66,7 @@ namespace Velvet.Tests
             var scrollView = (ScrollView)Root.ElementAt(0);
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(Reconciler.Context.VirtualListControllers[scrollView], 200f);
+                .SetValue(Reconciler.HostContext().Host.Elements.VirtualListControllers[scrollView], 200f);
             return (scrollView, listRef.Current);
         }
 

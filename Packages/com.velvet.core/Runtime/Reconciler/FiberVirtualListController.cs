@@ -29,7 +29,7 @@ namespace Velvet
         // The DetachedRow of each row, keyed by the element the buffers hold for it.
         private readonly Dictionary<VisualElement, DetachedRow> _rows = new();
         // The Portal the list was created in, which its elements stay in for their life.
-        private readonly VisualElement? _enclosingPortal;
+        private readonly HostInstance _enclosingPortal;
 
         private VirtualListNode _node;
         private VNode[] _renderedNodes;
@@ -78,7 +78,7 @@ namespace Velvet
             IReconcilerBridge reconciler,
             ComponentFiber? hostFiber = null,
             DetachedHost? detachedHost = null,
-            VisualElement? enclosingPortal = null)
+            HostInstance enclosingPortal = default)
         {
             _scrollView = scrollView ?? throw new ArgumentNullException(nameof(scrollView));
             _node = node ?? throw new ArgumentNullException(nameof(node));
@@ -102,6 +102,7 @@ namespace Velvet
             _spacer = new VisualElement { style = { flexShrink = 0 } };
             _visibleContainer = new VisualElement { style = { position = Position.Absolute } };
             if (detachedHost != null) detachedHost.RowContainer = _visibleContainer.AsInstance();
+            NameNode(node);
             _horizontal = node.Horizontal;
             _scrollView.mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
             SizeSpacer();
@@ -126,7 +127,10 @@ namespace Velvet
         // What the walks that reach the list capture around it, for the rows' renders.
         internal DetachedHost? DetachedHost { get; }
 
-        internal VirtualListNode Node => _node;
+        private void NameNode(VirtualListNode? node)
+        {
+            if (DetachedHost != null) DetachedHost.Node = node;
+        }
 
         public void Update(VirtualListNode newNode)
         {
@@ -137,6 +141,7 @@ namespace Velvet
 
             KeepForDiscard();
             _node = newNode ?? throw new ArgumentNullException(nameof(newNode));
+            NameNode(newNode);
             AttachRefAtCommit();
             MeasureItems();
             if (_horizontal != newNode.Horizontal) FlipAxis();
@@ -184,6 +189,7 @@ namespace Velvet
             return () =>
             {
                 (_node, _horizontal, _viewportHeight) = (node, horizontal, viewport);
+                if (!_isDisposed) NameNode(node);
                 (_firstRenderedIndex, _lastRenderedIndex, _bufferFirstItemIndex) = (first, last, bufferFirst);
                 (_axisValue, _axisRange) = (axisValue, axisRange);
                 (_renderedNodes, _renderedKeys, _renderedElements, _offsets) = (nodes, keys, elements, offsets);
@@ -204,6 +210,7 @@ namespace Velvet
             }
 
             _isDisposed = true;
+            NameNode(null);
             CancelScrollRequest();
 
             _scrollView.UnregisterCallback<GeometryChangedEvent>(OnGeometryChanged);
@@ -289,7 +296,7 @@ namespace Velvet
         {
             var length = (float)OffsetOf(_node.Items.Count);
             var horizontal = _horizontal;
-            _reconciler.WriteForController(_spacer, () =>
+            _reconciler.WriteForController(_spacer.AsInstance(), () =>
             {
                 _spacer.style.height = horizontal ? StyleKeyword.Null : length;
                 _spacer.style.width = horizontal ? length : StyleKeyword.Null;
@@ -299,13 +306,13 @@ namespace Velvet
         // The rows keep the length the last rebuild wrote along the old axis, which nothing writes again.
         private void FlipAxis()
         {
-            _reconciler.WriteForController(_scrollView, CancelScrollRequest);
+            _reconciler.WriteForController(_scrollView.AsInstance(), CancelScrollRequest);
             for (var i = 0; i < _renderedElements.Length; i++)
             {
                 var row = _renderedElements[i];
                 if (row == null) continue;
                 var horizontal = _horizontal;
-                _reconciler.WriteForController(row, () =>
+                _reconciler.WriteForController(row.AsInstance(), () =>
                 {
                     if (horizontal) row.style.width = StyleKeyword.Null;
                     else row.style.height = StyleKeyword.Null;
@@ -313,7 +320,7 @@ namespace Velvet
             }
             _horizontal = !_horizontal;
             var mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
-            _reconciler.WriteForController(_scrollView, () => _scrollView.mode = mode);
+            _reconciler.WriteForController(_scrollView.AsInstance(), () => _scrollView.mode = mode);
             RememberAxisState();
             MeasureViewport();
         }
@@ -350,11 +357,11 @@ namespace Velvet
                 using (new ChildListWrites.RemovalOwnerScope(_hostFiber))
                 {
                     ReleaseRenderedItems();
-                    _reconciler.ClearRowsForController(_visibleContainer);
+                    _reconciler.ClearRowsForController(_visibleContainer.AsInstance());
                 }
                 _firstRenderedIndex = -1;
                 _lastRenderedIndex = -1;
-                _reconciler.RefreshHasVariantsForController(_visibleContainer);
+                _reconciler.RefreshHasVariantsForController(_visibleContainer.AsInstance());
                 return;
             }
 
@@ -422,8 +429,8 @@ namespace Velvet
             finally
             {
                 // The host's cached output would hand the list back as it is.
-                if (_reconciler.EndRangeForController(_visibleContainer)) _hostFiber?.InvalidateMemoCache();
-                _reconciler.RefreshHasVariantsForController(_visibleContainer);
+                if (_reconciler.EndRangeForController(_visibleContainer.AsInstance())) _hostFiber?.InvalidateMemoCache();
+                _reconciler.RefreshHasVariantsForController(_visibleContainer.AsInstance());
             }
         }
 
@@ -615,7 +622,8 @@ namespace Velvet
                         // Store the patch's RETURN: a class-driven wrap/unwrap (shadow-*/clip-path-*)
                         // swaps the slot's top-level element, and re-mounting a stale reference would
                         // strip the wrapper (or re-mount an emptied one).
-                        newElements[i] = _reconciler.PatchNodeForController(existing.element, existing.node, vnode);
+                        newElements[i] = _reconciler
+                            .PatchNodeForController(existing.element.AsInstance(), existing.node, vnode).Element();
                     }
                     else
                     {
@@ -626,7 +634,7 @@ namespace Velvet
                         }
                         // A same-key type flip (CanPatch=false) is a replacement, not a patch — mirroring
                         // the general keyed diff path's create-before-dispose ordering.
-                        var replacement = _reconciler.CreateElementForController(vnode);
+                        var replacement = _reconciler.CreateElementForController(vnode).Element();
                         if (hasExisting)
                         {
                             ReleaseRow(existing.element, turn);
@@ -699,7 +707,7 @@ namespace Velvet
         private void ReleaseRow(VisualElement element, TurnAnchor? turn = null)
         {
             _rows.Remove(element);
-            _reconciler.CleanupElementForController(element, turn);
+            _reconciler.CleanupElementForController(element.AsInstance(), turn);
         }
 
         private void DisposeUntakenRows(TurnAnchor? turn)
@@ -737,7 +745,7 @@ namespace Velvet
 
             DisposeUntakenRows(turn);
 
-            using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) _reconciler.ClearRowsForController(_visibleContainer);
+            using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) _reconciler.ClearRowsForController(_visibleContainer.AsInstance());
             _renderedNodes = Array.Empty<VNode>();
             _renderedKeys = Array.Empty<string?>();
             _renderedElements = Array.Empty<VisualElement>();
@@ -758,7 +766,7 @@ namespace Velvet
         // same end.
         private void RebuildVisibleContainer(int newFirst, int newCount, VisualElement[] newElements)
         {
-            _reconciler.BeginRowPlacementForController(_visibleContainer);
+            _reconciler.BeginRowPlacementForController(_visibleContainer.AsInstance());
             // MUTANT_SURVIVES(unreachable, line removed): _slotRows is read and written only in this method and the Clear after the removal loop empties it on every exit but an exception out of that loop, so it enters empty, and ChildListWrites.Rows appends rather than clears.
             _slotRows.Clear();
             ElementLists.Rows(_visibleContainer, 0, ElementLists.RenderedCount(_visibleContainer), _slotRows);
@@ -773,7 +781,9 @@ namespace Velvet
             var lastStaying = -1;
             for (var i = 0; i < newCount; i++)
             {
-                var occupant = newElements[i] != null ? _reconciler.SlotOccupantForController(newElements[i]) : null;
+                var occupant = newElements[i] != null
+                    ? _reconciler.SlotOccupantForController(newElements[i].AsInstance()).Element()
+                    : null;
                 _rangeOccupants.Add(occupant);
                 if (occupant == null) continue;
                 _rowsInRange.Add(occupant);
@@ -793,16 +803,16 @@ namespace Velvet
                 if (_rowsStaying.Contains(row)) continue;
                 if (_rowsInRange.Contains(row))
                 {
-                    _reconciler.RemoveRowForController(_visibleContainer, row);
+                    _reconciler.RemoveRowForController(_visibleContainer.AsInstance(), row.AsInstance());
                     continue;
                 }
                 using var leaving = new ChildListWrites.RemovalOwnerScope(_hostFiber);
-                _reconciler.RemoveRowForController(_visibleContainer, row);
+                _reconciler.RemoveRowForController(_visibleContainer.AsInstance(), row.AsInstance());
             }
             _slotRows.Clear();
             var offset = (float)OffsetOf(newFirst);
             var horizontal = _horizontal;
-            _reconciler.WriteForController(_visibleContainer, () =>
+            _reconciler.WriteForController(_visibleContainer.AsInstance(), () =>
             {
                 var container = _visibleContainer.style;
                 container.flexDirection = horizontal ? FlexDirection.Row : StyleKeyword.Null;
@@ -820,15 +830,18 @@ namespace Velvet
                 if (_rangeOccupants[i] is not { } occupant) continue;
                 var length = (float)(OffsetOf(newFirst + i + 1) - OffsetOf(newFirst + i));
                 var row = newElements[i];
-                _reconciler.WriteForController(row, () =>
+                _reconciler.WriteForController(row.AsInstance(), () =>
                 {
                     if (horizontal) row.style.width = length;
                     else row.style.height = length;
                 });
-                if (!_rowsStaying.Contains(occupant)) _reconciler.InsertRowAtSlotForController(_visibleContainer, slot, occupant);
+                if (!_rowsStaying.Contains(occupant))
+                {
+                    _reconciler.InsertRowAtSlotForController(_visibleContainer.AsInstance(), slot, occupant.AsInstance());
+                }
                 slot++;
             }
-            _reconciler.EndRowPlacementForController(_visibleContainer);
+            _reconciler.EndRowPlacementForController(_visibleContainer.AsInstance());
         }
 
         // The buffers go with the rows they held: IndexOldRenderedItems offers whatever they still name

@@ -156,7 +156,7 @@ namespace Velvet.Tests
             // Arrange — a hover leaf that is not itself a variant, so detaching it removes nothing from the
             // registry on its own.
             var scope = new ReconcilerScope();
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             Open(context, new VisualElement(), new object(), "hover:w-[10px]");
             var registeredBeforeDispose = context.Host.StackedVariants.StackedVariantManipulators.Count;
 
@@ -172,7 +172,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var scope = new ReconcilerScope();
-            var context = scope.Reconciler.Context;
+            var context = scope.Reconciler.HostContext();
             var target = new VisualElement();
             Open(context, target, new object(), "hover:w-[10px]");
             var indexedBeforeDispose = context.Host.StackedVariants.HasStackedVariantsOn(target);

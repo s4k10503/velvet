@@ -6,14 +6,14 @@ namespace Velvet
     // op it belongs to, so recording one allocates nothing.
     internal readonly struct RecordedUpdate
     {
-        internal RecordedUpdate(ReconcilerContext context, in HostUpdate update, int serial)
+        internal RecordedUpdate(RuntimeContext context, in HostUpdate update, int serial)
         {
             Context = context;
             Update = update;
             Serial = serial;
         }
 
-        internal ReconcilerContext Context { get; }
+        internal RuntimeContext Context { get; }
         internal HostUpdate Update { get; }
         // The cleanup count when it was recorded.
         private int Serial { get; }

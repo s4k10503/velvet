@@ -29,7 +29,7 @@ namespace Velvet
         private readonly List<(ComponentFiber Fiber, bool Hidden)> _afterTheWalk = new();
         private HostInstance _root;
 
-        internal static void Apply(ReconcilerContext ctx,
+        internal static void Apply(RuntimeContext ctx,
             List<(int Row, HostInstance Element, bool Hidden)>? displayChanges,
             List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges, OffscreenEnd ends)
         {

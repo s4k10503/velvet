@@ -17,7 +17,7 @@ namespace Velvet.Tests
         {
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new VNode[] { V.Div(className: classes) });
-            return scope.Reconciler.Context.Host.VariantGates.VariantGateClasses.TryGetValue(scope.Root[0], out var state)
+            return scope.Reconciler.HostContext().Host.VariantGates.VariantGateClasses.TryGetValue(scope.Root[0], out var state)
                 ? state.Resolved ?? Array.Empty<string>()
                 : Array.Empty<string>();
         }

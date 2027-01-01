@@ -782,7 +782,7 @@ namespace Velvet.Tests
 
         // EditMode runs no layout, so the list is given the range its scroll would give it, rows of it tall.
         private void ShowTheListsRows(MountedTree mounted, float scrollY, int rows)
-            => mounted.Root.Reconciler!.Context.VirtualListControllers[_mountPoint.Q<ScrollView>()]
+            => mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[_mountPoint.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: scrollY, viewportHeight: 50f * rows);
 
         // A host's update renders the list's range again only for a viewport the list has measured, which a layout pass
@@ -790,7 +790,7 @@ namespace Velvet.Tests
         private void GiveTheListAViewport(MountedTree mounted, int rows)
             => typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)
-                ?.SetValue(mounted.Root.Reconciler!.Context.VirtualListControllers[_mountPoint.Q<ScrollView>()], 50f * rows);
+                ?.SetValue(mounted.Root.Reconciler!.HostContext().Host.Elements.VirtualListControllers[_mountPoint.Q<ScrollView>()], 50f * rows);
 
         [Test]
         public void Given_ABoundaryBetweenTheUpdatedComponentAndTheComponentRenderingAList_When_TheUpdateDropsARowThatThrowsAsItDetaches_Then_TheBoundaryReportsIt()

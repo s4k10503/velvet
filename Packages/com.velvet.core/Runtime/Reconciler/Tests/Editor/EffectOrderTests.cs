@@ -605,7 +605,7 @@ namespace Velvet.Tests
             // range; the item mounts through a mount of its own inside the drain, and the child is re-rendered by
             // the host's render.
             using var mounted = V.Mount(_root, V.Component(ListHost, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
+            var controller = mounted.Root.Reconciler.HostContext().Host.Elements.VirtualListControllers[_root.Q<ScrollView>()];
             typeof(FiberVirtualListController)
                 .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .SetValue(controller, 50f);

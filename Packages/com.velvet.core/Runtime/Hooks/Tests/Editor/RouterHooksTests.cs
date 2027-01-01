@@ -44,7 +44,7 @@ namespace Velvet.Tests
         public void SetUp()
         {
             _root = new VisualElement();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
             ParamsCapture.Reset();
             LocationCapture.Reset();
             LoaderDataCapture.Reset();

@@ -616,7 +616,7 @@ namespace Velvet.Tests
         private static readonly FieldInfo s_gatesField =
             typeof(FiberEventBindingManager).GetField("_clickGates", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        private FiberEventBindingManager EventManager => _mounted.Root.Reconciler.Context.Host.Elements.EventManager;
+        private FiberEventBindingManager EventManager => _mounted.Root.Reconciler.HostContext().Host.Elements.EventManager;
 
         private static object GateField(object gate, string name) => gate.GetType().GetField(name).GetValue(gate);
 

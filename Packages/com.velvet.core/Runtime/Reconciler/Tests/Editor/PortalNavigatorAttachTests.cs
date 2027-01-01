@@ -69,7 +69,7 @@ namespace Velvet.Tests
             // container again asks nothing either.
             Assert.That(
                 (s_container.Q<VisualElement>("portal-child") != null,
-                    _mounted.Root.Reconciler.Context.Host.Focus.NavigatorAttachments.ContainsKey(s_container.panel.visualTree)),
+                    _mounted.Root.Reconciler.HostContext().Host.Focus.NavigatorAttachments.ContainsKey(s_container.panel.visualTree)),
                 Is.EqualTo((true, true)));
         }
 
@@ -90,7 +90,7 @@ namespace Velvet.Tests
             // Assert — the portal's child is read beside the attachment, because a portal that never bound the
             // root releases nothing either.
             Assert.That(
-                (portalMounted, _mounted.Root.Reconciler.Context.Host.Focus.NavigatorAttachments.ContainsKey(s_mountRoot.panel.visualTree)),
+                (portalMounted, _mounted.Root.Reconciler.HostContext().Host.Focus.NavigatorAttachments.ContainsKey(s_mountRoot.panel.visualTree)),
                 Is.EqualTo((true, true)));
         }
     }

@@ -16,7 +16,7 @@ namespace Velvet.Tests
         {
             base.SetUp();
             VNodePoolTestAccess.ClearLabelPoolForTest();
-            _reconciler = new Reconciler();
+            _reconciler = HostReconciler.Create();
         }
 
         public override void TearDown()

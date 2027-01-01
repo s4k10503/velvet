@@ -93,7 +93,7 @@ namespace Velvet.Tests
             => _panelGo.GetComponent<UIDocument>().rootVisualElement.Q<VisualElement>(name);
 
         private VisualElement HostElement(string name)
-            => _mounted.Root.Reconciler.Context.LayerHosts[UILayer.Overlay].Document.rootVisualElement.Q<VisualElement>(name);
+            => _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document.rootVisualElement.Q<VisualElement>(name);
 
         private static void SendMove(VisualElement target, NavigationMoveEvent.Direction direction)
         {
@@ -426,7 +426,7 @@ namespace Velvet.Tests
         });
 
         private VisualElement LayerElement(UILayer layer, string name)
-            => _mounted.Root.Reconciler.Context.LayerHosts[layer].Document.rootVisualElement.Q<VisualElement>(name);
+            => _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[layer].Document.rootVisualElement.Q<VisualElement>(name);
 
         // GREEN_ON_BASE(characterization): the base already hops to the host declared first.
         [UnityTest]
@@ -521,7 +521,7 @@ namespace Velvet.Tests
                 V.Component(RerenderablePortalHost, key: "root"));
             yield return null;
             yield return null;
-            var document = _mounted.Root.Reconciler.Context.LayerHosts[UILayer.Overlay].Document;
+            var document = _mounted.Root.Reconciler.HostContext().Host.Panels.LayerHosts[UILayer.Overlay].Document;
             var oldRoot = document.rootVisualElement;
             var oldPanel = oldRoot.panel;
             document.enabled = false;

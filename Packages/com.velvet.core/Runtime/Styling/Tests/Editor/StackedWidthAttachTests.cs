@@ -32,7 +32,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_window.rootVisualElement,
                 V.Div(name: "container", className: "@container w-[600px]"));
             ForcePanelUpdate(_window.rootVisualElement.panel);
-            var context = _mounted.Root.Reconciler.Context;
+            var context = _mounted.Root.Reconciler.HostContext();
             _leaf = new Label("x");
             _stacked = new StyleStackedVariantManipulator(context, innerKind, innerName,
                 new string[] { "bg-wide" }, StyleLayerPriority.Stack(StyleLayerPriority.Dark, innerRank), 0);

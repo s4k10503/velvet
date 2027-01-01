@@ -75,17 +75,17 @@ namespace Velvet.Tests
         };
 
         // GREEN_ON_BASE(characterization): the base has no WaveSuspends, so naming it excuses nothing there.
-        // A List field added to ReconcilerContext under a name in none of the lists reddens it.
+        // A List field added to RuntimeContext under a name in none of the lists reddens it.
         [Test]
         public void Given_TheContextsCollections_When_EachIsAskedForItsWayBack_Then_NoneIsWithoutOne()
         {
             // Arrange
-            using var reconciler = new Reconciler();
-            var context = reconciler.Context;
+            using var reconciler = HostReconciler.Create();
+            var context = reconciler.HostContext();
             var named = new HashSet<string>(s_writtenAtTheCommit.Concat(s_endedByTheDiscard).Concat(s_trueOfAnyRender));
             var host = FieldsOf(typeof(UIToolkitHostContext)).Select(section => section.GetValue(context.Host));
-            var fields = host.Prepend(context)
-                .SelectMany(owner => FieldsOf(owner.GetType()).Select(field => (Field: field, Value: field.GetValue(owner)))).ToList();
+            var fields = host.SelectMany(section => FieldsOf(section.GetType()).Select(field => (Field: field, Value: field.GetValue(section))))
+                .Concat(FieldsOf(typeof(RuntimeContext)).Select(field => (Field: field, Value: field.GetValue(context)))).ToList();
             var copied = fields.Where(held => IsA(held.Field.FieldType, typeof(WalkCopy<>)))
                 .Select(held => CopiedBy(held.Value)).ToList();
 
@@ -101,12 +101,12 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the presence state keeps the base's fields here.
-        // Adding a mutable field to ReconcilerContext.PresenceBoundaryState reddens it.
+        // Adding a mutable field to RuntimeContext.PresenceBoundaryState reddens it.
         [Test]
         public void Given_TheStateOfAPresence_When_ItsFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()
         {
             // Act
-            var fields = FieldsOf(typeof(ReconcilerContext.PresenceBoundaryState)).Select(NameOf);
+            var fields = FieldsOf(typeof(RuntimeContext.PresenceBoundaryState)).Select(NameOf);
 
             // Assert
             Assert.That(fields, Is.EquivalentTo(new[]
