@@ -35,10 +35,25 @@ namespace Velvet
         {
             if (state.LeavesTranslate is { } left)
             {
-                var held = element.style.translate.value;
+                var held = Translate(element);
                 (x, y) = left == ArbitraryProperty.TranslateX ? (held.x, y) : (x, held.y);
             }
             element.style.translate = new Translate(x, y);
+        }
+
+        // Writes one axis beside what the element shows of the other.
+        public static void WriteTranslate(VisualElement element, ArbitraryProperty axis, float value)
+        {
+            var held = Translate(element);
+            element.style.translate = axis == ArbitraryProperty.TranslateX ? new Translate(value, held.y) : new Translate(held.x, value);
+        }
+
+        // A translate class of the sheet's leaves the slot empty.
+        private static Translate Translate(VisualElement element)
+        {
+            var authored = element.style.translate;
+            var shown = element.resolvedStyle.translate;
+            return authored.keyword == StyleKeyword.Undefined ? authored.value : new Translate(shown.x, shown.y);
         }
 
         public static void WriteScale(VisualElement element, IGestureMaskableState state, float x, float y)

@@ -9,14 +9,14 @@ namespace Velvet
 {
     /// <summary>
     /// One dispatcher per panel: a single stable scheduled tick, hosted on the panel's own root element
-    /// (never itself subject to a keyed reorder), fanning out every frame to every live
+    /// (which no render detaches), fanning out every frame to every live
     /// <see cref="Hooks.UseFrame(System.Action{float}, int)"/> subscriber in that panel, in
     /// <c>priority</c> order (ties broken by subscription order). A positive priority also takes rendering
     /// over from the panel's SceneViews (<see cref="TakesOverRendering"/>).
     /// </summary>
     /// <remarks>
     /// Subscribing per-PANEL rather than per-component-HOST is what makes order both deterministic and
-    /// stable across a keyed reorder: a transient detach only flips <see cref="Subscription.Active"/> off
+    /// stable where a host is taken out and put back: a transient detach only flips <see cref="Subscription.Active"/> off
     /// and back on — the slot in the ordered list is never vacated — where a plain per-element
     /// <c>IVisualElementScheduledItem</c> is re-appended to the end of UI Toolkit's own internal scheduler
     /// list on every re-attach (verified by decompiling <c>TimerEventScheduler</c>/
@@ -214,7 +214,7 @@ namespace Velvet
                     // LastTimeMs is not refreshed while inactive, so a pause accumulates real elapsed time
                     // rather than freezing it — reactivating hands the next callback a dt spanning the WHOLE
                     // paused interval (still clamped below like any other). The only currently-reachable pause
-                    // is a same-frame keyed-reorder detach+reattach (zero elapsed time either way), so this
+                    // is a same-frame detach+reattach (zero elapsed time either way), so this
                     // choice is unobserved today; it is deliberate, not an oversight, should a future pause
                     // ever span real time.
                     if (!subscription.Active) continue;

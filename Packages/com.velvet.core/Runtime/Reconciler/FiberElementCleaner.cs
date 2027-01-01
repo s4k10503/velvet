@@ -315,7 +315,7 @@ namespace Velvet
 
             // MUTANT_SURVIVES(equivalent, boundary): a Portal of no rows leaves its target as it was, and re-deriving
             // a tree no write changed leaves every match in it as it was.
-            if (rows.Count > 0) _ctx.HostConfig.RowsTakenOut(target);
+            if (rows.Count > 0) HostCommitQueue.RowsTakenOut(_ctx.HostConfig, target);
             return true;
         }
 
@@ -381,7 +381,7 @@ namespace Velvet
         // this runs.
         private void ReleaseTargetIfLastPortalOn(HostInstance target)
         {
-            if (!_ctx.PortalState.HasPortalOn(target)) _ctx.HostConfig.ReleaseTarget(target);
+            if (target.Value is not PortalContainer && !_ctx.PortalState.HasPortalOn(target)) _ctx.HostConfig.ReleaseTarget(target);
         }
 
         // Tears down the instance the host keeps somewhere else for the slot element holds: it is no descendant of

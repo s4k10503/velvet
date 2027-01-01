@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 
 namespace Velvet
 {
@@ -57,6 +58,17 @@ namespace Velvet
 
         // For a parent that holds no child.
         internal virtual void ClearEmpty(HostInstance parent) { }
+
+        // Puts the child at from at to, an index among the others.
+        internal virtual void Move(HostInstance container, int from, int to) => Insert(container, to, At(container, from), own: true);
+
+        // Whether putting every child in place at once (Arrange) costs the host less than that many moves.
+        internal virtual bool Arranges(HostInstance container, int moves) => false;
+
+        internal virtual void Arrange(HostInstance container, List<HostInstance> order) => throw new System.NotSupportedException();
+
+        // Called once the row stands where a move was to put it.
+        internal virtual void Moved(HostInstance row) { }
 
         // Exchanges two children and leaves the others where they are.
         internal virtual void Exchange(HostInstance container, int atA, int atB) => throw new System.NotSupportedException();

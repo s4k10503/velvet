@@ -19,7 +19,6 @@ namespace Velvet.Tests
     {
         private static StateUpdater<bool> s_setShown;
         private static StateUpdater<bool> s_setOtherShown;
-        private static StateUpdater<bool> s_setReversed;
 
         private GameObject _firstPanelGo;
         private PanelSettings _firstSettings;
@@ -33,7 +32,6 @@ namespace Velvet.Tests
         {
             s_setShown = default;
             s_setOtherShown = default;
-            s_setReversed = default;
             (_firstPanelGo, _firstSettings) = CreatePanel("PooledFocusMemoryFirstPanel");
             (_secondPanelGo, _secondSettings) = CreatePanel("PooledFocusMemorySecondPanel");
             // A case that rents needs the Button it released to be the one handed out.
@@ -122,21 +120,14 @@ namespace Velvet.Tests
             });
         }
 
-        // Taking the Button from ahead of two keyed siblings to behind them moves it, which detaches it and
-        // attaches it again.
         [Component]
-        private static VNode FieldHidingAReorderedButton()
+        private static VNode FieldHidingAButtonAheadOfAnother()
         {
             var (shown, setShown) = Hooks.UseState(true);
-            var (reversed, setReversed) = Hooks.UseState(false);
             s_setShown = setShown;
-            s_setReversed = setReversed;
             var button = shown ? V.Button(key: "button", name: "button") : null;
             var first = V.Button(key: "first", name: "first");
-            var second = V.Button(key: "second", name: "second");
-            return V.Div(children: reversed
-                ? new VNode[] { FieldHidingTheButtonOnFocusOut(), first, second, button }
-                : new VNode[] { FieldHidingTheButtonOnFocusOut(), button, first, second });
+            return V.Div(children: new VNode[] { FieldHidingTheButtonOnFocusOut(), button, first });
         }
 
         // A Button expanded into a Toggle, which UI Toolkit treats as a composite root: focus on the Button is
@@ -420,13 +411,13 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true, true, (Focusable)button)));
         }
 
-        // GREEN_ON_BASE(characterization): a keyed move keeps focus on the base. This case pins that the scrub
+        // GREEN_ON_BASE(characterization): an element put back at once keeps focus on the base. This case pins that the scrub
         // armed for a Button released while gaining focus is spent once that Button is mounted again.
         [UnityTest]
-        public IEnumerator Given_AButtonReleasedWhileGainingFocusAndMountedAgain_When_ItIsFocusedAndMoved_Then_ItKeepsTheFocus()
+        public IEnumerator Given_AButtonReleasedWhileGainingFocusAndMountedAgain_When_ItIsFocusedTakenOutAndPutBack_Then_ItKeepsTheFocus()
         {
             // Arrange
-            _released = V.Mount(FirstRoot, V.Component(FieldHidingAReorderedButton, key: "form"));
+            _released = V.Mount(FirstRoot, V.Component(FieldHidingAButtonAheadOfAnother, key: "form"));
             yield return Settle();
             FirstRoot.Q<VisualElement>("field").Focus();
             var button = FirstRoot.Q<VisualElement>("button");
@@ -441,7 +432,7 @@ namespace Velvet.Tests
             shownAgain.RegisterCallback<AttachToPanelEvent>(_ => attaches++);
 
             // Act
-            s_setReversed.Invoke(true);
+            shownAgain.TakeOutAndPutBack();
             yield return Settle();
 
             // Assert

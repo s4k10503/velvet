@@ -210,7 +210,7 @@ namespace Velvet.Tests
         {
             // Arrange
             ChildListWrites.BeginRecording(_pass);
-            ElementLists.Lists.MarkCreated(new VisualElement().AsInstance());
+            LiveRows.Instance.Writes.MarkCreated(new VisualElement().AsInstance());
 
             // Act
             ChildListWrites.EndRecording(_pass);

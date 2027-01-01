@@ -1509,6 +1509,11 @@ namespace Velvet
                     pass.Meets = 2 * (pass.Applied + i) + 1;
                     pass.ApplyingAt = i;
                     for (var ahead = pass.Ops[i].Ahead; ahead != null; ahead = ahead.Next) ApplyAhead(pass, ahead, i, ref first);
+                    if (IsMove(pass, i, i + 1))
+                    {
+                        i = ApplyMoves(pass, i, segment + 1 < pass.Segments.Count ? pass.Segments[segment + 1].FirstOp : pass.Ops.Count, ref first);
+                        continue;
+                    }
                     var op = pass.Ops[i];
                     try
                     {
@@ -1976,12 +1981,7 @@ namespace Velvet
 
         private void WriteLive(ReconcilePass pass, ReconcilePass.Op op)
         {
-            // A row goes in and out of the layout list by its index in the child list, which a Realign still to apply
-            // puts in the child list's order.
-            if (pass.Shifted.Contains(op.Container) && pass.Realigned.Remove(op.Container))
-            {
-                _host.Realign(op.Container);
-            }
+            RealignWhereShifted(pass, op.Container);
             var insert = op.Kind == ReconcilePass.OpKind.Insert;
             var index = op.Index;
             if (insert && pass.PlacedAhead.Contains(op.Container)) index = AnchorsFor(pass, op.Container).IndexFor(op.Child);
@@ -2012,6 +2012,151 @@ namespace Velvet
             pass.Turns.Unplaced.Remove(op.Child);
             anchors?.Placed(op.Child);
             ForgetRemovalThrew(op.Child);
+        }
+
+        // A row goes in and out of the layout list by its index in the child list, which a Realign still to apply puts in
+        // the child list's order.
+        private void RealignWhereShifted(ReconcilePass pass, HostInstance container)
+        {
+            if (pass.Shifted.Contains(container) && pass.Realigned.Remove(container)) _host.Realign(container);
+        }
+
+        // Whether the insertion puts a row back into the live container the removal takes it out of, with nothing to run
+        // between the two.
+        internal bool IsMove(ReconcilePass pass, int removal, int insertion)
+        {
+            if (insertion >= pass.Ops.Count) return false;
+            var from = pass.Ops[removal];
+            if (from.Kind != ReconcilePass.OpKind.RemoveAt) return false;
+            var into = pass.Ops[insertion];
+            return into.Kind == ReconcilePass.OpKind.Insert && into.Ahead == null
+                && !from.Child.IsNone && from.Child == into.Child && from.Container == into.Container
+                && _host.ParentOf(from.Child) == into.Container;
+        }
+
+        private void Move(ReconcilePass pass, in ReconcilePass.Op from, in ReconcilePass.Op into)
+        {
+            var (container, row) = (into.Container, into.Child);
+            RealignWhereShifted(pass, container);
+            var at = LiveIndex(pass, from);
+            if (pass.Anchors.TryGetValue(container, out var anchors)) anchors.Left(row);
+            var index = into.Index;
+            if (pass.PlacedAhead.Contains(container))
+            {
+                anchors = AnchorsFor(pass, container);
+                index = anchors.IndexFor(row);
+                // Read with the row still among the others, where the recorded index counts them without it.
+                if (index > at) index--;
+            }
+            if (index != at)
+            {
+                s_open++;
+                s_flight.Add(container);
+                s_writing.Add(new(row, container, container));
+                try
+                {
+                    _host.Move(container, at, index);
+                }
+                finally
+                {
+                    s_writing.RemoveAt(s_writing.Count - 1);
+                    s_flight.RemoveAt(s_flight.Count - 1);
+                    s_open--;
+                }
+            }
+            NoteMoved(pass, anchors, row);
+        }
+
+        private void NoteMoved(ReconcilePass pass, PlacementAnchors? anchors, HostInstance row)
+        {
+            pass.Turns.Unplaced.Remove(row);
+            anchors?.Placed(row);
+            ForgetRemovalThrew(row);
+            _host.Moved(row);
+        }
+
+        // Applies the moves recorded back to back from first on, and returns the last op it took.
+        private int ApplyMoves(ReconcilePass pass, int first, int end,
+            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure)
+        {
+            var container = pass.Ops[first].Container;
+            var last = first + 1;
+            while (last + 2 < end && pass.Ops[last + 1].Container == container && pass.Ops[last + 1].Ahead == null
+                && IsMove(pass, last + 1, last + 2)) last += 2;
+            try
+            {
+                if (_host.Arranges(container, (last - first + 1) / 2) && ArrangeMoves(pass, container, first, last)) return last;
+            }
+            catch (Exception exception)
+            {
+                ReadAgainWhereTheMoveThrew(container);
+                if (!FileOpFailure(pass, pass.Ops[first], exception))
+                {
+                    failure ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                }
+                return last;
+            }
+            for (var i = first; i < last; i += 2)
+            {
+                pass.ApplyingAt = i + 1;
+                pass.Meets = 2 * (pass.Applied + i + 1) + 1;
+                MoveOrFile(pass, i, i + 1, ref failure);
+            }
+            return last;
+        }
+
+        private void MoveOrFile(ReconcilePass pass, int removal, int insertion,
+            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
+        {
+            try
+            {
+                Move(pass, pass.Ops[removal], pass.Ops[insertion]);
+            }
+            catch (Exception exception)
+            {
+                ReadAgainWhereTheMoveThrew(pass.Ops[insertion].Container);
+                if (!FileOpFailure(pass, pass.Ops[removal], exception))
+                {
+                    first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                }
+            }
+        }
+
+        // A row whose move threw can stand where it was, and the model holds it where the move was to put it.
+        private void ReadAgainWhereTheMoveThrew(HostInstance container)
+        {
+            if (s_rows.TryGetValue(container, out var rows)) rows.Stale = true;
+        }
+
+        // False where the recorded indices are not the live list's, with nothing written.
+        private bool ArrangeMoves(ReconcilePass pass, HostInstance container, int first, int last)
+        {
+            if (pass.PlacedAhead.Contains(container) || pass.Shifted.Contains(container)) return false;
+            var order = new List<HostInstance>();
+            for (var i = 0; i < _host.Count(container); i++) order.Add(_host.At(container, i));
+            for (var i = first; i < last; i += 2)
+            {
+                var (at, index) = (pass.Ops[i].Index, pass.Ops[i + 1].Index);
+                if (at >= order.Count || order[at] != pass.Ops[i].Child || index >= order.Count) return false;
+                order.RemoveAt(at);
+                order.Insert(index, pass.Ops[i].Child);
+            }
+            s_open++;
+            s_flight.Add(container);
+            s_writing.Add(new(container));
+            try
+            {
+                _host.Arrange(container, order);
+            }
+            finally
+            {
+                s_writing.RemoveAt(s_writing.Count - 1);
+                s_flight.RemoveAt(s_flight.Count - 1);
+                s_open--;
+            }
+            pass.Anchors.TryGetValue(container, out var anchors);
+            for (var i = first; i < last; i += 2) NoteMoved(pass, anchors, pass.Ops[i].Child);
+            return true;
         }
 
         internal PlacementAnchors AnchorsFor(ReconcilePass pass, HostInstance container)
@@ -2051,6 +2196,17 @@ namespace Velvet
             return last;
         }
 
+        // Whether an op recorded from first on has the rows due ahead of its turn placed there (TurnPlacements.PlaceAheadOf).
+        internal static bool PlacesRowsAhead(ReconcilePass pass, int first)
+        {
+            for (var i = first <= pass.Ops.Count ? first : 0; i < pass.Ops.Count; i++)
+            {
+                var op = pass.Ops[i];
+                if (op.Kind is not (ReconcilePass.OpKind.Teardown or ReconcilePass.OpKind.Presence) && Observes(op)) return true;
+            }
+            return false;
+        }
+
         private static bool Observes(ReconcilePass.Op op)
             => op.Kind is ReconcilePass.OpKind.RefDetach or ReconcilePass.OpKind.Teardown or ReconcilePass.OpKind.Presence
                 || (op.Kind == ReconcilePass.OpKind.FiberEnd && FiberEffects.HasTurnEndWork(op.Fiber!))
@@ -2081,6 +2237,20 @@ namespace Velvet
                 pass.Meets = meets;
             }
             HoldBack(pass, i);
+        }
+
+        // As WriteOutOfOrder, of both halves of a move (IsMove).
+        internal void MoveOutOfOrder(ReconcilePass pass, int removal, int insertion,
+            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
+        {
+            var meets = pass.Meets;
+            pass.Meets = 2 * (pass.Applied + insertion) + 1;
+            pass.PlacedAhead.Add(pass.Ops[insertion].Container);
+            pass.Shifted.Add(pass.Ops[insertion].Container);
+            MoveOrFile(pass, removal, insertion, ref first);
+            pass.Meets = meets;
+            HoldBack(pass, removal);
+            HoldBack(pass, insertion);
         }
 
         private void WriteAhead(ReconcilePass pass, int i)
@@ -2274,7 +2444,39 @@ namespace Velvet
             {
                 if (!pass.PendingContainers.ContainsKey(container) || StandsAs(container, before)) continue;
                 FindRowsByElement(pass, container);
-                if (Peek(container) is { } rows) SeatRowsOfOtherCode(pass, container, rows);
+                if (Peek(container) is not { } rows) continue;
+                SeatRowsOfOtherCode(pass, container, rows);
+                MoveWhatAReorderLeft(pass, container, rows);
+            }
+        }
+
+        // A reorder that moves fewer rows than React comes to React's order only among the rows it knew of. Behind its ops,
+        // each row React places goes ahead of the one behind it in the model, from the last on, for that one to be in place.
+        private void MoveWhatAReorderLeft(ReconcilePass pass, HostInstance container, ContainerRows rows)
+        {
+            var order = new HostInstance[rows.TotalCount];
+            rows.CopyTo(order);
+            if (!Array.Exists(order, pass.DepartsFromReact)) return;
+            for (var i = order.Length - 1; i >= 0; i--)
+            {
+                var row = order[i];
+                if (!pass.Placed.Contains(row) && !pass.DepartsFromReact(row)) continue;
+                pass.Ops.Add(new ReconcilePass.Op { Write = () => MoveToItsPlace(pass, container, row), Kind = ReconcilePass.OpKind.Write });
+            }
+        }
+
+        private void MoveToItsPlace(ReconcilePass pass, HostInstance container, HostInstance row)
+        {
+            if (_host.ParentOf(row) != container) return;
+            var at = new ReconcilePass.Op { Container = container, Child = row };
+            try
+            {
+                Move(pass, at, at);
+            }
+            catch
+            {
+                ReadAgainWhereTheMoveThrew(container);
+                throw;
             }
         }
 

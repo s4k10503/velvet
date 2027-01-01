@@ -140,13 +140,11 @@ namespace Velvet.Tests
                 : new VNode[] { spacer, counting });
         }
 
-        // GREEN_ON_BASE(characterization): the base also keeps the tick of a host its reorder moves.
+        // GREEN_ON_BASE(characterization): the base's own reorder takes the element out and puts it back.
         [UnityTest]
-        public IEnumerator Given_AKeyedReorder_When_TheHostMoves_Then_TheCallbackKeepsTicking()
+        public IEnumerator Given_AHostMovedByAReorder_When_ItIsTakenOutAndPutBack_Then_TheCallbackKeepsTicking()
         {
-            // Arrange — a keyed reorder re-inserts the host element. A recurring tick survives that
-            // detach/re-attach on its own (UI Toolkit pauses and reschedules it), but this pins the
-            // OBSERVABLE contract directly: the frame driver must keep ticking across the move.
+            // Arrange
             var root = CreatePanelRoot();
             yield return null;
             _mounted = V.Mount(root, V.Component(ReorderFrameHost, key: "root"));
@@ -158,6 +156,7 @@ namespace Velvet.Tests
             // Act
             s_setRemoved.Invoke(false);
             yield return null;
+            root.Query<VisualElement>().Last().TakeOutAndPutBack();
             yield return null;
             var callsAfterMove = s_calls;
             yield return WaitRealtime(0.3);

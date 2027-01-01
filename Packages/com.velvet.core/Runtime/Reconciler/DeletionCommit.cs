@@ -128,7 +128,7 @@ namespace Velvet
                 Ctx.PortalState.Remove(placeholder);
                 // MUTANT_SURVIVES(equivalent, boundary): a Portal of no rows leaves its target as it was, and
                 // re-deriving a tree no write changed leaves every match in it as it was.
-                if (detached.Rows.Count > 0) Ctx.HostConfig.RowsTakenOut(detached.Target);
+                if (detached.Rows.Count > 0) HostCommitQueue.RowsTakenOut(Ctx.HostConfig, detached.Target);
                 var owner = OwnerOfTheRemovedRowHolding(placeholder);
                 _portalRows[placeholder] = (detached.Rows, owner);
                 foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);

@@ -31,7 +31,7 @@ namespace Velvet.Tests
             "_suspenseContainers", "_pendingWorkBelow", "ContextFreeOutput", "ContextFreeOutputAnswer", "_freeAnchors",
             "_hooksAtSegment",
             // Made on the first use and empty, or staged for a commit that a later render stages again.
-            "Lanes", "_childReconciler", "_factory", "_patcher", "_patchWalk", "_cleaner", "_parentToInlineFibers",
+            "Lanes", "_childReconciler", "_factory", "_patcher", "_patchWalk", "_createWalk", "_cleaner", "_parentToInlineFibers",
             "_pool", "_skewDriver", "NextDeps", "NextValue", "NextCallback", "NextFactory",
         };
 

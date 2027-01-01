@@ -293,7 +293,8 @@ namespace Velvet
         private static void Reread(ReconcilerContext ctx, Scope before)
         {
             var patcher = new FiberNodePatcher(ctx);
-            var elements = new HashSet<VisualElement>(ctx.Host.Styling.ThemedClasses.Keys);
+            var elements = new HashSet<VisualElement>();
+            foreach (var element in ctx.Host.Styling.ThemedClasses.Keys) elements.Add(element);
             elements.UnionWith(ctx.StyleAnimationScheduler.ElementsInPlay);
             foreach (var element in elements)
             {

@@ -190,7 +190,9 @@ namespace Velvet
 
         private void Refresh()
         {
-            foreach (var element in new List<VisualElement>(Families.Keys))
+            var named = new List<VisualElement>(Families.Count);
+            foreach (var element in Families.Keys) named.Add(element);
+            foreach (var element in named)
             {
                 // MUTANT_SURVIVES(equivalent, literal): Families holds only intents that name a family (Apply stores one under
                 // intent.HasFamily), and ApplyResolved tests foreign only in a conjunction with !intent.HasFamily, which such
