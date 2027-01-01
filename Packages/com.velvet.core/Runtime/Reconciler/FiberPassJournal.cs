@@ -432,6 +432,10 @@ namespace Velvet
                 foreach (var (fiber, lanes) in _writes.Renders)
                 {
                     fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, lanes);
+                }
+                // Behind every drop above, which asks what the updates still wait for.
+                foreach (var (fiber, lanes) in _writes.Renders)
+                {
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, lanes);
                 }
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();

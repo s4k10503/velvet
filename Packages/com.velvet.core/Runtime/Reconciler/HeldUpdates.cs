@@ -108,6 +108,9 @@ namespace Velvet
             return false;
         }
 
+        // Whether the updates outside every transition and deferred value, which wait now, stopped at the read.
+        internal bool UrgentWaitsFor(IFiberAsyncResource read) => _urgent.StoppedAt.Contains(read);
+
         internal bool HoldsATransition => _transition.Updates.Count > 0;
 
         // Whether a transition or a deferred value waits for a read of the fiber's.

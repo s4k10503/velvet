@@ -194,6 +194,8 @@ namespace Velvet.Tests
         [TestCase(WithoutActions, TestName = "Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayed_Then_ItShowsWhatReactShows")]
         [TestCase(WithActions, TestName = "Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows")]
         [TestCase(WithTwoStatesEach, TestName = "Given_ASuspenseHidingItsChildren_When_AnActionStartsInTheEventThatUpdatesTwoOfTheirStates_Then_ItShowsWhatReactShows")]
+        // React 19.2.3 loses this update where a render it throws away clears the component's lanes; the row is React without that line.
+        [TestCase("i|a=p v=heavy>act>Tb=ready1>a=none>end|_,_/_/_>->=>=>heavy,ready0/_/_>heavy,ready0/_/ready1>=>heavy,heavy/_/ready1>=>=>=>=", TestName = "Given_ATransitionOnAHiddenChildDuringAnAction_When_TheActionEndsAfterAnUpdateShowedTheChildren_Then_ItsUpdateIsShown")]
         [TestCase("i|a=p>v=heavy>a=none Tb=ready2|_,_/_/_>->=>heavy,ready0/_/ready2>=>heavy,heavy/_/ready2>=>=>=>=", TestName = "Given_HiddenChildrenOneOfWhichDefersAPendingRead_When_AnUpdateShowsThemBesideATransition_Then_TheTransitionDoesNotWaitForTheRead")]
         [TestCase("i|a=p Ta=ready9>v=heavy>Ta=none|_,_/_/_>_,_/ready9/_>heavy,_/ready9/_>heavy,_/_/_>=>heavy,heavy/_/_>=>=>=>=", TestName = "Given_ShownChildrenOneOfWhichDefersAPendingRead_When_ATransitionUpdatesAnother_Then_ItDoesNotWaitForTheRead")]
         [TestCase(WithADeferredValueBehind, TestName = "Given_ATransitionAndADeferredValueOfTheSameChildren_When_EachRunOfEventsIsPlayed_Then_ItShowsWhatReactShows")]

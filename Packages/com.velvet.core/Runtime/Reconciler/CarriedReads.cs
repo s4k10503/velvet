@@ -37,6 +37,15 @@ namespace Velvet
                 return unwanted;
             }
 
+            internal bool IsWaitedForIn(HeldUpdates held)
+            {
+                foreach (var read in Reads.All())
+                {
+                    if (held.UrgentWaitsFor(read)) return true;
+                }
+                return Below?.Exists(below => below.IsWaitedForIn(held)) == true;
+            }
+
             internal void Dispose()
             {
                 Reads.Dispose();
@@ -315,6 +324,8 @@ namespace Velvet
                 var mount = mounts[i];
                 if (mount.CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
                 if (mount.InTransition ? background.Count == 0 || !mount.LetGo(background) : !lanes.Contains(FiberUpdatePriority.Normal)) continue;
+                // A transition's commit renders what its settle owes as an update, with the updates that wait left out.
+                if (mount.IsWaitedForIn(_ctx.HeldUpdates)) continue;
                 mounts.RemoveAt(i);
                 mount.Dispose();
             }
