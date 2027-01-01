@@ -35,9 +35,6 @@ namespace Velvet.Tests
                && property.PropertyType.GetGenericTypeDefinition() is var table
                && (table == typeof(ElementSideTable<>) || table == typeof(InstanceSideTable<>));
 
-        private object KeyIn(IDictionary table)
-            => table.GetType().GetGenericTypeDefinition() == typeof(InstanceSideTable<>) ? _element.AsInstance() : _element;
-
         private IEnumerable<(string Name, IDictionary Table)> SideTables()
             => _context.StatePropertiesForTest()
                 .Where(state => IsSideTable(state.Property))
@@ -47,7 +44,7 @@ namespace Velvet.Tests
         private int RecordedElements()
         {
             var tables = typeof(ReconcilerContext).GetField("_pureElementSideTables", Instance)!.GetValue(_context)!;
-            return ((IDictionary)tables.GetType().GetField("_held", Instance)!.GetValue(tables)!).Count;
+            return ((IDictionary)tables.GetType().GetField("_records", Instance)!.GetValue(tables)!).Count;
         }
 
         // GREEN_ON_BASE(refactor): the base sweeps the same tables and holds none of them on a host section.
@@ -61,12 +58,12 @@ namespace Velvet.Tests
             foreach (var (_, table) in tables)
             {
                 var value = table.GetType().GetGenericArguments()[0];
-                table[KeyIn(table)] = value.IsValueType ? Activator.CreateInstance(value) : null;
+                table[_element] = value.IsValueType ? Activator.CreateInstance(value) : null;
             }
 
             // Act
             _context.ClearElementSideTables(_element);
-            var holding = tables.Where(entry => entry.Table.Contains(KeyIn(entry.Table))).Select(entry => entry.Name).ToList();
+            var holding = tables.Where(entry => entry.Table.Contains(_element)).Select(entry => entry.Name).ToList();
 
             // Assert — the count rides along, since a derivation that found no table would find none holding.
             Assert.That(tables.Count >= 39 ? string.Join(",", holding) : "tables not found", Is.Empty);
@@ -165,18 +162,64 @@ namespace Velvet.Tests
             Assert.That(RecordedElements(), Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the base's tables enumerate what they hold.
+        // Ending the enumeration at Count, which leaves out the places given up, reddens it.
         [Test]
-        public void Given_EveryRecordBitTaken_When_AnotherTableIsEnrolled_Then_ItIsRefused()
+        public void Given_ATableWhoseFirstEntryWasRemoved_When_ItsKeysAreRead_Then_TheLastIsAmongThem()
         {
             // Arrange
-            var tables = new ElementSideTables();
-            for (var i = 0; i < 64; i++) tables.Enroll(new ElementSideTable<bool>());
+            var last = new VisualElement();
+            _context.Host.Styling.TextRawText[_element] = "a";
+            _context.Host.Styling.TextRawText[new VisualElement()] = "b";
+            _context.Host.Styling.TextRawText[last] = "c";
+
+            _context.Host.Styling.TextRawText.Remove(_element);
 
             // Act
-            TestDelegate enroll = () => tables.Enroll(new ElementSideTable<bool>());
+            var keys = new List<VisualElement>();
+            foreach (var key in _context.Host.Styling.TextRawText.Keys) keys.Add(key);
 
             // Assert
-            Assert.That(enroll, Throws.InvalidOperationException);
+            Assert.That(keys, Does.Contain(last));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's tables and its record of them grow with what they hold.
+        // Keeping the links at their first length reddens it.
+        [Test]
+        public void Given_ManyElementsInTwoTables_When_EachIsRead_Then_EachHasItsOwnEntries()
+        {
+            // Arrange
+            var elements = Enumerable.Range(0, 100).Select(_ => new VisualElement()).ToList();
+            for (var i = 0; i < elements.Count; i++)
+            {
+                _context.Host.Styling.TextRawText[elements[i]] = "raw" + i;
+                _context.MotionChildLabel[elements[i]] = "label" + i;
+            }
+
+            // Act
+            var read = elements.Select(element => _context.Host.Styling.TextRawText[element] + _context.MotionChildLabel[element]);
+
+            // Assert
+            Assert.That(read, Is.EqualTo(Enumerable.Range(0, 100).Select(i => "raw" + i + "label" + i)));
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts an entry back by its element alone.
+        // Keeping the torn-down element's record reddens it.
+        [Test]
+        public void Given_ATornDownElementsRecordTakenByAnother_When_ItsEntryIsPutBack_Then_EachHasItsOwn()
+        {
+            // Arrange
+            var table = _context.Host.Styling.TextRawText;
+            var next = new VisualElement();
+            table[_element] = "first";
+            _context.ClearElementSideTables(_element);
+            table[next] = "next";
+
+            // Act
+            ((IWalkLogged<VisualElement, string>)table).Write(_element, true, "first");
+
+            // Assert
+            Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
     }
 }

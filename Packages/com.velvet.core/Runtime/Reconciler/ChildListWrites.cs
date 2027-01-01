@@ -2408,9 +2408,6 @@ namespace Velvet
         internal static void Clear(VisualElement parent)
             => OfElements.Clear(parent.AsInstance());
 
-        internal static void MarkCreated(VisualElement element)
-            => OfElements.MarkCreated(element.AsInstance());
-
         internal static int ChildCount(VisualElement container)
             => OfElements.ChildCount(container.AsInstance());
 
