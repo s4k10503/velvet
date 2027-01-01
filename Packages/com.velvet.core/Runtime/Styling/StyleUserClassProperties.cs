@@ -22,7 +22,7 @@ namespace Velvet
         internal const string MarkerClass = "velvet-class-probe";
 
         internal static bool IsProbe(VisualElement element)
-            => ChildListWrites.ParentOf(element) is { } parent && parent.ClassListContains(MarkerClass);
+            => ElementLists.ParentOf(element) is { } parent && parent.ClassListContains(MarkerClass);
 
         private sealed class PanelCache
         {
@@ -158,10 +158,10 @@ namespace Velvet
             var blank = new VisualElement { pickingMode = PickingMode.Ignore };
             var probe = new VisualElement { pickingMode = PickingMode.Ignore };
             probe.AddToClassList(cls);
-            ChildListWrites.Add(container, blank);
-            ChildListWrites.Add(container, probe);
+            ElementLists.Add(container, blank);
+            ElementLists.Add(container, probe);
             container.RegisterCallback<GeometryChangedEvent>(_ => Finish(container, blank, probe, cls, cache));
-            ChildListWrites.Add(host, container);
+            ElementLists.Add(host, container);
         }
 
         private static void Finish(VisualElement container, VisualElement blank, VisualElement probe, string cls,
@@ -172,7 +172,7 @@ namespace Velvet
                 return;
             }
             var properties = Differing(blank, probe);
-            ChildListWrites.RemoveFromHierarchy(container);
+            ElementLists.RemoveFromHierarchy(container);
             cache.Known[cls] = properties;
             if (!cache.Waiting.Remove(cls, out var waiting))
             {

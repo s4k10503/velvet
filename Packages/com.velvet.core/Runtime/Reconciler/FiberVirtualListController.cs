@@ -111,8 +111,8 @@ namespace Velvet
             _renderedKeys = Array.Empty<string?>();
             _renderedElements = Array.Empty<VisualElement>();
 
-            ChildListWrites.Add(_scrollView.contentContainer, _spacer);
-            ChildListWrites.Add(_scrollView.contentContainer, _visibleContainer);
+            ElementLists.Add(_scrollView.contentContainer, _spacer);
+            ElementLists.Add(_scrollView.contentContainer, _visibleContainer);
 
             _scrollView.RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
             _scrollView.verticalScroller.valueChanged += OnVerticalScrollValueChanged;
@@ -557,7 +557,7 @@ namespace Velvet
                 {
                     // Rows rendered for a list that is disposed, or that the pass has deleted, would be released
                     // unseen, their bodies run for nothing.
-                    if (_isDisposed || ChildListWrites.IsTakenOut(_scrollView))
+                    if (_isDisposed || ElementLists.IsTakenOut(_scrollView))
                     {
                         break;
                     }
@@ -761,7 +761,7 @@ namespace Velvet
             _reconciler.BeginRowPlacementForController(_visibleContainer);
             // MUTANT_SURVIVES(unreachable, line removed): _slotRows is read and written only in this method and the Clear after the removal loop empties it on every exit but an exception out of that loop, so it enters empty, and ChildListWrites.Rows appends rather than clears.
             _slotRows.Clear();
-            ChildListWrites.Rows(_visibleContainer, 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
+            ElementLists.Rows(_visibleContainer, 0, ElementLists.RenderedCount(_visibleContainer), _slotRows);
             _oldSlotOf.Clear();
             for (var i = 0; i < _slotRows.Count; i++)
             {
@@ -836,7 +836,7 @@ namespace Velvet
         private void ClearRenderedItems()
         {
             ReleaseRenderedItems();
-            ChildListWrites.Clear(_visibleContainer);
+            ElementLists.Clear(_visibleContainer);
         }
 
         private void ReleaseRenderedItems()

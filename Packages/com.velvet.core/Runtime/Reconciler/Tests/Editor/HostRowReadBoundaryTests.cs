@@ -30,9 +30,8 @@ namespace Velvet.Tests
             typeof(TurnPlacements).FullName!,
         };
 
-        // The two that name the elements' rows: what makes the calls for code that holds an element, and the pass, which
-        // starts on them.
-        private static readonly string[] NamesLiveRows = { typeof(ChildListWrites).FullName!, typeof(ReconcilePass).FullName! };
+        // The pass starts on the elements' rows.
+        private static readonly string[] NamesLiveRows = { typeof(ReconcilePass).FullName! };
 
         // These have a context, so they ask its HostConfig.
         private static readonly string[] TypesWithAHost =

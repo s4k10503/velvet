@@ -48,7 +48,7 @@ namespace Velvet.Tests
         private static VisualElement ContainerOfRows(int count)
         {
             var container = new VisualElement();
-            for (var i = 0; i < count; i++) ChildListWrites.Add(container, Named("r" + i));
+            for (var i = 0; i < count; i++) ElementLists.Add(container, Named("r" + i));
             return container;
         }
 

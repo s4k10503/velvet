@@ -190,7 +190,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): a layer whose run is gone leaves the element, as before. Delete
-        // `ChildListWrites.RemoveFromHierarchy(layers[^1]);` from SyncLayers and the binding forgets the layer while
+        // `ElementLists.RemoveFromHierarchy(layers[^1]);` from SyncLayers and the binding forgets the layer while
         // the element still holds it.
         [Test]
         public void Given_ABlendLayerWhoseSystemWasDestroyed_When_TheTickArranges_Then_TheLayerLeavesTheElement()

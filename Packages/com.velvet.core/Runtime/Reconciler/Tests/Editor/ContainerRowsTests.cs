@@ -41,7 +41,7 @@ namespace Velvet.Tests
         {
             var random = new System.Random(seed);
             var parent = new VisualElement();
-            for (var i = 0; i < size; i++) ChildListWrites.Add(parent, NewChild(random));
+            for (var i = 0; i < size; i++) ElementLists.Add(parent, NewChild(random));
             var report = new StringBuilder();
             for (var step = 0; step < Writes && report.Length == 0; step++)
             {
@@ -50,20 +50,20 @@ namespace Velvet.Tests
                 {
                     case 0:
                     case 1:
-                        ChildListWrites.Insert(parent, random.Next(count + 1), NewChild(random));
+                        ElementLists.Insert(parent, random.Next(count + 1), NewChild(random));
                         break;
                     case 2:
-                        if (count > 0) ChildListWrites.RemoveAt(parent, random.Next(count));
+                        if (count > 0) ElementLists.RemoveAt(parent, random.Next(count));
                         break;
                     case 3:
-                        if (count > 0) ChildListWrites.RemoveFromHierarchy(parent[random.Next(count)]);
+                        if (count > 0) ElementLists.RemoveFromHierarchy(parent[random.Next(count)]);
                         break;
                     case 4:
                         if (count > 0)
                         {
                             var moved = parent[random.Next(count)];
-                            if (random.Next(3) == 0) ChildListWrites.Add(parent, moved);
-                            else ChildListWrites.Insert(parent, random.Next(count + 1), moved);
+                            if (random.Next(3) == 0) ElementLists.Add(parent, moved);
+                            else ElementLists.Insert(parent, random.Next(count + 1), moved);
                         }
                         break;
                     case 5:
@@ -72,7 +72,7 @@ namespace Velvet.Tests
                             var flipped = parent[random.Next(count)];
                             flipped.EnableInClassList(SilhouetteBoundsSpacer.MarkerClass,
                                 !flipped.ClassListContains(SilhouetteBoundsSpacer.MarkerClass));
-                            ChildListWrites.Reclassify(flipped);
+                            ElementLists.Reclassify(flipped);
                         }
                         break;
                     default:
@@ -343,13 +343,13 @@ namespace Velvet.Tests
             // Arrange
             var parent = new VisualElement();
             var moved = new VisualElement();
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.Add(parent, moved);
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.Add(parent, moved);
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
             parent.Remove(moved);
             parent.Insert(2, moved);
-            ChildListWrites.Insert(parent, 3, new VisualElement());
+            ElementLists.Insert(parent, 3, new VisualElement());
             LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex("ContainerRows drifted"));
 
             // Act
@@ -366,12 +366,12 @@ namespace Velvet.Tests
             // Arrange
             var parent = new VisualElement();
             var first = new VisualElement();
-            ChildListWrites.Add(parent, first);
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, first);
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
 
             // Act
-            ChildListWrites.Add(parent, first);
+            ElementLists.Add(parent, first);
 
             // Assert
             Assert.That(CompareOrder(parent, RowModelAccess.Peek(parent)!), Is.Null);
@@ -385,10 +385,10 @@ namespace Velvet.Tests
             var from = new VisualElement();
             var to = new VisualElement();
             var child = new VisualElement();
-            ChildListWrites.Add(from, child);
+            ElementLists.Add(from, child);
 
             // Act
-            ChildListWrites.Add(to, child);
+            ElementLists.Add(to, child);
 
             // Assert
             Assert.That(RowModelAccess.Peek(from), Is.Null);
@@ -400,11 +400,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            for (var i = 0; i < 300; i++) ChildListWrites.Add(parent, new VisualElement());
+            for (var i = 0; i < 300; i++) ElementLists.Add(parent, new VisualElement());
             parent[0].BringToFront();
 
             // Act
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
 
             // Assert
             Assert.That(CompareOrder(parent, RowModelAccess.Peek(parent)!), Is.Null);
@@ -416,12 +416,12 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            for (var i = 0; i < 300; i++) ChildListWrites.Add(parent, new VisualElement());
+            for (var i = 0; i < 300; i++) ElementLists.Add(parent, new VisualElement());
             parent[100].PlaceBehind(parent[200]);
-            ChildListWrites.NoteHierarchyChange(parent[100]);
+            ElementLists.NoteHierarchyChange(parent[100]);
 
             // Act
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
 
             // Assert
             Assert.That(CompareOrder(parent, RowModelAccess.Peek(parent)!), Is.Null);
@@ -435,13 +435,13 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.NoteHierarchyChange(parent[0]);
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.NoteHierarchyChange(parent[0]);
             var marked = RowModelAccess.Peek(parent)!.Stale;
 
             // Act
-            _ = ChildListWrites.RenderedCount(parent);
+            _ = ElementLists.RenderedCount(parent);
 
             // Assert — read as null where the announcement marked nothing for the read to rebuild.
             Assert.That(marked ? RowModelAccess.Peek(parent)!.Stale : (bool?)null, Is.False);
@@ -454,9 +454,9 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.NoteHierarchyChange(parent[0]);
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.NoteHierarchyChange(parent[0]);
             var marked = RowModelAccess.Peek(parent)!.Stale;
 
             // Act
@@ -472,11 +472,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
             parent.Add(new VisualElement());
 
             // Act
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent)!.TotalCount, Is.EqualTo(3));
@@ -490,13 +490,13 @@ namespace Velvet.Tests
             var parent = new VisualElement();
             var marker = new VisualElement();
             marker.AddToClassList(RingOverlay.InsetMarkerClass);
-            ChildListWrites.Add(parent, marker);
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, marker);
+            ElementLists.Add(parent, new VisualElement());
             marker.RemoveFromClassList(RingOverlay.InsetMarkerClass);
             marker.AddToClassList(SilhouetteBoundsSpacer.MarkerClass);
 
             // Act
-            ChildListWrites.Reclassify(marker);
+            ElementLists.Reclassify(marker);
 
             // Assert
             Assert.That(RowModelAccess.ToPhysical(RowModelAccess.Peek(parent)!, 1), Is.EqualTo(RowModelAccess.ToPhysical(parent, 1)));
@@ -509,10 +509,10 @@ namespace Velvet.Tests
             // Arrange
             var parent = new VisualElement();
             var child = new VisualElement();
-            ChildListWrites.Add(parent, child);
+            ElementLists.Add(parent, child);
 
             // Act
-            ChildListWrites.RemoveFromHierarchy(child);
+            ElementLists.RemoveFromHierarchy(child);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent), Is.Null);
@@ -524,8 +524,8 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
             parent[0].BringToFront();
             LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex("ContainerRows drifted"));
 
@@ -543,11 +543,11 @@ namespace Velvet.Tests
             var scroll = new ScrollView();
             var first = new VisualElement();
             var second = new VisualElement();
-            ChildListWrites.HierarchyAdd(scroll, first);
-            ChildListWrites.HierarchyInsert(scroll, 0, second);
+            ElementLists.HierarchyAdd(scroll, first);
+            ElementLists.HierarchyInsert(scroll, 0, second);
 
             // Act
-            var index = ChildListWrites.HierarchyIndexOf(scroll, second);
+            var index = ElementLists.HierarchyIndexOf(scroll, second);
 
             // Assert
             Assert.That(index, Is.EqualTo(scroll.hierarchy.IndexOf(second)));
@@ -613,7 +613,7 @@ namespace Velvet.Tests
             var parent = new Forwarder { Target = forwarded };
 
             // Act
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
 
             // Assert
             Assert.That(RowModelAccess.Peek(forwarded)?.TotalCount, Is.EqualTo(1));
@@ -631,7 +631,7 @@ namespace Velvet.Tests
             first.hierarchy.Add(child);
 
             // Act
-            var index = ChildListWrites.PhysicalIndexOf(first, child);
+            var index = ElementLists.PhysicalIndexOf(first, child);
 
             // Assert
             Assert.That(index, Is.EqualTo(0));
@@ -645,7 +645,7 @@ namespace Velvet.Tests
             var chain = Chain(10);
 
             // Act
-            ChildListWrites.Insert(chain[0], 0, new VisualElement());
+            ElementLists.Insert(chain[0], 0, new VisualElement());
 
             // Assert
             Assert.That(chain[9].hierarchy.childCount, Is.EqualTo(1));
@@ -660,7 +660,7 @@ namespace Velvet.Tests
             chain[9].hierarchy.Add(new VisualElement());
 
             // Act
-            ChildListWrites.Clear(chain[0]);
+            ElementLists.Clear(chain[0]);
 
             // Assert
             Assert.That(chain[9].hierarchy.childCount, Is.EqualTo(0));
@@ -674,7 +674,7 @@ namespace Velvet.Tests
             var parent = new Forwarder { Target = new VisualElement() };
 
             // Act
-            ChildListWrites.HierarchyInsert(parent, 0, new VisualElement());
+            ElementLists.HierarchyInsert(parent, 0, new VisualElement());
 
             // Assert
             Assert.That(parent.hierarchy.childCount, Is.EqualTo(1));
@@ -688,7 +688,7 @@ namespace Velvet.Tests
             var parent = new Forwarder { Target = new VisualElement() };
 
             // Act
-            ChildListWrites.HierarchyAdd(parent, new VisualElement());
+            ElementLists.HierarchyAdd(parent, new VisualElement());
 
             // Assert
             Assert.That(parent.hierarchy.childCount, Is.EqualTo(1));
@@ -702,11 +702,11 @@ namespace Velvet.Tests
             var from = new VisualElement();
             var to = new VisualElement();
             var moved = new VisualElement();
-            ChildListWrites.Add(from, moved);
-            ChildListWrites.Add(from, new VisualElement());
+            ElementLists.Add(from, moved);
+            ElementLists.Add(from, new VisualElement());
 
             // Act
-            ChildListWrites.Insert(to, 0, moved);
+            ElementLists.Insert(to, 0, moved);
 
             // Assert
             Assert.That(RowModelAccess.Peek(from)!.TotalCount, Is.EqualTo(1));
@@ -722,16 +722,16 @@ namespace Velvet.Tests
             var leaving = new VisualElement();
             var second = new VisualElement();
             var third = new VisualElement();
-            ChildListWrites.Add(from, leaving);
-            ChildListWrites.Add(from, second);
-            ChildListWrites.Add(from, third);
-            ChildListWrites.Add(from, new VisualElement());
-            ChildListWrites.Add(to, new VisualElement());
+            ElementLists.Add(from, leaving);
+            ElementLists.Add(from, second);
+            ElementLists.Add(from, third);
+            ElementLists.Add(from, new VisualElement());
+            ElementLists.Add(to, new VisualElement());
             LogAssert.ignoreFailingMessages = true;
             ChildListWrites.VerifyTouched();
             LogAssert.ignoreFailingMessages = false;
             third.PlaceBehind(second);
-            ChildListWrites.Insert(to, 1, leaving);
+            ElementLists.Insert(to, 1, leaving);
             LogAssert.Expect(LogType.Assert, new System.Text.RegularExpressions.Regex("ContainerRows drifted"));
 
             // Act
@@ -750,10 +750,10 @@ namespace Velvet.Tests
             var first = new VisualElement();
             var second = new VisualElement();
             var third = new VisualElement();
-            ChildListWrites.Add(parent, first);
-            ChildListWrites.Add(parent, second);
-            ChildListWrites.Add(parent, third);
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, first);
+            ElementLists.Add(parent, second);
+            ElementLists.Add(parent, third);
+            ElementLists.Add(parent, new VisualElement());
             third.PlaceBehind(second);
 
             // Act
@@ -769,11 +769,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            ChildListWrites.Add(parent, new VisualElement());
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
 
             // Act
-            ChildListWrites.Clear(parent);
+            ElementLists.Clear(parent);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent), Is.Null);
@@ -786,10 +786,10 @@ namespace Velvet.Tests
             // Arrange
             var parent = new VisualElement();
             var child = new VisualElement();
-            ChildListWrites.Add(parent, child);
+            ElementLists.Add(parent, child);
 
             // Act
-            ChildListWrites.HierarchyRemove(parent, child);
+            ElementLists.HierarchyRemove(parent, child);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent), Is.Null);
@@ -801,10 +801,10 @@ namespace Velvet.Tests
         {
             // Arrange
             var parent = new VisualElement();
-            ChildListWrites.Add(parent, new VisualElement());
+            ElementLists.Add(parent, new VisualElement());
 
             // Act
-            ChildListWrites.RemoveAt(parent, 0);
+            ElementLists.RemoveAt(parent, 0);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent), Is.Null);

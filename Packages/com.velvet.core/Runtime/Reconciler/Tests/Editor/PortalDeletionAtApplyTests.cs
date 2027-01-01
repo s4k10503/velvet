@@ -192,7 +192,7 @@ namespace Velvet.Tests
             var target = new VisualElement();
             Mounted(log, V.Component(PortalsOnOneTarget, new Target(target)), new VisualElement());
             var last = target.Children().Last();
-            s_read = () => ChildListWrites.PhysicalIndexOf(target, last).ToString();
+            s_read = () => ElementLists.PhysicalIndexOf(target, last).ToString();
 
             // Act
             log.Setter<bool>("Shown").Invoke(false);
@@ -211,7 +211,7 @@ namespace Velvet.Tests
             var target = new VisualElement();
             Mounted(log, V.Component(TwoPortalsAheadOfOne, new Target(target)), new VisualElement());
             var last = target.Children().Last();
-            s_read = () => ChildListWrites.PhysicalIndexOf(target, last).ToString();
+            s_read = () => ElementLists.PhysicalIndexOf(target, last).ToString();
 
             // Act
             log.Setter<bool>("Shown").Invoke(false);

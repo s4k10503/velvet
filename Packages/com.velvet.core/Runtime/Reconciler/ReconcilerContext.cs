@@ -868,8 +868,8 @@ namespace Velvet
             {
                 return true;
             }
-            var owner = ChildListWrites.Above(parent);
-            for (var level = 0; owner != null && level < 4; level++, owner = ChildListWrites.Above(owner))
+            var owner = ElementLists.Above(parent);
+            for (var level = 0; owner != null && level < 4; level++, owner = ElementLists.Above(owner))
             {
                 if (ChildVariantManipulators.ContainsKey(owner)
                     && ReferenceEquals(FiberNodePatcher.GetChildContainer(owner), parent))
@@ -1382,7 +1382,7 @@ namespace Velvet
         // synthetic-bubbling walk and the focus navigator read.
         internal VisualElement? PortalHoldingRow(VisualElement row)
         {
-            if (PortalState.Count == 0 || ChildListWrites.PortalOf(row) is not { } portal) return null;
+            if (PortalState.Count == 0 || ElementLists.PortalOf(row) is not { } portal) return null;
             return PortalState.TryGetValue(portal.Placeholder, out var held) && ReferenceEquals(held.Container, portal)
                 ? portal.Placeholder.Element()
                 : null;
@@ -1395,10 +1395,10 @@ namespace Velvet
         // The ancestor whose contentContainer container is, or null where container is its own.
         private static VisualElement? ContentOwnerOf(VisualElement container)
         {
-            var ancestor = ChildListWrites.Above(container);
+            var ancestor = ElementLists.Above(container);
             while (ancestor != null && !ReferenceEquals(ancestor.contentContainer, container))
             {
-                ancestor = ChildListWrites.Above(ancestor);
+                ancestor = ElementLists.Above(ancestor);
             }
             return ancestor;
         }

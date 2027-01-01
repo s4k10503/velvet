@@ -100,7 +100,7 @@ namespace Velvet
             element.UnregisterCallback(binding.OnAttach);
             binding.Layer._poll.Stop();
             // The layer lives in the element's parent, so it does not leave with the element's own subtree.
-            ChildListWrites.RemoveFromHierarchy(binding.Layer);
+            ElementLists.RemoveFromHierarchy(binding.Layer);
         }
 
         // A change of the declared backdrop-filter: transitioned where an entry runs for it, by CSS's interpolation
@@ -269,16 +269,16 @@ namespace Velvet
         private static void Place(VisualElement element, BackdropBinding binding)
         {
             // Read as the recorded writes leave them: an element whose removal is recorded has no host.
-            var host = ChildListWrites.ParentOf(element);
+            var host = ElementLists.ParentOf(element);
             var layer = binding.Layer;
             if (host == null)
             {
                 return;
             }
-            if (ChildListWrites.ParentOf(layer) != host || ChildListWrites.PhysicalIndexOf(host, layer) != ChildListWrites.PhysicalIndexOf(host, element) - 1)
+            if (ElementLists.ParentOf(layer) != host || ElementLists.PhysicalIndexOf(host, layer) != ElementLists.PhysicalIndexOf(host, element) - 1)
             {
-                ChildListWrites.RemoveFromHierarchy(layer);
-                ChildListWrites.Insert(host, ChildListWrites.PhysicalIndexOf(host, element), layer);
+                ElementLists.RemoveFromHierarchy(layer);
+                ElementLists.Insert(host, ElementLists.PhysicalIndexOf(host, element), layer);
             }
             var x = element.layout.x;
             var y = element.layout.y;
@@ -312,7 +312,7 @@ namespace Velvet
         {
             // Should a sibling stand between the layer and the element, it would paint over the filtered backdrop.
             var host = parent;
-            var next = host == null ? -1 : ChildListWrites.PhysicalIndexOf(host, this) + 1;
+            var next = host == null ? -1 : ElementLists.PhysicalIndexOf(host, this) + 1;
             if (host == null || next >= host.childCount || host[next] != _element)
             {
                 return;

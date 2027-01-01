@@ -45,9 +45,9 @@ namespace Velvet.Tests
             {
                 if (s_target == null) return;
                 var written = new VisualElement();
-                using (ChildListWrites.QueueWrite()) ChildListWrites.HierarchyInsert(s_target, 0, written);
+                using (ChildListWrites.QueueWrite()) ElementLists.HierarchyInsert(s_target, 0, written);
                 s_parentAtWrite = written.hierarchy.parent;
-                ChildListWrites.HierarchyRemove(s_target, written);
+                ElementLists.HierarchyRemove(s_target, written);
             }
         }
 

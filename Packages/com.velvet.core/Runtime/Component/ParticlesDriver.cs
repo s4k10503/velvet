@@ -622,7 +622,7 @@ namespace Velvet
             binding.Runs.Clear();
             foreach (var layer in binding.Layers)
             {
-                ChildListWrites.RemoveFromHierarchy(layer);
+                ElementLists.RemoveFromHierarchy(layer);
             }
             binding.Layers.Clear();
             binding.LayerBlends.Clear();
@@ -773,7 +773,7 @@ namespace Velvet
             var needed = binding.Runs.Count - FirstLayerRun(binding);
             while (layers.Count > needed)
             {
-                ChildListWrites.RemoveFromHierarchy(layers[^1]);
+                ElementLists.RemoveFromHierarchy(layers[^1]);
                 layers.RemoveAt(layers.Count - 1);
                 binding.LayerBlends.RemoveAt(binding.LayerBlends.Count - 1);
             }
@@ -795,9 +795,9 @@ namespace Velvet
                     // MUTANT_SURVIVES(equivalent): the cache only skips assigning the material the layer already holds, so without it every Arrange assigns the same material again, which costs a style write per tick on a layer the tick already marks for repaint and changes nothing drawn.
                     binding.LayerBlends[i] = blend;
                 }
-                if (layers[i].parent != element || ChildListWrites.PhysicalIndexOf(element, layers[i]) != i)
+                if (layers[i].parent != element || ElementLists.PhysicalIndexOf(element, layers[i]) != i)
                 {
-                    ChildListWrites.Insert(element, i, layers[i]);
+                    ElementLists.Insert(element, i, layers[i]);
                 }
             }
             while (binding.TargetExtents.Count > layers.Count + 1)

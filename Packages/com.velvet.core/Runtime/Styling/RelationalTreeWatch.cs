@@ -195,8 +195,8 @@ namespace Velvet
 
         private void OnChanged(VisualElement element, bool removed, bool reordered)
         {
-            ChildListWrites.NoteHierarchyChange(element);
-            if (!ChildListWrites.IsOwnWrite(element, removed, reordered)
+            ElementLists.NoteHierarchyChange(element);
+            if (!ElementLists.IsOwnWrite(element, removed, reordered)
                 && (_ctx.Host.Styling.StructuralVariants.Count > 0 || _ctx.Host.Styling.HasClassVariants.Count > 0
                     || _ctx.Host.Styling.HasVariantManipulators.Count > 0)
                 && (reordered ? element : element.hierarchy.parent) is { } container

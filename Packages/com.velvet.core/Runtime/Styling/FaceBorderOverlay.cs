@@ -234,12 +234,12 @@ namespace Velvet
             var host = overlay.parent;
             if (!deferHierarchy || host == null)
             {
-                ChildListWrites.RemoveFromHierarchy(overlay);
+                ElementLists.RemoveFromHierarchy(overlay);
             }
             else
             {
                 overlay.style.display = DisplayStyle.None;
-                host.schedule.Execute(() => ChildListWrites.RemoveFromHierarchy(overlay));
+                host.schedule.Execute(() => ElementLists.RemoveFromHierarchy(overlay));
             }
             RingOverlay.Replace(element);
         }
@@ -252,10 +252,10 @@ namespace Velvet
             {
                 return;
             }
-            if (ChildListWrites.PhysicalIndexOf(host, binding.Overlay) != ChildListWrites.PhysicalIndexOf(host, element) + 1)
+            if (ElementLists.PhysicalIndexOf(host, binding.Overlay) != ElementLists.PhysicalIndexOf(host, element) + 1)
             {
-                ChildListWrites.RemoveFromHierarchy(binding.Overlay);
-                ChildListWrites.Insert(host, ChildListWrites.PhysicalIndexOf(host, element) + 1, binding.Overlay);
+                ElementLists.RemoveFromHierarchy(binding.Overlay);
+                ElementLists.Insert(host, ElementLists.PhysicalIndexOf(host, element) + 1, binding.Overlay);
                 RingOverlay.Replace(element);
             }
             var style = binding.Overlay.style;

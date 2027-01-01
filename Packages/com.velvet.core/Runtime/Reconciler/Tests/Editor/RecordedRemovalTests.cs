@@ -77,7 +77,7 @@ namespace Velvet.Tests
             var newTree = new[]
             {
                 Branch("left", V.Div(name: "a")),
-                Branch("right", V.ScrollView(onCreated: _ => seen = ChildListWrites.ChildCount(left))),
+                Branch("right", V.ScrollView(onCreated: _ => seen = ElementLists.ChildCount(left))),
             };
 
             // Act

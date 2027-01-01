@@ -49,7 +49,7 @@ namespace Velvet.Tests
         private static VisualElement ContainerOfRows(params VisualElement[] children)
         {
             var c = new VisualElement();
-            foreach (var child in children) ChildListWrites.Add(c, child);
+            foreach (var child in children) ElementLists.Add(c, child);
             return c;
         }
 
@@ -73,7 +73,7 @@ namespace Velvet.Tests
             var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert
-            Assert.That(ChildListWrites.RenderedCount(container), Is.EqualTo(2));
+            Assert.That(ElementLists.RenderedCount(container), Is.EqualTo(2));
         }
 
         // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.

@@ -48,7 +48,7 @@ namespace Velvet
             {
                 view.style.unityMaterial = new StyleMaterialDefinition(material);
             }
-            ChildListWrites.Insert(element, 0, view);
+            ElementLists.Insert(element, 0, view);
             binding.EffectLayer = view;
         }
 
@@ -126,7 +126,7 @@ namespace Velvet
                 binding.EffectTexture.Release();
                 VelvetObjectUtil.Destroy(binding.EffectTexture);
             }
-            if (binding.EffectLayer != null) ChildListWrites.RemoveFromHierarchy(binding.EffectLayer);
+            if (binding.EffectLayer != null) ElementLists.RemoveFromHierarchy(binding.EffectLayer);
             binding.EffectHost = null;
             binding.EffectCamera = null;
             binding.EffectTexture = null;
