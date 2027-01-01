@@ -278,8 +278,8 @@ namespace Velvet
             public List<(string Name, double StartSec)>? RunningAtListen;
             public List<(object Id, double StartSec)>? Run;
             public bool Registered;
-            // What a transition of each property named eases by over every other source (MotionFollowedValues).
-            public Dictionary<string, EaseFunction>? Followed;
+            // The run of each property that follows a play (MotionFollowedValues), over every other source of a curve.
+            public Dictionary<string, FollowedRun>? Followed;
 
             public bool HasEntryFor(string property)
                 => DrivenTweenTiming.LastNaming(TweenOverrides, DrivenTweenTiming.Named(property)) != null;
@@ -311,26 +311,26 @@ namespace Velvet
             Sync(element, binding);
         }
 
-        internal static void Follow(VisualElement element, string property, EaseFunction curve)
+        internal static void Follow(VisualElement element, string property, FollowedRun run)
         {
             var binding = s_bindings.GetValue(element, static _ => new Binding());
-            (binding.Followed ??= new())[property] = curve;
+            (binding.Followed ??= new())[property] = run;
             Sync(element, binding);
         }
 
-        internal static void Unfollow(VisualElement element, string property, EaseFunction curve)
+        internal static void Unfollow(VisualElement element, string property, FollowedRun run)
         {
-            if (!Nullable.Equals(FollowedBy(element, property), curve)) return;
+            if (!ReferenceEquals(FollowedBy(element, property), run)) return;
             var binding = s_bindings.GetOrCreateValue(element);
             binding.Followed!.Remove(property);
             Sync(element, binding);
         }
 
-        private static EaseFunction? FollowedBy(VisualElement element, string property)
+        private static FollowedRun? FollowedBy(VisualElement element, string property)
         {
             if (!s_bindings.TryGetValue(element, out var binding)) return null;
             if (binding.Followed == null) return null;
-            return binding.Followed.TryGetValue(property, out var curve) ? curve : null;
+            return binding.Followed.TryGetValue(property, out var run) ? run : null;
         }
 
         // Whether name can give an element a timing keyword that takes a Tailwind curve: ease-in, ease-out,
@@ -412,9 +412,13 @@ namespace Velvet
         // the one OnRun retimes it to. One OnRun leaves keeps its own: one that was running as the tween began or as the
         // element began to be listened to, and one it has already seen.
         internal static Func<float, float> TakenOver(VisualElement element, string property, object id, double startSec,
-            Func<float, float> curve)
+            float durationSec, Func<float, float> curve)
         {
-            if (FollowedBy(element, property) is { } followed) return followed.Evaluate;
+            if (FollowedBy(element, property) is { } followed)
+            {
+                if (followed.Takes(startSec)) return followed.Curve;
+                return HasRun(element, id, startSec) ? curve : OverDuration(OwnTiming(element, property, durationSec), durationSec);
+            }
             if (MotionTweenTiming.PlaysCurve(element))
             {
                 return RanAtTween(element, property, startSec) ? curve
@@ -423,12 +427,41 @@ namespace Velvet
             }
             if (!s_bindings.TryGetValue(element, out var binding) || !binding.Registered
                 || binding.RunningAtListen?.Contains((property, startSec)) == true
-                || binding.Run?.Contains((id, startSec)) == true)
+                || HasRun(element, id, startSec))
             {
                 return curve;
             }
             return ToShaped(element, binding)(curve) ?? curve;
         }
+
+        private static bool HasRun(VisualElement element, object id, double startSec)
+            => s_bindings.TryGetValue(element, out var binding) && binding.Run?.Contains((id, startSec)) == true;
+
+        // The timing the element's own transitions give a property whose entry a followed play wrote, as a curve over its
+        // delay and duration together. durationSec: what UI Toolkit runs the transition over by that entry, which a reversal
+        // has shortened.
+        internal static (Func<float, float> Curve, float DurationSec) OwnTiming(VisualElement element, string property,
+            float durationSec)
+        {
+            var (ownSec, delaySec, mode) = StyleCascade.Transition(element, property,
+                MotionNativeTransitionGuard.ShorthandNamed(element, new StylePropertyName(property)));
+            var left = durationSec / MotionFollowedValues.OutlastsSec;
+            ownSec = Math.Max(ownSec, 0f) * left;
+            if (delaySec < 0f) delaySec *= left;
+            var spanSec = ownSec + delaySec;
+            if (spanSec <= 0f) return (static _ => 1f, 0f);
+            var function = CurveFor(element, mode, property);
+            return (t =>
+            {
+                var activeSec = t * spanSec - delaySec;
+                if (activeSec < 0f) return 0f;
+                return Evaluate(function, mode, ownSec > 0f ? Math.Min(activeSec / ownSec, 1f) : 1f);
+            }, spanSec);
+        }
+
+        // A curve of a shorter run as one over durationSec.
+        private static Func<float, float> OverDuration((Func<float, float> Curve, float DurationSec) run, float durationSec)
+            => t => run.Curve(run.DurationSec > 0f ? Math.Min(t * durationSec / run.DurationSec, 1f) : 1f);
 
         private static EaseFunction? TweenCurveOf(VisualElement element, string? property)
         {
@@ -528,8 +561,14 @@ namespace Velvet
                 {
                     continue;
                 }
-                var given = FollowedBy(element, name.ToString())
-                    ?? (classes == null ? TweenCurveOf(element, name.ToString()) : null);
+                if (FollowedBy(element, name.ToString()) is { } followed)
+                {
+                    var started = RunningStyleTransition.Retime(element, name, (_, startSec, durationSec) => followed.Takes(startSec)
+                        ? (followed.Curve, MotionFollowedValues.OutlastsSec) : OwnTiming(element, name.ToString(), durationSec));
+                    if (started is { } taken) NoteRun(binding.Run ??= new(), taken);
+                    continue;
+                }
+                var given = classes == null ? TweenCurveOf(element, name.ToString()) : null;
                 if (RunningStyleTransition.Retime(element, name,
                         given is { } curve ? _ => curve.Evaluate : classes ?? (OnWebAnimations(element, name.ToString()) ? s_engineToAcceleratedMotion : s_engineToMotion))
                     is { } run)

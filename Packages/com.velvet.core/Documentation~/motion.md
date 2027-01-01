@@ -17,12 +17,14 @@ to an important utility, behind a variant or not. A gesture channel (`whileHover
 `whileFocusClass`, `whileDraggingClass`) outranks them but an exit's, as Framer Motion's `variantPriorityOrder`
 ranks gesture states above `animate` and below `exit`: a property such a class sets stays where it puts it while
 the state is on, on every driver, a play other than an exit starting during the state leaves it out, and a
-Spring or Bezier play still running as the state ends moves it on from where the state left it;
+Spring or Bezier play still running as the state ends moves it on from where the state left it, and a value no driver
+reads back to the pose once, in one pass of the play;
 styling-variants.md's *Class channels that are not variants* owns the ranking. A variant's classes go on outranking the Motion's own `className` once its play ends, its `hover:` and other variants
 and the `[&>*]:` classes of its container included, as the style Framer Motion writes a value to outranks a class: `opacity-50` in
 the `className` shows only in a pose that gives no opacity, whatever the `className` turns to meanwhile. An important
 utility of the Motion's own still wins. A pose's own `hover:` shows over the pose's plain class. A class of your own
-stylesheet takes the same rank in each of these places, value by value and with every rule that names it: a rule for
+stylesheet takes the same rank in each of these places, value by value: the order is one among the classes the element
+carries and its inline values, and a rule that names none of those classes stays outside it. A rule for
 `.card:hover` or `.dark .card` shows while it matches, and leaves the value to the next rank while it does not.
 
 ## Variants & labels

@@ -2996,11 +2996,12 @@ namespace Velvet
             {
                 bindings[element] = BackdropFilterLayer.Attach(element, BackdropSpec.None);
             }
-            var endSec = (float)followed.Begin(values.Longhands, bindings?.GetValueOrDefault(element)?.Layer, timed,
+            var pass = pending.Spring is { } driving ? PassOf(driving) : PassOf(pending.Bezier!);
+            var endSec = (float)followed.Begin(values.Longhands, bindings?.GetValueOrDefault(element)?.Layer, timed, pass,
                 () => pending.Spring?.ElapsedSec ?? pending.Bezier?.OnceSec ?? 0.0);
             if (pending.Spring is { } spring) spring.FollowedEndSec = endSec;
-            if (pending.Bezier is { } bezier) bezier.SlowestTimingEndSec = Math.Max(bezier.SlowestTimingEndSec, endSec);
-            return followed.Timing;
+            if (pending.Bezier is { } bezier) Outlast(bezier, endSec);
+            return followed.Timing();
         }
 
         // Whether element is off a panel and not in the mount's tree yet.
@@ -4423,30 +4424,32 @@ namespace Velvet
         // state. A play starting while the state is on leaves them out of its plan (MotionSlotContext.HoldsGesture).
         internal void YieldToGesture(VisualElement element, string[] classes)
         {
-            var named = FiberNodePatcher.LonghandsOf(classes);
-            if (named.IsEmpty)
+            var (named, backdrop) = (SetBy(element, classes), StyleBackdropClass.HasBackdropClass(classes));
+            if (named.IsEmpty && !backdrop)
             {
                 return;
             }
-            YieldToGesture(element, _pendingEnters, named);
-            YieldToGesture(element, _held, named);
+            YieldToGesture(element, _pendingEnters.GetValueOrDefault(element), named, backdrop);
+            YieldToGesture(element, _held.GetValueOrDefault(element), named, backdrop);
             foreach (var running in RunningOn(element))
             {
-                GestureChannelMask.MaskChannels(element, State(running)!, named);
+                YieldToGesture(element, running, named, backdrop);
             }
         }
 
-        private static void YieldToGesture(VisualElement element, Dictionary<VisualElement, PendingAnimation> map,
-            StyleLonghandSet named)
+        // What classes write on element, an application's among them.
+        private StyleLonghandSet SetBy(VisualElement element, string[] classes)
         {
-            if (!map.TryGetValue(element, out var pending))
-            {
-                return;
-            }
-            if (State(pending) is { } state)
-            {
-                GestureChannelMask.MaskChannels(element, state, named);
-            }
+            using var themeScope = StyleThemeTokens.Use(Context, element);
+            return FiberNodePatcher.LonghandsOf(classes).Union(StyleTransitionHold.Moved.WrittenBy(element, classes));
+        }
+
+        private static void YieldToGesture(VisualElement element, PendingAnimation? pending, StyleLonghandSet named, bool backdrop)
+        {
+            if (pending == null) return;
+            if (State(pending) is not { } state) return;
+            (Paint(pending) as MotionFollowedValues)?.YieldTo(named, backdrop);
+            GestureChannelMask.MaskChannels(element, state, named);
         }
 
         // A gesture state turning off hands the values its classes set back to the play still running on element,
@@ -4454,7 +4457,7 @@ namespace Velvet
         // stays with that state.
         internal void ReturnFromGesture(VisualElement element, string[] classes)
         {
-            var named = FiberNodePatcher.LonghandsOf(classes);
+            var named = SetBy(element, classes);
             if (named.IsEmpty)
             {
                 return;
@@ -4475,15 +4478,33 @@ namespace Velvet
             {
                 return;
             }
-            if (pending.Spring != null)
+            var followed = Paint(pending) as MotionFollowedValues;
+            if (pending.Spring is { } spring)
             {
-                MotionSpringDriver.ReturnChannels(element, pending.Spring, named, shown);
+                if (followed != null) spring.FollowedEndSec = Math.Max(spring.FollowedEndSec, followed.Return(named));
+                MotionSpringDriver.ReturnChannels(element, spring, named, shown);
             }
-            else if (pending.Bezier != null)
+            else if (pending.Bezier is { } bezier)
             {
-                BezierTweenDriver.ReturnChannels(element, pending.Bezier, named, shown);
+                if (followed != null) Outlast(bezier, followed.Return(named));
+                BezierTweenDriver.ReturnChannels(element, bezier, named, shown);
             }
         }
+
+        private static void Outlast(BezierTweenState bezier, double endSec)
+            => bezier.SlowestTimingEndSec = Math.Max(bezier.SlowestTimingEndSec, (float)endSec);
+
+        // One pass of a play, as a value takes it that nothing else names.
+        private static (float DurationSec, EaseFunction Curve) PassOf(MotionSpringState spring)
+        {
+            var pass = MotionBesideCurve.OfSpring((spring.Stiffness, spring.Damping, spring.Mass), spring.SettleSec,
+                perValueDefaults: spring.PaintProgress!.EaseSec > 0f, static _ => null);
+            return pass == null ? (0f, MotionFollowedValues.Eased(EasingMode.Linear)) : (pass.DurationSec, pass.Curve);
+        }
+
+        private static (float DurationSec, EaseFunction Curve) PassOf(BezierTweenState bezier)
+            => (bezier.DurationSec, bezier.Easing is { } easing ? MotionFollowedValues.Eased(easing)
+                : new BezierCurve(bezier.X1, bezier.Y1, bezier.X2, bezier.Y2));
 
         // Whether a spring or bezier enter is still running on the element, whose settle re-applies the inline
         // values its class list names (FiberNodePatcher.RemoveStaleInlineTokens). A bezier or spring enter

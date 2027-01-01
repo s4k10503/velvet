@@ -226,6 +226,7 @@ namespace Velvet
         // outer-layout inline values back to the element, including any a slot writer put on the wrapper.
         internal static void Release(VisualElement element, ClipPathBinding binding)
         {
+            MotionPoseSheets.FollowBox(element, null);
             var inner = element.style;
             var outer = binding.Wrapper.style;
             foreach (var entry in s_entries)
@@ -270,6 +271,7 @@ namespace Velvet
                 }
             }
             binding.MirroredClasses = live;
+            MotionPoseSheets.FollowBox(element, wrapper);
         }
 
         private static ClipPathBinding? Registered(ConditionalWeakTable<VisualElement, ClipPathBinding> table,

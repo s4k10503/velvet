@@ -39,10 +39,18 @@ namespace Velvet
         public (List<FilterFunction>? To, bool Deferred) Swapped;
         // Whether the running tween goes by a WaitingTiming, whatever the element's transition lists say.
         public bool Waited;
+        // Of the play the filter was last put under: the value it gives, and what times a change back to that value.
+        public (List<FilterFunction>? To, EaseFunction? Curve, WaitingTiming Back)? Led;
     }
 
     // The timing of a change no transition list of the element times: what a play replaced ahead of its swap still makes.
-    internal readonly record struct WaitingTiming(float DurationSec, float DelaySec, EasingMode Easing, EaseFunction? Curve);
+    internal readonly record struct WaitingTiming(float DurationSec, float DelaySec, EasingMode Easing, EaseFunction? Curve)
+    {
+        // One pass of a play the change follows, which times a later change back to the value it gives.
+        public (float DurationSec, EaseFunction Curve)? Pass { get; init; }
+
+        internal WaitingTiming? Back => Pass is var (durationSec, curve) ? new WaitingTiming(durationSec, 0f, EasingMode.Linear, curve) : null;
+    }
 
     // Drives filter-* transitions (blur / brightness / contrast / …) via the scheduler tween Velvet already
     // uses for animate-hue, lerping the filter parameters itself and writing a fresh inline list per frame
@@ -117,7 +125,7 @@ namespace Velvet
         {
             if (s_bindings.TryGetValue(element, out var b))
             {
-                b.Swapping = false;
+                (b.Swapping, b.Led) = (false, null);
                 Cancel(b);
             }
         }
@@ -198,6 +206,8 @@ namespace Velvet
                 ApplyFrame(element, bound, Progress(bound));
                 return true;
             }
+            waiting = Led(element, to, waiting);
+            s_bindings.TryGetValue(element, out bound);
             // Off-panel: there is no host to tick and no paint to animate, so apply instantly (CSS does not
             // transition an off-render value either). The RESOLVED transition lists — not the class list — decide
             // which animator owns the change (see the note on the class), and the entry that runs for filter gives
@@ -273,6 +283,18 @@ namespace Velvet
             return true;
         }
 
+        // What times a change to to: waiting, or where the change goes back to what a play gives, a pass of that play.
+        private static WaitingTiming? Led(VisualElement element, List<FilterFunction>? to, WaitingTiming? waiting)
+        {
+            if (waiting is { } given)
+            {
+                if (given.Back is { } back) Bind(element).Led = (to, given.Curve, back);
+                return waiting;
+            }
+            if (!s_bindings.TryGetValue(element, out var b)) return null;
+            return b.Led is { } led && SameList(led.To, to) ? led.Back : null;
+        }
+
         // Whether the tween, rather than the engine or nothing, runs a change of filter, and on what; on waiting where that
         // is given.
         private static bool Times(VisualElement element, MotionClock clock, WaitingTiming? waiting, out int durationMs,
@@ -305,14 +327,20 @@ namespace Velvet
         internal static void Restart(VisualElement element)
         {
             if (!s_bindings.TryGetValue(element, out var b)) return;
-            if (b.Clock is not MotionClock.Stopped held) return;
-            if (!TryFindTransition(element, FilterPropertyName, null, out var durationMs, out var delayMs, out var easing)) return;
-            if (!TryBuildChannels(element.style.filter.value, b.Target, out var channels)) return;
+            if (b.Clock is not MotionClock.Stopped) return;
+            StartAgain(element, b);
+        }
+
+        private static bool StartAgain(VisualElement element, StyleFilterTransitionBinding b)
+        {
+            if (!TryFindTransition(element, FilterPropertyName, null, out var durationMs, out var delayMs, out var easing)) return false;
+            if (!TryBuildChannels(element.style.filter.value, b.Target, out var channels)) return false;
             b.Channels = channels;
             b.AdjustedStart = Copy(element.style.filter.value);
             b.ReversingFactor = 1f;
-            b.Clock = held.Running;
+            if (b.Clock is MotionClock.Stopped held) b.Clock = held.Running;
             Time(element, b, durationMs, delayMs, easing);
+            return true;
         }
 
         // The USS names of the filter property and of the one the inline-filter setter animates a list write by.
@@ -494,6 +522,7 @@ namespace Velvet
         internal static void EndFollowing(VisualElement element, EaseFunction curve, bool landed)
         {
             if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (Nullable.Equals(b.Led?.Curve, curve)) b.Led = null;
             if (!Follows(b, curve)) return;
             if (landed || element.panel == null)
             {
@@ -504,6 +533,14 @@ namespace Velvet
             {
                 if (Follows(b, curve) && b.Clock is not MotionClock.Stopped) Settle(element, b);
             });
+        }
+
+        // Has a tween that follows curve go on once to where it heads, on the element's own timing.
+        internal static void StopFollowing(VisualElement element, EaseFunction curve)
+        {
+            if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (!Follows(b, curve) || b.Clock is MotionClock.Stopped) return;
+            if (!StartAgain(element, b)) Settle(element, b);
         }
 
         internal static void StepFollowing(VisualElement element, EaseFunction curve)

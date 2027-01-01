@@ -12,13 +12,64 @@ namespace Velvet
     internal readonly record struct FollowedTiming(IReadOnlyList<StylePropertyTransition>? Overrides, float OrchestrationSec,
         float StartSec);
 
+    // How the transition of one value of a driven play goes: along with the play, until a gesture state holds the value. A
+    // transition of it that is not the play's, as a gesture's or an important class's, runs on the element's own timing
+    // (StyleEaseCurve.OwnTiming).
+    internal sealed class FollowedRun
+    {
+        // The driver's ticks a change of classes has started its transition within.
+        private const int StartsWithinTicks = 2;
+
+        private sealed class Pace
+        {
+            public Func<float> Progress = static () => 0f;
+        }
+
+        private Pace _pace = new();
+        // Of the transition that is the play's: null until it starts, and NaN where none is to.
+        private double? _startSec;
+        private int _ticks;
+
+        // What the play's transition eases by.
+        public Func<float, float> Curve { get; private set; } = static _ => 0f;
+
+        // Has the transition the next change of classes starts be the play's.
+        public void Expect(Func<float> progress)
+        {
+            var pace = new Pace { Progress = progress };
+            (_pace, Curve, _startSec, _ticks) = (pace, _ => pace.Progress(), null, 0);
+        }
+
+        public void Tick()
+        {
+            if (++_ticks > StartsWithinTicks) ExpectNone();
+        }
+
+        // Has the play's transition, where no other takes its place, go on to its end over durationSec instead.
+        public void Finish(Func<float, float> curve, float durationSec, Func<double> elapsedSec)
+        {
+            ExpectNone();
+            var (from, startSec) = (_pace.Progress(), elapsedSec());
+            _pace.Progress = () =>
+            {
+                var way = durationSec > 0f ? curve((float)Math.Min((elapsedSec() - startSec) / durationSec, 1.0)) : 1f;
+                return from + (1f - from) * way;
+            };
+        }
+
+        private void ExpectNone() => _startSec ??= double.NaN;
+
+        // Whether the transition started at startSec is the play's.
+        public bool Takes(double startSec) => (_startSec ??= startSec) == startSec;
+    }
+
     // The values of a driven play no driver reads. UI Toolkit's transitions move them, on a curve that gives how far the
     // driver has the play, so that they repeat, stop and turn with it. It stands in the plan as the paint does, whose
     // progress is the one Framer Motion moves a value on that it cannot count.
     internal sealed class MotionFollowedValues : IMotionPaintLease
     {
         // Longer than a play, and within the milliseconds an int holds.
-        private const float OutlastsSec = 2_000_000f;
+        internal const float OutlastsSec = 2_000_000f;
 
         private static readonly ConditionalWeakTable<VisualElement, List<MotionFollowedValues>> s_following = new();
 
@@ -28,8 +79,11 @@ namespace Velvet
         private readonly VisualElement _element;
         private readonly IMotionPaintLease? _drawn;
         private readonly EaseFunction _curve;
-        private readonly List<(StylePropertyName Name, EaseFunction Curve)> _followed = new();
+        // Entry: the timing of an entry that names the value.
+        private readonly List<(StylePropertyName Name, FollowedRun Run, (float DurationSec, EaseFunction Curve)? Entry)> _followed = new();
         private EaseFunction _filter;
+        // One pass of what the filter follows, and of the play.
+        private (float DurationSec, EaseFunction Curve) _filterPass, _pass;
         private Func<double> _elapsedSec;
         private BackdropFilterLayer? _backdrop;
         private MotionTweenTiming.Play? _timing;
@@ -46,28 +100,43 @@ namespace Velvet
         }
 
         // What times the change of a filter and of a backdrop the swap makes.
-        internal (WaitingTiming Filter, WaitingTiming Backdrop) Timing => (On(_filter), On(_curve));
+        internal (WaitingTiming Filter, WaitingTiming Backdrop) Timing()
+        {
+            var (filter, backdrop) = (On(_filter, _filterPass), On(_curve, _pass));
+            return (filter, backdrop);
+        }
 
-        private static WaitingTiming On(EaseFunction curve) => new(OutlastsSec, 0f, EasingMode.Linear, curve);
+        private static WaitingTiming On(EaseFunction curve, (float DurationSec, EaseFunction Curve) pass)
+            => new(OutlastsSec, 0f, EasingMode.Linear, curve) { Pass = pass };
 
         // Has what the swap about to land changes of longhands follow the play, from what the element shows by then. A value
-        // an entry names follows that entry. Returns when the last of those ends.
+        // an entry names follows that entry. pass: one of the play. Returns when the last of those ends.
         internal double Begin(StyleLonghandSet longhands, BackdropFilterLayer? backdrop, FollowedTiming timed,
-            Func<double> elapsedSec)
+            (float DurationSec, EaseFunction Curve) pass, Func<double> elapsedSec)
         {
             (_backdrop, _elapsedSec, _keepsBackdrop) = (backdrop, elapsedSec, backdrop != null);
+            (_pass, _filterPass) = (pass, pass);
             FiberLayoutReflow.TryApplyStyles(_element.panel);
             var endSec = 0.0;
             for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
             {
                 var longhand = (StyleLonghand)i;
                 if (!longhands.Contains(longhand)) continue;
-                var curve = CurveOf(DrivenTweenTiming.LastNaming(timed.Overrides, StyleLonghandSet.Of(longhand)), timed, ref endSec);
-                if (longhand == StyleLonghand.Filter) (_filter, _keepsFilter) = (curve, true);
-                else _followed.Add((new StylePropertyName(StyleUtilityProperties.UssName(longhand)), curve));
+                var entry = DrivenTweenTiming.LastNaming(timed.Overrides, StyleLonghandSet.Of(longhand));
+                var curve = CurveOf(entry, timed, ref endSec);
+                if (longhand == StyleLonghand.Filter)
+                {
+                    (_filter, _keepsFilter) = (curve, true);
+                    if (entry is { } named) _filterPass = (named.DurationOrDefaultSec, Eased(named.EasingOrDefault));
+                    continue;
+                }
+                var run = new FollowedRun();
+                run.Expect(() => curve.Evaluate(0f));
+                _followed.Add((new StylePropertyName(StyleUtilityProperties.UssName(longhand)), run,
+                    entry is { } own ? (own.DurationOrDefaultSec, Eased(own.EasingOrDefault)) : null));
             }
             if (_followed.Count == 0) return endSec;
-            foreach (var (name, curve) in _followed) StyleEaseCurve.Follow(_element, name.ToString(), curve);
+            foreach (var (name, run, _) in _followed) StyleEaseCurve.Follow(_element, name.ToString(), run);
             _timing = MotionTweenTiming.Begin(_element);
             s_following.GetOrCreateValue(_element).Add(this);
             Write();
@@ -88,6 +157,42 @@ namespace Velvet
             });
         }
 
+        internal static EaseFunction Eased(EasingMode easing) => EaseFunction.OfRun(t => MotionEasing.Evaluate(easing, t));
+
+        // For a gesture state that took those of longhands: each goes where the state has it, on the element's own timing, and
+        // stays.
+        internal void YieldTo(StyleLonghandSet longhands, bool backdrop)
+        {
+            if (longhands.Contains(StyleLonghand.Filter)) StyleFilterTransitionDriver.StopFollowing(_element, _filter);
+            if (backdrop) _backdrop?.StopFollowing(_curve);
+            foreach (var (name, run, _) in _followed)
+            {
+                if (!Names(name, longhands)) continue;
+                var (curve, durationSec) = StyleEaseCurve.OwnTiming(_element, name.ToString(), OutlastsSec);
+                run.Finish(curve, durationSec, _elapsedSec);
+            }
+        }
+
+        // For one that let go of longhands: each that no other state holds goes back to the pose once, from what the element
+        // shows, over an entry's time or a pass of the play. Returns when the last of them is there.
+        internal double Return(StyleLonghandSet longhands)
+        {
+            var (nowSec, endSec) = (_elapsedSec(), 0.0);
+            foreach (var (name, run, entry) in _followed)
+            {
+                if (!Names(name, longhands)) continue;
+                if (StyleArbitraryValueResolver.HoldsGesture(_element, MotionNativeTransitionGuard.LonghandsNamed(name.ToString()))) continue;
+                var (durationSec, curve) = entry ?? _pass;
+                run.Expect(() => durationSec > 0f
+                    ? curve.Evaluate((float)Math.Clamp((_elapsedSec() - nowSec) / durationSec, 0.0, 1.0)) : 1f);
+                endSec = Math.Max(endSec, nowSec + durationSec);
+            }
+            return endSec;
+        }
+
+        private static bool Names(StylePropertyName name, StyleLonghandSet longhands)
+            => MotionNativeTransitionGuard.LonghandsNamed(name.ToString()).Overlaps(longhands);
+
         // After the entries the element's other transitions run on, whose curves stay in their places.
         private void Write()
         {
@@ -102,7 +207,7 @@ namespace Velvet
                 delay.Add(delays.Count == 0 ? new TimeValue(0f) : delays[names.Count % delays.Count]);
                 names.Add(name);
             }
-            foreach (var (name, _) in _followed)
+            foreach (var (name, _, _) in _followed)
             {
                 names.Add(name);
                 duration.Add(new TimeValue(OutlastsSec * 1000f, TimeUnit.Millisecond));
@@ -139,9 +244,9 @@ namespace Velvet
             if (longhands.Contains(StyleLonghand.Filter)) _keepsFilter = false;
             for (var i = _followed.Count - 1; i >= 0; i--)
             {
-                var (name, curve) = _followed[i];
-                if (!MotionNativeTransitionGuard.LonghandsNamed(name.ToString()).Overlaps(longhands)) continue;
-                StyleEaseCurve.Unfollow(_element, name.ToString(), curve);
+                var (name, run, _) = _followed[i];
+                if (!Names(name, longhands)) continue;
+                StyleEaseCurve.Unfollow(_element, name.ToString(), run);
                 _followed.RemoveAt(i);
             }
         }
@@ -159,6 +264,7 @@ namespace Velvet
         public void Apply(float progress)
         {
             _progress = progress;
+            foreach (var (_, run, _) in _followed) run.Tick();
             _drawn?.Apply(progress);
             // The filter's own tick runs ahead of the driver's.
             StyleFilterTransitionDriver.StepFollowing(_element, _filter);
@@ -174,7 +280,7 @@ namespace Velvet
             _backdrop?.EndFollowing(_curve, landed);
             if (_timing == null) return;
             s_following.GetOrCreateValue(_element).Remove(this);
-            foreach (var (name, curve) in _followed) StyleEaseCurve.Unfollow(_element, name.ToString(), curve);
+            foreach (var (name, run, _) in _followed) StyleEaseCurve.Unfollow(_element, name.ToString(), run);
             // The lists of a play that began since stand, and name transition-property too.
             var latest = MotionTweenTiming.IsLatest(_element, _timing);
             MotionTweenTiming.End(_element, _timing);

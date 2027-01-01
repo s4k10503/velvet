@@ -462,7 +462,7 @@ namespace Velvet
                 {
                     if (layer.Priority < priority && layer.Priority != StyleLayerPriority.Preflight)
                     {
-                        below = below.Union(StyleArbitraryLonghands.Of(layer.Property));
+                        below = below.Union(StyleArbitraryLonghands.OverRules(layer.Property));
                     }
                 }
                 return below;
@@ -562,7 +562,7 @@ namespace Velvet
                 for (var i = 0; i < inline.Count; i++)
                 {
                     var layer = inline[i];
-                    var properties = StyleArbitraryLonghands.Of(layer.Property);
+                    var properties = StyleArbitraryLonghands.OverRules(layer.Property);
                     var parts = TransformParts.Of(layer.Property);
                     if (layer.Priority != priority || properties.IsEmpty
                         || (parts.Supplies == TransformPart.None

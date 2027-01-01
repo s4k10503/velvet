@@ -487,5 +487,108 @@ namespace Velvet.Tests
             // Assert — a first child of 10 and the 8 of gap-2.
             Assert.That(element[1].layout.x, Is.EqualTo(18f).Within(0.5f));
         }
+
+        [Test]
+        public void Given_AClippedMotionWhoseClassNameGivesTheWidth_When_ItRestsAtAPoseDeclaredAheadOfIt_Then_ItsBoxHasThePoses()
+        {
+            // Arrange
+            AttachSheet(".app-wide { width: 200px; } .app-narrow { width: 50px; }");
+            s_own = "app-narrow clip-path-[inset(0)]";
+
+            // Act
+            var element = Rest("app-wide");
+
+            // Assert
+            Assert.That(ClipPathLayoutBox.Of(element).layout.width, Is.EqualTo(200f).Within(0.5f));
+        }
+
+        [Test]
+        public void Given_AClippedMotionAtAPoseOverItsOwnWidth_When_TheClipGoes_Then_TheMotionStillHasThePoses()
+        {
+            // Arrange
+            AttachSheet(".app-wide { width: 200px; } .app-narrow { width: 50px; }");
+            s_own = "app-narrow clip-path-[inset(0)]";
+            var element = Rest("app-wide");
+            var clipped = ClipPathLayoutBox.Of(element) != element;
+
+            // Act
+            s_own = "app-narrow";
+            Render(element);
+            Advance(element, 16);
+
+            // Assert — NaN where nothing clipped it.
+            Assert.That(clipped ? _window.rootVisualElement.Q("m").layout.width : float.NaN, Is.EqualTo(200f).Within(0.5f));
+        }
+
+        [Test]
+        public void Given_AMotionWhoseClassNameBlursIt_When_ItRestsAtAPoseWhoseClassClearsTheFilter_Then_ItIsNotBlurred(
+            [Values("blur-sm", "blur-[4px] grayscale")] string own)
+        {
+            // Arrange
+            AttachSheet(".app-clear { filter: blur(0px); }");
+            s_own = own;
+
+            // Act
+            var element = Rest("app-clear");
+
+            // Assert
+            var shown = new List<FilterFunction>(element.resolvedStyle.filter);
+            Assert.That(string.Join(" ", shown.ConvertAll(static function => $"{function.type} {function.GetParameter(0).floatValue}")),
+                Is.EqualTo("Blur 0"));
+        }
+
+        [Test]
+        public void Given_AMotionAtAPoseOverItsOwnClass_When_ItUnmounts_Then_ItsElementHoldsNoStylesheetOfIts()
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            s_own = "app-solid";
+            var element = Rest("app-faint");
+            var held = element.styleSheets.count;
+
+            // Act
+            _mounted.Dispose();
+
+            // Assert — -1 where it held none.
+            Assert.That(held > 0 ? element.styleSheets.count : -1, Is.EqualTo(0));
+        }
+
+        private sealed class SecondWindow : EditorWindow { }
+
+        [Test]
+        public void Given_TwoPanelsWhoseStylesheetsGiveOneClassDifferentValues_When_AMotionRestsAtItInEach_Then_EachShowsItsOwn()
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            s_own = "app-solid";
+            var first = Rest("app-faint");
+            var (sheet, window) = (_sheet, ScriptableObject.CreateInstance<SecondWindow>());
+            try
+            {
+                window.Show();
+                _window.rootVisualElement.styleSheets.Remove(sheet);
+                AttachSheet(".app-faint { opacity: 0.4; } .app-solid { opacity: 0.8; }");
+                _window.rootVisualElement.styleSheets.Remove(_sheet);
+                _window.rootVisualElement.styleSheets.Add(sheet);
+                window.rootVisualElement.styleSheets.Add(_sheet);
+
+                // Act
+                using var mounted = V.Mount(window.rootVisualElement, V.Component(Posed));
+                var second = window.rootVisualElement.Q("m");
+                for (var i = 0; i < 3; i++)
+                {
+                    Advance(first, 16);
+                    Advance(second, 16);
+                }
+
+                // Assert
+                Assert.That($"{first.resolvedStyle.opacity:0.0} {second.resolvedStyle.opacity:0.0}", Is.EqualTo("0.2 0.4"));
+            }
+            finally
+            {
+                window.Close();
+                UnityEngine.Object.DestroyImmediate(sheet);
+            }
+        }
     }
 }

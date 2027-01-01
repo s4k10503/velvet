@@ -35,6 +35,9 @@ namespace Velvet.Tests
         private static StyleTransitionConfig s_parentTransition;
         private static StateUpdater<bool> s_setShown;
         private static StateUpdater<string> s_setLabel;
+        private static StateUpdater<int> s_render;
+        private static string s_hoverClass;
+        private static string s_tapClass;
 
         private bool _retained;
         private StyleSheet _applicationSheet;
@@ -48,7 +51,7 @@ namespace Velvet.Tests
             s_direction = -1;
             s_transition = s_linearSecond;
             s_poses = null;
-            s_className = null;
+            (s_className, s_hoverClass, s_tapClass) = (null, null, null);
             s_parentThird = "";
             s_parentTransition = null;
         }
@@ -6578,6 +6581,288 @@ namespace Velvet.Tests
             public Restoring(Action restore) => _restore = restore;
 
             public void Dispose() => _restore();
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Gestured()
+        {
+            var (label, setLabel) = Hooks.UseState("hidden");
+            s_setLabel = setLabel;
+            (_, s_render) = Hooks.UseState(0);
+            return V.Motion(name: "b", className: s_className, variants: s_poses, animate: label, transition: s_transition,
+                enterOnMount: false, whileHoverClass: s_hoverClass, whileTapClass: s_tapClass);
+        }
+
+        private const string Tracked = ".app-tight { letter-spacing: 0px; } .app-tracked { letter-spacing: 10px; } "
+            + ".app-wide { letter-spacing: 20px; } .app-wider { letter-spacing: 30px; } .app-even { letter-spacing: 10px; } "
+            + ".app-dim { opacity: 0.3; }";
+
+        private VisualElement PlayingTo(StyleTransitionConfig transition, string from, string to)
+        {
+            (s_transition, s_poses) = (transition, Poses("opacity-0 " + from, "opacity-100 " + to, ""));
+            Mount(Gestured);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            SetLabel("visible");
+            return Second;
+        }
+
+        // Half a second into an endless play there and back, a second each way.
+        private VisualElement Swinging(string from, string to)
+        {
+            var element = PlayingTo(new StyleTransitionConfig
+            {
+                Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+                Repeat = float.PositiveInfinity, RepeatType = TransitionRepeatType.Reverse,
+            }, from, to);
+            Frame(500);
+            return element;
+        }
+
+        // The ends of value, and a hover class that gives it what WayOf reads as held. same: that gives it the pose's.
+        private VisualElement SwingingUnderAHover(Undriven value, bool same, out float held)
+        {
+            var (before, after) = value == Undriven.LetterSpacing ? ("app-tight", "app-tracked") : EndsOf(value);
+            if (value == Undriven.LetterSpacing) AttachSheet(Tracked);
+            held = same ? 1f : value == Undriven.Backdrop ? -1f : 2f;
+            s_hoverClass = value switch
+            {
+                Undriven.Backdrop => same ? "backdrop-brightness-0" : "backdrop-brightness-200",
+                Undriven.Blur => same ? "blur-[8px]" : "blur-[16px]",
+                _ => same ? "app-even" : "app-wide",
+            };
+            return Swinging(before, after);
+        }
+
+        private void Send<TEvent>(VisualElement element) where TEvent : PointerEventBase<TEvent>, new()
+        {
+            using (var sent = PointerEventBase<TEvent>.GetPooled()) element.SimulateEvent(sent);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+        }
+
+        [Test]
+        public void Given_AnEndlessPlay_When_AHoverClassTakesAValueThatFollowsIt_Then_ItStaysWhereTheHoverHasIt(
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value, [Values] bool same)
+        {
+            // Arrange
+            var element = SwingingUnderAHover(value, same, out var held);
+
+            // Act
+            Send<PointerOverEvent>(element);
+            Frame(700);
+
+            // Assert
+            Assert.That(WayOf(element, value), Is.EqualTo(held).Within(0.02f));
+        }
+
+        // As in motion.dev, which takes the value back on the transition of the pose, once.
+        [Test]
+        public void Given_AValueAHoverClassTookOutOfAnEndlessPlay_When_ThePointerLeaves_Then_ItGoesBackInOnePassOfThePlay(
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
+        {
+            // Arrange
+            var element = SwingingUnderAHover(value, same: false, out var held);
+            Send<PointerOverEvent>(element);
+            Frame(700);
+
+            // Act
+            Send<PointerOutEvent>(element);
+            Frame(500);
+
+            // Assert
+            Assert.That(WayOf(element, value), Is.EqualTo((held + 1f) / 2f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AValueAHoverClassTookOutOfAnEndlessPlay_When_ItHasGoneBackToThePose_Then_ItStaysThere(
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
+        {
+            // Arrange
+            var element = SwingingUnderAHover(value, same: false, out var held);
+            Send<PointerOverEvent>(element);
+            Frame(700);
+            var shown = WayOf(element, value);
+
+            // Act
+            Send<PointerOutEvent>(element);
+            Frame(600);
+            Frame(600);
+            Frame(300);
+
+            // Assert — NaN where the hover class did not show.
+            Assert.That(Math.Abs(shown - held) < 0.05f ? WayOf(element, value) : float.NaN, Is.EqualTo(1f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AnEndlessPlay_When_AnImportantClassTakesAValueThatFollowsIt_Then_ItStaysWhereTheClassHasIt()
+        {
+            // Arrange
+            AttachSheet(Tracked);
+            var element = Swinging("app-tight", "app-tracked");
+
+            // Act
+            s_className = "!tracking-[20px]";
+            Commit(static () => s_render.Invoke(static count => count + 1));
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(700);
+
+            // Assert
+            Assert.That(element.resolvedStyle.letterSpacing, Is.EqualTo(20f).Within(0.1f));
+        }
+
+        [Test]
+        public void Given_AnEndlessPlay_When_AHoverClassOfAnApplicationsTakesAValueTheDriverMoves_Then_ItStaysWhereTheHoverHasIt()
+        {
+            // Arrange
+            AttachSheet(Tracked);
+            s_hoverClass = "app-dim";
+            var element = Swinging("", "");
+
+            // Act
+            Send<PointerOverEvent>(element);
+            Frame(700);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.3f).Within(0.01f));
+        }
+
+        [TestCase(true, 30f)]
+        [TestCase(false, 20f)]
+        public void Given_AValueAHoverAndATapClassBothTake_When_OneOfTheGesturesEnds_Then_ItStaysWhereTheOtherHasIt(
+            bool hoverEnds, float expected)
+        {
+            // Arrange
+            AttachSheet(Tracked);
+            (s_hoverClass, s_tapClass) = ("app-wide", "app-wider");
+            var element = Swinging("app-tight", "app-tracked");
+            Send<PointerOverEvent>(element);
+            Send<PointerDownEvent>(element);
+
+            // Act
+            if (hoverEnds) Send<PointerOutEvent>(element);
+            else Send<PointerUpEvent>(element);
+            Frame(700);
+
+            // Assert
+            Assert.That(element.resolvedStyle.letterSpacing, Is.EqualTo(expected).Within(0.1f));
+        }
+
+        [Test]
+        public void Given_AValueThatFollowedAPlay_When_AHoverClassTakesItAfterTheEnd_Then_ItIsThereAtOnce(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(Tracked);
+            s_hoverClass = "app-wide";
+            var element = PlayingTo(Exit(type), "app-tight", "app-tracked");
+            for (var i = 0; i < 8; i++) Frame(500);
+            var played = element.resolvedStyle.letterSpacing;
+
+            // Act
+            Send<PointerOverEvent>(element);
+
+            // Assert — NaN where the play did not reach its pose.
+            Assert.That(Math.Abs(played - 10f) < 0.1f ? element.resolvedStyle.letterSpacing : float.NaN, Is.EqualTo(20f).Within(0.1f));
+        }
+
+        // The keyword of the class is set ahead of the delay, and the length is not.
+        [TestCase("opacity-50", "Relative 0")]
+        [TestCase("opacity-50 app-lifted", "Absolute 10")]
+        public void Given_AnApplicationsClassOfAKeywordAndALengthThatWaits_When_AThirdLabelCutsTheDelayShort_Then_ItEndsAsTheThirdHasIt(
+            string third, string expected)
+        {
+            // Arrange
+            AttachSheet(".app-lifted { position: absolute; letter-spacing: 10px; }");
+            var element = Waiting(Play.LabelChange, TransitionType.Bezier, "", "app-lifted");
+            s_poses["third"] = third;
+
+            // Act
+            SetLabel("third");
+            Frame(600);
+            for (var i = 0; i < 6; i++) Frame(500);
+
+            // Assert
+            Assert.That($"{element.resolvedStyle.position} {element.resolvedStyle.letterSpacing:0}", Is.EqualTo(expected));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode InAnActivity()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            var (label, setLabel) = Hooks.UseState("visible");
+            (s_setShown, s_setLabel) = (setShown, setLabel);
+            return V.Div(children: new VNode[]
+            {
+                V.Activity(shown ? ActivityMode.Visible : ActivityMode.Hidden, new VNode[]
+                {
+                    V.Motion(name: "b", variants: s_poses, animate: label, transition: s_transition, enterOnMount: false),
+                }),
+            });
+        }
+
+        [Test]
+        public void Given_AnApplicationsClassOfAKeywordAndALengthThatWaits_When_ItsActivityHidesAndShows_Then_ItEndsWithBoth()
+        {
+            // Arrange
+            AttachSheet(".app-lifted { position: absolute; letter-spacing: 10px; }");
+            (s_transition, s_poses) = (Driven(TransitionType.Bezier, 0.5f), Poses("", "", ""));
+            s_poses["third"] = "app-lifted";
+            Mount(InAnActivity);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            SetLabel("third");
+            Frame(100);
+            var waits = Second.resolvedStyle.letterSpacing;
+
+            // Act
+            Remove();
+            ReAdd();
+            for (var i = 0; i < 8; i++) Frame(500);
+
+            // Assert
+            Assert.That($"{waits:0}, {Second.resolvedStyle.position} {Second.resolvedStyle.letterSpacing:0}",
+                Is.EqualTo("0, Absolute 10"));
+        }
+
+        // What lays a clipped Motion out is the wrapper that clips it.
+        [Test]
+        public void Given_AClippedMotionOfAnApplicationsPose_When_AnExitOfAnotherIsHalfWay_Then_ItsBoxIsHalfWay(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-gone { width: 0px; } .app-open { width: 200px; }");
+            (s_className, s_staggerSec) = ("h-[20px] clip-path-[inset(0)]", 0f);
+            s_poses = Poses("", "opacity-100 app-open", "opacity-0 app-gone", Exit(type));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            Frame(500);
+
+            // Assert
+            Assert.That(ClipPathLayoutBox.Of(element).layout.width, Is.EqualTo(100f).Within(10f));
+        }
+
+        [Test]
+        public void Given_ABracketOpacityOfTheMotionsOwn_When_AnExitToAClassOnlyItNamesIsHalfWay_Then_TheMotionHasHalfFaded(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-gone { opacity: 0; }");
+            (s_className, s_staggerSec) = ("opacity-[0.8]", 0f);
+            s_poses = Poses("", "scale-100", "app-gone", Exit(type));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            Frame(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.4f).Within(0.05f));
         }
     }
 }

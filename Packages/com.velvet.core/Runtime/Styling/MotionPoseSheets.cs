@@ -131,6 +131,9 @@ namespace Velvet
             public readonly Dictionary<string, Part> Parts = new(StringComparer.Ordinal);
             public EventCallback<AttachToPanelEvent> OnAttached = null!;
             public EventCallback<CustomStyleResolvedEvent> OnStyled = null!;
+            // What lays the element out in its place (ClipPathLayoutBox), and the sheets of Shown it has.
+            public VisualElement? Box;
+            public readonly List<StyleSheet> BoxSheets = new();
         }
 
         private sealed record Part(StyleLonghandSet Only, long Priority);
@@ -391,8 +394,24 @@ namespace Velvet
                     foreach (var sheet in shown.Sheets) element.styleSheets.Add(sheet);
                     element.AddToClassList(shown.Mark);
                 }
+                ClipPathLayoutBox.SyncClasses(element);
             }
             ShowOverInline(element, held);
+        }
+
+        // For the box that lays element out from now on, null where the element does so itself. The marks are among the classes
+        // the box mirrors.
+        internal static void FollowBox(VisualElement element, VisualElement? box)
+        {
+            if (!s_held.TryGetValue(element, out var held)) return;
+            var wanted = new List<StyleSheet>();
+            if (box != null) wanted.AddRange(held.Shown.SelectMany(static shown => shown.Sheets));
+            if (held.Box == box && held.BoxSheets.SequenceEqual(wanted)) return;
+            if (held.Box is { } before) TakeOff(before, held.BoxSheets);
+            held.Box = box;
+            held.BoxSheets.Clear();
+            held.BoxSheets.AddRange(wanted);
+            foreach (var sheet in wanted) box!.styleSheets.Add(sheet);
         }
 
         private static StyleSheet? Watch() => s_watch != null ? s_watch : s_watch = MarkerSheets.Build(WatchClass, WatchProperty);
@@ -582,6 +601,7 @@ namespace Velvet
 
         internal static void Forget(VisualElement element)
         {
+            FollowBox(element, null);
             if (!s_held.TryGetValue(element, out var held)) return;
             s_held.Remove(element);
             s_moved.Remove(element);
@@ -595,6 +615,11 @@ namespace Velvet
             foreach (var shown in held.Shown) element.RemoveFromClassList(shown.Mark);
             var sheets = held.Shown.SelectMany(static shown => shown.Sheets).ToList();
             held.Shown.Clear();
+            TakeOff(element, sheets);
+        }
+
+        private static void TakeOff(VisualElement element, List<StyleSheet> sheets)
+        {
             // The engine refuses a destroyed stylesheet where one is removed, so the others are put back in their order.
             if (sheets.Exists(static sheet => sheet == null))
             {

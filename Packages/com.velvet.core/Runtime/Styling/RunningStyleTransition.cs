@@ -178,8 +178,9 @@ namespace Velvet
                 if (!AllNumbers(from.Value, to.Value, reversingStart.Value)) return;
                 var startSec = (double)Read(s_startTime!, timing);
                 var elapsedSec = (double)s_now!.GetValue(system) - startSec;
-                carry.TakeOver((from.Value, to.Value, (float)Read(s_duration!, timing), (float)elapsedSec),
-                    StyleEaseCurve.TakenOver(element, name, property!, startSec, (Func<float, float>)Read(s_curve!, timing)),
+                var durationSec = (float)Read(s_duration!, timing);
+                carry.TakeOver((from.Value, to.Value, durationSec, (float)elapsedSec),
+                    StyleEaseCurve.TakenOver(element, name, property!, startSec, durationSec, (Func<float, float>)Read(s_curve!, timing)),
                     (reversingStart.Value, (float)Read(s_shortening!, timing), (float)Read(s_eased!, timing)), (to.Tag, reversingStart.Tag));
             }
             catch (Exception)
@@ -195,6 +196,11 @@ namespace Velvet
         // written again.
         public static (object Id, double StartSec)? Retime(VisualElement element, StylePropertyName property,
             Func<Func<float, float>, Func<float, float>?> replace)
+            => Retime(element, property, (current, _, durationSec) => replace(current) is { } curve ? (curve, durationSec) : null);
+
+        // The same for a replace that is given when the transition started and its duration too, and gives both.
+        public static (object Id, double StartSec)? Retime(VisualElement element, StylePropertyName property,
+            Func<Func<float, float>, double, float, (Func<float, float> Curve, float DurationSec)?> replace)
         {
             if (!s_readable || s_valuesByProperty == null || s_nameId == null || s_updateValues == null
                 || s_updateComputedStyleAt == null || element.panel == null)
@@ -221,16 +227,16 @@ namespace Velvet
                 var timing = timings.GetValue(index)!;
                 var curveField = (FieldInfo)Close(s_curve!, timing.GetType());
                 var startSec = (double)Read(s_startTime!, timing);
-                if (curveField.GetValue(timing) is not Func<float, float> current || replace(current) is not { } curve)
-                {
-                    return (id, startSec);
-                }
+                if (curveField.GetValue(timing) is not Func<float, float> current) return (id, startSec);
+                if (replace(current, startSec, (float)Read(s_duration!, timing)) is not { } given) return (id, startSec);
+                var (curve, durationSec) = given;
                 curveField.SetValue(timing, curve);
+                ((FieldInfo)Close(s_duration!, timing.GetType())).SetValue(timing, durationSec);
                 var elapsedSec = (double)s_now.GetValue(system) - startSec;
                 if (elapsedSec >= 0.0)
                 {
                     ((FieldInfo)Close(s_eased!, timing.GetType()))
-                        .SetValue(timing, curve((float)elapsedSec / (float)Read(s_duration!, timing)));
+                        .SetValue(timing, curve((float)elapsedSec / durationSec));
                 }
                 timings.SetValue(timing, index);
                 s_updateValues.Invoke(values, null);

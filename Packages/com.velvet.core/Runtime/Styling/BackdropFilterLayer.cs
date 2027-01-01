@@ -44,6 +44,8 @@ namespace Velvet
         // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they declare.
         private bool _swapping;
         private BackdropSpec? _swapped;
+        // As StyleFilterTransitionBinding.Led.
+        private (BackdropStep[] To, EaseFunction? Curve, WaitingTiming Back)? _led;
 
         private BackdropFilterLayer(VisualElement element)
         {
@@ -117,10 +119,12 @@ namespace Velvet
             var target = BackdropFilterSteps.Resolve(spec, _element);
             var shown = Shown();
             _spec = spec;
+            if (waiting?.Back is { } back) _led = (target, waiting.Value.Curve, back);
             if (_transition != null && BackdropFilterSteps.Same(_transition.To, target))
             {
                 return;
             }
+            if (waiting == null && _led is { } led && BackdropFilterSteps.Same(led.To, target)) waiting = led.Back;
             var timing = default(WaitingTiming);
             if (_element.panel == null
                 || !TryFindTiming(waiting, out timing)
@@ -210,6 +214,7 @@ namespace Velvet
         // with it.
         internal void EndFollowing(EaseFunction curve, bool landed)
         {
+            if (Nullable.Equals(_led?.Curve, curve)) _led = null;
             if (!Follows(curve)) return;
             if (landed || _element.panel == null)
             {
@@ -220,6 +225,21 @@ namespace Velvet
             {
                 if (Follows(curve) && _transition!.Clock is not MotionClock.Stopped) End(_transition);
             });
+        }
+
+        // StyleFilterTransitionDriver.StopFollowing's counterpart.
+        internal void StopFollowing(EaseFunction curve)
+        {
+            if (!Follows(curve)) return;
+            if (_transition!.Clock is MotionClock.Stopped) return;
+            if (!TryFindTiming(null, out var timing))
+            {
+                End(_transition);
+                return;
+            }
+            var (from, to) = (_transition.Now, _transition.To);
+            _transition = null;
+            _transition = Started(from, to, timing);
         }
 
         private void End(BackdropTransition transition)

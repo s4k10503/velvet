@@ -53,6 +53,7 @@ namespace Velvet
                     continue;
                 }
                 CornerRadiusFit.TrackClass(dest, cls);
+                if (priority != StyleLayerPriority.Base) MotionPoseRanks.Adding(ctx, element, cls);
                 Add(dest, cls, priority);
                 MotionPoseRanks.Moved(ctx, element, cls, on: true);
                 if (realiseInline && priority != StyleLayerPriority.Base)

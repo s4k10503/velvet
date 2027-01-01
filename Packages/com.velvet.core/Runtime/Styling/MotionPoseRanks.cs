@@ -41,13 +41,16 @@ namespace Velvet
         {
             var own = StyleThemeTokens.Decide(node.ClassNames ?? Array.Empty<string>());
             var resting = StyleThemeTokens.Decide(PoseOf(ctx, element));
-            if (changed && (Array.Exists(own, IsOfSheets) || Array.Exists(resting, IsOfSheets))) MotionPoseSheets.Hold(element);
+            classes = StyleThemeTokens.Decide(classes);
+            if (changed && Array.Exists(new[] { own, resting, classes }, static some => Array.Exists(some, IsOfSheets)))
+            {
+                MotionPoseSheets.Hold(element);
+            }
             if (node.Variants == null)
             {
                 if (s_ranks.TryGetValue(element, out var left)) Rank(ctx, element, left, Array.Empty<string>());
                 return;
             }
-            classes = StyleThemeTokens.Decide(classes);
             var pose = Array.FindAll(classes, cls => !FiberNodePatcher.IsVariantToken(cls)
                 && (Array.IndexOf(own, cls) < 0 || Array.IndexOf(resting, cls) >= 0));
             if (!s_ranks.TryGetValue(element, out var ranks))
@@ -77,6 +80,13 @@ namespace Velvet
             if (!s_ranks.TryGetValue(element, out var ranks) || ranks.Contested) return;
             ranks.Contested = true;
             Follow(ctx, element, ranks);
+        }
+
+        // For a play about to put cls on element, which no class sync may have written.
+        internal static void Adding(ReconcilerContext? ctx, VisualElement element, string cls)
+        {
+            if (ctx == null || MotionPoseSheets.Holds(element)) return;
+            if (ctx.MotionNodes.ContainsKey(element) && IsOfSheets(cls)) MotionPoseSheets.Hold(element);
         }
 
         // For a play, which took cls off element or put it back, or left it there as the Motion's own alone.

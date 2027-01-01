@@ -352,6 +352,32 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ALayeredPresenceChildInsideAHiddenElement_When_TheUpdateThatShowsItRemovesIt_Then_ItLeavesWithNoExit()
+        {
+            // Arrange
+            Mount(false, label => V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(label == "visible"
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "child", name: "box", className: "absolute z-10", variants: s_poses, animate: "visible", exit: "hidden",
+                            transition: s_linear),
+                    }
+                    : Array.Empty<VNode>()),
+            }));
+            Play(2);
+            Set(s_setHidden, true);
+            var hidden = Root.Q<VisualElement>("box");
+
+            // Act
+            s_setLabel.Invoke("gone");
+            Set(s_setHidden, false);
+
+            // Assert
+            Assert.That(hidden == null ? "gone before" : Root.Q<VisualElement>("box") == null ? "gone" : "leaving", Is.EqualTo("gone"));
+        }
+
+        [Test]
         public void Given_APresenceInAnElementHandedToAComponent_When_TheExitOfItsChildEnds_Then_TheChildIsGone()
         {
             // Arrange — the Activity is that component: its own render hands the same element back.
@@ -623,7 +649,7 @@ namespace Velvet.Tests
             Mount(mountedHidden, label =>
             {
                 var motion = V.Motion(key: "child", duration: label == "dim" ? 0.2f : 1f, onEnterComplete: () => completed.Add(label));
-                return V.AnimatePresence(new VNode[] { inAWrapper ? V.Div(key: "wrapper", className: "z-10", children: new VNode[] { motion }) : motion });
+                return V.AnimatePresence(new VNode[] { inAWrapper ? V.Div(key: "wrapper", className: "absolute z-10", children: new VNode[] { motion }) : motion });
             });
             AdvancePast(1f);
             Set(s_setLabel, "dim");
@@ -652,7 +678,7 @@ namespace Velvet.Tests
             VNode Page(char page) => V.Motion(key: page.ToString(), duration: 0.2f, onEnterComplete: () => completed.Add(page.ToString()));
             Mount(false, label => V.AnimatePresence(new VNode[]
             {
-                V.Div(key: "wrapper", className: "z-10", children: (label == "dim" ? after : before).Select(Page).ToArray()),
+                V.Div(key: "wrapper", className: "absolute z-10", children: (label == "dim" ? after : before).Select(Page).ToArray()),
             }));
             AdvancePast(0.2f);
             if (!withTheShow) Set(s_setLabel, "dim");
@@ -708,7 +734,7 @@ namespace Velvet.Tests
             {
                 V.AnimatePresence(new VNode[]
                 {
-                    V.Div(key: "wrapper", className: "z-10",
+                    V.Div(key: "wrapper", className: "absolute z-10",
                         children: label is "removed" or "taken" ? Array.Empty<VNode>() : new[] { Page("a", enters: true) }),
                 }),
                 label == "taken" ? Page("elsewhere", enters: false) : null,
