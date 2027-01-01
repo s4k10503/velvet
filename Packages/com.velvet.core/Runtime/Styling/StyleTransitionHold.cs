@@ -626,7 +626,7 @@ namespace Velvet
         private BackdropFilterLayer? Layer
             => _context?.Host.Paint.BackdropBindings.GetValueOrDefault(_element)?.Layer;
 
-        // A keyed reorder takes the element off the panel and puts it back, which ends the transitions it had.
+        // An element taken off the panel and put back has lost the transitions it had.
         private void OnAttached(AttachToPanelEvent evt)
         {
             _reattached = true;

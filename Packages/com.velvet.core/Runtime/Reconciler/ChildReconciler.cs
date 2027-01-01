@@ -1034,6 +1034,7 @@ namespace Velvet
                 ResumeIndex = 0,
                 SlotStart = slotStart,
                 SlotLimit = slotLimit,
+                FirstOp = _ctx.Pass.Ops.Count,
             };
             ReconcileKeyedFrom(state, frameBudgetMs);
         }
@@ -1067,6 +1068,7 @@ namespace Velvet
                     OldKeys = oldKeys,
                     SlotStart = slotStart,
                     OldOccupants = occupants,
+                    FirstOp = _ctx.Pass.Ops.Count,
                 };
                 if (!RunLinearPrefixPass(in pass, out var linearEnd)) return;
                 if (TrySuffixTrimFastPath(in pass, linearEnd)) return;
@@ -1087,6 +1089,8 @@ namespace Velvet
             internal List<ChildKey>? OldKeys { get; init; }
             internal int SlotStart { get; init; }
             internal OldSlotOccupants OldOccupants { get; init; }
+            // See ChildElementPlacement.PlacementRange.
+            internal int FirstOp { get; init; }
         }
 
         // False when this pass finished the whole reconcile on its own — aborted mid-patch, every entry
@@ -1321,6 +1325,7 @@ namespace Velvet
                     ScanStart = slotStart + linearEnd,
                     OldLen = oldNodes.Length,
                     LogicalNewLen = newNodes.Length,
+                    FirstOp = pass.FirstOp,
                 };
                 if (_placement.Reorder(parent, newElements, in range) && !parent.IsNone)
                 {
@@ -1708,6 +1713,7 @@ namespace Velvet
                 ScanStart = slotStart + state.LinearEnd,
                 OldLen = state.OldNodes!.Length,
                 LogicalNewLen = state.NewNodes!.Length,
+                FirstOp = state.FirstOp,
             };
             _placement.FindStaying(parent, state.NewElements!, in range, staying);
         }

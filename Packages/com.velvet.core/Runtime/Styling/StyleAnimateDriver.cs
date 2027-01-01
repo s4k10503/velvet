@@ -56,8 +56,8 @@ namespace Velvet
         // accumulates drift (unlike a per-tick increment).
         public double StartTime;
         public MotionClock Clock = MotionClock.Realtime;
-        // The recurring tick. Scheduled on the PANEL ROOT (not the element) so a keyed reorder — which
-        // briefly detaches the element and would make UI Toolkit silently drop a per-element scheduled item —
+        // The recurring tick. Scheduled on the PANEL ROOT (not the element) so a move — which
+        // can briefly detach the element and make UI Toolkit silently drop a per-element scheduled item —
         // does not stall the animation. Paused on teardown.
         public IVisualElementScheduledItem? Scheduled;
         // Pan axis for Gradient/Shimmer, derived from the gradient's angle at attach (vertical when the

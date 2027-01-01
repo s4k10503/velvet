@@ -476,13 +476,8 @@ namespace Velvet
             KeepShownInTheWait(in play, pending);
 
             // Schedules the deferred swap (and its own completion timeout) on a STABLE host (PanelHostContent.TreeOf), not the
-            // entering element itself — mirrors PlayExit's identical ScheduleOnHost: a keyed reorder can
-            // transiently detach an already-attached element (RemoveFromHierarchy + re-Insert), and a one-shot
-            // scheduled item's delay restarts in full on every re-attach — repeated reorders would keep
-            // resetting the wait and could stall the enter forever (or, for a stagger claimed from an
-            // ancestor's orchestration, drop the claimed delay's clear entirely). The element only needs to
-            // stay attached for its OWN CSS transition to keep tweening — it does, a reorder moves it, never
-            // removes it.
+            // entering element itself — mirrors PlayExit's identical ScheduleOnHost: an element can leave its panel
+            // and come back, and a one-shot scheduled item's delay restarts in full on every re-attach.
             var started = play;
             pending.PlanBeside = unstyled ? () => PlanBesideStyled(in fromPoseShown, pending, delay, drawnBefore) : null;
             var firstTickMs = play.FromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs;
@@ -920,8 +915,7 @@ namespace Velvet
             // A spring landing at once takes the zero-duration path below.
             if (config.Type == TransitionType.Spring && !config.LandsAtOnceAfter(play.AdditionalDelaySec))
             {
-                // Deferred to attach when off-panel: a presence exit can start while its subtree is transiently
-                // detached by a keyed reorder (see the tween exit's own ScheduleOnHost below) and this exit must
+                // Deferred to attach when off-panel (see the tween exit's own ScheduleOnHost below): this exit must
                 // still eventually complete so the reconciler's ghost-removal re-render fires.
                 StartSpringExit(in play, config);
                 return;
@@ -1029,12 +1023,8 @@ namespace Velvet
 
             // Schedule the exit's frame callbacks on a STABLE host (PanelHostContent.TreeOf), not on the exiting
             // element itself. An element-bound scheduled item pauses while its element is off the panel and
-            // its delay RESTARTS in full on re-attach, and a reconcile reorder briefly detaches a
-            // still-exiting ghost (RemoveFromHierarchy + re-Insert) to move it — repeated moves would keep
-            // restarting the startAction/timeout, stall the exit, and leak the
-            // ghost (it never completes, so the diff never removes it). A reorder never detaches that host; the exiting child only needs to stay
-            // attached for its CSS opacity tween (it does — a committed ghost stays in the DOM). Exit
-            // completion is driven from a global frame loop rather than a per-node timer.
+            // its delay RESTARTS in full on re-attach, and an exit that never completes leaks its ghost: the diff
+            // never removes it. Exit completion is driven from a global frame loop rather than a per-node timer.
             void ScheduleOnHost()
             {
                 // Schedule only if this exact exit is still the live one. A deferred (off-panel) exit can be
@@ -1101,8 +1091,7 @@ namespace Velvet
             TakeWholeTime(element, pending);
             LandPose(element, pending, host, StyleLayerPriority.Exit, realiseInline: pending.RestingClasses == null);
             // The CSS opacity fade-out is now firing — sample the caster's opacity each frame on the
-            // stable host so its ring band fades out in lockstep (and keeps ticking through any
-            // reconcile-reorder detach of the exiting ghost, which is why the host is not the ghost).
+            // stable host so its ring band fades out in lockstep.
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
             if (pending.Beside is { } beside) StartBeside(element, beside);
 
@@ -2089,8 +2078,8 @@ namespace Velvet
         }
 
         // Defers an action until the element attaches to a panel — shared by any animation that can start
-        // while its element is off-panel (freshly created but not yet inserted, or transiently detached by a
-        // keyed reorder) and therefore has no working schedule / stable host to run on yet. The callback
+        // while its element is off-panel (freshly created but not yet inserted, for one) and therefore has no
+        // working schedule / stable host to run on yet. The callback
         // registers Once; pending.PendingAttach is tracked so a cancel-before-attach (see CancelPending) can
         // remove the still-dangling registration instead of leaking it — and the closure pinning the caller's
         // PendingAnimation — on the element across pool reuse.
@@ -2262,7 +2251,7 @@ namespace Velvet
 
                 // A delayed start is parked on the stable host, not element.schedule: ScheduleStart only
                 // ever runs once attached (called directly below, or from DeferUntilAttached's onAttach), but
-                // a keyed reorder can transiently detach the element again during the delay window itself, and
+                // the element can leave its panel again during the delay window itself, and
                 // a one-shot scheduled item's delay restarts in full on every re-attach (mirrors PlayExit's
                 // ScheduleOnHost rationale). The host should therefore always be available here; the null
                 // guard is defensive (mirrors StartSpringTick's own should-not-happen bail) rather than an
@@ -3181,8 +3170,8 @@ namespace Velvet
                     return;
                 }
 
-                // See StartSpringVariant for why a delayed start parks on the stable host (survives a
-                // transient reorder detach) rather than element.schedule.
+                // See StartSpringVariant for why a delayed start parks on the stable host rather than
+                // element.schedule.
                 var host = PanelHostContent.TreeOf(element);
                 if (host == null)
                 {
@@ -3216,8 +3205,8 @@ namespace Velvet
         }
 
         // Starts the recurring spring tick on the top of the tree (PanelHostContent.TreeOf) — the stable host, mirroring the shadow co-fade
-        // tick's own rationale: a recurring item survives a keyed reorder's detach/re-attach of the animating
-        // element on its own (UI Toolkit pauses and reschedules it automatically), but that host is
+        // tick's own rationale: a recurring item survives the animating element leaving its panel and coming back
+        // on its own (UI Toolkit pauses and reschedules it automatically), but that host is
         // already where the co-fade sampling and the rest of this pending animation's bookkeeping run, so this
         // tick shares that same stable host rather than tracking a second one. Under MotionClock.Realtime each
         // tick reads the elapsed time from the SAME clock the scheduler itself used to decide when to fire this
@@ -5586,8 +5575,8 @@ namespace Velvet
 
             // Starts the recurring co-fade tick: every frame, sample the animating element's current (transition-
             // interpolated) opacity and push it to the band. Scheduled on the top of the tree (not the animating
-            // element): a recurring item survives a keyed reorder's detach/re-attach of the animating element on
-            // its own (UI Toolkit pauses and reschedules it automatically), but that is already the one
+            // element): a recurring item survives that element leaving its panel and coming back on its own
+            // (UI Toolkit pauses and reschedules it automatically), but that is already the one
             // stable host every other piece of this animation's bookkeeping runs against, so the tick shares it
             // instead of tracking its own. No-op when the element carries no band (the common case), so a
             // ringless animation costs nothing. Paused by EndRingCoFade on completion / cancel.
