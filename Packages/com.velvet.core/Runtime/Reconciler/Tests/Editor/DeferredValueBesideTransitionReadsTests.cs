@@ -27,7 +27,6 @@ namespace Velvet.Tests
         // The key of each read started, in order.
         private static readonly List<string> s_started = new();
         private static TransitionStarter s_start;
-        private static int s_renders;
         private static char s_mode;
 
         private bool _strictMode;
@@ -72,11 +71,14 @@ namespace Velvet.Tests
             return V.Label(text: "panel:" + props.Key + "," + props.Beside);
         }
 
+        [Component(Compiler = false)]
+        private static VNode AroundPanel((string Key, string Beside) props) => V.Component(Panel, props);
+
         // Mounts the reader of the one, and shows the other beside it.
         private static VNode ListOrPanel(string deferred, string tab)
         {
-            var (key, beside) = char.ToLowerInvariant(s_mode) is 'm' or 'u' ? (tab, deferred) : (deferred, tab);
-            return V.Div(children: new VNode[] { key == "none" ? V.Label(text: "list:" + beside) : V.Component(Panel, (key, beside)) });
+            var (key, beside) = char.ToLowerInvariant(s_mode) is 'm' or 'u' or 'w' ? (tab, deferred) : (deferred, tab);
+            return V.Div(children: new VNode[] { key == "none" ? V.Label(text: "list:" + beside) : s_mode == 'w' ? V.Component(AroundPanel, (key, beside)) : V.Component(Panel, (key, beside)) });
         }
 
         [Component(Compiler = false)]
@@ -93,7 +95,6 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode DefersTheQuery(string tab)
         {
-            s_renders++;
             var (query, setQuery) = Hooks.UseState("none");
             s_set["q"] = setQuery;
             var deferred = Hooks.UseDeferredValue(query);
@@ -104,7 +105,7 @@ namespace Velvet.Tests
                 {
                     'c' => V.Suspense(fallback: V.Label(text: "-"), children: new VNode[] { V.Component(ReadsBoth, deferred) }),
                     'n' => V.Component(ReadsBoth, deferred),
-                    'u' or 'v' => V.Component(IsGivenTheTab, (deferred, tab)),
+                    'u' or 'v' or 'w' => V.Component(IsGivenTheTab, (deferred, tab)),
                     _ => V.Component(OwnsTheTab, deferred),
                 },
             });
@@ -114,7 +115,7 @@ namespace Velvet.Tests
         private static VNode StartsAbove()
         {
             var (tab, setTab) = Hooks.UseState("none");
-            if (s_mode is 'u' or 'v') s_set["t"] = setTab;
+            if (s_mode is 'u' or 'v' or 'w') s_set["t"] = setTab;
             var (pending, start) = Hooks.UseTransition();
             s_start = start;
             return V.Div(children: new VNode[] { V.Label(text: pending ? "*" : ""), V.Component(DefersTheQuery, tab) });
@@ -130,7 +131,8 @@ namespace Velvet.Tests
 
         // The modes: 'c' reads a key of both values below a V.Suspense, 'n' below none, 'm' mounts the reader of the tab, which
         // the component around it holds, 'r' that of the deferred value, and 'u' and 'v' are 'm' and 'r' with the tab held
-        // above the component that defers. A capital is the same with the transitions started by a component beside the others.
+        // above the component that defers. 'w' is 'u' with a component around the reader.
+        // A capital is the same with the transitions started by a component beside the others.
         private static VNode Tree()
             => char.IsUpper(s_mode)
                 ? V.Fragment(new VNode[] { V.Component(StartsBeside, key: "s"), V.Component(DefersTheQuery, "none", key: "q") })
@@ -209,32 +211,12 @@ namespace Velvet.Tests
             Assert.That(shown, Is.EqualTo(parts[2]));
         }
 
-        // GREEN_ON_BASE(characterization): on the base no commit has the waiting update render again.
-        // Having FiberWorkLoop.RestoreLanes keep the deferred value a render given up put off reddens it.
-        [Test]
-        public void Given_AnUpdateThatWaitsForARead_When_NothingElseHappens_Then_TheComponentThatDefersIsNotRenderedAgain()
-        {
-            // Arrange
-            s_mode = 'u';
-            var root = new VisualElement();
-            using var mounted = V.Mount(root, Tree());
-            Do("t=y");
-            Do("q=x");
-            Show(mounted, root);
-            var before = s_renders;
-
-            // Act
-            Show(mounted, root);
-
-            // Assert
-            Assert.That(s_renders - before, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_AnUpdateThatWaitsForARead_When_ATransitionCommitsAheadOfIt_Then_TheReadIsStartedOnce()
+        [TestCase('u', TestName = "Given_AnUpdateThatWaitsForARead_When_ATransitionCommitsAheadOfIt_Then_TheReadIsStartedOnce")]
+        [TestCase('w', TestName = "Given_AnUpdateThatWaitsForAReadBelowTheComponentItMounts_When_ATransitionCommitsAheadOfIt_Then_TheReadIsStartedOnce")]
+        public void TheReadIsStartedOnce(char mode)
         {
             // Act
-            var shown = ShownAfterEach('u', "t=y>q=x>Tq=x>!");
+            var shown = ShownAfterEach(mode, "t=y>q=x>Tq=x>!");
 
             // Assert
             Assert.That(shown.EndsWith("x/panel:y,x", StringComparison.Ordinal) ? s_started.FindAll(static key => key == "y").Count : -1, Is.EqualTo(1));

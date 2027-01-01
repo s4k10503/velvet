@@ -324,7 +324,7 @@ namespace Velvet
                 var mount = mounts[i];
                 if (mount.CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
                 if (mount.InTransition ? background.Count == 0 || !mount.LetGo(background) : !lanes.Contains(FiberUpdatePriority.Normal)) continue;
-                // A transition's commit renders what its settle owes as an update, with the updates that wait left out.
+                // An update that waits for the read mounts the place again when it renders.
                 if (mount.IsWaitedForIn(_ctx.HeldUpdates)) continue;
                 mounts.RemoveAt(i);
                 mount.Dispose();
