@@ -571,11 +571,6 @@ i|act>a=p Ta=ready9>v=heavy>a=none Tv=heavy2>end|_,_/_/_>=>->=>heavy,ready0/_/_>
 i|act>a=p v=heavy>a=none Tv=heavy2>end|_,_/_/_>=>->heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>heavy2,heavy2/_/_
 i|act>a=p v=heavy>v=heavy>a=none Tb=q2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>heavy,heavy/_/q2>=
 i|act>a=p>v=heavy>a=none Tb=q2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>heavy,heavy/_/q2>=
-z|act>a=p Tbz=q>v=heavy>host>end|_,_/_/_/_>=>-/_>=>=>=>heavy,ready0/p/_/_>=>heavy,heavy/p/q/q>=>=>=
-z|a=p Tbz=q>v=heavy>act>host>end|_,_/_/_/_>-/_>=>=>=>=>heavy,ready0/p/_/_>=>heavy,heavy/p/q/q>=>=>=
-z|a=p Tbz=q>act>v=heavy>host>end|_,_/_/_/_>-/_>=>=>=>=>heavy,ready0/p/_/_>=>heavy,heavy/p/q/q>=>=>=
-z|a=p Tbz=q>v=heavy>act>a=none>end|_,_/_/_/_>-/_>=>=>heavy,ready0/_/_/_>=>=>=>heavy,heavy/_/q/q>=>=>=
-z|a=p Tbz=q>v=heavy>act>a=none Tbz=q2>end|_,_/_/_/_>-/_>=>=>heavy,ready0/_/_/_>=>=>=>=>=>heavy,heavy/_/q2/q2>=
-z|a=p Tbz=q>v=heavy>act>a=none Tv=heavy2>end|_,_/_/_/_>-/_>=>=>heavy,ready0/_/_/_>=>=>=>=>=>=>heavy2,heavy2/_/q/q";
+z|a=p Tbz=q>v=heavy>act>!p Tbz=ready2>end|_,_/_/_/_>-/_>=>=>heavy,ready0/p/_/_>heavy,ready0/p/ready2/ready2>=>heavy,heavy/p/ready2/ready2>=>=>=>=";
     }
 }

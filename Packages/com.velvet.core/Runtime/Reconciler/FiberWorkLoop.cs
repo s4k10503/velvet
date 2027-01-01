@@ -218,14 +218,13 @@ namespace Velvet
             => LeavesAllToTheActions(fiber) || LeavesTheReadToTheTransition(fiber) || DropsTheDeferredAttempt(fiber);
 
         // As in React, hidden children are not tried with a deferred value's new one while a transition of the tree waits for
-        // a read or an action: an attempt would have whatever reveals them wait for what that value reads. Their reveal asks
-        // for it again.
+        // a read: an attempt would have whatever reveals them wait for what that value reads. Their reveal asks for it again.
         private static bool DropsTheDeferredAttempt(ComponentFiber boundary)
         {
             if (boundary.LaneQueue.Count == 0 || boundary.LaneQueue.Min != FiberUpdatePriority.DeferredValue
                 || !boundary.RetryLanes.Contains(FiberUpdatePriority.DeferredValue)
                 || boundary.RetryBodyLanes.Contains(FiberUpdatePriority.DeferredValue)
-                || !ATransitionWaitsIn(boundary.Reconciler?.Context))
+                || boundary.Reconciler?.Context.HeldUpdates.HoldsATransition != true)
             {
                 return false;
             }
@@ -234,10 +233,6 @@ namespace Velvet
             boundary.IsDirty = false;
             return true;
         }
-
-        private static bool ATransitionWaitsIn(ReconcilerContext? context)
-            => context != null && (context.HeldUpdates.HoldsATransition
-                || s_waitingForActions.Exists(fiber => ReferenceEquals(fiber.Reconciler?.Context, context)));
 
         // React's retry lanes rank below its transition lanes: a transition or a deferred value queued anywhere in the tree
         // renders first, and reads what settled where it reaches the Suspense.
@@ -409,12 +404,13 @@ namespace Velvet
                 ScheduleRerender(fiber, FiberUpdatePriority.Transition);
                 return;
             }
-            WaitForActions(fiber);
+            WaitForActions(fiber, toRetry: false);
         }
 
-        private static void WaitForActions(ComponentFiber fiber)
+        private static void WaitForActions(ComponentFiber fiber, bool toRetry)
         {
             var lanes = fiber.EnsureLanes();
+            lanes.WaitsToRetry = toRetry && (!lanes.WaitsForActions || lanes.WaitsToRetry);
             if (lanes.WaitsForActions) return;
             lanes.WaitsForActions = true;
             s_waitingForActions.Add(fiber);
@@ -449,10 +445,12 @@ namespace Velvet
         {
             if (!TransitionsWaitForActions || !fiber.LaneQueue.Contains(FiberUpdatePriority.Transition)) return;
             fiber.Lanes!.Queue.Remove(FiberUpdatePriority.Transition);
+            var toRetry = fiber.RetryLanes.Contains(FiberUpdatePriority.Transition)
+                && !fiber.RetryBodyLanes.Contains(FiberUpdatePriority.Transition);
             fiber.RetryLanes.Remove(FiberUpdatePriority.Transition);
             fiber.RetryBodyLanes.Remove(FiberUpdatePriority.Transition);
             if (fiber.LaneQueue.Count == 0) fiber.IsDirty = false;
-            WaitForActions(fiber);
+            WaitForActions(fiber, toRetry);
         }
 
         private static void ReleaseTransitions()
@@ -464,8 +462,14 @@ namespace Velvet
             s_waitingForActions.Clear();
             foreach (var fiber in waiting)
             {
-                if (fiber.Lanes != null) fiber.Lanes.WaitsForActions = false;
-                RequestRenderOfTransition(fiber);
+                var toRetry = fiber.Lanes is { WaitsToRetry: true };
+                if (fiber.Lanes != null) fiber.Lanes.WaitsForActions = fiber.Lanes.WaitsToRetry = false;
+                if (!toRetry) RequestRenderOfTransition(fiber);
+                // Shown by now, the children hold what the actions kept from them as updates of their own.
+                else if (fiber.Reconciler?.Context.IsBoundaryShowingFallback(fiber) == true)
+                {
+                    RequestSuspenseRetry(fiber, SuspendedPrimary.StopsThenRendersOn, FiberUpdatePriority.Transition);
+                }
             }
         }
 

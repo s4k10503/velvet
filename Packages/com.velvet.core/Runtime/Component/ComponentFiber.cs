@@ -153,6 +153,8 @@ namespace Velvet
         public double? DeferredPendingSince;
         // Whether the fiber waits in FiberWorkLoop for the async actions in flight.
         public bool WaitsForActions;
+        // Whether the retry of the children it hides is all it waits for.
+        public bool WaitsToRetry;
         // Whether the retry of a settled read is all the queued Urgent and Normal lanes are for.
         public bool ImmediateLaneIsARead;
 
@@ -163,6 +165,7 @@ namespace Velvet
             TransitionPendingSince = null;
             DeferredPendingSince = null;
             WaitsForActions = false;
+            WaitsToRetry = false;
             ImmediateLaneIsARead = false;
         }
     }
