@@ -2895,7 +2895,7 @@ namespace Velvet
         // inside that child's own subtree does not lose the OUTER anchor once its own expansion returns). Null
         // outside any presence expansion, and also null for a keyed child whose FindFirstMotionDescendant walk
         // found no Motion (e.g. a plain Div wrapper). FiberNodeFactory's standalone-enter gate compares a
-        // freshly created MotionNode against this BY REFERENCE (see CreateForMotionNode).
+        // freshly created MotionNode against this BY REFERENCE (see FinishMotion).
         internal MotionNode? PresenceAnchorMotion;
 
         // The live element NodeCreateWalk / NodePatchWalk.PatchElement recorded for PresenceAnchorMotion during
