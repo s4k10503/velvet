@@ -29,6 +29,10 @@ namespace Velvet.Tests
                 _failing = failing;
             }
 
+            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+
+            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
+
             internal override void EnterRender()
             {
                 _log.Add("EnterRender");
@@ -60,6 +64,10 @@ namespace Velvet.Tests
             private readonly HostConfig _inner;
 
             internal LayoutFailingHost(HostConfig inner) => _inner = inner;
+
+            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+
+            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
 
             internal override void EnterRender() => _inner.EnterRender();
 

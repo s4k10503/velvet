@@ -23,6 +23,13 @@ namespace Velvet.Tests
             public override int GetHashCode() => 1;
         }
 
+        private sealed class HashedByItsContent
+        {
+            internal int Content;
+
+            public override int GetHashCode() => Content;
+        }
+
         [Test]
         public void Given_AnInstanceInATable_When_OneAroundAnotherObjectThatSaysItIsEqualIsLookedUp_Then_ItIsNotFound()
         {
@@ -34,6 +41,20 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(found, Is.False);
+        }
+
+        [Test]
+        public void Given_AnInstanceInATable_When_ItsObjectChangesWhatItHashesTo_Then_ItIsStillFound()
+        {
+            // Arrange
+            var content = new HashedByItsContent();
+            var table = new HashSet<HostInstance> { new(content) };
+
+            // Act
+            content.Content = 1;
+
+            // Assert
+            Assert.That(table.Contains(new HostInstance(content)), Is.True);
         }
 
         [Test]
