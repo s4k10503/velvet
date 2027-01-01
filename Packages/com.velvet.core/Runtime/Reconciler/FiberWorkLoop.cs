@@ -218,13 +218,14 @@ namespace Velvet
             => LeavesAllToTheActions(fiber) || LeavesTheReadToTheTransition(fiber) || DropsTheDeferredAttempt(fiber);
 
         // As in React, hidden children are not tried with a deferred value's new one while a transition of the tree waits for
-        // a read: an attempt would have whatever reveals them wait for what that value reads. Their reveal asks for it again.
+        // a read or an action: an attempt would have whatever reveals them wait for what that value reads. Their reveal asks
+        // for it again.
         private static bool DropsTheDeferredAttempt(ComponentFiber boundary)
         {
             if (boundary.LaneQueue.Count == 0 || boundary.LaneQueue.Min != FiberUpdatePriority.DeferredValue
                 || !boundary.RetryLanes.Contains(FiberUpdatePriority.DeferredValue)
                 || boundary.RetryBodyLanes.Contains(FiberUpdatePriority.DeferredValue)
-                || boundary.Reconciler?.Context.HeldUpdates.HoldsATransition != true)
+                || !ATransitionWaitsIn(boundary.Reconciler?.Context))
             {
                 return false;
             }
@@ -233,6 +234,10 @@ namespace Velvet
             boundary.IsDirty = false;
             return true;
         }
+
+        private static bool ATransitionWaitsIn(ReconcilerContext? context)
+            => context != null && (context.HeldUpdates.HoldsATransition
+                || s_waitingForActions.Exists(fiber => ReferenceEquals(fiber.Reconciler?.Context, context)));
 
         // React's retry lanes rank below its transition lanes: a transition or a deferred value queued anywhere in the tree renders first, and
         // reads what settled where it reaches the Suspense.
