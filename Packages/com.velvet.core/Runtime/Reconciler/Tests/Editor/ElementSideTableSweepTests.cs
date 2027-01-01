@@ -38,13 +38,22 @@ namespace Velvet.Tests
             => _context.StatePropertiesForTest()
                 .Where(state => IsSideTable(state.Property))
                 .Select(state => (state.Property.Name, (IDictionary)state.Property.GetValue(state.Owner)!))
-                .Append((nameof(FiberFontScope.Families), (IDictionary)_context.Host.Styling.FontScope.Families));
+                .Append((nameof(FiberFontScope.Families), (IDictionary)_context.Host.Styling.FontScope.Families))
+                // RelationalSourceSet.DropDeparted takes the sources' entries out, so the sweep is not to.
+                .Where(entry => !Released().Contains(entry.Item2)
+                    && !ReferenceEquals(entry.Item2, _context.Host.Styling.RelationalVariantSources));
+
+        private ElementSideTables Enrolled()
+            => (ElementSideTables)typeof(ReconcilerContext).GetField("_elementSideTables", Instance)!.GetValue(_context)!;
+
+        private List<object> Released()
+            => ((List<(IElementSideTable Table, TeardownStage Stage)>)typeof(ElementSideTables).GetField("_tables", Instance)!
+                    .GetValue(Enrolled())!)
+                .Where(static enrolled => enrolled.Stage != TeardownStage.Dropped)
+                .Select(static enrolled => (object)enrolled.Table).ToList();
 
         private int RecordedElements()
-        {
-            var tables = typeof(ReconcilerContext).GetField("_pureElementSideTables", Instance)!.GetValue(_context)!;
-            return ((IDictionary)tables.GetType().GetField("_records", Instance)!.GetValue(tables)!).Count;
-        }
+            => ((IDictionary)typeof(ElementSideTables).GetField("_records", Instance)!.GetValue(Enrolled())!).Count;
 
         // GREEN_ON_BASE(refactor): the base sweeps the same tables and holds none of them on a host section.
         // Reading the context alone in SideTables reddens it through the count, and an Enroll left out of
@@ -219,6 +228,121 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
+        }
+
+        // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.
+        // Making one of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
+        // entry of theirs goes where the element it names is retired.
+        [Test]
+        public void Given_TheHostSections_When_TheirFieldsAreRead_Then_NoneIsAMapOfItsOwnKeyedByElement()
+        {
+            // Act
+            var keyed = typeof(UIToolkitHostContext).GetFields(Instance)
+                .Where(static section => section.FieldType != typeof(OccupantState))
+                .SelectMany(static section => section.FieldType.GetFields(Instance | BindingFlags.Public))
+                .Where(static field => field.FieldType.GetGenericArguments() is var of && of.Length > 1 && of[0] == typeof(VisualElement))
+                .Select(static field => field.Name);
+
+            // Assert
+            Assert.That(string.Join(", ", keyed), Is.Empty);
+        }
+
+        // GREEN_ON_BASE(characterization): the base looks for an entry in the one table it is asked of.
+        // Taking out whatever entry the element's record names first reddens it.
+        [Test]
+        public void Given_AnElementInAnotherTable_When_ItIsRemovedFromOneItIsNotIn_Then_NothingIsRemoved()
+        {
+            // Arrange
+            _context.Host.Styling.TextRawText[_element] = "raw";
+            _context.Host.Styling.TextRawText[new VisualElement()] = "other";
+            _context.MotionChildLabel[new VisualElement()] = "label";
+
+            // Act
+            var removed = _context.MotionChildLabel.Remove(_element);
+
+            // Assert
+            Assert.That(removed, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base's sweep knows nothing of a table whose entries are released.
+        // Sweeping every table a record names reddens it.
+        [Test]
+        public void Given_AnElementInReleasedTablesToo_When_ThePureOnesAreSwept_Then_TheOthersKeepTheirEntries()
+        {
+            // Arrange
+            _context.GapManipulators[_element] = null!;
+            _context.Host.Styling.TextRawText[_element] = "raw";
+            _context.DivideManipulators[_element] = null!;
+
+            // Act
+            _context.ClearElementSideTables(_element);
+
+            // Assert
+            Assert.That((_context.GapManipulators.ContainsKey(_element) ? "gap " : "")
+                + (_context.DivideManipulators.ContainsKey(_element) ? "divide" : ""), Is.EqualTo("gap divide"));
+        }
+
+        // Releasing in the order the record names the tables reddens it.
+        [Test]
+        public void Given_EntriesWrittenInAnotherOrder_When_TheirStageIsReleased_Then_TheyGoInTheOrderOfTheTables()
+        {
+            // Arrange
+            var released = new List<string>();
+            var tables = new ElementSideTables();
+            var byName = new[] { "a", "b", "c" }.ToDictionary(static name => name, static _ => new ElementSideTable<string>());
+            foreach (var table in byName.Values) tables.Enroll(table, TeardownStage.Paint, (_, _, value) => released.Add(value));
+            foreach (var name in new[] { "b", "c", "a" }) byName[name][_element] = name;
+
+            // Act
+            tables.Release(_context, _element, TeardownStage.Paint);
+
+            // Assert
+            Assert.That(released, Is.EqualTo(new[] { "a", "b", "c" }));
+        }
+
+        // Releasing whatever stage a table is of reddens it.
+        [Test]
+        public void Given_AnEntryOfALaterStage_When_AnEarlierOneIsReleased_Then_ItStaysHeld()
+        {
+            // Arrange
+            var tables = new ElementSideTables();
+            var earlier = new ElementSideTable<string>();
+            var later = new ElementSideTable<string>();
+            tables.Enroll(later, TeardownStage.Drivers, static (_, _, _) => { });
+            tables.Enroll(earlier, TeardownStage.Paint, static (_, _, _) => { });
+            earlier[_element] = "earlier";
+            later[_element] = "later";
+
+            // Act
+            tables.Release(_context, _element, TeardownStage.Paint);
+
+            // Assert
+            Assert.That(later.ContainsKey(_element), Is.True);
+        }
+
+        // Reading the record once for the whole stage reddens it.
+        [Test]
+        public void Given_AReleaseThatDropsALaterEntry_When_TheStageIsReleased_Then_ThatOneIsNotReleased()
+        {
+            // Arrange
+            var released = new List<string>();
+            var tables = new ElementSideTables();
+            var first = new ElementSideTable<string>();
+            var second = new ElementSideTable<string>();
+            tables.Enroll(first, TeardownStage.Paint, (_, element, value) =>
+            {
+                released.Add(value);
+                second.Remove(element);
+            });
+            tables.Enroll(second, TeardownStage.Paint, (_, _, value) => released.Add(value));
+            first[_element] = "first";
+            second[_element] = "second";
+
+            // Act
+            tables.Release(_context, _element, TeardownStage.Paint);
+
+            // Assert
+            Assert.That(released, Is.EqualTo(new[] { "first" }));
         }
     }
 }

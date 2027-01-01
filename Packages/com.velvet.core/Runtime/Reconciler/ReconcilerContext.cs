@@ -418,19 +418,10 @@ namespace Velvet
             ElementNodes[instance.Element()] = node;
         }
 
-        // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
-        // store / supports- / Motion applied-classes) — those whose teardown is a plain Remove(element): no
-        // manipulator to detach and no resource (a shader Material, a baked VectorImage, an event subscription,
-        // a cleanup callback) to dispose, because the applied style payloads simply die with the element. They
-        // are enrolled in one ElementSideTables so element cleanup and reconciler dispose clear them through one mechanism
-        // (ClearElementSideTables / ClearAllSideTables) rather than one hand-wired line per table: a NEW such
-        // side-table is declared an ElementSideTable and enrolled in the constructor, which removes the recurring risk that a new
-        // variant's table is introduced but its cleanup / dispose wiring is forgotten (a ghost-leak / pool-reuse
-        // bug). Tables backed by a manipulator, a disposable resource, or a cleanup callback (e.g. the variant /
-        // gesture / gap / divide / stacked manipulators, the ref cleanups, the shadow / clip / gradient / skew
-        // bindings, VirtualList controllers, Outlet scopes) are deliberately NOT here — each needs bespoke
-        // teardown and stays wired explicitly.
-        private readonly ElementSideTables _pureElementSideTables = new();
+        // The per-element side-tables, enrolled in the constructor. A pure one's teardown is the removal of its entry, the
+        // applied payloads dying with the element; one whose entries hold something on the element is enrolled with
+        // what releases it (UIToolkitHostContext.EnrollReleased).
+        private readonly ElementSideTables _elementSideTables = new();
 
         // Removes the element's entry from each pure side-table that holds one.
         internal void ClearElementSideTables(VisualElement element)
@@ -441,11 +432,15 @@ namespace Velvet
                 CleanedElements[element.AsInstance()] = ++CleanupSerial;
             }
             HeldPatches.NoteCleaned(element.AsInstance());
-            _pureElementSideTables.Sweep(element);
+            _elementSideTables.Sweep(element);
         }
 
-        // Empties every pure side-table. Used by Reconciler.Dispose to drop all element references at once.
-        internal void ClearAllSideTables() => _pureElementSideTables.Clear();
+        // Releases the element's entries in the tables of the stage.
+        internal void ReleaseElementSideTables(VisualElement element, TeardownStage stage)
+            => _elementSideTables.Release(this, element, stage);
+
+        // Empties every side-table enrolled. Used by Reconciler.Dispose to drop all element references at once.
+        internal void ClearAllSideTables() => _elementSideTables.Clear();
 
         // Stacked-variant manipulators (dark:hover:..., group-hover:focus:...), keyed by (target, outer owner,
         // inner kind, inner name, leaf) so each distinct stacked leaf gets its own gated manipulator and is torn
@@ -665,9 +660,9 @@ namespace Velvet
             }
         }
 
-        public Dictionary<VisualElement, StyleGapManipulator> GapManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleDivideManipulator> DivideManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleGridManipulator> GridManipulators { get; } = new();
+        public ElementSideTable<StyleGapManipulator> GapManipulators { get; } = new();
+        public ElementSideTable<StyleDivideManipulator> DivideManipulators { get; } = new();
+        public ElementSideTable<StyleGridManipulator> GridManipulators { get; } = new();
 
         // Elements a VARIANT currently has a gate token toggled onto, keyed by that element. A gate token is
         // one whose mere presence in a class array decides what a class-driven pass builds; the families are
@@ -681,7 +676,7 @@ namespace Velvet
         // shadow. Only the gate tokens are tracked, so an ordinary `hover:bg-red` element never gets an entry
         // and never pays the composition. Written by StyleVariantPayload.Apply for EVERY variant family (state
         // / conditional / relational / child / stacked / has-), since any of them can carry such a payload. A
-        // pure side-table (teardown is a plain Remove), so it is enrolled in _pureElementSideTables.
+        // pure side-table (teardown is a plain Remove), so it is enrolled in _elementSideTables.
         public ElementSideTable<VariantGateState> VariantGateClasses { get; } = new();
 
         // Hook to re-run every class-driven pass a variant payload can change (the layout manipulators and
@@ -818,12 +813,12 @@ namespace Velvet
         // a container paints BEHIND its children. Attached / updated by StyleDivideManipulator;
         // FiberElementCleaner detaches it per child (so a keyed-list reorder recycling one child is still
         // caught) and Reconciler.Dispose sweeps the rest.
-        public Dictionary<VisualElement, DivideDashChildBinding> DivideDashBindings { get; } = new();
+        public ElementSideTable<DivideDashChildBinding> DivideDashBindings { get; } = new();
         // [&>*]:<utility> child-combinator variant — a manipulator on the CONTAINER that applies the wrapped
         // payload to each direct child. Mirrors GapManipulators / DivideManipulators; removed on cleanup /
         // dispose. The per-child stacked manipulators a state-variant payload spawns live in
         // StackedVariantManipulators (keyed by the child) and are swept with each child, not here.
-        public Dictionary<VisualElement, StyleChildVariantManipulator> ChildVariantManipulators { get; } = new();
+        public ElementSideTable<StyleChildVariantManipulator> ChildVariantManipulators { get; } = new();
 
         // Above zero while the children of a container carrying a [&>*]: token are being reconciled, so that each
         // element made or patched there is recorded for the re-sync the container's payload raises
@@ -889,16 +884,16 @@ namespace Velvet
         // so a label change swaps the propagated classes even though the node's base ClassNames are unchanged,
         // and replays that swap as a runtime variant transition when the variant-only classes actually
         // changed and the node declares a Transition (see FiberNodePatcher.PlayMotionSwap). A pure side-table
-        // (bare Remove on teardown), so it is enrolled in _pureElementSideTables and cleared on element
+        // (bare Remove on teardown), so it is enrolled in _elementSideTables and cleared on element
         // cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
 
         // Per-Motion-element hold on a pending tween swap's inline-resolved tokens (see MotionHeldInline). A
-        // pure side-table, enrolled in _pureElementSideTables.
+        // pure side-table, enrolled in _elementSideTables.
         public ElementSideTable<MotionHeldInline> MotionHeldInline { get; } = new();
 
         // Per-Motion-element record of the inline-resolved tokens a variant exit's swap wrote (see
-        // FiberNodePatcher.PlanInlineExit). A pure side-table, enrolled in _pureElementSideTables.
+        // FiberNodePatcher.PlanInlineExit). A pure side-table, enrolled in _elementSideTables.
         public ElementSideTable<string[]> MotionInlineExits { get; } = new();
 
         // Per-Motion-element bookkeeping of the label last propagated to CHILDREN (Animate ?? ambient) —
@@ -908,21 +903,21 @@ namespace Velvet
         // freshly-resolved child label against this stored one to detect an ACTUAL change (not merely an
         // unrelated re-render that happens to re-propagate the same label) before establishing a fresh
         // MotionOrchestrationFrame — a re-render that keeps the same label must not re-trigger the stagger.
-        // A pure side-table (bare Remove on teardown), so it is enrolled in _pureElementSideTables and cleared
+        // A pure side-table (bare Remove on teardown), so it is enrolled in _elementSideTables and cleared
         // on element cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<string> MotionChildLabel { get; } = new();
 
         // The MotionNode each Motion element was last created or patched from. A keyed AnimatePresence child's
         // removal reads it to find the Motions its committed subtree holds, including those behind a component
         // or a memo, whose nodes the child's own VNode does not contain. A pure side-table (bare Remove on
-        // teardown), enrolled in _pureElementSideTables.
+        // teardown), enrolled in _elementSideTables.
         public ElementSideTable<MotionNode> MotionNodes { get; } = new();
 
         // The AnimatePresence child each top-level element a keyed child emits belongs to, and the emission
         // that recorded it. An element that is the top of an inner presence's child as well stays that inner
         // child's: PresenceChildRootOwner.Emission is what lets the outer child's emission, which runs around
         // the inner one, tell a claim made inside it from one left by an earlier emission. A pure side-table,
-        // enrolled in _pureElementSideTables, so a root that leaves the tree leaves its presence child with it.
+        // enrolled in _elementSideTables, so a root that leaves the tree leaves its presence child with it.
         public ElementSideTable<PresenceChildRootOwner> PresenceChildRoots { get; } = new();
 
         // Numbers each committing presence-child emission, for PresenceChildRootOwner.Emission.
@@ -937,7 +932,7 @@ namespace Velvet
         // The element a V.Motion(layoutId:) id is registered to, and the box MotionLayoutIdDriver falls
         // back to when that element gives none. A null element marks a torn-down element's box, which stays until
         // another Motion takes the id. Keyed by the id string, not an element, so it
-        // cannot ride the _pureElementSideTables auto-clear mechanism below (that clears entries keyed BY
+        // cannot ride the _elementSideTables auto-clear mechanism below (that clears entries keyed BY
         // a departing element, not entries that happen to reference one as a value) — ElementToLayoutId
         // is the reverse index that makes manual cleanup possible: when an element is torn down, look up
         // its id here, and only then touch the LayoutIdRegistry entry IF it still points at this exact
@@ -973,7 +968,7 @@ namespace Velvet
 
         // The GeometryChangedEvent callback a layoutId patch waits on for its new rect, with the box it
         // tweens from. A registered callback, so it is removed explicitly at teardown like
-        // LayoutIdProjections below rather than through _pureElementSideTables.
+        // LayoutIdProjections below rather than through _elementSideTables.
         public Dictionary<VisualElement, LayoutIdPendingSettle> LayoutIdPendingSettles { get; } = new();
 
         // The layoutId Motions whose inline translate and scale MotionLayoutIdDriver currently writes, and
@@ -1031,7 +1026,7 @@ namespace Velvet
 
         // The Portal placeholder whose children are being reconciled right now, or null outside any such
         // reconcile. Set-and-restore at each entrance a Portal's children reconcile through — the
-        // mount (FiberNodeFactory.StagePortal) and every later patch, world-space and heal
+        // mount (NodeCreateWalk.StagePortal) and every later patch, world-space and heal
         // included, which all funnel into NodePatchWalk.ReconcilePortalRows. ComponentRegistry stamps it
         // onto the inline fibers those reconciles mount, which is what
         // ComponentRegistry.DisposeInlineFibersOwnedByPortal selects by.
@@ -1107,15 +1102,15 @@ namespace Velvet
 
         // The exiting children a PopLayout presence pinned out of flow, keyed by the ghost element, which paint as
         // positioned children for as long as they exit (FiberZLayerCoordinator.PinnedGhostZ). An entry is taken when
-        // the exit is cancelled or the ghost is removed. A pure side-table, enrolled in _pureElementSideTables: an
+        // the exit is cancelled or the ghost is removed. A pure side-table, enrolled in _elementSideTables: an
         // exit's completion removes the ghost without unpinning it.
         internal ElementSideTable<object> PinnedGhosts { get; } = new();
 
-        // Real element -> its relocation bookkeeping. A pure side-table, enrolled in _pureElementSideTables.
+        // Real element -> its relocation bookkeeping. A pure side-table, enrolled in _elementSideTables.
         public ElementSideTable<ZLayerMember> ZLayerMembers { get; } = new();
 
         // Slot element -> the z, flex order and position its classes give it, for an element whose classes name
-        // any of them. A pure side-table, enrolled in _pureElementSideTables.
+        // any of them. A pure side-table, enrolled in _elementSideTables.
         public ElementSideTable<StackingFacts> StackingFacts { get; } = new();
 
         // The elements a pass patched whose stacking FiberZLayerCoordinator.SettlePatched decides once the pass's
@@ -1161,12 +1156,12 @@ namespace Velvet
         }
 
         // The elements given stacking facts or pinned since FiberZLayerCoordinator.ResortLayers last recorded the
-        // parent each stands in (StackingParents). A pure side-table, enrolled in _pureElementSideTables.
+        // parent each stands in (StackingParents). A pure side-table, enrolled in _elementSideTables.
         public ElementSideTable<bool> StackingArrivals { get; } = new();
 
         // The parents FiberZLayerCoordinator.Arrange looks through for a child with stacking facts or a pin: every
         // parent such a child's slot stands in is here by the time the parent is arranged, and a parent leaves when
-        // a look finds none. A pure side-table, enrolled in _pureElementSideTables.
+        // a look finds none. A pure side-table, enrolled in _elementSideTables.
         public ElementSideTable<bool> StackingParents { get; } = new();
 
         // Retired placeholders and anchors still standing in their parent, removed by
@@ -2007,7 +2002,7 @@ namespace Velvet
         // own failures, and an effect cleanup — the same kind of callback — already reaches one
         // (HookEffectExecutor.RunCleanups). A site that routes otherwise argues it where it does:
         // ChildReconciler.PlacePortalMounts for a relocated element's throw,
-        // FiberNodeFactory.ContainCreationCallbackFailure for an element still being created,
+        // IHostCallbacks.Fail for an element still being created,
         // GeneralPathReconciler.InvokeExitComplete and InvokeEnterComplete for a presence's or a Motion's
         // completion, and FiberOutletScope.CreateOutletScope for an Outlet's route-scope factory.
         //
@@ -2943,10 +2938,10 @@ namespace Velvet
         // inside that child's own subtree does not lose the OUTER anchor once its own expansion returns). Null
         // outside any presence expansion, and also null for a keyed child whose FindFirstMotionDescendant walk
         // found no Motion (e.g. a plain Div wrapper). FiberNodeFactory's standalone-enter gate compares a
-        // freshly created MotionNode against this BY REFERENCE (see CreateForMotionNode).
+        // freshly created MotionNode against this BY REFERENCE (see FinishMotion).
         internal MotionNode? PresenceAnchorMotion;
 
-        // The live element CreateElement / NodePatchWalk.ReconcileUnderMotion recorded for PresenceAnchorMotion during
+        // The live element NodeCreateWalk / NodePatchWalk.PatchElement recorded for PresenceAnchorMotion during
         // the current EmitPresenceChild expansion (same set/restore discipline). Needed because variant
         // enter/exit classes must land on the Motion's OWN element — where the resting
         // variants[animate] classes live — not on the keyed child's top-level anchor: for a wrapped
@@ -3682,32 +3677,34 @@ namespace Velvet
             HostCommit = new HostCommitQueue(this);
             _pendingRefAttachesLog = new(_pendingRefAttaches);
             _pendingCompletionsLog = new(PendingCompletions);
-            _pureElementSideTables.Enroll(WalkPlaces);
-            _pureElementSideTables.Enroll(ElementNodes);
-            _pureElementSideTables.Enroll(MotionAppliedClasses);
-            _pureElementSideTables.Enroll(MotionHeldInline);
-            _pureElementSideTables.Enroll(MotionInlineExits);
-            _pureElementSideTables.Enroll(MotionChildLabel);
-            _pureElementSideTables.Enroll(MotionNodes);
-            _pureElementSideTables.Enroll(MotionsInActivities);
-            _pureElementSideTables.Enroll(PresetEnterTargets);
-            _pureElementSideTables.Enroll(PresenceChildRoots);
-            _pureElementSideTables.Enroll(ElementToLayoutId);
-            _pureElementSideTables.Enroll(LayoutIdTimings);
-            _pureElementSideTables.Enroll(LayoutIdFollows);
-            _pureElementSideTables.Enroll(LayoutIdsHidden);
-            _pureElementSideTables.Enroll(LayoutIdExiting);
-            _pureElementSideTables.Enroll(LayoutIdRestored);
-            Host.Styling.Enroll(_pureElementSideTables);
-            Host.Paint.Enroll(_pureElementSideTables);
-            _pureElementSideTables.Enroll(VariantGateClasses);
-            _pureElementSideTables.Enroll(ZLayerHosts);
-            _pureElementSideTables.Enroll(ZLayerMembers);
-            _pureElementSideTables.Enroll(StackingFacts);
-            _pureElementSideTables.Enroll(StackingArrivals);
-            _pureElementSideTables.Enroll(StackingParents);
-            _pureElementSideTables.Enroll(PinnedGhosts);
-            _pureElementSideTables.Enroll(RefsRemoved);
+            _elementSideTables.Enroll(WalkPlaces);
+            _elementSideTables.Enroll(ElementNodes);
+            _elementSideTables.Enroll(MotionAppliedClasses);
+            _elementSideTables.Enroll(MotionHeldInline);
+            _elementSideTables.Enroll(MotionInlineExits);
+            _elementSideTables.Enroll(MotionChildLabel);
+            _elementSideTables.Enroll(MotionNodes);
+            _elementSideTables.Enroll(MotionsInActivities);
+            _elementSideTables.Enroll(PresetEnterTargets);
+            _elementSideTables.Enroll(PresenceChildRoots);
+            _elementSideTables.Enroll(ElementToLayoutId);
+            _elementSideTables.Enroll(LayoutIdTimings);
+            _elementSideTables.Enroll(LayoutIdFollows);
+            _elementSideTables.Enroll(LayoutIdsHidden);
+            _elementSideTables.Enroll(LayoutIdExiting);
+            _elementSideTables.Enroll(LayoutIdRestored);
+            Host.Styling.Enroll(_elementSideTables);
+            Host.Paint.Enroll(_elementSideTables);
+            _elementSideTables.Enroll(Host.DragAndDrop.NoDragElements);
+            _elementSideTables.Enroll(VariantGateClasses);
+            _elementSideTables.Enroll(ZLayerHosts);
+            _elementSideTables.Enroll(ZLayerMembers);
+            _elementSideTables.Enroll(StackingFacts);
+            _elementSideTables.Enroll(StackingArrivals);
+            _elementSideTables.Enroll(StackingParents);
+            _elementSideTables.Enroll(PinnedGhosts);
+            _elementSideTables.Enroll(RefsRemoved);
+            Host.EnrollReleased(this, _elementSideTables);
             FiberPortalRegistry.TargetRegistered += OnPortalTargetRegistered;
         }
 
