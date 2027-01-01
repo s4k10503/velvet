@@ -8,12 +8,13 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests.Performance
 {
     /// <summary>
-    /// An update that replaces ref callbacks, which the commit places by reading the order of their elements
-    /// (<see cref="LogicalElementTree"/>). Each sample is one update of a container of <c>RowCount</c> labels and the
+    /// An update that replaces ref callbacks, which the commit places among the layout effects. Each sample is one update of a container of <c>RowCount</c> labels and the
     /// drain that commits it: its time, and the GC.Alloc blocks it charged (<see cref="WindowCost"/>).
     /// <para>
     /// <c>EveryRow</c> gives each label a new callback, <c>EveryRelocatedRow</c> does so where a z-index relocates each,
     /// and <c>OneRowAmongRelocated</c> gives one of the relocated labels a new callback and the rest none.
+    /// The two <c>AheadOfAComponent</c> cases put a component with a layout effect behind the labels: the commit then places
+    /// each callback against it by where its element sits (<see cref="LogicalElementTree"/>). The others read no element.
     /// </para>
     /// <para>
     /// After every update, measured or not, the attaches are counted, and a number other than the callbacks given throws.
@@ -48,8 +49,17 @@ namespace Velvet.Tests.Performance
         [Test, Performance]
         public void OneRowAmongRelocated() => Run(relocated: true, refs: 1);
 
-        private void Run(bool relocated, int refs)
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers; its check holds what the base does.
+        [Test, Performance]
+        public void EveryRowAheadOfAComponent() => Run(relocated: false, refs: RowCount, componentBehind: true);
+
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers; its check holds what the base does.
+        [Test, Performance]
+        public void EveryRelocatedRowAheadOfAComponent() => Run(relocated: true, refs: RowCount, componentBehind: true);
+
+        private void Run(bool relocated, int refs, bool componentBehind = false)
         {
+            RefPlacementApp.ComponentBehind = componentBehind;
             RefPlacementApp.ClassName = relocated ? "absolute z-10" : null;
             RefPlacementApp.Rows = RowCount;
             RefPlacementApp.Refs = refs;
@@ -60,6 +70,7 @@ namespace Velvet.Tests.Performance
             for (var i = 1; i <= WarmupCount + MeasurementCount; i++)
             {
                 RefPlacementApp.Attached = 0;
+                RefPlacementApp.AttachedAheadOfTheEffect = 0;
                 var version = i;
                 var cost = WindowCost.Of(() =>
                 {
@@ -69,6 +80,11 @@ namespace Velvet.Tests.Performance
                 if (RefPlacementApp.Attached != refs)
                 {
                     throw new InvalidOperationException($"expected {refs} attaches, saw {RefPlacementApp.Attached}");
+                }
+                if (componentBehind && RefPlacementApp.AttachedAheadOfTheEffect != refs)
+                {
+                    throw new InvalidOperationException(
+                        $"expected {refs} attaches ahead of the effect, saw {RefPlacementApp.AttachedAheadOfTheEffect}");
                 }
                 if (i <= WarmupCount) continue;
                 Measure.Custom(time, cost.Milliseconds);
@@ -83,6 +99,8 @@ namespace Velvet.Tests.Performance
         internal static int Rows;
         internal static int Refs;
         internal static int Attached;
+        internal static int AttachedAheadOfTheEffect;
+        internal static bool ComponentBehind;
         internal static StateUpdater<int> Set;
 
         [Component(Compiler = false)]
@@ -90,8 +108,9 @@ namespace Velvet.Tests.Performance
         {
             var (version, set) = Hooks.UseState(0);
             Set = set;
-            var rows = new VNode[Rows];
-            for (var i = 0; i < rows.Length; i++)
+            var rows = new VNode[ComponentBehind ? Rows + 1 : Rows];
+            if (ComponentBehind) rows[Rows] = V.Component(RenderBehind, new BehindProps(version), key: "behind");
+            for (var i = 0; i < Rows; i++)
             {
                 // Captures what this render read, so each render makes a callback of its own.
                 Func<VisualElement, Action>? attach = i >= Refs ? null : _ =>
@@ -102,6 +121,19 @@ namespace Velvet.Tests.Performance
                 rows[i] = V.Label(text: "r", key: "r" + i, className: ClassName, refCallback: attach);
             }
             return V.Div(children: rows);
+        }
+
+        private sealed record BehindProps(int Version);
+
+        [Component(Compiler = false)]
+        private static VNode RenderBehind(BehindProps props)
+        {
+            Hooks.UseLayoutEffect(() =>
+            {
+                AttachedAheadOfTheEffect = Attached;
+                return (Action?)null;
+            });
+            return V.Label(text: "behind " + props.Version);
         }
     }
 }
