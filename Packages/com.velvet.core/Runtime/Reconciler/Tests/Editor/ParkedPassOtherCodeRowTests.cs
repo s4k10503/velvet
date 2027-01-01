@@ -78,15 +78,15 @@ namespace Velvet.Tests
             Assert.That(shown.Distinct(), Is.EqualTo(new[] { expected }));
         }
 
-        private static VNode[] Labels(string letters, Action onCleanup)
-            => letters.Select(letter => (VNode)V.Label(name: letter.ToString(), key: letter.ToString(),
+        private static VNode[] Labels(string letters, Action onCleanup, string className = null)
+            => letters.Select(letter => (VNode)V.Label(className: letter == 'a' ? className : null, name: letter.ToString(), key: letter.ToString(),
                 refCallback: letter == 'a' ? _ => onCleanup : null)).ToArray();
 
         // Has other code take the label of the first key into an element of its own while the render that removes it is parked.
         private static VisualElement MoveIntoAPanelOfItsOwn(
-            Reconciler reconciler, VisualElement root, string rows, Action onCleanup)
+            Reconciler reconciler, VisualElement root, string rows, Action onCleanup, string className = null)
         {
-            var before = Labels(rows, onCleanup);
+            var before = Labels(rows, onCleanup, className);
             reconciler.Reconcile(root, Array.Empty<VNode>(), before);
             var panel = new VisualElement();
             reconciler.Reconcile(root, before, Labels("bcdef", () => { }), TinyBudgetMs);
@@ -95,13 +95,15 @@ namespace Velvet.Tests
             return panel;
         }
 
-        [Test]
-        public void Given_ALabelOtherCodeTookIntoAnElementOfItsOwnWhileItsRemovalWasParked_When_ANewLabelIsRendered_Then_TheElementKeepsIt()
+        [TestCase("")]
+        [TestCase("clip-path-[circle(50%)]")]
+        public void Given_ALabelOtherCodeTookIntoAnElementOfItsOwnWhileItsRemovalWasParked_When_ANewLabelIsRendered_Then_TheElementKeepsIt(
+            string className)
         {
             // Arrange
             var root = new VisualElement();
             using var reconciler = new Reconciler();
-            var panel = MoveIntoAPanelOfItsOwn(reconciler, root, "abcdef", () => { });
+            var panel = MoveIntoAPanelOfItsOwn(reconciler, root, "abcdef", () => { }, className);
 
             // Act
             reconciler.Reconcile(root, Labels("bcdef", () => { }), Labels("bcdefgh", () => { }));

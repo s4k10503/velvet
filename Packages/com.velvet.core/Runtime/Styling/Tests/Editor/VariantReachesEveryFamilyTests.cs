@@ -456,26 +456,22 @@ namespace Velvet.Tests
         /// </remarks>
         private static Dictionary<VisualElement, string> Registries(MountedTree mounted)
         {
-            var context = mounted.GetType().GetField("Root", Instance)!.GetValue(mounted);
-            context = context!.GetType().GetProperty("Reconciler", Instance)!.GetValue(context);
-            context = context!.GetType().GetProperty("Context", Instance)!.GetValue(context);
-
             var byElement = new Dictionary<VisualElement, List<string>>();
-            foreach (var property in context!.GetType().GetProperties()
-                         .Where(property => typeof(System.Collections.IDictionary)
-                             .IsAssignableFrom(property.PropertyType))
+            foreach (var (owner, property) in mounted.Root.Reconciler!.Context.StatePropertiesForTest()
+                         .Where(state => state.Property.GetMethod!.IsPublic
+                             && typeof(System.Collections.IDictionary).IsAssignableFrom(state.Property.PropertyType))
                          // The variant machinery's own bookkeeping, which a gated render enters by being
                          // gated at all and a bare one never does. It is the premise of the comparison
                          // rather than a payload's effect. Substring rather than a list, which costs a
                          // family registry its term should one ever be named for a variant.
-                         .Where(property => !property.Name.Contains("Variant", StringComparison.Ordinal))
+                         .Where(state => !state.Property.Name.Contains("Variant", StringComparison.Ordinal))
                          // The record of the custom-property tokens a reconcile toggled from the class list
                          // itself, which only a bare render enters: a gated one reaches the same reader through
                          // the dispatcher, and what the reader writes is compared in the styles.
-                         .Where(property => property.Name != "CustomPropertyClasses")
-                         .OrderBy(property => property.Name, StringComparer.Ordinal))
+                         .Where(state => state.Property.Name != nameof(StylingState.CustomPropertyClasses))
+                         .OrderBy(state => state.Property.Name, StringComparer.Ordinal))
             {
-                if (property.GetValue(context) is not System.Collections.IDictionary registry)
+                if (property.GetValue(owner) is not System.Collections.IDictionary registry)
                 {
                     continue;
                 }
@@ -494,10 +490,6 @@ namespace Velvet.Tests
             }
             return byElement.ToDictionary(entry => entry.Key, entry => string.Join(",", entry.Value));
         }
-
-        private const System.Reflection.BindingFlags Instance =
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
-            | System.Reflection.BindingFlags.NonPublic;
 
         // The whole mounted subtree from the container down, because half the families write somewhere other
         // than the element carrying the class: gap writes the CHILDREN's margins and ring places an overlay

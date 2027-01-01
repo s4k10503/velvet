@@ -24,7 +24,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new[] { Leaf("uppercase") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.TextShownWatches.ContainsKey(scope.Root[0]), Is.True);
+            Assert.That(scope.Reconciler.Context.Host.Styling.TextShownWatches.ContainsKey(scope.Root[0]), Is.True);
         }
 
         [Test]
@@ -40,7 +40,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, first, new[] { Leaf("p-2") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.TextShownWatches.ContainsKey(label), Is.False);
+            Assert.That(scope.Reconciler.Context.Host.Styling.TextShownWatches.ContainsKey(label), Is.False);
         }
 
         [Test]
@@ -55,7 +55,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, first, Array.Empty<VNode>());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.TextShownWatches.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.Context.Host.Styling.TextShownWatches.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -70,7 +70,7 @@ namespace Velvet.Tests
             scope.Dispose();
 
             // Assert
-            Assert.That(context.TextShownWatches.Count, Is.EqualTo(0));
+            Assert.That(context.Host.Styling.TextShownWatches.Count, Is.EqualTo(0));
         }
     }
 }

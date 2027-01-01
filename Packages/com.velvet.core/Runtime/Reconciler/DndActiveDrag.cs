@@ -648,7 +648,7 @@ namespace Velvet
             {
                 shown = StyleThemeTokens.Decide(classes);
             }
-            return !StyleThemeClass.SameAcross(shown, StyleThemeTokens.Decide(_ctx, classes), before, _ctx.ThemeScope!);
+            return !StyleThemeClass.SameAcross(shown, StyleThemeTokens.Decide(_ctx, classes), before, _ctx.Host.Styling.ThemeScope!);
         }
 
         private static readonly long ChannelPriority = StyleLayerPriority.AfterEveryRule(StyleLayerPriority.Data);

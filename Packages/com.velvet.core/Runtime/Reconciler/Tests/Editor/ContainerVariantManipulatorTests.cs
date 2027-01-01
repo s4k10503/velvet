@@ -42,11 +42,11 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(Host, key: "host"));
             var ctx = mounted.Root.Reconciler.Context;
             var leaf = _root.Q<Label>("leaf");
-            var before = ctx.ContainerVariantManipulators.ContainsKey(leaf);
+            var before = ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(leaf);
 
             store.SetClassName(next);
             ctx.BatchScheduler.DrainImmediateForTest();
-            return (before, ctx.ContainerVariantManipulators.ContainsKey(leaf));
+            return (before, ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(leaf));
         }
 
         [Test]
@@ -56,14 +56,14 @@ namespace Velvet.Tests
             using var mounted = MountHost(_ => V.Label(name: "leaf", className: "@md:bg-red-500", text: "x"),
                 out var scheduler, out var ctx);
             var leaf = _root.Q<Label>("leaf");
-            var trackedWhileMounted = ctx.ContainerVariantManipulators.ContainsKey(leaf);
+            var trackedWhileMounted = ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(leaf);
 
             // Act
             s_store.Set(1);
             scheduler.DrainImmediateForTest();
 
             // Assert
-            Assert.That((trackedWhileMounted, ctx.ContainerVariantManipulators.ContainsKey(leaf)),
+            Assert.That((trackedWhileMounted, ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(leaf)),
                 Is.EqualTo((true, false)));
         }
 
@@ -76,7 +76,7 @@ namespace Velvet.Tests
             var leaf = _root.Q<Label>("leaf");
 
             // Assert — the state variant is tracked, so the leaf is one a manipulator would be wrongly added to.
-            Assert.That((ctx.VariantManipulators.ContainsKey(leaf), ctx.ContainerVariantManipulators.ContainsKey(leaf)),
+            Assert.That((ctx.Host.Styling.VariantManipulators.ContainsKey(leaf), ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(leaf)),
                 Is.EqualTo((true, false)));
         }
 
@@ -90,7 +90,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                (ctx.ConditionalVariantManipulators.ContainsKey(leaf), ctx.ContainerVariantManipulators.ContainsKey(leaf)),
+                (ctx.Host.Styling.ConditionalVariantManipulators.ContainsKey(leaf), ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(leaf)),
                 Is.EqualTo((true, false)));
         }
 
@@ -125,8 +125,8 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(
-                (ctx.ContainerVariantManipulators.ContainsKey(_root.Q<Label>("bad")),
-                    ctx.ContainerVariantManipulators.ContainsKey(_root.Q<Label>("good"))),
+                (ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(_root.Q<Label>("bad")),
+                    ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(_root.Q<Label>("good"))),
                 Is.EqualTo((false, true)));
         }
     }

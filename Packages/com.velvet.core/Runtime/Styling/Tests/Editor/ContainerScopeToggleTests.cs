@@ -462,15 +462,15 @@ namespace Velvet.Tests
             var manipulator = new StyleContainerVariantManipulator(context,
                 new[] { new ContainerBinding("@md", query, new[] { "bg-wide" }, new[] { 0 }) });
             stray.AddManipulator(manipulator);
-            context.ContainerVariantManipulators[stray] = manipulator;
-            var held = (ScopeSubscribers() - before, context.ContainerVariantManipulators.Count);
+            context.Host.Styling.ContainerVariantManipulators[stray] = manipulator;
+            var held = (ScopeSubscribers() - before, context.Host.Styling.ContainerVariantManipulators.Count);
 
             // Act
             _mounted.Dispose();
             _mounted = null;
 
             // Assert
-            Assert.That((held, (ScopeSubscribers() - before, context.ContainerVariantManipulators.Count)),
+            Assert.That((held, (ScopeSubscribers() - before, context.Host.Styling.ContainerVariantManipulators.Count)),
                 Is.EqualTo(((1, 1), (0, 0))));
         }
     }

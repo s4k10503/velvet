@@ -435,7 +435,7 @@ namespace Velvet
         private void FinishPass(VisualElement? reconciledInto)
         {
             var wave = _ctx.Pass.Segments.Count > 0 ? _ctx.Pass : null;
-            _ctx.PointerEventsWalkHeld++;
+            _ctx.Host.Styling.PointerEventsWalkHeld++;
             _ctx.ParkedRenders.Clear();
             // The flag stops sibling work inside the walk that just ended, and what runs below is commit work.
             _ctx.IsAborted = false;
@@ -547,7 +547,7 @@ namespace Velvet
                 StyleRelationalVariantManipulator.RetargetAll(_ctx);
                 // For the same reason: a Portal's target can sit inside a scope. Every walk
                 // requested since the pass started was held for this one.
-                _ctx.PointerEventsWalkHeld--;
+                _ctx.Host.Styling.PointerEventsWalkHeld--;
                 PointerEventsScope.OnPassEnd(_ctx, reconciledInto);
                 // Scoped to one top-level pass because that is the span holding both readings it
                 // compares, and placed after every walk of the pass so each wrapper one rendered is marked before
@@ -561,7 +561,7 @@ namespace Velvet
                 RingOverlay.DrainPendingPlacements(_ctx);
                 BackdropFilterLayer.DrainPendingPlacements(_ctx);
                 // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
-                _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
+                _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
                 _ctx.SyncPortalRowFamilies();
                 // After the placement above, which puts Portals' children onto other panels.
                 _ctx.RelationalTreeWatch.SyncPanels(reconciledInto);
@@ -766,7 +766,7 @@ namespace Velvet
         void IReconcilerBridge.CommitHeldRowLayoutEffects()
         {
             var held = _ctx.HeldRowLayoutEffects.Pop();
-            _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
+            _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             FiberEffects.CommitHeldRowLayoutEffects(_ctx, held);
         }
 
@@ -1090,20 +1090,20 @@ namespace Velvet
             }
             _ctx.DivideDashBindings.Clear();
             // Detach each so a still-mounted text leaf at root disposal leaves no live delegate.
-            foreach (var (element, binding) in _ctx.TextOverlineBindings)
+            foreach (var (element, binding) in _ctx.Host.Styling.TextOverlineBindings)
             {
                 TextOverlineSilhouette.Detach(element, binding);
             }
-            _ctx.TextOverlineBindings.Clear();
-            foreach (var (element, probe) in new List<KeyValuePair<VisualElement, LeadingLengthProbe>>(_ctx.LeadingLengthProbes))
+            _ctx.Host.Styling.TextOverlineBindings.Clear();
+            foreach (var (element, probe) in new List<KeyValuePair<VisualElement, LeadingLengthProbe>>(_ctx.Host.Styling.LeadingLengthProbes))
             {
                 LeadingLengthProbe.Detach(_ctx, element, probe);
             }
-            foreach (var element in new List<VisualElement>(_ctx.TextShownWatches.Keys))
+            foreach (var element in new List<VisualElement>(_ctx.Host.Styling.TextShownWatches.Keys))
             {
                 TextShownWatch.Detach(_ctx, element);
             }
-            _ctx.FontScope.ForgetAll();
+            _ctx.Host.Styling.FontScope.ForgetAll();
             // Gradient elements hold an inline background-image referencing a shared baked texture: clear
             // the inline image so a still-mounted element released at root disposal carries no residue
             // (the cached textures themselves are shared and outlive the reconciler).
@@ -1192,43 +1192,43 @@ namespace Velvet
             // the layout manipulators through the re-sync's other trigger, which the loops at the end of this
             // method sweep.
             _ctx.VariantGateClasses.Clear();
-            foreach (var (element, manipulator) in _ctx.GestureManipulators)
+            foreach (var (element, manipulator) in _ctx.Host.Styling.GestureManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.GestureManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.VariantManipulators)
+            _ctx.Host.Styling.GestureManipulators.Clear();
+            foreach (var (element, manipulator) in _ctx.Host.Styling.VariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.VariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.ConditionalVariantManipulators)
+            _ctx.Host.Styling.VariantManipulators.Clear();
+            foreach (var (element, manipulator) in _ctx.Host.Styling.ConditionalVariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.ConditionalVariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.ContainerVariantManipulators)
+            _ctx.Host.Styling.ConditionalVariantManipulators.Clear();
+            foreach (var (element, manipulator) in _ctx.Host.Styling.ContainerVariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.ContainerVariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.RelationalVariantManipulators)
+            _ctx.Host.Styling.ContainerVariantManipulators.Clear();
+            foreach (var (element, manipulator) in _ctx.Host.Styling.RelationalVariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.RelationalVariantManipulators.Clear();
+            _ctx.Host.Styling.RelationalVariantManipulators.Clear();
             _ctx.RelationalTreeWatch.UnwatchAll();
-            foreach (var (element, manipulator) in _ctx.HasVariantManipulators)
+            foreach (var (element, manipulator) in _ctx.Host.Styling.HasVariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.HasVariantManipulators.Clear();
+            _ctx.Host.Styling.HasVariantManipulators.Clear();
             foreach (var (element, manipulator) in _ctx.ChildVariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
@@ -1248,12 +1248,12 @@ namespace Velvet
             }
 
             _ctx.GapManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.CompositeFlowManipulators)
+            foreach (var (element, manipulator) in _ctx.Host.Styling.CompositeFlowManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.CompositeFlowManipulators.Clear();
+            _ctx.Host.Styling.CompositeFlowManipulators.Clear();
             foreach (var (element, manipulator) in _ctx.DivideManipulators)
             {
                 element.RemoveManipulator(manipulator);
@@ -1266,20 +1266,20 @@ namespace Velvet
             }
 
             _ctx.GridManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.TextBalanceManipulators)
+            foreach (var (element, manipulator) in _ctx.Host.Styling.TextBalanceManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.TextBalanceManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.FlexMinSizeManipulators)
+            _ctx.Host.Styling.TextBalanceManipulators.Clear();
+            foreach (var (element, manipulator) in _ctx.Host.Styling.FlexMinSizeManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.FlexMinSizeManipulators.Clear();
+            _ctx.Host.Styling.FlexMinSizeManipulators.Clear();
 
-            foreach (var scope in _ctx.PointerEventsScopes.Values)
+            foreach (var scope in _ctx.Host.Styling.PointerEventsScopes.Values)
             {
                 // MUTANT_SURVIVES(unreachable): no case leaves a scope in the table by now, since the unmount
                 // reconcile ahead of Dispose releases the scope of each element it tears down; this loop is for an
@@ -1289,7 +1289,7 @@ namespace Velvet
 
             // MUTANT_SURVIVES(equivalent): a disposed context runs no pass that walks the table, and a second
             // Release of a scope still listed drops nothing.
-            _ctx.PointerEventsScopes.Clear();
+            _ctx.Host.Styling.PointerEventsScopes.Clear();
             // Empties every pure side-table in one call, mirroring the per-element ClearElementSideTables
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,

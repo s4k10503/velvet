@@ -13,7 +13,7 @@ namespace Velvet
     // before a class (StyleGapManipulator.DirectionOf), so Reapply re-applies that gap once a forwarded value moves.
     //
     // Lifecycle mirrors StyleGapManipulator: the reconciler attaches one per widget whose child container is not
-    // the widget itself, keeps it in ReconcilerContext.CompositeFlowManipulators, and removes it on cleanup /
+    // the widget itself, keeps it in StylingState.CompositeFlowManipulators, and removes it on cleanup /
     // dispose.
     internal sealed class StyleCompositeFlowManipulator : Manipulator, IChildClassWatcher
     {

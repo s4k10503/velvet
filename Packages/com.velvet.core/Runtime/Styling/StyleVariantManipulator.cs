@@ -69,7 +69,7 @@ namespace Velvet
     // hover: / focus: / active: / disabled: variants for any utility (a USS class such as
     // bg-blue-500 or an arbitrary value such as w-[200px]).
     // Mirrors StyleGestureClassManipulator's lifecycle: the reconciler attaches one per
-    // element that has variant tokens, keeps it in ReconcilerContext.VariantManipulators, and
+    // element that has variant tokens, keeps it in StylingState.VariantManipulators, and
     // removes it on cleanup / dispose. Single-pointer assumption, like the gesture manipulator.
     // Focus uses FocusEvent / BlurEvent (the element itself), matching the
     // USS :focus pseudo-class — non-focusable elements simply never trigger it.
@@ -167,7 +167,7 @@ namespace Velvet
             {
                 ReapplyActiveStates(true);
                 SyncDisabledSignal();
-                _signals?.ReadCheckedFor(_checked.Length > 0 ? _ctx.CheckedReaders : null);
+                _signals?.ReadCheckedFor(_checked.Length > 0 ? _ctx.Host.Styling.CheckedReaders : null);
             }
         }
 
@@ -216,7 +216,7 @@ namespace Velvet
             // seedChecked lights up an already-checked control on attach: ChangeEvent fires only on a
             // change, so a Toggle mounted with value == true is read at hook time.
             _signals.Hook(target, seedChecked: _checked.Length > 0, registerChecked: true,
-                _checked.Length > 0 ? _ctx.CheckedReaders : null);
+                _checked.Length > 0 ? _ctx.Host.Styling.CheckedReaders : null);
             SyncDisabledSignal();
         }
 
@@ -229,7 +229,7 @@ namespace Velvet
             _isActive = false;
             _isChecked = false;
             // MUTANT_SURVIVES(unreachable): a detached manipulator is dropped from the context's table
-            // ReconcilerContext.VariantManipulators, the only path that reads one or attaches it again.
+            // StylingState.VariantManipulators, the only path that reads one or attaches it again.
             _isDisabled = false;
 
             _signals?.Unhook();

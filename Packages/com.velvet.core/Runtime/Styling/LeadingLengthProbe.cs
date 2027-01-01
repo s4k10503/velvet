@@ -63,11 +63,11 @@ namespace Velvet
         public static void Sync(ReconcilerContext ctx, VisualElement element, LeadingValue? leading)
         {
             var wanted = leading?.Unit is LeadingUnit.EmLength or LeadingUnit.Measured;
-            ctx.LeadingLengthProbes.TryGetValue(element, out var probe);
+            ctx.Host.Styling.LeadingLengthProbes.TryGetValue(element, out var probe);
             if (wanted && probe == null)
             {
                 probe = new LeadingLengthProbe(ctx, element);
-                ctx.LeadingLengthProbes[element] = probe;
+                ctx.Host.Styling.LeadingLengthProbes[element] = probe;
                 element.AddToClassList(MarkerClass);
                 element.RegisterCallback(probe._onStyleResolved);
                 element.RegisterCallback(probe._onGeometryChanged);
@@ -108,7 +108,7 @@ namespace Velvet
             probe._tick?.Pause();
             probe._tick = null;
             element.RemoveFromClassList(MarkerClass);
-            ctx.LeadingLengthProbes.Remove(element);
+            ctx.Host.Styling.LeadingLengthProbes.Remove(element);
         }
 
         private void Refresh()
