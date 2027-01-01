@@ -755,7 +755,7 @@ namespace Velvet
         // Entry removal happens before target mutation to prevent double processing via CleanupDescendants recursion.
         private void CleanupPortal(VisualElement element, DeletionPlan? plan)
         {
-            _ctx.PendingHostPlaceholders.Remove(element);
+            _ctx.PendingHostPlaceholders.Remove(element.AsInstance());
             var instance = element.AsInstance();
             if (plan?.TakePortal(instance) is { } detached)
             {
@@ -838,7 +838,7 @@ namespace Velvet
 
         // Takes a Portal's rows out of the element it is mounted into and leaves it in exactly the
         // unresolved state a Portal that mounted before its id existed carries, so
-        // FiberNodePatcher.ResolvePortalTarget's tail mounts both the same way. Called before
+        // PortalWalk.ContainerToPatch mounts both the same way. Called before
         // anything creates the replacements, which would otherwise pair with the departing children.
         internal void ReleasePortalRangeForRetarget(VisualElement placeholder)
         {
@@ -849,7 +849,7 @@ namespace Velvet
             }
             if (info.Container != null && ChildListWrites.IsRecording)
             {
-                _ctx.PendingHostPlaceholders.Remove(placeholder);
+                _ctx.PendingHostPlaceholders.Remove(instance);
                 DeletionCommit.ReleasePortalRows(_ctx, this, instance);
                 ForgetPortalPlaceholder(instance);
             }

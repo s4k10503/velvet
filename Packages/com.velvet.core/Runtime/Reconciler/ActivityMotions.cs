@@ -163,7 +163,7 @@ namespace Velvet
             if (held) entry!.Held = false;
             if (!_ctx.MotionNodes.TryGetValue(element, out var node))
             {
-                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, frame, playback, plays, shown);
+                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder((VisualElement)child, frame, playback, plays, shown);
                 if (held) entry!.Classic?.Invoke();
                 return;
             }
@@ -177,7 +177,7 @@ namespace Velvet
                 ? FiberNodePatcher.ResolveChildOrchestration(node, play.Transition, childLabelChanged: true, frame, claimed,
                     play.From, play.To, element, _ctx.StyleAnimationScheduler)
                 : null;
-            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, own, playback, plays, shown);
+            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder((VisualElement)child, own, playback, plays, shown);
             var start = MotionOrchestrationWait.PlayStart(own, claimed);
             _patcher.ReportPlayEnd(element, node, frame, own, play.Moves ? play.Transition : null, start.Sec, play.From, play.To);
             if (held) plays.Add(() => PlayShown(element, node, entry!, play, start, playback));

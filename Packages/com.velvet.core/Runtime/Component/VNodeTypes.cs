@@ -96,7 +96,15 @@ namespace Velvet
         /// The returned <c>Action</c> is invoked as cleanup when the element is detached from the DOM.
         /// Return null if no cleanup is needed. Coordinates with <c>UseRef</c> and <see cref="Ref{T}.SetElement"/>.
         /// </summary>
-        public Func<VisualElement, Action>? RefCallback { get; init; }
+        public Func<VisualElement, Action>? RefCallback
+        {
+            get => HostRef as Func<VisualElement, Action>;
+            init => HostRef = value;
+        }
+
+        // What the core queues and compares, and HostConfig.AttachRef runs: RefCallback, or what a host of another kind
+        // takes in its place.
+        internal Delegate? HostRef { get; set; }
 
         /// <summary>CSS class(es) applied on pointer hover (space-separated).</summary>
         public string? WhileHoverClass { get; init; }
@@ -392,7 +400,14 @@ namespace Velvet
         /// <c>createPortal</c> does when its container changes, and it is where this differs from a
         /// registry target, whose id is resolved once at mount and then held.
         /// </remarks>
-        public VisualElement? TargetElement { get; init; }
+        public VisualElement? TargetElement
+        {
+            get => HostTarget as VisualElement;
+            init => HostTarget = value;
+        }
+
+        // What the core compares and hands to the host, which alone knows its type.
+        internal object? HostTarget { get; init; }
 
         /// <summary>
         /// Framework-managed screen-space layer panel this portal's children attach to (null for a

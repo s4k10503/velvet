@@ -207,7 +207,7 @@ namespace Velvet
 
         // The element an inline fiber's rows are children of in this tree, whose slots are the ones RowsBefore reads.
         internal HostInstance RowParentOf(ComponentFiber fiber)
-            => fiber.MountPoint.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : fiber.MountPoint;
+            => fiber.MountPoint.Value is PortalContainer portal ? portal.Placeholder : fiber.MountPoint;
 
         // Whether the rows of parent that end at the logical slot end all lie before element: the element is parent
         // or holds it, or sits in a row at or past end, or comes after parent in the tree.
@@ -306,7 +306,7 @@ namespace Velvet
             if (physical.IsNone) return default;
             var holder = _ctx.HostConfig.SlotHolderOf(element);
             if (holder != element) return holder;
-            return _ctx.ChildLists.ContainerOf(element) is { Value: PortalContainer portal } ? portal.Placeholder.AsInstance() : physical;
+            return _ctx.ChildLists.ContainerOf(element) is { Value: PortalContainer portal } ? portal.Placeholder : physical;
         }
 
         private int LogicalSlotOf(HostInstance element) => _rendered.SlotIn(_ctx.ChildLists, _ctx.ChildLists.ContainerOf(element), element);

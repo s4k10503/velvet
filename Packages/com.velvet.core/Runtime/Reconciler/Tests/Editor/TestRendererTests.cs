@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Linq;
 using NUnit.Framework;
 using Velvet.TestUtilities;
 using Velvet.TestUtilities.Rendering;
@@ -215,6 +216,77 @@ namespace Velvet.Tests
             Assert.Throws<NotSupportedException>(Act);
         }
 
+        // Not disposed: FiberElementCleaner takes out elements alone, and throws at what this host made.
+        private TestRenderer CreateTree()
+        {
+            var renderer = Create(V.Component(Tree));
+            renderer.Act();
+            return renderer;
+        }
+
+        private string HostWrites()
+            => string.Join(" ", _log.ToString().Split(' ').Where(static entry => entry.StartsWith("host:")));
+
+        private static TestNode Row(TestRenderer renderer, int index) => renderer.Host.Root.Rows[0].Rows[index];
+
+        // Each of these fails where a cast to an element is left on the way of a mount.
+        [Test]
+        public void Given_ATreeOfElements_When_ItIsMounted_Then_TheHostHoldsIt()
+        {
+            // Act
+            var renderer = CreateTree();
+
+            // Assert
+            Assert.That(renderer.ToString(), Is.EqualTo(string.Join("\n",
+                "<VisualElement name=\"root\">",
+                "  <Label>",
+                "    \"count:0\"",
+                "  </Label>",
+                "  <Button name=\"add\">",
+                "    \"add\"",
+                "  </Button>",
+                "</VisualElement>")));
+        }
+
+        [Test]
+        public void Given_AnElementWithARef_When_ItIsMounted_Then_TheRefIsHandedWhatTheHostMade()
+        {
+            // Act
+            var renderer = CreateTree();
+
+            // Assert
+            Assert.That(_log.ToString(), Does.Contain("ref:count:0"));
+        }
+
+        [Test]
+        public void Given_AButtonInATree_When_ItsClickIsDispatched_Then_TheTextAloneIsWritten()
+        {
+            // Arrange
+            var renderer = CreateTree();
+            _log.Clear();
+
+            // Act
+            renderer.Dispatch(Row(renderer, 1), "clicked");
+
+            // Assert
+            Assert.That(HostWrites(), Is.EqualTo("host:text:Label=count:1"));
+        }
+
+        [Test]
+        public void Given_AKeyedListOnTheHost_When_ARowIsAdded_Then_ItAloneIsMadeAndPlaced()
+        {
+            // Arrange
+            var renderer = Create(V.Component(Rows));
+            renderer.Act();
+            _log.Clear();
+
+            // Act
+            renderer.Act(() => _log.Setter<int>("rows").Invoke(3));
+
+            // Assert
+            Assert.That(HostWrites(), Is.EqualTo("host:create:r2 host:append:r2"));
+        }
+
         private sealed class ThrowingHost : TestHost
         {
             internal ThrowingHost(EventLog log) : base(log)
@@ -235,6 +307,33 @@ namespace Velvet.Tests
             EventLog.UseRender("C", count);
             EventLog.UseEffects("C", new object[] { count });
             return null;
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Tree()
+        {
+            var (count, setCount) = EventLog.UseState("count", 0);
+            var log = EventLog.UseLog();
+            var attach = Hooks.UseCallback<Func<TestNode, Action?>>(node =>
+            {
+                log.Add("ref:" + node.Text);
+                return null;
+            }, log);
+            var label = V.Label(text: "count:" + count);
+            label.HostRef = attach;
+            return V.Div(name: "root", children: new VNode[]
+            {
+                label,
+                V.Button(text: "add", name: "add", onClick: () => setCount.Invoke(previous => previous + 1)),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Rows()
+        {
+            var (rows, _) = EventLog.UseState("rows", 2);
+            return V.Div(children: Enumerable.Range(0, rows)
+                .Select(static row => (VNode?)V.Label(name: "r" + row, key: "r" + row)).ToArray());
         }
 
         [Component(Compiler = false)]

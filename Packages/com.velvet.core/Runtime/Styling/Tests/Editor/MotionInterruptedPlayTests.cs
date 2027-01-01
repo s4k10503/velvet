@@ -3092,7 +3092,7 @@ namespace Velvet.Tests
             var midway = Seen(element);
 
             // Act
-            SuspenseHiddenElements.Hide(element);
+            _mounted.Root.Reconciler.Context.HostConfig.SetHidden(element.AsInstance(), true);
             Frame(FrameMs);
 
             // Assert

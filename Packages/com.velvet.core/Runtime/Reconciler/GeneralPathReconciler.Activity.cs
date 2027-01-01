@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -191,7 +190,7 @@ namespace Velvet
             {
                 var row = RowAt(commit, i);
                 walk.ActivityRows.Add(row);
-                var staysHidden = SuspenseHiddenElements.IsHiddenInTheWalk(row.Element())
+                var staysHidden = HiddenInstances.IsHiddenInTheWalk(row)
                     && commit.OffscreenTurns?.Exists(turn => turn.Elements?.Exists(change => change.Element == row) == true) != true;
                 if (staysHidden) walk.HiddenPrimaryElements.Add(row);
                 else AddWithPortalChildren(row, i, commit, walk, hidden: true, portals);
@@ -243,11 +242,11 @@ namespace Velvet
         }
 
         // Of a reveal of root: whether the Portal whose children it would show is declared in an element that stays hidden.
-        private static bool StaysHiddenBelow(HostInstance placeholder, HostInstance root)
+        private bool StaysHiddenBelow(HostInstance placeholder, HostInstance root)
         {
-            for (var at = placeholder.ElementOrNull(); at != null && !ReferenceEquals(at, root.Value); at = ChildListWrites.ParentOf(at))
+            for (var at = placeholder; !at.IsNone && at != root; at = _ctx.ChildLists.ParentOf(at))
             {
-                if (SuspenseHiddenElements.IsHiddenInTheWalk(at)) return true;
+                if (HiddenInstances.IsHiddenInTheWalk(at)) return true;
             }
             return false;
         }

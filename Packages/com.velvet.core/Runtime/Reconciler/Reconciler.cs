@@ -209,8 +209,9 @@ namespace Velvet
             var patcher = new FiberNodePatcher(_ctx);
             _ctx.Motions ??= new ActivityMotions(_ctx, patcher);
             var factory = new FiberNodeFactory(_ctx, patcher, this);
-            var createWalk = new NodeCreateWalk(_ctx, patcher, cleaner);
-            var patchWalk = new NodePatchWalk(_ctx, patcher);
+            var portals = new PortalWalk(_ctx, this);
+            var createWalk = new NodeCreateWalk(_ctx, patcher, portals, cleaner);
+            var patchWalk = new NodePatchWalk(_ctx, patcher, portals);
             var childReconciler = new ChildReconciler(_ctx, patcher, patchWalk, createWalk, cleaner) { Parked = MarkOwnerParked };
 
             createWalk.SetHost(this);
@@ -925,7 +926,7 @@ namespace Velvet
             // THIS item's rendered vnode so the spine can re-push a Provider the renderer placed above the item's
             // consumer; anchor is the host the item fibers parent under (the registry-lookup parent the walk
             // matches the consumer against). The cursor moves past them so End's fallback does not re-stamp them.
-            // FiberNodePatcher.StampNewTopLevelChildren says which hold a stamp of their own.
+            // PortalWalk.StampNewTopLevelChildren says which hold a stamp of their own.
             DetachedMountContext? detached = null;
             foreach (var f in host.AppendedSince(scope.Unstamped))
             {
@@ -976,9 +977,9 @@ namespace Velvet
             => ElementCleaner.ReleasePortalRangeForRetarget(placeholder);
 
 
-        void IReconcilerHost.ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart)
+        void IReconcilerHost.ReconcileChildren(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart)
             => ChildPass.Reconcile(
-                parent.AsInstance(), FiberKeying.UnwrapLoneFragment(oldChildren), FiberKeying.UnwrapLoneFragment(newChildren),
+                parent, FiberKeying.UnwrapLoneFragment(oldChildren), FiberKeying.UnwrapLoneFragment(newChildren),
                 slotStart: slotStart);
 
         void IReconcilerHost.NotifyContextValueChange(ContextProviderNode newProvider)

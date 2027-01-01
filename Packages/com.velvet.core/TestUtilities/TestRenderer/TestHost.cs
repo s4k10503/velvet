@@ -68,24 +68,30 @@ namespace Velvet.TestUtilities.Rendering
             if (written.Text != text) _rows.Record("text", written, "=" + written.Text);
         }
 
-        internal void SetHidden(HostInstance instance, bool hidden)
+        internal override void SetHidden(HostInstance instance, bool hidden)
         {
             var changed = Unwrap(instance);
             changed.Hidden = hidden;
             _rows.Record(hidden ? "hide" : "unhide", changed);
         }
 
-        internal Action? AttachRef(HostInstance instance, Delegate callback)
+        internal override Action? AttachRef(HostInstance instance, Delegate callback)
             => ((Func<TestNode, Action?>)callback)(Unwrap(instance));
 
         internal TestNode RegisterPortalTarget(string id) => _portalTargets[id] = TestNode.Container();
 
         internal void UnregisterPortalTarget(string id) => _portalTargets.Remove(id);
 
-        internal HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
-            => portal is not PortalNode { TargetId: { } id }
-                ? throw new NotSupportedException("The test host finds a Portal's target by its id.")
-                : new HostInstance(_portalTargets.GetValueOrDefault(id));
+        internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+            => portal switch
+            {
+                PortalNode { HostTarget: TestNode held } => new HostInstance(held),
+                PortalNode { TargetId: { } id } => new HostInstance(_portalTargets.GetValueOrDefault(id)),
+                _ => throw new NotSupportedException("The test host finds a Portal's target by its id, or is handed it."),
+            };
+
+        internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+            => !found.IsNone ? found : throw new NotSupportedException("The test host makes no target.");
 
         internal static bool IsAttached(HostInstance instance) => Unwrap(instance).IsAttached;
 

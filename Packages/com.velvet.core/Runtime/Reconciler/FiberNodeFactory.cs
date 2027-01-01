@@ -519,7 +519,7 @@ namespace Velvet
         private bool WantsLayoutIdCorrection(MotionNode motionNode, string[] appliedClasses, bool clipActive)
         {
             if (clipActive || motionNode.LayoutId == null || !MotionLayoutIdDriver.Corrects(appliedClasses)) return false;
-            var parent = _ctx.ReconcileParent.Value is PortalContainer portal ? portal.Target.AsInstance() : _ctx.ReconcileParent;
+            var parent = _ctx.ReconcileParent.Value is PortalContainer portal ? portal.Target : _ctx.ReconcileParent;
             return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent.ElementOrNull(), _ctx);
         }
 

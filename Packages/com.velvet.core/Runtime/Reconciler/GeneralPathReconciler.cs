@@ -412,7 +412,7 @@ namespace Velvet
                 var existingDom = commit.OldOccupants.Occupant(oldIndex);
                 if (reusedByOwner && !_ctx.PatchesEveryNode && ReferenceEquals(oldNode, node) && node is ElementNode
                     && _ctx.HostConfig.SlotOwnerOf(existingDom) == existingDom
-                    && !_ctx.StackingFacts.ContainsKey(existingDom.Element()))
+                    && (_ctx.StackingFacts.Count == 0 || !_ctx.StackingFacts.ContainsKey(existingDom.Element())))
                 {
                     commit.NewElements.Add((existingDom, true));
                 }
@@ -511,7 +511,7 @@ namespace Velvet
         // Writes where this walk committed the leaf added last to commit, for ReconcilerContext.WalkPlaces.
         private void RecordWalkPlace(GeneralCommitState commit, (long SlotPath, int NodeIndex) place)
         {
-            _ctx.WalkPlaces[_ctx.HostConfig.NodeInstanceOf(commit.NewElements[commit.NewElements.Count - 1].element).Element()] = place;
+            _ctx.WalkPlaces[_ctx.HostConfig.NodeInstanceOf(commit.NewElements[commit.NewElements.Count - 1].element)] = place;
         }
 
         // Rolls a speculative subtree's commits back to preCount entries. A
@@ -2689,7 +2689,7 @@ namespace Velvet
             for (var ve = mount; ; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (roots.Contains(ve)) return walk.HiddenPrimaryElements.Contains(ve);
-                if (SuspenseHiddenElements.IsHiddenInTheWalk(ve.Element())) return true;
+                if (HiddenInstances.IsHiddenInTheWalk(ve)) return true;
             }
         }
 
@@ -3424,36 +3424,37 @@ namespace Velvet
 
         private bool HoldsAMotionUnder(HostInstance element, List<HostInstance> roots)
         {
-            if (WalkedAs(element, roots) is not { } walked) return false;
-            if (_ctx.MotionNodes.ContainsKey(walked)) return true;
+            var walked = WalkedAs(element, roots);
+            if (walked.IsNone) return false;
+            if (_ctx.MotionNodes.ContainsKey(walked.Element())) return true;
             foreach (var child in WalkedBelow(_ctx, walked))
             {
-                if (HoldsAMotionUnder(child.AsInstance(), roots)) return true;
+                if (HoldsAMotionUnder(new HostInstance(child), roots)) return true;
             }
             return false;
         }
 
-        // The element a walk under a key's roots reads in element's place, null where it is another presence child's.
-        private VisualElement? WalkedAs(HostInstance element, List<HostInstance> roots)
+        // The element a walk under a key's roots reads in element's place, none where it is another presence child's.
+        private HostInstance WalkedAs(HostInstance element, List<HostInstance> roots)
         {
-            var walked = _ctx.HostConfig.SlotOwnerOf(element).Element();
-            var owner = _ctx.PresenceChildRoots.GetValueOrDefault(walked).Roots;
-            return owner != null && !ReferenceEquals(owner, roots) ? null : walked;
+            var walked = _ctx.HostConfig.SlotOwnerOf(element);
+            var owner = _ctx.PresenceChildRoots.GetValueOrDefault(walked.Element()).Roots;
+            return owner != null && !ReferenceEquals(owner, roots) ? default : walked;
         }
 
         // What such a walk goes on to from walked, a Portal's own rows among it.
-        internal static IEnumerable<VisualElement> WalkedBelow(ReconcilerContext ctx, VisualElement walked)
+        internal static IEnumerable<object> WalkedBelow(ReconcilerContext ctx, HostInstance walked)
         {
-            if (ctx.PortalState.TryGetValue(walked.AsInstance(), out var portal))
+            if (ctx.PortalState.TryGetValue(walked, out var portal))
             {
-                foreach (var row in ctx.ChildLists.RowsOf(portal.Container)) yield return row.Element();
+                foreach (var row in ctx.ChildLists.RowsOf(portal.Container)) yield return row.Value!;
                 yield break;
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(walked); i++)
+            for (var i = 0; i < ctx.ChildLists.HierarchyCount(walked); i++)
             {
                 // A relocated element is reached through its placeholder, which the walk follows already.
-                var child = ChildListWrites.HierarchyChild(walked, i);
-                if (!FiberZLayerCoordinator.IsRelocatedReal(child)) yield return child;
+                var child = ctx.ChildLists.HierarchyChild(walked, i);
+                if (!FiberZLayerCoordinator.IsRelocatedReal(child.Element())) yield return child.Value!;
             }
         }
 
@@ -3611,9 +3612,9 @@ namespace Velvet
             element = _ctx.HostConfig.SlotOwnerOf(element);
             // React detaches a hidden child's ref, and motion.dev unmounts the Motion with it: it neither takes a slot nor
             // holds the removal.
-            if (SuspenseHiddenElements.IsHiddenInTheWalk(element.Element())) return 0;
+            if (HiddenInstances.IsHiddenInTheWalk(element)) return 0;
             // React unmounts the Motions a V.Activity hides from the variant tree above it.
-            if (_ctx.HoldsAnActivity && HiddenActivities.Hide(element.Element().userData as ComponentFiber)) return 0;
+            if (_ctx.HoldsAnActivity && HiddenActivities.Hide(_ctx.HostConfig.OwnerOf(element))) return 0;
             // The top of another presence child: an inner presence's, whose Motions are that presence's to exit.
             var owner = _ctx.PresenceChildRoots.GetValueOrDefault(element.Element()).Roots;
             if (owner != null && !ReferenceEquals(owner, walk.Roots))

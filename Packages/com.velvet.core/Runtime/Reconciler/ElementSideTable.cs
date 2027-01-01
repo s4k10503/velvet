@@ -6,8 +6,9 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // One record for each element that has an entry in the tables enrolled here: a chain naming each table that holds one
-    // and where in it the entry is, so that an element's teardown visits those alone.
+    // One record for each element, or each instance of a host that makes none, that has an entry in the tables enrolled
+    // here: a chain naming each table that holds one and where in it the entry is, so that an element's teardown visits
+    // those alone.
     internal sealed class ElementSideTables
     {
         private struct Link
@@ -21,7 +22,7 @@ namespace Velvet
 
         private readonly List<IElementSideTable> _tables = new();
         // The first link of each element, the same one for as long as it has an entry.
-        private readonly Dictionary<VisualElement, int> _records = new();
+        private readonly Dictionary<object, int> _records = new();
         private Link[] _links = Array.Empty<Link>();
         private int _used;
         private int _free = -1;
@@ -33,7 +34,7 @@ namespace Velvet
         }
 
         // The place of element's entry in the table, or -1.
-        internal int Find(VisualElement element, int table)
+        internal int Find(object element, int table)
         {
             if (!_records.TryGetValue(element, out var link)) return -1;
             for (; link >= 0; link = _links[link].Next)
@@ -44,7 +45,7 @@ namespace Velvet
         }
 
         // For an entry the table has just taken in.
-        internal void Mark(VisualElement element, int table, int place)
+        internal void Mark(object element, int table, int place)
         {
             var made = Make();
             if (_records.TryGetValue(element, out var first))
@@ -76,7 +77,7 @@ namespace Velvet
         }
 
         // For an entry the table holds.
-        internal void Unmark(VisualElement element, int table)
+        internal void Unmark(object element, int table)
         {
             var link = _records[element];
             var next = _links[link].Next;
@@ -98,7 +99,7 @@ namespace Velvet
             }
         }
 
-        internal void Sweep(VisualElement element)
+        internal void Sweep(object element)
         {
             if (!_records.TryGetValue(element, out var first)) return;
             for (var link = first; link >= 0; link = _links[link].Next)
@@ -131,9 +132,9 @@ namespace Velvet
         void Enroll(ElementSideTables owner, int index);
 
         // Around the write of a Drop, for the log of a walk that can be taken back.
-        void Dropping(VisualElement element);
+        void Dropping(object element);
 
-        void Dropped(VisualElement element);
+        void Dropped(object element);
 
         // Drop and DropAll leave the owner's record to the owner, which is what calls them.
         void Drop(int place);
@@ -147,18 +148,18 @@ namespace Velvet
     //
     // An entry keeps its place until it goes, and a new one takes the last place given up, so an enumeration passes over
     // what is removed during it and nothing else.
-    internal sealed class ElementSideTable<TValue> : IElementSideTable, IWalkLogged<VisualElement, TValue>,
-        IEnumerable<KeyValuePair<VisualElement, TValue>>, IDictionary
+    internal abstract class SideTable<TKey, TValue> : IElementSideTable, IWalkLogged<TKey, TValue>,
+        IEnumerable<KeyValuePair<TKey, TValue>>, IDictionary where TKey : class
     {
         private ElementSideTables? _owner;
         private int _index;
         // A place given up has a null key.
-        private VisualElement?[] _keys = Array.Empty<VisualElement?>();
+        private TKey?[] _keys = Array.Empty<TKey?>();
         private TValue[] _values = Array.Empty<TValue>();
         private readonly Stack<int> _free = new();
         private int _used;
         // Null until a walk writes the table, so that mounting a root makes no log for a table no walk writes.
-        private WalkLog<VisualElement, TValue>? _log;
+        private WalkLog<TKey, TValue>? _log;
 
         private ElementSideTables Owner
         {
@@ -170,13 +171,13 @@ namespace Velvet
         }
 
         // A table that holds nothing is asked for every element of a page that does not use what it is for.
-        private int PlaceOf(VisualElement element) => Count == 0 ? -1 : Owner.Find(element, _index);
+        private int PlaceOf(TKey element) => Count == 0 ? -1 : Owner.Find(element, _index);
 
         public int Count => _used - _free.Count;
 
         public KeyView Keys => new(this);
 
-        public TValue this[VisualElement element]
+        public TValue this[TKey element]
         {
             get => TryGetValue(element, out var value) ? value : throw new KeyNotFoundException();
             set
@@ -187,13 +188,13 @@ namespace Velvet
             }
         }
 
-        private void Writing(VisualElement element)
+        private void Writing(TKey element)
         {
             if (_log == null && ChildListWrites.UndoablePass == null) return;
-            (_log ??= new WalkLog<VisualElement, TValue>(this)).Writing(element);
+            (_log ??= new WalkLog<TKey, TValue>(this)).Writing(element);
         }
 
-        private void Put(VisualElement element, TValue value)
+        private void Put(TKey element, TValue value)
         {
             var place = PlaceOf(element);
             if (place < 0)
@@ -216,21 +217,21 @@ namespace Velvet
             return _used++;
         }
 
-        public void Add(VisualElement element, TValue value)
+        public void Add(TKey element, TValue value)
         {
             if (!TryAdd(element, value)) throw new ArgumentException("the element has an entry already", nameof(element));
         }
 
-        public bool TryAdd(VisualElement element, TValue value)
+        public bool TryAdd(TKey element, TValue value)
         {
             if (ContainsKey(element)) return false;
             this[element] = value;
             return true;
         }
 
-        public bool Remove(VisualElement element) => Remove(element, out _);
+        public bool Remove(TKey element) => Remove(element, out _);
 
-        public bool Remove(VisualElement element, out TValue value)
+        public bool Remove(TKey element, out TValue value)
         {
             var place = PlaceOf(element);
             if (place < 0)
@@ -245,7 +246,7 @@ namespace Velvet
             return true;
         }
 
-        private void Give(VisualElement element, int place)
+        private void Give(TKey element, int place)
         {
             Drop(place);
             Owner.Unmark(element, _index);
@@ -273,30 +274,30 @@ namespace Velvet
             _used = 0;
         }
 
-        public bool ContainsKey(VisualElement element) => PlaceOf(element) >= 0;
+        public bool ContainsKey(TKey element) => PlaceOf(element) >= 0;
 
-        public bool TryGetValue(VisualElement element, out TValue value)
+        public bool TryGetValue(TKey element, out TValue value)
         {
             var place = PlaceOf(element);
             value = place >= 0 ? _values[place] : default!;
             return place >= 0;
         }
 
-        public TValue? GetValueOrDefault(VisualElement element) => TryGetValue(element, out var value) ? value : default;
+        public TValue? GetValueOrDefault(TKey element) => TryGetValue(element, out var value) ? value : default;
 
         void IElementSideTable.Enroll(ElementSideTables owner, int index) => (_owner, _index) = (owner, index);
 
-        void IElementSideTable.Dropping(VisualElement element) => Writing(element);
+        void IElementSideTable.Dropping(object element) => Writing((TKey)element);
 
-        void IElementSideTable.Dropped(VisualElement element) => _log?.Wrote(element);
+        void IElementSideTable.Dropped(object element) => _log?.Wrote((TKey)element);
 
         void IElementSideTable.Drop(int place) => Drop(place);
 
         void IElementSideTable.DropAll() => DropAll();
 
-        bool IWalkLogged<VisualElement, TValue>.Read(VisualElement element, out TValue value) => TryGetValue(element, out value);
+        bool IWalkLogged<TKey, TValue>.Read(TKey element, out TValue value) => TryGetValue(element, out value);
 
-        void IWalkLogged<VisualElement, TValue>.Write(VisualElement element, bool has, TValue value)
+        void IWalkLogged<TKey, TValue>.Write(TKey element, bool has, TValue value)
         {
             if (has) Put(element, value);
             else if (PlaceOf(element) is var place and >= 0) Give(element, place);
@@ -304,7 +305,7 @@ namespace Velvet
 
         public Enumerator GetEnumerator() => new(this);
 
-        IEnumerator<KeyValuePair<VisualElement, TValue>> IEnumerable<KeyValuePair<VisualElement, TValue>>.GetEnumerator()
+        IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator()
             => GetEnumerator();
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -315,7 +316,7 @@ namespace Velvet
         {
             get
             {
-                var copy = new Dictionary<VisualElement, TValue>();
+                var copy = new Dictionary<TKey, TValue>();
                 foreach (var (element, value) in this) copy.Add(element, value);
                 return copy;
             }
@@ -323,15 +324,15 @@ namespace Velvet
 
         object? IDictionary.this[object key]
         {
-            get => TryGetValue((VisualElement)key, out var value) ? value : null;
-            set => this[(VisualElement)key] = (TValue)value!;
+            get => TryGetValue((TKey)key, out var value) ? value : null;
+            set => this[(TKey)key] = (TValue)value!;
         }
 
-        bool IDictionary.Contains(object key) => ContainsKey((VisualElement)key);
+        bool IDictionary.Contains(object key) => ContainsKey((TKey)key);
 
-        void IDictionary.Add(object key, object? value) => Add((VisualElement)key, (TValue)value!);
+        void IDictionary.Add(object key, object? value) => Add((TKey)key, (TValue)value!);
 
-        void IDictionary.Remove(object key) => Remove((VisualElement)key);
+        void IDictionary.Remove(object key) => Remove((TKey)key);
 
         IDictionaryEnumerator IDictionary.GetEnumerator() => Copy.GetEnumerator();
 
@@ -349,14 +350,14 @@ namespace Velvet
 
         object ICollection.SyncRoot => this;
 
-        internal struct Enumerator : IEnumerator<KeyValuePair<VisualElement, TValue>>
+        internal struct Enumerator : IEnumerator<KeyValuePair<TKey, TValue>>
         {
-            private readonly ElementSideTable<TValue> _table;
+            private readonly SideTable<TKey, TValue> _table;
             private int _place;
 
-            internal Enumerator(ElementSideTable<TValue> table) => (_table, _place) = (table, -1);
+            internal Enumerator(SideTable<TKey, TValue> table) => (_table, _place) = (table, -1);
 
-            public readonly KeyValuePair<VisualElement, TValue> Current => new(_table._keys[_place]!, _table._values[_place]);
+            public readonly KeyValuePair<TKey, TValue> Current => new(_table._keys[_place]!, _table._values[_place]);
 
             readonly object IEnumerator.Current => Current;
 
@@ -379,9 +380,9 @@ namespace Velvet
         // No IEnumerable: handed on as one, a read of the keys would box the view and its enumerator.
         internal readonly struct KeyView
         {
-            private readonly ElementSideTable<TValue> _table;
+            private readonly SideTable<TKey, TValue> _table;
 
-            internal KeyView(ElementSideTable<TValue> table) => _table = table;
+            internal KeyView(SideTable<TKey, TValue> table) => _table = table;
 
             public KeyEnumerator GetEnumerator() => new(_table);
         }
@@ -390,11 +391,30 @@ namespace Velvet
         {
             private Enumerator _entries;
 
-            internal KeyEnumerator(ElementSideTable<TValue> table) => _entries = table.GetEnumerator();
+            internal KeyEnumerator(SideTable<TKey, TValue> table) => _entries = table.GetEnumerator();
 
-            public readonly VisualElement Current => _entries.Current.Key;
+            public readonly TKey Current => _entries.Current.Key;
 
             public bool MoveNext() => _entries.MoveNext();
         }
+    }
+
+    internal sealed class ElementSideTable<TValue> : SideTable<VisualElement, TValue>
+    {
+    }
+
+    // A table of the core's own, keyed by what the host made, whatever that is.
+    internal sealed class InstanceSideTable<TValue> : SideTable<object, TValue>
+    {
+        public TValue this[HostInstance instance]
+        {
+            set => this[instance.Value!] = value;
+        }
+
+        public bool TryAdd(HostInstance instance, TValue value) => TryAdd(instance.Value!, value);
+
+        public bool Remove(HostInstance instance) => Remove(instance.Value!);
+
+        public bool TryGetValue(HostInstance instance, out TValue value) => TryGetValue(instance.Value!, out value);
     }
 }

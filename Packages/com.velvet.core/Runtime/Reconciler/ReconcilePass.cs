@@ -172,7 +172,7 @@ namespace Velvet
         }
 
         // The elements a Suspense of the pass has decided to hide (true) or reveal (false), which its walks read ahead of
-        // the write (SuspenseHiddenElements.IsHiddenInTheWalk).
+        // the write (HiddenInstances.IsHiddenInTheWalk).
         internal readonly Dictionary<HostInstance, bool> HidesDecided = new();
         // What KeepForDiscard has asked for a checkpoint, since the open span began where there is one.
         internal HashSet<object> Kept = new();

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace Velvet
 {
@@ -88,6 +89,32 @@ namespace Velvet
         internal virtual void CommitChildren(HostInstance parent) { }
 
         internal virtual bool FollowsRows => false;
+
+        // In the render: where the rows of portal, which anchor stands for, go now. None where nobody has registered what
+        // it names, or where the host makes the target and has not made it. It writes and logs nothing.
+        internal abstract HostInstance FindPortalTarget(HostInstance anchor, VNode portal);
+
+        // In the commit, ahead of the first row that goes there: found as FindPortalTarget answered in the render, and
+        // where that was none, the target the host makes now. near is none where found is not, and otherwise an instance
+        // on the surface the anchor is on or joins. It returns a target or throws: after a throw it is asked again once
+        // the pass's other writes are in, and where that throws too the rows are released.
+        internal abstract HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near);
+
+        // In the commit, for each instance a hide reaches, ahead of its ref's detach and of SetHidden for the instance it is
+        // in or is. Its owner is in a hidden V.Activity (HiddenActivities.Hide) or behind a fallback.
+        internal virtual void Disappear(HostInstance instance) { }
+
+        // In the commit, behind SetHidden for every instance a walk showed, which roots holds, and ahead of AttachRef for
+        // those whose refs come back. One of them can be below another, and what is below them can still be hidden.
+        internal virtual void Reappear(List<HostInstance> roots) { }
+
+        // In the commit, behind the layout cleanups and ref detaches below instance for a hide, and ahead of the refs coming
+        // back for a show. A hidden instance is still updated and given children, and an update does not show it.
+        internal abstract void SetHidden(HostInstance instance, bool hidden);
+
+        // Runs callback, a node's HostRef, on what the host shows its users for instance, and returns the cleanup. What it
+        // throws goes to the boundary of the component that owns the ref.
+        internal abstract Action? AttachRef(HostInstance instance, Delegate callback);
 
         // Ahead of a ref callback on instance, and of the layout effects and handles of a component mounted at it,
         // either of which can read a box. What the host's own computation throws reaches the boundary of the component

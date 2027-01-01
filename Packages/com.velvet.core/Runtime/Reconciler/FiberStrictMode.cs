@@ -116,9 +116,9 @@ namespace Velvet
                     // ReconcileKeying refuses to patch across containers.
                     sb.Append("Portal(").Append(node.Key).Append('|')
                         .Append(portal.TargetId ?? portal.Layer?.ToString()).Append('|')
-                        .Append(portal.TargetElement == null
+                        .Append(portal.HostTarget == null
                             ? string.Empty
-                            : RuntimeHelpers.GetHashCode(portal.TargetElement).ToString(CultureInfo.InvariantCulture))
+                            : RuntimeHelpers.GetHashCode(portal.HostTarget).ToString(CultureInfo.InvariantCulture))
                         .Append('|');
                     AppendTree(sb, portal.Children);
                     sb.Append(')');
@@ -230,14 +230,14 @@ namespace Velvet
     internal sealed class StrictMounts
     {
         // A fiber the commit mounted, with the effects its mount queued, or a ref it attached to an element it created.
-        private readonly record struct Mounted(ComponentFiber? Fiber, VisualElement? Element,
+        private readonly record struct Mounted(ComponentFiber? Fiber, HostInstance Element,
             List<HookEffectSlot>? Layout = null, List<HookEffectSlot>? Passive = null)
         {
-            internal object Node => (object?)Fiber ?? Element!;
+            internal object Node => (object?)Fiber ?? Element.Value!;
         }
 
         // The component whose render created each element, until a commit leaves nothing waiting.
-        private readonly Dictionary<VisualElement, ComponentFiber?> _created = new();
+        private readonly Dictionary<HostInstance, ComponentFiber?> _created = new();
 
         // What the layout commits have reached, in the order of React's layout phase.
         private readonly List<Mounted> _reached = new();
@@ -246,13 +246,13 @@ namespace Velvet
         private readonly List<(List<Mounted> Down, List<Mounted> Up)> _placed = new();
 
         // A ref sits on the element itself, which a z-* placeholder or a clip-path wrapper stands in the slot for.
-        internal void NoteCreated(ReconcilerContext ctx, VisualElement element, ComponentFiber? owner)
+        internal void NoteCreated(ReconcilerContext ctx, HostInstance element, ComponentFiber? owner)
         {
             if (!FiberStrictMode.Enabled) return;
             _created[element] = owner;
-            var row = ctx.HostConfig.SlotOwnerOf(element.AsInstance());
-            _created[row.Element()] = owner;
-            _created[ctx.HostConfig.WrappedIn(row).Element()] = owner;
+            var row = ctx.HostConfig.SlotOwnerOf(element);
+            _created[row] = owner;
+            _created[ctx.HostConfig.WrappedIn(row)] = owner;
         }
 
         internal int Mark => _reached.Count;
@@ -262,12 +262,12 @@ namespace Velvet
         internal void Reach(ComponentFiber fiber)
         {
             if (!FiberStrictMode.Enabled) return;
-            _reached.Add(new Mounted(fiber, null,
+            _reached.Add(new Mounted(fiber, default,
                 fiber.PendingLayoutEffects is { } layout ? new List<HookEffectSlot>(layout) : null,
                 fiber.PendingEffects is { } passive ? new List<HookEffectSlot>(passive) : null));
         }
 
-        internal void Reach(VisualElement element)
+        internal void Reach(HostInstance element)
         {
             if (_created.ContainsKey(element)) _reached.Add(new Mounted(null, element));
         }
@@ -317,23 +317,23 @@ namespace Velvet
         }
 
         private bool IsNew(object node, HashSet<ComponentFiber> mounted)
-            => node is ComponentFiber fiber ? mounted.Contains(fiber) : _created.ContainsKey((VisualElement)node);
+            => node is ComponentFiber fiber ? mounted.Contains(fiber) : _created.ContainsKey(new HostInstance(node));
 
         // What React's fiber for node sits under: the element its component rendered it into, or else the component.
         private object? Above(LogicalElementTree tree, object node)
         {
             if (node is ComponentFiber fiber)
             {
-                return tree.RowParentOf(fiber).ElementOrNull() is { } mount && _created.TryGetValue(mount, out var renderer)
+                return tree.RowParentOf(fiber) is { IsNone: false } mount && _created.TryGetValue(mount, out var renderer)
                     && ReferenceEquals(renderer, fiber.Parent)
-                    ? mount
+                    ? mount.Value
                     : fiber.Parent;
             }
-            var element = (VisualElement)node;
+            var element = new HostInstance(node);
             _created.TryGetValue(element, out var owner);
-            return tree.ParentOf(element.AsInstance()).ElementOrNull() is { } parent && _created.TryGetValue(parent, out var above)
+            return tree.ParentOf(element) is { IsNone: false } parent && _created.TryGetValue(parent, out var above)
                 && ReferenceEquals(above, owner)
-                ? parent
+                ? parent.Value
                 : owner;
         }
 
@@ -383,12 +383,12 @@ namespace Velvet
 
         private static void Run(ReconcilerContext ctx, List<Mounted> down, List<Mounted> up)
         {
-            var refs = new Dictionary<VisualElement, (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)>();
+            var refs = new Dictionary<HostInstance, (System.Delegate Callback, ComponentFiber? Owner)>();
             foreach (var (fiber, element, layout, _) in down)
             {
-                if (element != null)
+                if (!element.IsNone)
                 {
-                    if (ctx.TakeRefDown(element.AsInstance()) is { } taken) refs[element] = taken;
+                    if (ctx.TakeRefDown(element) is { } taken) refs[element] = taken;
                 }
                 else if (IsShown(fiber!))
                 {
@@ -402,9 +402,9 @@ namespace Velvet
             }
             foreach (var (fiber, element, layout, _) in up)
             {
-                if (element != null)
+                if (!element.IsNone)
                 {
-                    if (refs.TryGetValue(element, out var taken)) ctx.PutRefBack(element.AsInstance(), taken.Callback, taken.Owner);
+                    if (refs.TryGetValue(element, out var taken)) ctx.PutRefBack(element, taken.Callback, taken.Owner);
                 }
                 else if (IsShown(fiber!))
                 {

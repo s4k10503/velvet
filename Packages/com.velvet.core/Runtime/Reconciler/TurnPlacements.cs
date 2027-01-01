@@ -86,7 +86,7 @@ namespace Velvet
             foreach (var (row, i) in _lastInsert)
             {
                 if (i < _pass.ApplyingAt) continue;
-                var key = (ops[i].Container, _pass.Lists.PortalOf(row)?.Placeholder.AsInstance() ?? default);
+                var key = (ops[i].Container, _pass.Lists.PortalOf(row)?.Placeholder ?? default);
                 if (!_pending.TryGetValue(key, out var pending))
                 {
                     _pending[key] = pending = _freePending.Count > 0 ? _freePending.Pop() : new Pending();
@@ -238,7 +238,7 @@ namespace Velvet
                 var row = container;
                 if (inPortal || staging != null)
                 {
-                    row = inPortal ? portal : staging!.Placeholder.AsInstance();
+                    row = inPortal ? portal : staging!.Placeholder;
                     while (unit is { Portal: { IsNone: true } }) unit = unit.Outer;
                     portal = unit?.Outer != null ? PortalAround(unit.Outer)
                         : ctx.PortalState.TryGetValue(row, out var left) ? FiberCommitWork.EnclosingPortalOf(left.DeclaringFiber) : default;
@@ -307,12 +307,12 @@ namespace Velvet
 
         private bool IsOf(PlacementUnit unit, HostInstance container)
             => unit.Container == container
-                || (unit.Container.Value is PortalContainer { Destination: { } target } && _pass.Lists.ContentOf(target.AsInstance()) == container);
+                || (unit.Container.Value is PortalContainer { Destination: { IsNone: false } target } && _pass.Lists.ContentOf(target) == container);
 
         private bool IsTargetOf(ReconcilerContext ctx, HostInstance portal, HostInstance container)
         {
-            if (!ctx.PortalState.TryGetValue(portal, out var placed) || placed.Container?.Destination is not { } target) return false;
-            return _pass.Lists.ContentOf(target.AsInstance()) == container;
+            if (!ctx.PortalState.TryGetValue(portal, out var placed) || placed.Container?.Destination is not { IsNone: false } target) return false;
+            return _pass.Lists.ContentOf(target) == container;
         }
 
         private HostInstance PortalAround(PlacementUnit? unit)

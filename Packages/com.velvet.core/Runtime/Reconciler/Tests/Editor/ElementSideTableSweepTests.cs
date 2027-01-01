@@ -32,7 +32,8 @@ namespace Velvet.Tests
 
         private static bool IsSideTable(PropertyInfo property)
             => property.PropertyType.IsGenericType
-               && property.PropertyType.GetGenericTypeDefinition() == typeof(ElementSideTable<>);
+               && property.PropertyType.GetGenericTypeDefinition() is var table
+               && (table == typeof(ElementSideTable<>) || table == typeof(InstanceSideTable<>));
 
         private IEnumerable<(string Name, IDictionary Table)> SideTables()
             => _context.StatePropertiesForTest()

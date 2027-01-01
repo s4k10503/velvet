@@ -12,13 +12,15 @@ namespace Velvet
     {
         private readonly ReconcilerContext _ctx;
         private readonly FiberNodePatcher _patcher;
+        private readonly PortalWalk _portals;
         private readonly FiberElementCleaner _cleaner;
         private IReconcilerHost _host = null!;
 
-        public NodeCreateWalk(ReconcilerContext ctx, FiberNodePatcher patcher, FiberElementCleaner cleaner)
+        public NodeCreateWalk(ReconcilerContext ctx, FiberNodePatcher patcher, PortalWalk portals, FiberElementCleaner cleaner)
         {
             _ctx = ctx;
             _patcher = patcher;
+            _portals = portals;
             _cleaner = cleaner;
         }
 
@@ -48,7 +50,7 @@ namespace Velvet
             var row = Finish(made);
             _ctx.RecordElementNode(made.Instance, node);
 #if UNITY_EDITOR
-            _ctx.StrictMounts.NoteCreated(_ctx, row.Element(), owner);
+            _ctx.StrictMounts.NoteCreated(_ctx, row, owner);
 #endif
             if (_ctx.WaveRecords && owner != null)
             {
@@ -68,7 +70,7 @@ namespace Velvet
                     MountPortal(made.Instance, portal);
                     break;
                 case WorldSpaceNode worldSpace:
-                    StagePortal(made.Instance, worldSpace, worldSpace.Children, target: null, targetId: null);
+                    StagePortal(made.Instance, worldSpace, worldSpace.Children, target: default, targetId: null);
                     break;
                 case ComponentNode component:
                     // Reached from a VirtualList item and nothing else: the item renderer's
@@ -109,7 +111,7 @@ namespace Velvet
                     host.ExitChildren(made);
                 }
             }
-            _ctx.SyncRefCallback(made.Instance, node.RefCallback);
+            _ctx.SyncRefCallback(made.Instance, node.HostRef);
         }
 
         private void RenderUnderProvider(in HostUpdate made, ContextProviderNode provider)
@@ -151,7 +153,7 @@ namespace Velvet
             _ctx.ChildLists.MarkCreated(instance);
             try
             {
-                _host.ReconcileChildren(container.Element(), Array.Empty<VNode>(), children);
+                _host.ReconcileChildren(container, Array.Empty<VNode>(), children);
             }
             catch (FiberSuspendSignal)
             {
@@ -167,12 +169,12 @@ namespace Velvet
 
         private void MountPortal(HostInstance placeholder, PortalNode portalNode)
         {
-            // TargetId, Layer and TargetElement are a one-of triple; a hand-built node violating
+            // TargetId, Layer and HostTarget are a one-of triple; a hand-built node violating
             // that has no meaningful routing, so it warns and mounts an inert placeholder rather
             // than silently picking a side.
             var hasTargetId = !string.IsNullOrEmpty(portalNode.TargetId);
             var hasLayer = portalNode.Layer != null;
-            var hasElement = portalNode.TargetElement != null;
+            var hasElement = portalNode.HostTarget != null;
             var kinds = (hasTargetId ? 1 : 0) + (hasLayer ? 1 : 0) + (hasElement ? 1 : 0);
             if (kinds != 1)
             {
@@ -181,29 +183,16 @@ namespace Velvet
                 return;
             }
 
-            // A layer portal resolves its target where the pass places its children
-            // (ChildReconciler.PlacePortalMounts) — the framework layer host is
-            // created lazily there, once the placeholder is attached and the declaring panel
-            // is therefore known. The other two resolve here, keeping the registry portal's
-            // not-registered warning a mount-time signal.
-            VisualElement? target = null;
-            if (hasElement)
+            // A layer's target is made where the pass places its children (ChildReconciler.PlacePortalMounts), once the
+            // placeholder is attached and the declaring panel is therefore known. The other two are asked for here,
+            // which keeps an unregistered id's warning a mount-time signal.
+            var target = hasLayer ? default : _ctx.HostConfig.FindPortalTarget(placeholder, portalNode);
+            if (!hasLayer && target.IsNone)
             {
-                // Already resolved by the caller. Nothing can be missing and nothing heals later:
-                // a container that changes is a different portal, which ReconcileKeying.CanPatch
-                // turns into a remount rather than a patch.
-                target = FiberNodePatcher.PortalContainerOf(portalNode.TargetElement);
-            }
-            else if (!hasLayer)
-            {
-                target = FiberNodePatcher.PortalContainerOf(FiberPortalRegistry.Get(portalNode.TargetId!));
-                if (target == null)
-                {
-                    FiberLogger.LogWarning("Portal", $"Target \"{portalNode.TargetId}\" is not registered. Its children mount once an element is registered under that id.");
-                    _ctx.PortalState[placeholder] = new PortalRecord(
-                        Container: null, Target: default, portalNode.TargetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
-                    return;
-                }
+                PortalWalk.ReportUnregistered(portalNode);
+                _ctx.PortalState[placeholder] = new PortalRecord(
+                    Container: null, Target: default, portalNode.TargetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
+                return;
             }
 
             StagePortal(placeholder, portalNode, portalNode.Children, target, portalNode.TargetId);
@@ -213,20 +202,19 @@ namespace Velvet
         // render here, in tree order and under the context of that position, into the PortalContainer that
         // ChildReconciler.PlacePortalMounts empties into the target. Queued ahead of the children's walk, whose own
         // Portals and relocated elements then find their parents on the target.
-        private void StagePortal(HostInstance placeholder, VNode node, VNode?[]? children, VisualElement? target, string? targetId)
+        private void StagePortal(HostInstance placeholder, VNode node, VNode?[]? children, HostInstance target, string? targetId)
         {
-            var element = placeholder.Element();
-            var staging = new PortalContainer(element, node, target);
+            var staging = new PortalContainer(placeholder, node, target);
             _ctx.ChildLists.MarkCreated(placeholder);
             _ctx.ChildLists.MarkCreated(staging.AsInstance());
             _ctx.PortalState[placeholder] = new PortalRecord(
                 staging, Target: default, targetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
-            _ctx.PendingHostPlaceholders.Add(element);
+            _ctx.PendingHostPlaceholders.Add(placeholder);
             _ctx.PendingPortalMounts.Add((placeholder, default));
-            using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target));
+            using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target.ElementOrNull()));
             try
             {
-                _patcher.MountPortalChildren(element, staging, children ?? Array.Empty<VNode>());
+                _portals.MountChildren(placeholder, staging, children ?? Array.Empty<VNode>());
             }
             catch (FiberSuspendSignal)
             {
@@ -235,7 +223,7 @@ namespace Velvet
             }
             catch
             {
-                _cleaner.CleanupElement(element);
+                _cleaner.CleanupElement(placeholder.Element());
                 throw;
             }
             ChildListWrites.RecordPortalEnd(placeholder, _ctx.FiberStack.Current);
@@ -256,11 +244,11 @@ namespace Velvet
             // The attempt it was created in is taken back whole (PassSpan).
             if (_ctx.Pass.Span != null && ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
             if (_ctx.PendingHostPlaceholders.Count == 0) return;
-            foreach (var placeholder in new List<VisualElement>(_ctx.PendingHostPlaceholders))
+            foreach (var placeholder in new List<HostInstance>(_ctx.PendingHostPlaceholders))
             {
-                if (!IsAtOrUnder(placeholder.AsInstance(), element)) continue;
+                if (!IsAtOrUnder(placeholder, element)) continue;
                 _ctx.PendingHostPlaceholders.Remove(placeholder);
-                _ctx.PortalState.Remove(placeholder.AsInstance());
+                _ctx.PortalState.Remove(placeholder);
             }
         }
 

@@ -597,7 +597,7 @@ namespace Velvet
             var (element, row, parent) = trail.Way[next];
             if (trail.Expanded)
             {
-                return ctx.WalkPlaces.TryGetValue(element.Element(), out var place) && place == (position.SlotPath, nodeIndex);
+                return ctx.WalkPlaces.TryGetValue(element, out var place) && place == (position.SlotPath, nodeIndex);
             }
             if (trail.Depth == 0 && walk.RootSlotUnknown) return true;
             if (!IsElementOf(ctx, element, node)) return false;
@@ -610,7 +610,7 @@ namespace Velvet
         // By instance for a node a walk is handed again, and by key for one rendered anew: the walked array can be a
         // render behind or ahead of the one the element was last patched from.
         private static bool IsElementOf(ReconcilerContext ctx, HostInstance element, VNode node)
-            => ctx.ElementNodes.TryGetValue(element.Element(), out var recorded) && SameSibling(recorded, node);
+            => ctx.ElementNodes.TryGetValue(element, out var recorded) && SameSibling(recorded, node);
 
         private static bool SameSibling(VNode? sibling, VNode node)
             => ReferenceEquals(sibling, node)
@@ -626,13 +626,15 @@ namespace Velvet
             return seen > 1;
         }
 
-        // The element whose children go into container: the outermost one naming it as its contentContainer.
+        // The element whose children go into container: the outermost one whose rows stand where container's do. container
+        // itself can name a further one (HostConfig.ContainerOf goes one step), so both are followed to their end.
         private static HostInstance ElementPuttingChildrenIn(HostConfig host, HostInstance container)
         {
             var element = container;
+            var rows = host.Rows.ContentOf(container);
             for (var above = host.ParentOf(container); !above.IsNone; above = host.ParentOf(above))
             {
-                if (above.Element().contentContainer.AsInstance() == container) element = above;
+                if (host.Rows.ContentOf(above) == rows) element = above;
             }
             return element;
         }

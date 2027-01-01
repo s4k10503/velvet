@@ -200,7 +200,7 @@ namespace Velvet
                 at = pass.Lists.SlotHolderOf(at);
                 into.Add(at);
                 var container = pass.Lists.ContainerOf(at);
-                at = container.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : container;
+                at = container.Value is PortalContainer portal ? portal.Placeholder : container;
             }
         }
 

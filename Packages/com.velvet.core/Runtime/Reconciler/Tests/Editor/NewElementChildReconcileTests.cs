@@ -30,7 +30,7 @@ namespace Velvet.Tests
 
             public bool NothingOwedBelow() => _inner.NothingOwedBelow();
 
-            public void ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart = 0)
+            public void ReconcileChildren(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart = 0)
             {
                 ChildReconciles++;
                 _inner.ReconcileChildren(parent, oldChildren, newChildren, slotStart);

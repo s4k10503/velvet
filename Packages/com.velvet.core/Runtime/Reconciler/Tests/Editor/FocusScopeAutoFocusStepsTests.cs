@@ -140,7 +140,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var binding = Binding(autoFocus: true);
-            SuspenseHiddenElements.Hide(_target);
+            Context.HostConfig.SetHidden(_target.AsInstance(), true);
 
             // Act
             Call("FireAutoFocusOnce", _target, binding);

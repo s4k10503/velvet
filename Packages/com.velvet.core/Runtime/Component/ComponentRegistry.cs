@@ -867,9 +867,9 @@ namespace Velvet
         }
 
         // The row of the container that holds anchor, or -1 for an anchor that is the container or outside it.
-        private static int RowHolding(HostInstance anchor, HostInstance container, Dictionary<HostInstance, int> rowOf)
+        private int RowHolding(HostInstance anchor, HostInstance container, Dictionary<HostInstance, int> rowOf)
         {
-            for (var ve = anchor; !ve.IsNone && ve != container; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (var ve = anchor; !ve.IsNone && ve != container; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (rowOf.TryGetValue(ve, out var row)) return row;
             }
@@ -1021,11 +1021,10 @@ namespace Velvet
             {
                 (into ??= new List<ComponentFiber>()).Add(wrapped);
             }
-            var host = element.Element();
-            var count = ChildListWrites.HierarchyCount(host);
+            var count = _ctx.ChildLists.HierarchyCount(element);
             for (var i = 0; i < count; i++)
             {
-                CollectFibersInSubtree(ChildListWrites.HierarchyChild(host, i).AsInstance(), ref into);
+                CollectFibersInSubtree(_ctx.ChildLists.HierarchyChild(element, i), ref into);
             }
         }
 
@@ -1080,9 +1079,9 @@ namespace Velvet
             DisposeTogether(doomed);
         }
 
-        private static bool IsInsideAny(HostInstance mountPoint, HashSet<HostInstance> roots)
+        private bool IsInsideAny(HostInstance mountPoint, HashSet<HostInstance> roots)
         {
-            for (var ve = mountPoint; !ve.IsNone; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (var ve = mountPoint; !ve.IsNone; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (roots.Contains(ve)) return true;
             }

@@ -72,6 +72,44 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo(place));
         }
 
+        // GREEN_ON_BASE(characterization): the base compares an element's own contentContainer with the container, which is one step too.
+        // Comparing the end of the one's chain with the container itself reddens it.
+        [Test]
+        public void Given_OneReaderNodeInTwoPanelsAroundAScrollView_When_TheSecondReaderRendersAlone_Then_ItReadsTheSecondsProvider()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(SharedReaderInPanelsRender, key: "root"));
+            s_reading = null;
+
+            // Act
+            s_readersByMount["b"].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the reader did not render.
+            Assert.That(s_reading, Is.EqualTo("b"));
+        }
+
+        // Its children go to an element whose own children go to another.
+        private sealed class ScrollingPanel : VisualElement
+        {
+            private readonly ScrollView _scrollView = new();
+
+            public ScrollingPanel() => hierarchy.Add(_scrollView);
+
+            public override VisualElement contentContainer => _scrollView;
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SharedReaderInPanelsRender()
+        {
+            var shared = V.Component(ReaderRender, key: "reader");
+            return V.Fragment(children: new VNode[]
+            {
+                V.Provider(s_theme, "a", new VNode[] { V.Custom<ScrollingPanel>(children: new VNode[] { shared }) }),
+                V.Provider(s_theme, "b", new VNode[] { V.Custom<ScrollingPanel>(children: new VNode[] { shared }) }),
+            });
+        }
+
         [Component(Compiler = false)]
         private static VNode SharedSuspenseRender(string suspendsAt)
             => PlacedTwice(V.Suspense(fallback: V.Component(ReaderRender, key: "reader"), children: new VNode[]
