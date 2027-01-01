@@ -195,6 +195,17 @@ namespace Velvet.Tests
             return shown ? InnerPresence(keys, true) : null;
         }
 
+        // A Portal with no presence around it, whose propagating presence comes and goes with s_show.
+        [Component]
+        private static VNode PortalOfAPresence()
+        {
+            var shown = Hooks.UseStore(s_show, s => s.On);
+            return V.Div(children: new VNode[]
+            {
+                V.Portal(s_portalTarget, new[] { shown ? InnerPresence("x", true) : null }),
+            });
+        }
+
         // A presence between the outer one and the stateful inner one, with the inner one under an element.
         private static VNode MiddlePresence() => V.AnimatePresence(key: "middle", propagate: s_middlePropagate,
             children: new VNode[]
@@ -355,6 +366,41 @@ namespace Velvet.Tests
             // Assert
             Assert.That((heldWhileExiting, HostChildCount, InnerItem == null),
                 Is.EqualTo(((1, true), 0, true)));
+        }
+
+        // GREEN_ON_BASE(refactor): the base meets an element where the Portal's rows are staged.
+        // Casting every ancestor ReconcilerContext.PresenceChildOf walks to an element reddens it.
+        [Test]
+        public void Given_APropagatingPresenceInAPortalWithNoneAroundIt_When_ItMounts_Then_ItsChildIsInTheTarget()
+        {
+            // Arrange
+            s_portalTarget = new VisualElement();
+            s_show = new FlagStore(true);
+
+            // Act
+            using var mounted = V.Mount(Root, V.Component(PortalOfAPresence));
+
+            // Assert
+            Assert.That(s_portalTarget.Q<VisualElement>("inner-x"), Is.Not.Null);
+        }
+
+        // GREEN_ON_BASE(refactor): the base meets an element where the Portal's rows are held.
+        // Casting every ancestor ReconcilerContext.PresenceChildOf walks to an element reddens it.
+        [Test]
+        public void Given_AMountedPortalWithNoPresenceAroundIt_When_APropagatingOneIsAddedToIt_Then_ItsChildIsInTheTarget()
+        {
+            // Arrange
+            s_portalTarget = new VisualElement();
+            s_show = new FlagStore(false);
+            using var mounted = V.Mount(Root, V.Component(PortalOfAPresence));
+            mounted.DrainForTest();
+
+            // Act
+            s_show.Set(true);
+            Drain(mounted);
+
+            // Assert
+            Assert.That(s_portalTarget.Q<VisualElement>("inner-x"), Is.Not.Null);
         }
 
         [TestCase("wrapper")]

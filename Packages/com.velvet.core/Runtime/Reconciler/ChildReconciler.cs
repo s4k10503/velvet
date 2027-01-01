@@ -192,7 +192,7 @@ namespace Velvet
             _ctx.ReconcileParent = parent;
             try
             {
-                using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(parent.ElementOrNull()));
+                using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(PortalContainer.HostOf(parent).ElementOrNull()));
                 ReconcileUnder(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
             }
             finally
@@ -205,7 +205,7 @@ namespace Velvet
             double frameBudgetMs, int slotStart, int slotLimit)
         {
             if (_ctx.IsAborted) return;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, parent.ElementOrNull());
+            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(parent).ElementOrNull());
 
             // Slot indices are LOGICAL throughout: a slot counts rendered children only, and the
             // reconciler-invisible ones (a relocated z-* element, a filter bounds spacer, a ring band)
@@ -374,7 +374,7 @@ namespace Velvet
             for (var i = 0; i < pending.Count;)
             {
                 var (placeholder, relocated) = pending[i];
-                if (relocated != null && relocated.Place <= place && _ctx.HostConfig.ParentOf(placeholder).ElementOrNull() is { } parent and not PortalContainer
+                if (relocated != null && relocated.Place <= place && _ctx.HostConfig.ParentOf(placeholder).ElementOrNull() is { } parent
                     && _ctx.ChildLists.ParentOf(placeholder) == parent.AsInstance())
                 {
                     pending.RemoveAt(i);
@@ -545,7 +545,7 @@ namespace Velvet
 
             var state = PendingIndexedState.Value;
             PendingIndexedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, state.Parent.ElementOrNull());
+            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(state.Parent).ElementOrNull());
             // Read only when the resume unwinds, for the reason Reconcile's own initialiser carries.
             // Deriving the outcome inside the finally instead is what this shape rejects: measured, the
             // unwound resume then retires an entry whose slots the unfinished diff never emptied.
@@ -572,7 +572,7 @@ namespace Velvet
 
             var state = PendingKeyedState;
             PendingKeyedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, state.Parent.ElementOrNull());
+            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(state.Parent).ElementOrNull());
             // Same initialiser discipline as ContinueIndexed.
             var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
             try

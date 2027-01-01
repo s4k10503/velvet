@@ -26,6 +26,7 @@ namespace Velvet.Tests
             typeof(PlacementAnchors).FullName!,
             typeof(PortalRowOrder).FullName!,
             typeof(ReconcilePass).FullName!,
+            typeof(StagedRows).FullName!,
             typeof(TurnPlacements).FullName!,
         };
 

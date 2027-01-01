@@ -459,6 +459,27 @@ namespace Velvet.Tests
             Assert.That(log, Is.EqualTo("lay-x:D[DEA] lay-x:E[EA] ins:A[A] lay-x:A[A]"));
         }
 
+        // GREEN_ON_BASE(refactor): the base holds a Portal's rows in an element, which its host looks up as any other.
+        // Having ReconcilerContext.SlotHolderOf ask the host about every instance reddens it.
+        [Test]
+        public void Given_AStackedElementBesideAPortal_When_TwoOfThePortalsComponentsAreDeleted_Then_EachFindsTheOnesAheadOfItGone()
+        {
+            // Act
+            var log = LogOfTheUpdate(updated => new VNode[]
+            {
+                V.Div(key: "z", className: "z-10"),
+                V.Portal(s_target, children: new[]
+                {
+                    updated ? null : Look("D"),
+                    updated ? null : Look("E"),
+                    Look("A", updated),
+                }, key: "p"),
+            }, intoAPortal: true);
+
+            // Assert
+            Assert.That(log, Is.EqualTo("lay-x:D[DEA] lay-x:E[EA] ins:A[A] lay-x:A[A]"));
+        }
+
         #endregion
     }
 }

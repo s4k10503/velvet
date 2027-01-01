@@ -69,7 +69,7 @@ namespace Velvet
 
         private static VisualElement? FirstStamped(HostConfig host, VisualElement? element)
         {
-            for (; element != null; element = ChildListWrites.ParentOf(element))
+            for (; element != null; element = ChildListWrites.Above(element))
             {
                 if (host.OwnerOf(element.AsInstance()) != null) return element;
             }

@@ -139,7 +139,7 @@ namespace Velvet
             // SyncClipPathGeometry toggles overflow as the mask comes and goes.
             wrapper.style.overflow = spec != null ? Overflow.Hidden : Overflow.Visible;
             // Read ahead of the reparenting below, which gives an element still being built a parent.
-            var live = element.hierarchy.parent != null;
+            var live = ChildListWrites.IsHeld(element);
             ChildListWrites.Add(wrapper, element); // reparents element from its current parent (if any) into the wrapper
 
             var binding = new ClipPathBinding(wrapper) { Spec = spec, Inner = element, Correction = correction };
@@ -175,17 +175,18 @@ namespace Velvet
         // Wraps an already-mounted element in place, inserting the wrapper at the element's slot.
         private void WrapClipPathInPlace(VisualElement element, ClipPathSpec? spec, bool correction = false)
         {
-            var parent = ChildListWrites.ParentOf(element);
-            if (parent == null)
+            var lists = ChildListWrites.OfElements;
+            var parent = lists.ParentOf(element.AsInstance());
+            if (parent.IsNone)
             {
                 // Not in the hierarchy (defensive): build the binding but there is no slot to insert into.
                 BuildClipPathWrapper(element, spec, correction);
                 return;
             }
-            var index = ChildListWrites.PhysicalIndexOf(parent, element);
+            var index = lists.PhysicalIndexOf(parent, element.AsInstance());
             using var queued = WrapperInfrastructure.QueueWhereMounted(parent, element);
             var wrapper = BuildClipPathWrapper(element, spec, correction); // removes element from parent
-            ChildListWrites.Insert(parent, index, wrapper);
+            lists.Insert(parent, index, wrapper.AsInstance());
         }
 
         // The wrapper a rotated layoutId Motion inside a stretching one is drawn through, so the counter-scale
@@ -216,7 +217,7 @@ namespace Velvet
         {
             var wrapper = binding.Wrapper;
             // Not through WriteAtCommit, which would drop it for a torn-down element and leave the baked images.
-            if (ChildListWrites.IsRecording && element.hierarchy.parent != null) ChildListWrites.RecordWrite(binding.DisposeImage);
+            if (ChildListWrites.IsRecording && ChildListWrites.IsHeld(element)) ChildListWrites.RecordWrite(binding.DisposeImage);
             else binding.DisposeImage();
             if (binding.OnGeometry != null)
             {

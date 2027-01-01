@@ -480,6 +480,28 @@ namespace Velvet.Tests
                 Is.EqualTo(((PickingMode?)PickingMode.Ignore, (PickingMode?)PickingMode.Ignore)));
         }
 
+        [Test]
+        public void Given_AComponentInAPortalIntoAnotherTreesNoneScope_When_ItAddsARowOfItsOwn_Then_TheRowIgnoresPicking()
+        {
+            // Arrange
+            using var show = new PointerEventsFlagStore(false);
+            s_show = show;
+            using var outer = V.Mount(_root, V.Div(name: "scope", className: "pointer-events-none",
+                children: new VNode[] { V.Div(name: "layer") }));
+            s_layer = _root.Q<VisualElement>("layer");
+            using var portalling = V.Mount(new VisualElement(), V.Div(children: new VNode[]
+            {
+                V.Portal(s_layer, children: new VNode[] { V.Component(ShownToggle, key: "toggle") }),
+            }));
+
+            // Act
+            show.Set(true);
+            portalling.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(s_layer.Q<Toggle>("toggle")?.pickingMode, Is.EqualTo(PickingMode.Ignore));
+        }
+
         // Read by name, so a tree without the set reads -1 rather than failing to build.
         private static int PendingWalkAnchors(ReconcilerContext context)
         {

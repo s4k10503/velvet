@@ -63,30 +63,31 @@ namespace Velvet
         // contract asks.
         internal static void RemoveWrapperRestoreInner(VisualElement element, VisualElement wrapper)
         {
-            var parent = ChildListWrites.ParentOf(wrapper);
-            if (parent == null)
+            var lists = ChildListWrites.OfElements;
+            var parent = lists.ParentOf(wrapper.AsInstance());
+            if (parent.IsNone)
             {
                 ChildListWrites.RemoveFromHierarchy(element);
                 return;
             }
-            var index = ChildListWrites.PhysicalIndexOf(parent, wrapper);
+            var index = lists.PhysicalIndexOf(parent, wrapper.AsInstance());
             using var queued = QueueWhereMounted(parent, wrapper);
             if (ChildListWrites.IsRecordingViaQueue)
             {
                 ChildListWrites.RemoveChild(wrapper, element);
-                ChildListWrites.RemoveChild(parent, wrapper);
+                lists.RemoveChild(parent, wrapper.AsInstance());
             }
             else
             {
                 ChildListWrites.RemoveFromHierarchy(element);
                 ChildListWrites.RemoveFromHierarchy(wrapper);
             }
-            ChildListWrites.Insert(parent, index, element);
+            lists.Insert(parent, index, element.AsInstance());
         }
 
         // A wrapper goes around an element of the tree on screen, or off it, with the pass's writes.
-        internal static ChildListWrites.QueueWriteScope QueueWhereMounted(VisualElement parent, VisualElement child)
-            => child.hierarchy.parent != null && !ChildListWrites.IsCreatedByThePass(parent)
+        internal static ChildListWrites.QueueWriteScope QueueWhereMounted(HostInstance parent, VisualElement child)
+            => ChildListWrites.IsHeld(child) && !ChildListWrites.IsCreatedByThePass(parent)
                 ? ChildListWrites.QueueWrite()
                 : default;
 

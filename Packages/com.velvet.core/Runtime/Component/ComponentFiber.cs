@@ -1109,8 +1109,7 @@ namespace Velvet
         internal HostInstance MountPoint { get; set; }
 
         // The instance on screen the rows are children of, which for a Portal's rows is its target.
-        internal HostInstance MountHost
-            => MountPoint.ElementOrNull() is { } element ? ChildListWrites.HostOf(element).AsInstance() : MountPoint;
+        internal HostInstance MountHost => PortalContainer.HostOf(MountPoint);
 
         /// <summary>
         /// Absolute starting index in <see cref="MountPoint"/>.children at which this fiber's

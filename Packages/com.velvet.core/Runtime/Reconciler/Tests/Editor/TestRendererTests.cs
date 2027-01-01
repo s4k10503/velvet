@@ -15,11 +15,13 @@ namespace Velvet.Tests
     internal sealed class TestRendererTests
     {
         private EventLog _log = null!;
+        private TestNode _target = null!;
 
         [SetUp]
         public void SetUp()
         {
             _log = new EventLog();
+            _target = TestNode.Container();
         }
 
         private TestRenderer Create(VNode tree) => TestRenderer.Create(_log.Provide(tree), log: _log);
@@ -332,6 +334,34 @@ namespace Velvet.Tests
             Assert.That(_log.ToString(), Is.EqualTo("unref host:remove:root"));
         }
 
+        [Test]
+        public void Given_APortalIntoWhatTheHostMade_When_ItIsMounted_Then_ItsRowsAreThere()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(PortalIntoAContainer, _target));
+
+            // Act
+            renderer.Act();
+
+            // Assert
+            Assert.That(_target.ToString(), Is.EqualTo("<Label name=\"held\">\n  \"held\"\n</Label>"));
+        }
+
+        [Test]
+        public void Given_APortalIntoWhatTheHostMade_When_ItLeaves_Then_ItsRowsAreTakenOut()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(PortalIntoAContainer, _target));
+            renderer.Act();
+            _log.Clear();
+
+            // Act
+            renderer.Act(() => _log.Setter<bool>("shown").Invoke(false));
+
+            // Assert
+            Assert.That(HostWrites(), Is.EqualTo("host:remove:held"));
+        }
+
         private sealed class ThrowingHost : TestHost
         {
             internal ThrowingHost(EventLog log) : base(log)
@@ -370,6 +400,16 @@ namespace Velvet.Tests
             {
                 label,
                 V.Button(text: "add", name: "add", onClick: () => setCount.Invoke(previous => previous + 1)),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode PortalIntoAContainer(TestNode target)
+        {
+            var (shown, _) = EventLog.UseState("shown", true);
+            return V.Div(children: new VNode?[]
+            {
+                shown ? new PortalNode { HostTarget = target, Children = new VNode[] { V.Label(text: "held", name: "held") } } : null,
             });
         }
 

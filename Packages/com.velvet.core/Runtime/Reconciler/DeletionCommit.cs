@@ -142,7 +142,7 @@ namespace Velvet
         {
             for (HostInstance ve = element; !ve.IsNone; ve = Ctx.ChildLists.ParentOf(ve))
             {
-                ve = Ctx.HostConfig.SlotHolderOf(ve);
+                ve = Ctx.SlotHolderOf(ve);
                 if (_rowOwners.TryGetValue(ve, out var owner)) return owner;
             }
             return null;

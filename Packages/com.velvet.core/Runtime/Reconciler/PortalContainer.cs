@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -8,11 +7,11 @@ namespace Velvet
     // else their target holds. The target holds them among its own children and other Portals' (ChildListWrites.PortalOf),
     // in the order of their slots.
     //
-    // Staged, it is their parent: from the render that mounts the Portal until ChildReconciler moves them to the target, as
-    // the pass applies its writes or once it has (ReconcilerContext.PendingPortalMounts). The target cannot take them in the
-    // walk: a layer's or a world-space panel's host is made from the panel the placeholder joins. It has no parent of its
-    // own, so that a child joins one panel, once; ChildListWrites.ParentOf answers the placeholder for it.
-    internal sealed class PortalContainer : VisualElement
+    // Staged, it is their parent (StagedRows): from the render that mounts the Portal until ChildReconciler moves them to
+    // the target, as the pass applies its writes or once it has (ReconcilerContext.PendingPortalMounts). The target cannot
+    // take them in the walk: a layer's or a world-space panel's host is made from the panel the placeholder joins. It is
+    // no instance of the host's. ChildListWrites.ParentOf answers the placeholder for it.
+    internal sealed class PortalContainer
     {
         internal PortalContainer(HostInstance placeholder, VNode? node, HostInstance target)
         {
@@ -24,6 +23,13 @@ namespace Velvet
         // For a mounted Portal whose rows go to another target: they are put there as they are rendered.
         internal static PortalContainer On(HostInstance placeholder, HostInstance destination)
             => new(placeholder, node: null, destination) { Destination = destination, Staged = false };
+
+        // For the calls that take a container.
+        internal HostInstance AsInstance() => new(this);
+
+        // The instance that shows container's rows, which for a mounted Portal's is its target. A staged one answers itself.
+        internal static HostInstance HostOf(HostInstance container)
+            => container.Value is PortalContainer { Staged: false } portal ? portal.Destination : container;
 
         internal HostInstance Placeholder { get; }
 
@@ -38,6 +44,9 @@ namespace Velvet
         internal HostInstance Destination { get; set; }
 
         internal bool Staged { get; set; } = true;
+
+        // The rows still staged, in the order of their slots.
+        internal List<HostInstance> Waiting { get; } = new();
 
         // The rows the target holds, in the order of their slots.
         internal List<HostInstance> Rows { get; } = new();

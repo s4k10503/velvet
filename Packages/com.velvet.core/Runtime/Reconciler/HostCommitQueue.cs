@@ -234,7 +234,7 @@ namespace Velvet
         internal void Realign(HostInstance parent)
         {
             if (_ctx.DeferDrainLayoutEffects && _ctx.ChildLists.RecordRealign(parent)) return;
-            ChildLayoutOrder.RebuildInLiveOrder(parent.Element());
+            _ctx.HostConfig.Rows.Realign(PortalContainer.HostOf(parent));
         }
 
         // A presence's host write on element: an exit or enter start, or a PopLayout pin or its restore. Recorded behind
@@ -294,7 +294,14 @@ namespace Velvet
         {
             if (!_ctx.HostConfig.FollowsRows) return;
             if (ChildListWrites.IsRecording) ChildListWrites.RecordPatchRows(Recorded(new HostUpdate(parent, null, null)));
-            else _ctx.HostConfig.CommitChildren(parent);
+            else CommitRows(_ctx.HostConfig, parent);
+        }
+
+        // A staged Portal's rows are followed once they are in their target (ChildReconciler.FinishStaged).
+        internal static void CommitRows(HostConfig host, HostInstance parent)
+        {
+            var shown = PortalContainer.HostOf(parent);
+            if (shown.Value is not PortalContainer) host.CommitChildren(shown);
         }
 
         private RecordedUpdate Recorded(in HostUpdate update) => new(_ctx, update, _ctx.CleanupSerial);
