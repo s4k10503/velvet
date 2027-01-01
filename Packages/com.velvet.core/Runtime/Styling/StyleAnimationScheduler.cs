@@ -882,6 +882,7 @@ namespace Velvet
             }
 
             TakeScopedForExit(element, config.ExitToClasses);
+            _exitPoses[element] = config.ExitToClasses;
             var (fromClasses, startsFrom, replaced) = ReadExitStart(element, config, restoreFromOnCancel);
             var play = new VariantPlay
             {
@@ -4030,8 +4031,11 @@ namespace Velvet
         // resting state carries, which the cancel leaves on the element, or puts back where the exit's swap
         // removed them, rather than removing with the exit's.
         public void CancelExit(VisualElement element, string[]? restingClasses = null, string[]? keptClasses = null)
-            => CancelPending(_pendingExits, element, animateReversal: true, restingOverride: restingClasses,
+        {
+            if (_pendingExits.ContainsKey(element)) _exitPoses.Remove(element);
+            CancelPending(_pendingExits, element, animateReversal: true, restingOverride: restingClasses,
                 keptClasses: keptClasses);
+        }
 
         // Cancels the exit animation on an element being torn down for good (pool return / disposal) — never
         // hands off to a reversal, regardless of whether the element is still attached at the moment this
@@ -4050,7 +4054,14 @@ namespace Velvet
             StopKeeping(element);
             StopRunning(element);
             _interruptedEnters.Remove(element);
+            _exitPoses.Remove(element);
         }
+
+        // The pose each element's last exit went to, which stays on it once that exit has completed.
+        private readonly Dictionary<VisualElement, string[]> _exitPoses = new();
+
+        internal string[]? TakeExitPose(VisualElement element)
+            => _exitPoses.Remove(element, out var classes) ? classes : null;
 
         // Cancels the enter animation on the given element and removes the applied CSS classes and inline styles.
         // An enter whose element no style pass has reached is given that pass first, for the exit that replaces it to start

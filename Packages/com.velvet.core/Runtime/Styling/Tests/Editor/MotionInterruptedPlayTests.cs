@@ -6035,6 +6035,99 @@ namespace Velvet.Tests
             Assert.That(Math.Abs(hovered - 1f) < 1e-3f ? shown / (blur ? 8f : 0.5f) : float.NaN, Is.EqualTo(0f).Within(0.2f));
         }
 
+        private VisualElement HoveredLeaving(TransitionType type)
+        {
+            s_gesture = "opacity-[0.5]";
+            s_poses = Poses("", "opacity-[1]", "opacity-[0]", Exit(type));
+            MountAtRest(GesturedLeaving);
+            Send<PointerOverEvent>(Second);
+            Frame(2000);
+            return Second;
+        }
+
+        [Test]
+        public void Given_AHoveredMotionPartWayOut_When_ItComesBack_Then_ItGoesBackToTheHovers(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var element = HoveredLeaving(type);
+            Remove();
+            Frame(500);
+            var left = element.resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(2000);
+            Frame(2000);
+
+            // Assert — NaN where the exit had not taken it below the hover's.
+            Assert.That(left < 0.45f ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(0.5f).Within(0.01f));
+        }
+
+        [Test]
+        public void Given_AHoveredMotionPartWayOut_When_TheHoverEnds_Then_ItGoesOnToTheExits(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var element = HoveredLeaving(type);
+            var hovered = element.resolvedStyle.opacity;
+            Remove();
+            Frame(500);
+
+            // Act
+            Send<PointerOutEvent>(element);
+            Frame(430);
+
+            // Assert — NaN where the hover did not show.
+            Assert.That(Math.Abs(hovered - 0.5f) < 1e-3f ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(0f).Within(0.1f));
+        }
+
+        // b, leaving as s_setShown says, over a child whose exit outlasts its own.
+        [Component(Compiler = false)]
+        private static VNode LeavingOverALongerExit()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.AnimatePresence(children: shown
+                ? new VNode[]
+                {
+                    V.Motion(key: "b", name: "b", variants: s_poses, animate: "visible", exit: "gone", transition: s_transition,
+                        enterOnMount: false, children: new VNode[]
+                        {
+                            V.Motion(name: "child", variants: new Dictionary<string, MotionVariant>
+                            {
+                                ["visible"] = "opacity-[1]",
+                                ["gone"] = new MotionVariant("opacity-[0]", new StyleTransitionConfig { DurationSec = 9f }),
+                            }, enterOnMount: false),
+                        }),
+                }
+                : Array.Empty<VNode>());
+        }
+
+        [TestCase("scale-[0.5]")]
+        [TestCase(null)]
+        public void Given_AMotionWhoseExitEndedAheadOfItsChilds_When_ItComesBackWithAnotherExit_Then_TheOldOneLetsItGo(string other)
+        {
+            // Arrange
+            s_poses = Poses("", "opacity-[1]", "opacity-[0]", Exit(TransitionType.Tween));
+            MountAtRest(LeavingOverALongerExit);
+            var element = Second;
+            Remove();
+            Frame(1000);
+            Frame(500);
+            var ended = !_mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(element)
+                && element.resolvedStyle.opacity < 0.01f && element.panel != null;
+            if (other == null) s_poses = new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "opacity-[1]" };
+            else s_poses = Poses("", "opacity-[1]", other, Exit(TransitionType.Tween));
+
+            // Act
+            ReAdd();
+            Frame(2000);
+
+            // Assert — NaN where the exit was not over with its element still there.
+            Assert.That(ended ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(1f).Within(0.01f));
+        }
+
         [TestCase("", "app-soft")]
         [TestCase("app-soft", "")]
         public void Given_AMotionBlurredOnAFilterTransitionOfItsOwn_When_APoseWhoseClassBlursItMoreComesOrGoes_Then_ItGoesFromTheOneToTheOther(
@@ -6052,6 +6145,87 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Blur(Second), Is.EqualTo(6f).Within(0.4f));
+        }
+
+        private const string SlowFilter = "transition-filter duration-1000 ease-linear";
+
+        [TestCase("blur-[2px]", "app-soft")]
+        [TestCase("app-soft", "blur-[2px]")]
+        public void Given_APoseOfABlur_When_TheNextGivesAnotherByARule_Then_ItGoesFromTheOneToTheOther(string from, string to)
+        {
+            // Arrange
+            AttachSheet(".app-soft { filter: blur(10px); }");
+            (s_className, s_transition, s_poses) = (SlowFilter, StyleTransitionConfig.None, Poses(from, to, ""));
+            MountAtRest(Gestured);
+
+            // Act
+            SetLabel("visible");
+            Frame(500);
+
+            // Assert
+            Assert.That(Blur(Second), Is.EqualTo(6f).Within(0.4f));
+        }
+
+        private void SetClassName(string className)
+        {
+            s_className = className;
+            Commit(() => s_render.Invoke(1));
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+        }
+
+        [Test]
+        public void Given_AMotionAtAPoseWhoseClassBlursIt_When_ItsOwnBlurUnderneathGoes_Then_NothingChanges()
+        {
+            // Arrange
+            AttachSheet(".app-soft { filter: blur(10px); }");
+            (s_className, s_poses) = ("blur-[2px] " + SlowFilter, Poses("app-soft", "", ""));
+            MountAtRest(Gestured);
+            var before = Blur(Second);
+
+            // Act
+            SetClassName(SlowFilter);
+            Frame(500);
+
+            // Assert — NaN where the pose did not show.
+            Assert.That(Math.Abs(before - 10f) < 0.01f ? Blur(Second) : float.NaN, Is.EqualTo(10f).Within(0.01f));
+        }
+
+        [TestCase("blur-[2px]", "app-soft")]
+        [TestCase("app-soft", "blur-[2px]")]
+        public void Given_ABlurOfTheMotionsOwn_When_OneOfARuleTakesItsPlaceInTheClassName_Then_ItGoesFromTheOneToTheOther(
+            string from, string to)
+        {
+            // Arrange
+            AttachSheet(".app-soft { filter: blur(10px); }");
+            (s_className, s_poses) = (from + " " + SlowFilter, Poses("", "", ""));
+            MountAtRest(Gestured);
+
+            // Act
+            SetClassName(to + " " + SlowFilter);
+            Frame(500);
+
+            // Assert
+            Assert.That(Blur(Second), Is.EqualTo(6f).Within(0.4f));
+        }
+
+        [Test]
+        public void Given_AHoverVariantsBlurOverOneOfARule_When_TheHoverEnds_Then_ItGoesFromTheOneToTheOther()
+        {
+            // Arrange
+            AttachSheet(".app-soft { filter: blur(10px); }");
+            (s_className, s_poses) = ("app-soft hover:blur-[2px] " + SlowFilter, Poses("", "", ""));
+            MountAtRest(Gestured);
+            Send<PointerOverEvent>(Second);
+            Frame(2000);
+            var hovered = Blur(Second);
+
+            // Act
+            Send<PointerOutEvent>(Second);
+            Frame(500);
+
+            // Assert — NaN where the hover did not show.
+            Assert.That(Math.Abs(hovered - 2f) < 0.01f ? Blur(Second) : float.NaN, Is.EqualTo(6f).Within(0.4f));
         }
 
         // b, whose change of pose a sibling that never loads gives up.

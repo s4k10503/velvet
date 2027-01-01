@@ -212,6 +212,23 @@ namespace Velvet
             StyleFilterEngineWrite.Uncover(element);
         }
 
+        // Whether a change that leaves no utility's filter leaves the element a stylesheet rule's, or what it shows already.
+        private static bool FallsToARule(VisualElement element, List<FilterFunction>? to)
+        {
+            if (to != null || element.panel == null) return false;
+            if (StyleFilterEngineWrite.TransitionsWithheld) return false;
+            return element.style.filter.value == null || BorderPreflight.AuthorRuleSets(element, s_filterNames) == true;
+        }
+
+        // For a class pass that took the filter utility off ahead of adding the class whose rule gives the filter now.
+        internal static void YieldToARule(VisualElement element)
+        {
+            if (!s_bindings.TryGetValue(element, out var b) || b.Swapping) return;
+            if (b.Scheduled != null && FallsToARule(element, b.Target)) GiveWay(element);
+        }
+
+        private static readonly string[] s_filterNames = { FilterPropertyName };
+
         // What a change starts from: the inline list, or where there is none, what a rule or the engine's transition shows.
         private static List<FilterFunction>? Shown(VisualElement element)
         {
@@ -227,6 +244,11 @@ namespace Velvet
         {
             s_bindings.TryGetValue(element, out var bound);
             if (Defers(bound, to, givesWay: false)) return true;
+            if (FallsToARule(element, to))
+            {
+                GiveWay(element);
+                return true;
+            }
             // The value a running tween heads for is no change to it: it runs on, and its frame is written back over
             // whatever the element shows now.
             if (bound?.Scheduled != null && SameList(bound.Target, to))

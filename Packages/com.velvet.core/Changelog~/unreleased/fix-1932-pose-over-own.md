@@ -7,3 +7,5 @@
   the value when the Motion leaves. It used to stay at the gesture's value until it was removed.
 - On an element with `transition-filter`, a filter that changes between a `blur-*` or another filter utility and the one a
   stylesheet rule gives now goes from the one to the other. It used to fade through no filter and jump at one end.
+- A child of a `V.AnimatePresence` that comes back with another `exit` pose, once its own exit is over and a Motion inside it
+  still leaves, no longer keeps what the old pose wrote.

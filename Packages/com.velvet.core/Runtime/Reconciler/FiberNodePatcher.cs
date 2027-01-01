@@ -1769,6 +1769,7 @@ namespace Velvet
             // Last: the readers of the live list (StyleClipPathClass.TryExtractLive, LiveClasses) end on the last
             // token of a family, and a token added by this diff sits behind the ones already there.
             StyleFamilyOrder.RestoreLiveOrder(element, newClasses);
+            StyleFilterTransitionDriver.YieldToARule(element);
             return true;
         }
 

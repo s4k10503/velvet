@@ -4435,30 +4435,21 @@ namespace Velvet
             MotionNode? motion)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx, anchor.ElementOrNull());
-            var completedExit = TryResolveVariantExit(motion, element: motionElement);
-            if (completedExit == null)
-            {
-                // A completed classic exit leaves its to classes on the anchor it played on.
-                if (motion?.Transition != null)
-                {
-                    StyleAnimationClassUtils.RemoveClasses(ClassicTarget(anchor.Element(), motionElement.ElementOrNull()), motion.Transition.ExitToClasses,
-                        ctx: _ctx);
-                }
-                return;
-            }
-            if (motionElement.IsNone) return;
-
-            // The completed swap left the element AT variants[exit] with the resting
-            // variants[animate] stripped; the no-initial enter branch plays nothing
-            // and the class diff cannot help (MotionAppliedClasses still records the
-            // resting set as applied). Resolved from the RE-ADDED node's variants — the
-            // ghost node is already retired, so the exact applied arrays are gone; a
-            // re-add that also changed the variants map may leave the old exit class
-            // behind, or skip this restoration entirely when the exit label no longer
-            // resolves — the same staleness any heuristic over the new declaration has.
-            StyleAnimationClassUtils.RemoveClasses(motionElement.Element(), completedExit.ExitToClasses, ctx: _ctx);
-            StyleAnimationClassUtils.AddClasses(motionElement.Element(), completedExit.ExitFromClasses, ctx: _ctx);
-            _patcher.RestoreInlineAfterExit(motionElement.Element(), motion?.ClassNames);
+            var variantExit = TryResolveVariantExit(motion, element: motionElement);
+            var moved = motionElement.ElementOrNull();
+            // The re-added node can name another exit pose, or none, than the one the exit left on the element.
+            var left = moved != null ? _ctx.StyleAnimationScheduler.TakeExitPose(moved) : null;
+            var target = left != null || variantExit != null ? moved : ClassicTarget(anchor.Element(), moved);
+            if (target == null) return;
+            left ??= _ctx.StyleAnimationScheduler.TakeExitPose(target) ?? variantExit?.ExitToClasses ?? motion?.Transition?.ExitToClasses;
+            if (left == null) return;
+            StyleAnimationClassUtils.RemoveClasses(target, left, ctx: _ctx);
+            if (target != moved) return;
+            // The swap of a variant exit took the resting pose off, and the class diff cannot put it back:
+            // MotionAppliedClasses still records it as applied.
+            StyleAnimationClassUtils.AddClasses(target,
+                variantExit?.ExitFromClasses ?? _patcher.RestingClassSet(target, motion?.ClassNames).VariantClasses, ctx: _ctx);
+            _patcher.RestoreInlineAfterExit(target, motion?.ClassNames);
         }
 
         // A child back from an exit cancelled mid-way, and what that exit drew (DrawnByExit), read where the commit
