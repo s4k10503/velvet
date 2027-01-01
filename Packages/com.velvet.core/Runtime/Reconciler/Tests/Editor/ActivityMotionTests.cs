@@ -497,7 +497,7 @@ namespace Velvet.Tests
             Mount(mountedHidden, label =>
             {
                 var motion = V.Motion(key: "child", duration: label == "dim" ? 0.2f : 1f, onEnterComplete: () => completed.Add(label));
-                return V.AnimatePresence(new VNode[] { inAWrapper ? V.Div(key: "wrapper", children: new VNode[] { motion }) : motion });
+                return V.AnimatePresence(new VNode[] { inAWrapper ? V.Div(key: "wrapper", className: "z-10", children: new VNode[] { motion }) : motion });
             });
             AdvancePast(1f);
             Set(s_setLabel, "dim");

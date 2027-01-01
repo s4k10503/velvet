@@ -66,8 +66,13 @@ namespace Velvet.Tests
                     }, key: "item"),
                     V.Activity(slot ? ActivityMode.Hidden : ActivityMode.Visible, new VNode?[]
                     {
-                        options.Portal is { } target ? V.Portal(target, new[] { Slot(Place) }) : Slot(Place),
-                        options.Portal == null ? null : V.Droppable("behind", key: "behind", className: Place),
+                        options.Portal is { } target
+                            ? V.Div(children: new VNode[]
+                            {
+                                V.Portal(target, new[] { Slot(Place) }),
+                                V.Droppable("behind", key: "behind", className: Place),
+                            })
+                            : Slot(Place),
                     }, key: "slot"),
                     options.WithOther ? V.Droppable("other", key: "other", name: "other", className: Place) : null,
                 });
