@@ -159,7 +159,7 @@ namespace Velvet
         // StopPropagation here — a press that never crosses the activation constraint must remain a plain click.
         internal static void Offer(VisualElement source, DndDraggableBinding draggable, ReconcilerContext ctx, EventBase evt)
         {
-            if (draggable.Settings.Disabled || ctx.Host.DragAndDrop.NoDragElements.Contains(source))
+            if (draggable.Settings.Disabled || ctx.Host.DragAndDrop.NoDragElements.ContainsKey(source))
             {
                 return;
             }
@@ -1501,7 +1501,7 @@ namespace Velvet
             {
                 ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(current, out var inner);
                 // A disabled draggable never arms, so it claims nothing.
-                claimed = ctx.Host.DragAndDrop.NoDragElements.Contains(current) || inner is { Settings.Disabled: false };
+                claimed = ctx.Host.DragAndDrop.NoDragElements.ContainsKey(current) || inner is { Settings.Disabled: false };
             }
             return claimed;
         }

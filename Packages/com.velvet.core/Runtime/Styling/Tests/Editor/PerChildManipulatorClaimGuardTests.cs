@@ -52,6 +52,11 @@ namespace Velvet.Tests
         private static bool KeyedByElement(Type type, out Type value)
         {
             value = typeof(void);
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ElementSideTable<>))
+            {
+                value = type.GetGenericArguments()[0];
+                return true;
+            }
             if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Dictionary<,>))
             {
                 return false;
@@ -193,7 +198,7 @@ namespace Velvet.Tests
 
             // Assert — the table count rides along, on the same ratchet as above.
             Assert.That((tables.Count >= 3, string.Join("\n", loose)), Is.EqualTo((true, string.Empty)),
-                "enroll each in _pureElementSideTables so a claim dies with the element that carries it");
+                "enroll each in _elementSideTables so a claim dies with the element that carries it");
         }
     }
 }
