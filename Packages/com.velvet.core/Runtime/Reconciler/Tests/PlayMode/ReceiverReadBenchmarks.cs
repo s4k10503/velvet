@@ -12,7 +12,7 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests.Performance
 {
     /// <summary>
-    /// The scheduler tick of a still panel of 1,000 Divs, in alternating blocks of frames with and without an item that
+    /// The scheduler tick of a panel of 1,000 Divs, still or restyled each frame, in alternating blocks of frames with and without an item that
     /// reads the panel's change receiver by reflection, and 1,000 of each kind of read on their own.
     /// </summary>
     [TestFixture]
@@ -40,7 +40,13 @@ namespace Velvet.Tests.Performance
 
         // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
         [UnityTest, Performance]
-        public IEnumerator IdleFrames_1000Divs_WithAndWithoutTheReflectedItem()
+        public IEnumerator IdleFrames_1000Divs_WithAndWithoutTheReflectedItem() => Run(restyles: false);
+
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
+        [UnityTest, Performance]
+        public IEnumerator RestyleFrames_1000Divs_WithAndWithoutTheReflectedItem() => Run(restyles: true);
+
+        private IEnumerator Run(bool restyles)
         {
             _gameObject = new GameObject("ReceiverReadBenchmarkRoot");
             var document = _gameObject.AddComponent<UIDocument>();
@@ -72,6 +78,8 @@ namespace Velvet.Tests.Performance
             var with = new SampleGroup("Tick.WithTheItem", SampleUnit.Microsecond);
             var without = new SampleGroup("Tick.WithoutTheItem", SampleUnit.Microsecond);
             var frame = new PanelFrameRecorder(PanelName);
+            // The pace RadiusWatchRestyleBenchmarks holds its frames to.
+            using var pace = new TargetFrameRateScope(25);
             frame.Start();
             yield return null;
             for (var block = 0; block < Blocks * 2; block++)
@@ -83,6 +91,7 @@ namespace Velvet.Tests.Performance
                 var before = ran;
                 for (var i = 0; i < Block; i++)
                 {
+                    if (restyles) root[0].ToggleInClassList("opacity-90");
                     yield return null;
                     frame.Capture();
                     Measure.Custom(on ? with : without, frame.Milliseconds(tick) * 1000);
