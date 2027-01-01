@@ -615,6 +615,7 @@ namespace Velvet
         private static void AskAgain(VisualElement element)
         {
             LookForRule(element);
+            MotionPoseSheets.Refresh(element);
             for (var i = 0; i < element.hierarchy.childCount; i++)
             {
                 AskAgain(element.hierarchy[i]);

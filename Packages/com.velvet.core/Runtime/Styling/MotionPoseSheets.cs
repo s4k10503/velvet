@@ -18,8 +18,7 @@ namespace Velvet
     {
         internal const string SheetName = "velvet-motion-pose";
 
-        private const string PoseMark = "velvet-motion-pose";
-        private const string PartPrefix = "velvet-motion-part-";
+        private const string MarkPrefix = "velvet-motion-mark-";
 
         // Added to the specificity of the rule copied, over what a selector reaches by its own parts.
         private const int PoseRank = 1 << 16;
@@ -62,11 +61,15 @@ namespace Velvet
             public string[] Poses = Array.Empty<string>();
             public string[] Exits = Array.Empty<string>();
             // Those of the poses, then those of the exit.
-            public readonly List<StyleSheet> Ranked = new();
+            public List<StyleSheet> Ranked = new();
+            // What lists them.
+            public List<string> Marks = new();
             // By the class each stands for.
-            public readonly Dictionary<string, (string Mark, List<StyleSheet> Sheets)> Parts = new(StringComparer.Ordinal);
+            public readonly Dictionary<string, Part> Parts = new(StringComparer.Ordinal);
             public EventCallback<AttachToPanelEvent>? OnAttached;
         }
+
+        private sealed record Part(string Mark, List<StyleSheet> Sheets, StyleLonghandSet Only, bool Filter);
 
         private static readonly ConditionalWeakTable<VisualElement, Held> s_held = new();
 
@@ -95,7 +98,16 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<StyleSheet, Copies> s_copies = new();
 
-        private static readonly Dictionary<string, string> s_partMarks = new(StringComparer.Ordinal);
+        // The class an element shows a copy by, for what the copy was made for: a copy reaches the elements below its own too.
+        private static readonly Dictionary<string, string> s_marks = new(StringComparer.Ordinal);
+
+        private static string MarkOf(string key)
+        {
+            if (!s_marks.TryGetValue(key, out var mark)) s_marks[key] = mark = MarkPrefix + s_marks.Count;
+            return mark;
+        }
+
+        private static int s_made;
 
         // Has the classes of a Motion's poses rank over its own, where stylesheets alone know both.
         internal static void RankPoses(VisualElement element, MotionNode node)
@@ -104,7 +116,7 @@ namespace Velvet
             var ranked = node.Variants != null && node.ClassNames != null
                 && Array.Exists(node.ClassNames, StyleTransitionHold.Moved.IsKnownToSheetsAlone)
                 ? node.Variants.Values.SelectMany(static pose => V.ParseClassNames(pose.ClassName))
-                    .Where(StyleTransitionHold.Moved.IsKnownToSheetsAlone).Distinct().ToArray()
+                    .Where(StyleTransitionHold.Moved.IsKnownToSheetsAlone).Select(Listed).Distinct().ToArray()
                 : Array.Empty<string>();
             if (ranked.Length == 0 && !s_held.TryGetValue(element, out _)) return;
             var held = s_held.GetOrCreateValue(element);
@@ -118,7 +130,7 @@ namespace Velvet
         {
             if (!Builds) return;
             var ranked = resting.Any(StyleTransitionHold.Moved.IsKnownToSheetsAlone)
-                ? Array.FindAll(exit, StyleTransitionHold.Moved.IsKnownToSheetsAlone)
+                ? exit.Where(StyleTransitionHold.Moved.IsKnownToSheetsAlone).Select(Listed).ToArray()
                 : Array.Empty<string>();
             if (ranked.Length == 0 && !s_held.TryGetValue(element, out _)) return;
             var held = s_held.GetOrCreateValue(element);
@@ -126,6 +138,19 @@ namespace Velvet
             held.Exits = ranked;
             Attach(element, held);
         }
+
+        // For an element that shows its pose again.
+        internal static void EndExit(VisualElement element) => RankExit(element, Array.Empty<string>(), Array.Empty<string>());
+
+        // Takes the copies element shows from the stylesheets above it again, which changed.
+        internal static void Refresh(VisualElement element)
+        {
+            if (!s_held.TryGetValue(element, out var held)) return;
+            Attach(element, held);
+            foreach (var (cls, part) in held.Parts.ToArray()) ShowPart(element, cls, part.Only, part.Filter);
+        }
+
+        private static string Listed(string cls) => StyleArbitraryValueResolver.StripImportant(cls, out _);
 
         private static void Attach(VisualElement element, Held held)
         {
@@ -136,23 +161,24 @@ namespace Velvet
             }
             // The stylesheets above it are not known before.
             if (element.panel == null) return;
-            var wanted = new List<StyleSheet>();
-            if (held.Poses.Length > 0)
-            {
-                wanted.AddRange(CopiesFor(element, "pose " + string.Join(" ", held.Poses),
-                    source => Copy(source, held.Poses, mark: null, PoseRank, null)));
-            }
-            if (held.Exits.Length > 0)
-            {
-                wanted.AddRange(CopiesFor(element, "exit " + string.Join(" ", held.Exits),
-                    source => Copy(source, held.Exits, mark: null, ExitRank, null)));
-            }
+            BorderPreflight.WatchSheets(element, self: true);
+            var (wanted, marks) = (new List<StyleSheet>(), new List<string>());
+            Want("pose", held.Poses, PoseRank);
+            Want("exit", held.Exits, ExitRank);
             if (wanted.SequenceEqual(held.Ranked)) return;
             Detach(element, held.Ranked);
-            held.Ranked.Clear();
-            held.Ranked.AddRange(wanted);
+            foreach (var mark in held.Marks) element.RemoveFromClassList(mark);
+            (held.Ranked, held.Marks) = (wanted, marks);
             foreach (var sheet in wanted) element.styleSheets.Add(sheet);
-            element.EnableInClassList(PoseMark, wanted.Count > 0);
+            foreach (var mark in marks) element.AddToClassList(mark);
+
+            void Want(string kind, string[] classes, int rank)
+            {
+                if (classes.Length == 0) return;
+                var mark = MarkOf(kind + " " + string.Join(" ", classes));
+                wanted.AddRange(CopiesFor(element, mark, source => Copy(source, classes, mark, rank, null)));
+                marks.Add(mark);
+            }
         }
 
         // Shows the values of cls that only names and none other of it, whether or not the class is listed; filter: its
@@ -160,25 +186,25 @@ namespace Velvet
         internal static bool ShowPart(VisualElement element, string cls, StyleLonghandSet only, bool filter = false)
         {
             if (!Builds || element.panel == null) return false;
-            var key = cls + "|" + filter + "|" + string.Join(",", Enumerable.Range(0, StyleUtilityProperties.LonghandCount)
-                .Where(i => only.Contains((StyleLonghand)i)));
-            if (!s_partMarks.TryGetValue(key, out var mark)) s_partMarks[key] = mark = PartPrefix + s_partMarks.Count;
+            BorderPreflight.WatchSheets(element, self: true);
+            cls = Listed(cls);
+            var mark = MarkOf(cls + "|" + filter + "|" + string.Join(",", Enumerable.Range(0, StyleUtilityProperties.LonghandCount)
+                .Where(i => only.Contains((StyleLonghand)i))));
             var sheets = CopiesFor(element, mark, source => Copy(source, new[] { cls }, mark, PartRank, (only, filter)));
-            if (sheets.Count == 0) return false;
-            if (s_held.TryGetValue(element, out var held) && held.Parts.TryGetValue(cls, out var shown) && shown.Mark == mark)
-            {
-                return true;
-            }
+            var held = s_held.GetOrCreateValue(element);
+            var shown = held.Parts.GetValueOrDefault(cls);
+            if (shown?.Mark == mark && shown.Sheets.SequenceEqual(sheets)) return sheets.Count > 0;
             HidePart(element, cls);
-            s_held.GetOrCreateValue(element).Parts[cls] = (mark, sheets);
+            // Kept where nothing above declares one, for a stylesheet that comes to.
+            held.Parts[cls] = new Part(mark, sheets, only, filter);
             foreach (var sheet in sheets) element.styleSheets.Add(sheet);
             element.AddToClassList(mark);
-            return true;
+            return sheets.Count > 0;
         }
 
         internal static void HidePart(VisualElement element, string cls)
         {
-            if (!s_held.TryGetValue(element, out var held) || !held.Parts.Remove(cls, out var part)) return;
+            if (!s_held.TryGetValue(element, out var held) || !held.Parts.Remove(Listed(cls), out var part)) return;
             element.RemoveFromClassList(part.Mark);
             Detach(element, part.Sheets);
         }
@@ -188,12 +214,12 @@ namespace Velvet
             if (!s_held.TryGetValue(element, out var held)) return;
             s_held.Remove(element);
             if (held.OnAttached != null) element.UnregisterCallback(held.OnAttached);
-            element.RemoveFromClassList(PoseMark);
+            foreach (var mark in held.Marks) element.RemoveFromClassList(mark);
             Detach(element, held.Ranked);
-            foreach (var (mark, sheets) in held.Parts.Values)
+            foreach (var part in held.Parts.Values)
             {
-                element.RemoveFromClassList(mark);
-                Detach(element, sheets);
+                element.RemoveFromClassList(part.Mark);
+                Detach(element, part.Sheets);
             }
         }
 
@@ -253,9 +279,9 @@ namespace Velvet
             }
         }
 
-        // source's rules for classes, ranked rank higher; those of only's values where it is given. mark: the class the copy
-        // is for in place of the one copied, null to keep that and ask for PoseMark beside it.
-        private static StyleSheet? Copy(StyleSheet source, string[] classes, string? mark, int rank,
+        // source's rules for classes, ranked rank higher, for an element that lists mark; those of only's values, and for mark
+        // in place of the class copied, where it is given.
+        private static StyleSheet? Copy(StyleSheet source, string[] classes, string mark, int rank,
             (StyleLonghandSet Longhands, bool Filter)? only)
         {
             var kept = new List<(int Index, object[] Selectors, Array? Properties)>();
@@ -264,7 +290,7 @@ namespace Velvet
             {
                 var rule = rules.GetValue(i)!;
                 var selectors = ((Array)s_complex!.GetValue(rule)).Cast<object>()
-                    .Select(complex => Selector(complex, classes, mark, rank)).OfType<object>().ToArray();
+                    .Select(complex => Selector(complex, classes, (mark, only != null), rank)).OfType<object>().ToArray();
                 if (selectors.Length == 0) continue;
                 var properties = only is { } named ? PropertiesOf(rule, named) : null;
                 if (properties?.Length == 0) continue;
@@ -290,6 +316,9 @@ namespace Velvet
                 left.SetValue(rule, i);
             }
             s_setRules!.Invoke(sheet, new object[] { left });
+            // The engine caches the styles it computes under this and the index of each rule matched, and Instantiate keeps the
+            // source's.
+            sheet.contentHash = unchecked(source.contentHash + (++s_made * 486187739));
             return sheet;
         }
 
@@ -316,6 +345,7 @@ namespace Velvet
         internal static bool Parts(VisualElement element, string cls, StyleLonghandSet only)
         {
             if (!Builds || element.panel == null) return false;
+            cls = Listed(cls);
             for (var holder = element; holder != null; holder = holder.hierarchy.parent)
             {
                 for (var i = 0; i < holder.styleSheets.count; i++)
@@ -354,7 +384,7 @@ namespace Velvet
             => s_partType!.GetValue(part)?.ToString() == "Class" && (string?)s_partValue!.GetValue(part) == cls;
 
         // Null where the last compound of complex asks for none of classes.
-        private static object? Selector(object complex, string[] classes, string? mark, int rank)
+        private static object? Selector(object complex, string[] classes, (string Mark, bool InPlace) shown, int rank)
         {
             if (!Array.Exists(classes, cls => Names(complex, cls))) return null;
             var builder = Activator.CreateInstance(s_builderType!)!;
@@ -365,7 +395,7 @@ namespace Velvet
             {
                 var simple = simples.GetValue(i)!;
                 var parts = (Array)((Array)s_parts!.GetValue(simple)).Clone();
-                if (i == simples.Length - 1) parts = Marked(parts, classes, mark);
+                if (i == simples.Length - 1) parts = Marked(parts, classes, shown);
                 s_addSelector!.Invoke(builder, new[] { parts, s_relationship!.GetValue(simple) });
             }
             s_endSelector!.Invoke(builder, null);
@@ -373,20 +403,21 @@ namespace Velvet
             return ((Array)s_complex!.GetValue(rule)).GetValue(0);
         }
 
-        private static Array Marked(Array parts, string[] classes, string? mark)
+        private static Array Marked(Array parts, string[] classes, (string Mark, bool InPlace) shown)
         {
-            if (mark == null)
+            var mark = s_createClass!.Invoke(null, new object[] { shown.Mark });
+            if (!shown.InPlace)
             {
                 var wider = Array.CreateInstance(parts.GetType().GetElementType()!, parts.Length + 1);
                 Array.Copy(parts, wider, parts.Length);
-                wider.SetValue(s_createClass!.Invoke(null, new object[] { PoseMark }), parts.Length);
+                wider.SetValue(mark, parts.Length);
                 return wider;
             }
             for (var i = 0; i < parts.Length; i++)
             {
                 if (Array.Exists(classes, cls => IsClass(parts.GetValue(i)!, cls)))
                 {
-                    parts.SetValue(s_createClass!.Invoke(null, new object[] { mark }), i);
+                    parts.SetValue(mark, i);
                 }
             }
             return parts;

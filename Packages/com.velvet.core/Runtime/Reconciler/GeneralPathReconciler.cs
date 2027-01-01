@@ -3484,8 +3484,6 @@ namespace Velvet
                     count += CollectDescendantExitsUnder(root, null, null, in walk);
                 }
             }
-            // A slot counted back is known only now that every child has claimed one.
-            into?.RemoveAll(static exit => exit.OnlyHeld && exit.Start == 0f);
             return count;
         }
 
@@ -3633,16 +3631,14 @@ namespace Velvet
                     : motion.Exit != null ? motion.Transition : null;
                 exitPoseClass = hasPose ? pose.ClassName : null;
                 played = hasPose ? ExitFrom(element.Element(), exitTransition, exitPoseClass) : exitTransition;
-                if (DescendantExitPlays(played, element.Element(), hasPose, walk.Staggers || !claimed.IsZero))
+                var unheld = DescendantExitPlays(played, element.Element(), hasPose, walk.Staggers);
+                if (!ReferenceEquals(motion, walk.Anchor)
+                    && (unheld || (walk.Into != null && DescendantExitPlays(played, element.Element(), hasPose, held: true))))
                 {
-                    if (!ReferenceEquals(motion, walk.Anchor))
-                    {
-                        plays = 1;
-                        entryIndex = walk.Into?.Count ?? -1;
-                        walk.Into?.Add(new ReconcilerContext.PresenceDescendantExit(element.Element(), played!,
-                            RestoresResting: hasPose, OnlyHeld: !claimed.IsKnown
-                                && !DescendantExitPlays(played, element.Element(), hasPose, walk.Staggers)));
-                    }
+                    plays = 1;
+                    entryIndex = walk.Into?.Count ?? -1;
+                    walk.Into?.Add(new ReconcilerContext.PresenceDescendantExit(element.Element(), played!,
+                        RestoresResting: hasPose, OnlyHeld: !unheld));
                 }
             }
             inheritedExit = label;
@@ -3857,8 +3853,9 @@ namespace Velvet
             var descendants = new List<ReconcilerContext.PresenceDescendantExit>();
             var anchorStart = new AnchorExitStart();
             CollectDescendantExits(state, key, ghostMotionNode, descendants, staggers, anchorStart);
-            var anchorPlays = ExitPlays(ghostMotionNode, ghostMotionElement.ElementOrNull(), staggers || !anchorStart.Start.IsZero);
             var inners = PresencesRunningExitsUnder(state, key);
+            var anchorPlays = AnchorExitPlays(ghostMotionNode, ghostMotionElement.ElementOrNull(), descendants, staggers,
+                anchorStart.Start, besideInners: inners != null);
             if (!anchorPlays && descendants.Count == 0 && inners == null)
             {
                 SettleAfterTheRemovingCommit(in pass, key, Settled, QuietExitPhase(state, key));
@@ -3929,6 +3926,20 @@ namespace Velvet
                 }
             });
             return true;
+        }
+
+        // Whether a child's anchor plays an exit. An exit that lands at once plays behind a wait or beside another of the
+        // child's, as motion.dev sets its values there and then; where nothing of the child plays, descendants is emptied.
+        private bool AnchorExitPlays(MotionNode? motion, VisualElement? element,
+            List<ReconcilerContext.PresenceDescendantExit> descendants, bool staggers, float startSec, bool besideInners)
+        {
+            var plays = ExitPlays(motion, element, staggers || startSec != 0f);
+            if (plays || besideInners || descendants.Exists(static exit => !exit.OnlyHeld || exit.Start != 0f))
+            {
+                return plays || ExitPlays(motion, element, held: true);
+            }
+            descendants.Clear();
+            return false;
         }
 
         private static bool LandsInExit(StyleTransitionConfig? exit, bool plays, bool onElement)
@@ -4240,6 +4251,7 @@ namespace Velvet
             {
                 _ctx.PresenceDescendantExitWaits.Remove(element);
             }
+            MotionPoseSheets.EndExit(element);
             switch (wait.StatusOf(index))
             {
                 case ReconcilerContext.PresenceExitWait.DescendantStatus.Gone:
@@ -4295,6 +4307,7 @@ namespace Velvet
             var scheduler = _ctx.StyleAnimationScheduler;
             var completed = motion != null && !scheduler.IsExiting(anchor.Element())
                 && (motionElement.IsNone || !scheduler.IsExiting(motionElement.Element()));
+            if (!motionElement.IsNone) MotionPoseSheets.EndExit(motionElement.Element());
             // Without a Motion of its own the key plays no exit on its anchor, and that anchor can be the element
             // of an inner presence's child that is exiting for its own reasons (the key rendering nothing but
             // that presence), which a cancel here would strand mid-exit.

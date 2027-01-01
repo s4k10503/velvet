@@ -121,16 +121,27 @@ namespace Velvet
                 return;
             }
             if (_element.panel == null
-                || !StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter",
-                    MotionNativeTransitionGuard.NamedByAllAlone, out var durationMs,
-                    out var delayMs, out var easing)
+                || !TryFindTiming(out var timing)
                 || BackdropFilterSteps.Same(shown, target)
                 || !BackdropFilterSteps.TryPair(shown, target, out var from, out var to))
             {
                 _transition = null;
                 return;
             }
-            _transition = Started(from, to, durationMs / 1000f, delayMs / 1000f, easing);
+            _transition = Started(from, to, timing.DurationSec, timing.DelaySec, timing.Easing);
+        }
+
+        private bool TryFindTiming(out (float DurationSec, float DelaySec, EasingMode Easing) timing)
+        {
+            if (StyleEaseCurve.WaitingBackdrop(_element) is { } waiting)
+            {
+                timing = waiting;
+                return waiting.DurationSec + waiting.DelaySec > 0f;
+            }
+            var found = StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter",
+                MotionNativeTransitionGuard.NamedByAllAlone, out var durationMs, out var delayMs, out var easing);
+            timing = (durationMs / 1000f, delayMs / 1000f, easing);
+            return found;
         }
 
         private BackdropTransition Started(BackdropStep[] from, BackdropStep[] to, float duration, float delay,
@@ -143,7 +154,7 @@ namespace Velvet
                 ReversingStart = from,
                 Clock = MotionClock.Of(_element),
                 Easing = easing,
-                Curve = StyleEaseCurve.CurveFor(_element, easing),
+                Curve = StyleEaseCurve.CurveFor(_element, easing, "backdrop-filter"),
             };
             next.StartSec = next.Clock.NowSec;
             // CSS's reversing shortening: a change back to where the running transition started runs for the part of
@@ -222,15 +233,10 @@ namespace Velvet
         internal void Restart()
         {
             if (_transition is not { Clock: MotionClock.Stopped } held) return;
-            if (!StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter",
-                MotionNativeTransitionGuard.NamedByAllAlone, out var durationMs,
-                out var delayMs, out var easing))
-            {
-                return;
-            }
+            if (!TryFindTiming(out var timing)) return;
             var from = held.Now;
             _transition = null;
-            _transition = Started(from, held.To, durationMs / 1000f, delayMs / 1000f, easing);
+            _transition = Started(from, held.To, timing.DurationSec, timing.DelaySec, timing.Easing);
         }
 
         internal float Resume()

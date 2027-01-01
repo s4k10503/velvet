@@ -385,6 +385,21 @@ namespace Velvet
                 return written.Longhands;
             }
 
+            // The one translate axis classes write, null where they write both or neither.
+            internal static ArbitraryProperty? TranslateAxisOf(VisualElement element, IEnumerable<string> classes)
+            {
+                ArbitraryProperty? axis = null;
+                foreach (var cls in classes)
+                {
+                    var written = By(element, cls);
+                    if (!written._longhands.Contains(StyleLonghand.Translate)) continue;
+                    var one = written.Axes.Translate;
+                    if (one == null || (axis ?? one) != one) return null;
+                    axis = one;
+                }
+                return axis;
+            }
+
             private static Moved By(VisualElement? element, string cls)
             {
                 var written = new Moved { _element = element };

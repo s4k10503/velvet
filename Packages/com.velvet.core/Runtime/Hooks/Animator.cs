@@ -135,12 +135,16 @@ namespace Velvet
         /// <summary>True once every value has reached its last keyframe.</summary>
         public bool IsFinished { get; private set; }
 
-        /// <summary>True once <see cref="Stop"/> or <see cref="Cancel"/> ended it, or its scope unmounted.</summary>
+        /// <summary>
+        /// True once <see cref="Stop"/> or <see cref="Cancel"/> ended it, its scope unmounted, or the last of its values ended
+        /// where a play of an element's Motion, or a later call, had taken one of them.
+        /// </summary>
         public bool IsStopped { get; private set; }
 
         /// <summary>
         /// Completes when the animation finishes (Framer's <c>finished</c>). It never settles once <see cref="Stop"/> or
-        /// <see cref="Cancel"/> ends the animation first, as Framer's promise does not.
+        /// <see cref="Cancel"/> ends the animation first, or something else takes one of its values (<see cref="IsStopped"/>),
+        /// as Framer's promise does not.
         /// </summary>
         public VelvetTask Finished => _done.Task;
 
@@ -200,6 +204,7 @@ namespace Velvet
                 Stop();
                 return true;
             }
+            foreach (var track in _tracks) track.Leave();
             IsFinished = true;
             _done.TrySetResult();
             var thens = _thens.ToArray();
@@ -255,6 +260,7 @@ namespace Velvet
         {
             var tracks = new List<ScopedTrack>();
             var end = ScopedTimeline.Place(sequence, ElementsOf, tracks, kind);
+            ScopedTrack.Claim(tracks);
             var controls = new AnimateControls(tracks, end);
             if (!controls.Tick(0f))
             {
@@ -482,8 +488,29 @@ namespace Velvet
 
         public double EndSec => _startSec + _totalSec;
 
-        // Whether a play of the element's Motion has taken the value since this began to move it.
-        public bool IsTaken => _begun && _takes != ScopedValues.Of(_element).TakesOf(_channel);
+        // Whether a play of the element's Motion, or a later call, has taken the value.
+        public bool IsTaken
+        {
+            get
+            {
+                var values = ScopedValues.Of(_element);
+                return _takes != values.TakesOf(_channel) || values.HasLost(_channel);
+            }
+        }
+
+        // Takes each value of tracks, all of one call, from what moved it.
+        public static void Claim(List<ScopedTrack> tracks)
+        {
+            var claims = new Dictionary<(VisualElement, AnimateChannel), int>();
+            foreach (var track in tracks)
+            {
+                if (!claims.TryGetValue((track._element, track._channel), out var takes))
+                {
+                    claims[(track._element, track._channel)] = takes = ScopedValues.Of(track._element).Claim(track._channel);
+                }
+                track._takes = takes;
+            }
+        }
 
         // Whether Framer runs the value on the Web Animations API (supportsBrowserAnimation): opacity, the one AnimateChannel
         // accelerated-values.ts names, unless a single call's repeat keeps it off (MotionRepeat.KeepsWebAnimations) or its
@@ -586,7 +613,7 @@ namespace Velvet
         private void Begin()
         {
             _begun = true;
-            (_takes, _rest) = (ScopedValues.Of(_element).TakesOf(_channel), Read());
+            _rest = Read();
             if (_keys.Length == 1)
             {
                 _keys = new[] { Read(), _keys[0] };
@@ -626,7 +653,7 @@ namespace Velvet
         // Leaves the value where it is.
         public void Leave()
         {
-            if (_begun && !IsTaken) ScopedValues.Of(_element).Settle(_channel);
+            if (!IsTaken) ScopedValues.Of(_element).Settle(_channel);
         }
 
         private float ValueAt(double local)
@@ -696,6 +723,12 @@ namespace Velvet
         private void Write(float value, float velocity, bool moving)
         {
             var values = ScopedValues.Of(_element);
+            var fed = values.Feed(_element, _channel, value, moving ? velocity : 0f);
+            if (fed)
+            {
+                values.Write(_channel, value, velocity, _rest, moving);
+                return;
+            }
             if (_channel is AnimateChannel.X or AnimateChannel.Y) HoldOtherAxis(values);
             values.Write(_channel, value, velocity, _rest, moving);
             switch (_channel)

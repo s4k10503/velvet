@@ -1225,6 +1225,10 @@ return V.Div(refCallback: scope.SetElement, children: ...);
   awaitable `Finished`, `Stop()` (leave the values where they are) and `Cancel()` (put each begun value back at its first
   keyframe). After either, `Finished` never settles and no `Then` callback runs, as Framer's `finished` promise neither
   resolves nor rejects then. A negative or non-finite `Speed` throws.
+- **Taken values.** A later call of a value, or a play of the element's own `V.Motion` that names it, ends what moves the
+  value, and such a play goes on from where it is. A segment or a delayed call of it still to begin does not begin. The
+  call's other values run on, the other axis of a translate among them; once they have ended, the controls read
+  `IsStopped`, `Finished` does not settle and no `Then` callback runs.
 - **Lifetime.** The animations step on the mount's frames and stop, as `Stop()` does, when the component unmounts.
 
 Not offered: a stagger option, and values beyond the five above.

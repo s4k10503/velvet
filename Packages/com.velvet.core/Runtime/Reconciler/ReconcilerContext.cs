@@ -2992,7 +2992,7 @@ namespace Velvet
         }
 
         // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
-        // from classes are the resting pose a cancel returns to. OnlyHeld: it plays only behind a slot or a wait.
+        // from classes are the resting pose a cancel returns to. OnlyHeld: it lands at once but for a slot or a wait.
         internal readonly record struct PresenceDescendantExit(
             VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default,
             bool OnlyHeld = false);

@@ -28,6 +28,7 @@ namespace Velvet
             var heldSec = Math.Max(besideSec, HeldBy(MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context)));
             if (transition.Type is not (TransitionType.Spring or TransitionType.Bezier)
                 || !(context.AwaitsStyles || context.AwaitsLayout || scheduler.AwaitsStyles(element, context)
+                    || MotionShownToEnd.AwaitsSheets(element, fromClasses ?? Array.Empty<string>())
                     || MotionShownToEnd.AwaitsSheets(element, toClasses ?? Array.Empty<string>())))
             {
                 return OrchestrationSec.Of(heldSec);

@@ -928,7 +928,9 @@ namespace Velvet
                 return;
             }
 
-            if (config.Type == TransitionType.Bezier)
+            // One that lands at once lands its pose as a Bezier of no duration does.
+            if (config.Type == TransitionType.Bezier || (config.IsInstant && LandsAtOnce(config, play.AdditionalDelaySec)
+                && play.FromClasses.Length + play.ToClasses.Length > 0))
             {
                 StartBezierExit(in play, config);
                 return;
@@ -3952,12 +3954,10 @@ namespace Velvet
         }
 
         // Has what an Animator writes of longhands on element run on as a play's driver does, for the play starting now to take
-        // from there.
-        private bool TakeScoped(VisualElement element, StyleLonghandSet longhands)
+        // from there. translate: ScopedValues.Take's.
+        private bool TakeScoped(VisualElement element, StyleLonghandSet longhands, ArbitraryProperty? translate)
         {
-            if (element.panel == null || ScopedValues.Take(element, longhands) is not { } plan) return false;
-            var state = BezierTweenDriver.CreateTween(plan, new DrivenTweenTiming(0f, 1f, EasingMode.Linear, null));
-            state.LeavesTransitions = true;
+            if (element.panel == null || ScopedValues.Take(element, longhands, translate) is not { } state) return false;
             AddRunning(element, new PendingAnimation { AnimatingElement = element, Bezier = state });
             return true;
         }
@@ -3965,17 +3965,28 @@ namespace Velvet
         private void TakeScopedForEnter(VisualElement element, bool fromShown, string[]? fromClasses, string[]? toClasses)
         {
             if (!fromShown) return;
-            TakeScoped(element, Named(element, fromClasses ?? Array.Empty<string>(), toClasses ?? Array.Empty<string>()));
+            StyleLonghandSet named;
+            ArbitraryProperty? translate;
+            using (StyleThemeTokens.Use(Context, element))
+            {
+                var (from, to) = StyleTransitionHold.Moved.DifferingClasses(element, fromClasses ?? Array.Empty<string>(),
+                    toClasses ?? Array.Empty<string>());
+                named = FiberNodePatcher.LonghandsOf(from).Union(FiberNodePatcher.LonghandsOf(to));
+                translate = StyleTransitionHold.Moved.TranslateAxisOf(element, from.Concat(to));
+            }
+            TakeScoped(element, named, translate);
         }
 
         private void TakeScopedForExit(VisualElement element, string[] toClasses)
         {
             StyleLonghandSet named;
+            ArbitraryProperty? translate;
             using (StyleThemeTokens.Use(Context, element))
             {
                 named = FiberNodePatcher.LonghandsOf(MotionPresetClasses.Expand(toClasses));
+                translate = StyleTransitionHold.Moved.TranslateAxisOf(element, toClasses);
             }
-            if (!TakeScoped(element, named)) return;
+            if (!TakeScoped(element, named, translate)) return;
             var drawn = Drawn(_runningOn[element][^1])!;
             _interruptedEnters[element] = _interruptedEnters.GetValueOrDefault(element) is { } enter
                 ? enter.Over(drawn)
@@ -4029,16 +4040,24 @@ namespace Velvet
             }
             var entries = new List<StylePropertyTransition>(spec.PropertyOverrides ?? Array.Empty<StylePropertyTransition>());
             var orchestrationSec = float.IsInfinity(spec.OrchestrationSec) ? 0f : spec.OrchestrationSec;
+            var curves = new StyleEaseCurve.WaitingCurves
+            {
+                Curve = enter.Curve,
+                Backdrop = left.Backdrop && !moved.Backdrop
+                    ? (enter.DurationSec, enter.DelaySec + enter.DelayOffsetSec, enter.Easing) : null,
+            };
             for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
             {
                 var longhand = (StyleLonghand)i;
                 if (!left.Longhands.Contains(longhand) || moved.Longhands.Contains(longhand)) continue;
                 var entry = DrivenTweenTiming.LastNaming(enter.PropertyOverrides, StyleLonghandSet.Of(longhand));
+                if (entry == null) curves.Add(StyleUtilityProperties.UssName(longhand));
                 var delaySec = (entry?.OwnDelaySec(enter.OrchestrationSec) ?? enter.DelaySec) + enter.DelayOffsetSec;
                 entries.Add(new StylePropertyTransition(StyleUtilityProperties.UssName(longhand),
                     entry?.DurationOrDefaultSec ?? enter.DurationSec, entry?.EasingOrDefault ?? enter.Easing,
                     delaySec - spec.DelayOffsetSec + orchestrationSec));
             }
+            spec = spec with { Waiting = curves };
             return entries.Count == (spec.PropertyOverrides?.Count ?? 0) ? spec : spec with { PropertyOverrides = entries };
         }
 
@@ -4228,8 +4247,9 @@ namespace Velvet
             {
                 poseClasses = StyleTransitionHold.Moved.DifferingClasses(element, leavingClasses, poseClasses).To;
             }
-            TakeScoped(element, FiberNodePatcher.LonghandsOf(poseClasses));
-            GiveUpNamed(element, Array.Empty<string>(), poseClasses, transitions: false);
+            var translate = StyleTransitionHold.Moved.TranslateAxisOf(element, poseClasses);
+            TakeScoped(element, FiberNodePatcher.LonghandsOf(poseClasses), translate);
+            GiveUpNamed(element, Array.Empty<string>(), poseClasses, transitions: false, new MotionLoneAxes(translate, scale: null));
             var pending = _pendingEnters.GetValueOrDefault(element);
             var driven = pending != null && State(pending) != null;
             if (driven)
@@ -4546,6 +4566,8 @@ namespace Velvet
 
             // MotionBesideCurve.Curve.
             public EaseFunction? Curve { get; init; }
+
+            public StyleEaseCurve.WaitingCurves? Waiting { get; init; }
         }
 
         private (List<TimeValue> durationList, List<TimeValue>? delayList) ApplyTransitionStyles(
@@ -4555,7 +4577,7 @@ namespace Velvet
                 (spec.DurationSec, spec.Easing, spec.DelaySec, spec.DelayOffsetSec);
             var (allProperties, propertyOverrides) = (spec.AllProperties, spec.PropertyOverrides);
             timing = MotionTweenTiming.Begin(element);
-            StyleEaseCurve.NoteTween(element, spec.Repeat, allProperties ? propertyOverrides : null, spec.Curve);
+            StyleEaseCurve.NoteTween(element, spec.Repeat, allProperties ? propertyOverrides : null, spec.Curve, spec.Waiting);
             // Per-property overrides extend the "all" catch-all with an explicit property list — reachable only
             // where a variant swap would otherwise set transition-property: all (allProperties), matching the
             // contract documented on StyleTransitionConfig.PropertyOverrides. Every other combination (no
@@ -5070,6 +5092,7 @@ namespace Velvet
         {
             plays.Remove(running);
             if (plays.Count == 0) _runningOn.Remove(element);
+            if (running.Bezier != null) running.Bezier.Fed = null;
             running.ScheduledItem?.Pause();
             if (running.Spring is { } spring)
             {
