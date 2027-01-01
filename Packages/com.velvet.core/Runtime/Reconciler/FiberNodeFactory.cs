@@ -215,8 +215,7 @@ namespace Velvet
                 catch (Exception exception)
                 {
                     // Unless a catch in the walk unwinds it, the element itself takes the slot when the wrap
-                    // fails. Leaving the throw here left the slot empty instead, with the element fully built
-                    // and its ref already queued against it by the sync above.
+                    // fails.
                     _core.Fail(exception);
                 }
                 if (wrapper != null && wrapper != element)
