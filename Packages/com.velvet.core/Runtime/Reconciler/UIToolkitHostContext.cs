@@ -11,6 +11,76 @@ namespace Velvet
         internal StylingState Styling { get; } = new();
         internal PaintState Paint { get; } = new();
         internal SceneState Scene { get; } = new();
+
+        // The tables whose entries hold something on their element, in the order its teardown lets go of them. Those of
+        // ctx stand among them for their place in it.
+        internal void EnrollReleased(ReconcilerContext ctx, ElementSideTables tables)
+        {
+            const TeardownStage variants = TeardownStage.Variants;
+            EnrollManipulators(tables, Styling.GestureManipulators, variants);
+            EnrollManipulators(tables, Styling.VariantManipulators, variants);
+            EnrollManipulators(tables, Styling.ConditionalVariantManipulators, variants);
+            EnrollManipulators(tables, Styling.ContainerVariantManipulators, variants);
+            EnrollManipulators(tables, Styling.RelationalVariantManipulators, variants);
+            EnrollManipulators(tables, Styling.HasVariantManipulators, variants);
+
+            const TeardownStage layout = TeardownStage.Layout;
+            EnrollManipulators(tables, ctx.GapManipulators, layout);
+            EnrollManipulators(tables, Styling.CompositeFlowManipulators, layout);
+            EnrollManipulators(tables, ctx.DivideManipulators, layout);
+            EnrollManipulators(tables, ctx.GridManipulators, layout);
+            EnrollManipulators(tables, Styling.TextBalanceManipulators, layout);
+            EnrollManipulators(tables, Styling.FlexMinSizeManipulators, layout);
+            EnrollManipulators(tables, ctx.ChildVariantManipulators, layout);
+            tables.Enroll(Styling.PointerEventsScopes, layout, static (_, _, scope) => scope.Release());
+
+            const TeardownStage paint = TeardownStage.Paint;
+            tables.Enroll(Paint.ShadowBindings, paint, static (_, element, binding) => BoxShadowSilhouette.Detach(element, binding));
+            tables.Enroll(Paint.ClipPathBindings, paint, static (_, element, binding) =>
+            {
+                // Off a panel no DetachFromPanelEvent comes to release the image.
+                binding.DisposeImage();
+                if (binding.OnGeometry != null) element.UnregisterCallback(binding.OnGeometry);
+            });
+            tables.Enroll(Paint.RingBindings, paint, static (_, element, binding) => RingOverlay.Detach(element, binding));
+            tables.Enroll(Paint.BackdropBindings, paint, static (_, element, binding) => BackdropFilterLayer.Detach(element, binding));
+            tables.Enroll(Paint.BorderStyleBindings, paint,
+                static (_, element, binding) => BorderStyleSilhouette.Detach(element, binding));
+            // Keyed by the divided child, which can leave without its container's manipulator running again.
+            tables.Enroll(ctx.DivideDashBindings, paint, static (_, element, binding) => DivideDashPainter.Detach(element, binding));
+            tables.Enroll(Styling.TextOverlineBindings, paint,
+                static (_, element, binding) => TextOverlineSilhouette.Detach(element, binding));
+            tables.Enroll(Styling.LeadingLengthProbes, paint,
+                static (context, element, probe) => LeadingLengthProbe.Detach(context, element, probe));
+            tables.Enroll(Styling.TextShownWatches, paint, static (context, element, _) => TextShownWatch.Detach(context, element));
+
+            const TeardownStage drivers = TeardownStage.Drivers;
+            tables.Enroll(Paint.GradientBackgrounds, drivers, static (_, element, binding) =>
+            {
+                GradientBackground.Detach(element, binding);
+                GradientBackground.Clear(element);
+            });
+            tables.Enroll(Paint.AnimationBindings, drivers, static (_, element, binding) => StyleAnimateDriver.Detach(element, binding));
+            tables.Enroll(Paint.FilterTransitionBindings, drivers,
+                static (_, element, binding) => StyleFilterTransitionDriver.Detach(element, binding));
+            tables.Enroll(Scene.SceneViewBindings, drivers, static (_, element, binding) => SceneViewDriver.Detach(element, binding));
+            tables.Enroll(Scene.ParticlesBindings, drivers, static (_, element, binding) => ParticlesDriver.Detach(element, binding));
+            tables.Enroll(Scene.AnchoredBindings, drivers, static (_, element, binding) => AnchoredDriver.Detach(element, binding));
+
+            const TeardownStage dragAndDrop = TeardownStage.DragAndDrop;
+            tables.Enroll(DragAndDrop.DndScopeBindings, dragAndDrop, static (context, element, _) => DndScopeDriver.Detach(element, context));
+            tables.Enroll(DragAndDrop.DraggableBindings, dragAndDrop,
+                static (context, element, binding) => DndDraggableDriver.Detach(element, binding, context));
+            tables.Enroll(DragAndDrop.DroppableBindings, dragAndDrop,
+                static (context, element, _) => DndDroppableDriver.Detach(element, context));
+            tables.Enroll(DragAndDrop.DragOverlayBindings, dragAndDrop,
+                static (context, element, _) => DndOverlayDriver.Detach(element, context));
+            tables.Enroll(DragAndDrop.NoDragElements);
+        }
+
+        private static void EnrollManipulators<T>(ElementSideTables tables, ElementSideTable<T> table, TeardownStage stage)
+            where T : class, IManipulator
+            => tables.Enroll(table, stage, static (_, element, manipulator) => element.RemoveManipulator(manipulator));
     }
 
     internal sealed class StylingState
@@ -34,7 +104,7 @@ namespace Velvet
         public ElementSideTable<Manipulator> ChildDividerOwners { get; } = new();
 
         // The RelationalSourceSets hooking each relational source element (see RelationalSourceSet).
-        public Dictionary<VisualElement, List<RelationalSourceSet>> RelationalVariantSources { get; } = new();
+        public ElementSideTable<List<RelationalSourceSet>> RelationalVariantSources { get; } = new();
 
         // Elements this context put children into, or may have changed a pointer-events utility under, since the
         // pointer-events scopes were last walked: the element each top-level pass reconciled into, each Portal
@@ -42,11 +112,11 @@ namespace Velvet
         // names (PointerEventsScope.NoteReconciledInto). Every walk (PointerEventsScope.WalkAll) empties it.
         public HashSet<VisualElement> PointerEventsAnchors { get; } = new();
 
-        public Dictionary<VisualElement, StyleGestureClassManipulator> GestureManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleVariantManipulator> VariantManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleConditionalVariantManipulator> ConditionalVariantManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleContainerVariantManipulator> ContainerVariantManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleRelationalVariantManipulator> RelationalVariantManipulators { get; } = new();
+        public ElementSideTable<StyleGestureClassManipulator> GestureManipulators { get; } = new();
+        public ElementSideTable<StyleVariantManipulator> VariantManipulators { get; } = new();
+        public ElementSideTable<StyleConditionalVariantManipulator> ConditionalVariantManipulators { get; } = new();
+        public ElementSideTable<StyleContainerVariantManipulator> ContainerVariantManipulators { get; } = new();
+        public ElementSideTable<StyleRelationalVariantManipulator> RelationalVariantManipulators { get; } = new();
 
         // Structural variants (first:/last:/odd:/even:/only:/[&:nth-child(N)]:) declared on a CHILD but
         // evaluated against its position among siblings. Each such child registers its parsed rules here at
@@ -59,7 +129,7 @@ namespace Velvet
         // manipulator lives on the element and listens to bubbling descendant events (ChangeEvent<bool> for
         // checked, FocusIn/Out for focus-within). Mirrors VariantManipulators. The has-[.class]: form is NOT
         // here — it is a side-table (HasClassVariants) re-evaluated by the container post-children pass.
-        public Dictionary<VisualElement, StyleHasVariantManipulator> HasVariantManipulators { get; } = new();
+        public ElementSideTable<StyleHasVariantManipulator> HasVariantManipulators { get; } = new();
 
         // What RelationalTreeWatch's poll asks for a checked value (ICheckedReader): the bool control of each checked:
         // consumer, each bool control or source a stacked checked or peer-checked inner hooks, every bool source a peer
@@ -142,26 +212,26 @@ namespace Velvet
         // BorderStyleBindings), so it is deliberately NOT enrolled —
         // FiberElementCleaner detaches the callback explicitly before an element is torn down or returned to
         // the pool, mirroring exactly how those paint bindings are swept.
-        public Dictionary<VisualElement, TextOverlineBinding> TextOverlineBindings { get; } = new();
+        public ElementSideTable<TextOverlineBinding> TextOverlineBindings { get; } = new();
 
         // Elements declaring an em or percentage leading-[…], each with the probe reading its font size. Not
         // pure for the reason TextOverlineBindings is not: an entry owns live callbacks, which
         // FiberElementCleaner detaches.
-        public Dictionary<VisualElement, LeadingLengthProbe> LeadingLengthProbes { get; } = new();
+        public ElementSideTable<LeadingLengthProbe> LeadingLengthProbes { get; } = new();
 
         // Text leaves whose shown string differs from their text, each with the callback that notices what it
         // was built under moving (TextShownWatch). Not pure for the same reason: FiberElementCleaner detaches it.
-        public Dictionary<VisualElement, TextShownWatch> TextShownWatches { get; } = new();
+        public ElementSideTable<TextShownWatch> TextShownWatches { get; } = new();
 
-        public Dictionary<VisualElement, StyleCompositeFlowManipulator> CompositeFlowManipulators { get; } = new();
+        public ElementSideTable<StyleCompositeFlowManipulator> CompositeFlowManipulators { get; } = new();
 
         // The line-breaking manipulator of each text leaf whose resolved text-wrap-style is balance or pretty
         // (StyleTextEffectResolver attaches it). Mirrors ReconcilerContext.GapManipulators / GridManipulators; removed on
         // cleanup / dispose.
-        public Dictionary<VisualElement, StyleTextBalanceManipulator> TextBalanceManipulators { get; } = new();
+        public ElementSideTable<StyleTextBalanceManipulator> TextBalanceManipulators { get; } = new();
         // The automatic minimum size of a text flex item, one per Label / Button the reconciler creates.
         // Removed on cleanup / dispose like the manipulators above.
-        public Dictionary<VisualElement, StyleFlexMinSizeManipulator> FlexMinSizeManipulators { get; } = new();
+        public ElementSideTable<StyleFlexMinSizeManipulator> FlexMinSizeManipulators { get; } = new();
 
         internal void RescanFlexMinSize(VisualElement element)
         {
@@ -172,7 +242,7 @@ namespace Velvet
         }
         // Each element whose own class list carries pointer-events-none or pointer-events-auto. Not a pure
         // side-table: a scope holds picking off across a subtree, released on cleanup / dispose.
-        public Dictionary<VisualElement, PointerEventsScope> PointerEventsScopes { get; } = new();
+        public ElementSideTable<PointerEventsScope> PointerEventsScopes { get; } = new();
         // Above zero from the start of Reconciler.FinishTopLevelPass until the pointer-events walk near its end. In
         // that span SharedReconcileDepth is already back at zero, while the relational retarget can still toggle
         // payloads that request a walk (PointerEventsScope.RequestSyncAll).
@@ -218,7 +288,7 @@ namespace Velvet
         // BEHIND the content, bleeding outside the box), so it composes as a paint, not a wrapper —
         // matching CSS box-shadow (non-structural: it neither alters layout nor escapes a transform on the
         // element). Maintained by FiberNodePatcher's shadow methods and torn down by FiberElementCleaner.
-        public Dictionary<VisualElement, BoxShadowBinding> ShadowBindings { get; } = new();
+        public ElementSideTable<BoxShadowBinding> ShadowBindings { get; } = new();
 
         // Per-element clip-path bookkeeping for the clip-path-* className layer, keyed by the INNER
         // (real) element. An entry means the element is wrapped in a stencil-masking clip wrapper
@@ -227,7 +297,7 @@ namespace Velvet
         // clip-path methods and torn down by FiberElementCleaner. The shadow paint is suppressed
         // while a clip is active (CSS clip-path clips the box-shadow too), but that is a paint gate,
         // not a wrapper conflict — the clip wrapper still hosts a now-paint-shadow inner fine.
-        public WalkTable<VisualElement, ClipPathBinding> ClipPathBindings { get; } = new();
+        public ElementSideTable<ClipPathBinding> ClipPathBindings { get; } = new();
 
         // Hook to re-resolve a clipped element's mask from its live class list, set by FiberNodePatcher.
         // StyleVariantPayload.Apply invokes it after toggling a clip-path payload on a state change
@@ -241,7 +311,7 @@ namespace Velvet
         // still remove the overlay from the hierarchy: it lives in the element's parent, so it does not leave
         // with the element's own subtree. Suppressed by an active clip-path-* (CSS clip-path clips an outline)
         // — a suppression gate, not a competition for a wrapper, since this layer adds none.
-        public Dictionary<VisualElement, RingBinding> RingBindings { get; } = new();
+        public ElementSideTable<RingBinding> RingBindings { get; } = new();
 
         // Elements whose ring overlay still needs a host, drained at the top-level reconcile boundary
         // (Reconciler.FinishTopLevelPass, shared with ContinueReconcile so a time-sliced pass places its
@@ -252,7 +322,7 @@ namespace Velvet
 
         // Per-element backdrop-* bookkeeping (BackdropFilterLayer), every entry placed again where
         // PendingRingPlacements drains. The layer lives in the element's parent, so cleanup has to remove it.
-        public Dictionary<VisualElement, BackdropBinding> BackdropBindings { get; } = new();
+        public ElementSideTable<BackdropBinding> BackdropBindings { get; } = new();
 
         // The elements whose inline rotate and scale slots carry their skew (FiberSkewApplier), by the skew classes
         // that won on each axis.
@@ -271,20 +341,20 @@ namespace Velvet
         // wrapper (only the border color is suppressed; the fill and width are untouched). Defers to the
         // shadow when it owns the face. Maintained by FiberWrapperElementAppliers' border-style methods
         // and torn down by FiberElementCleaner / Reconciler.Dispose.
-        public Dictionary<VisualElement, BorderStyleBinding> BorderStyleBindings { get; } = new();
+        public ElementSideTable<BorderStyleBinding> BorderStyleBindings { get; } = new();
 
         // Active gradient background per element (bg-gradient-to-* + from/via/to). Keyed by the element
         // itself — the gradient is baked to a texture set as the element's own background-image, no
         // wrapper. The stored spec lets the patch path skip a redundant re-bake, and cleanup clears the
         // background-image so a pooled element cannot ghost a prior gradient. The binding also holds the
         // geometry watch a gradient laid out over the box's proportions needs, which cleanup removes.
-        public Dictionary<VisualElement, GradientBinding> GradientBackgrounds { get; } = new();
+        public ElementSideTable<GradientBinding> GradientBackgrounds { get; } = new();
 
         // Per-element animate-* motion (animate-gradient / -shimmer / -hue). Keyed by the element itself — the
         // motion drives the element's own inline style (a background-position pan or a hue-rotate filter) with
         // no wrapper. The binding holds a recurring scheduled tick, so cleanup must PAUSE it (unlike the pure
         // side-tables); FiberElementCleaner / Reconciler.Dispose call StyleAnimateDriver.Detach.
-        public Dictionary<VisualElement, StyleAnimateBinding> AnimationBindings { get; } = new();
+        public ElementSideTable<StyleAnimateBinding> AnimationBindings { get; } = new();
 
         // Per-element filter-* transition (the transition-filter class), keyed by the element itself — the tween
         // drives the element's own inline filter with no wrapper. The binding holds a one-shot scheduled tick,
@@ -292,7 +362,7 @@ namespace Velvet
         // StyleFilterTransitionDriver.Detach. The driver's own ConditionalWeakTable is the lookup the resolver
         // uses during event callbacks (no context there); this dictionary mirrors the bindings made for
         // transition-filter so the dispose sweep can enumerate them (a CWT is not enumerable).
-        public Dictionary<VisualElement, StyleFilterTransitionBinding> FilterTransitionBindings { get; } = new();
+        public ElementSideTable<StyleFilterTransitionBinding> FilterTransitionBindings { get; } = new();
 
         internal void Enroll(ElementSideTables pure)
         {
@@ -308,20 +378,20 @@ namespace Velvet
         // so it is NOT a pure side-table: FiberElementCleaner releases both ends on element teardown
         // (geometry callback unregistered, camera politely untargeted, texture destroyed) and
         // Reconciler.Dispose sweeps any binding still live at root disposal.
-        public Dictionary<VisualElement, SceneViewBinding> SceneViewBindings { get; } = new();
+        public ElementSideTable<SceneViewBinding> SceneViewBindings { get; } = new();
 
         // Per-Particles-element bookkeeping (V.Particles), keyed by the element itself. The binding
         // owns a live GameObject — the hidden simulation host cloned from the source effect — plus a
         // painter callback and a repaint tick, so it is NOT a pure side-table: FiberElementCleaner
         // destroys the host on element teardown and Reconciler.Dispose sweeps any binding still live
         // at root disposal.
-        public Dictionary<VisualElement, ParticlesBinding> ParticlesBindings { get; } = new();
+        public ElementSideTable<ParticlesBinding> ParticlesBindings { get; } = new();
 
         // Per-Anchored-element bookkeeping (V.Anchored), keyed by the element itself. The binding owns a
         // live resource — the recurring per-frame projection tick (AnchoredDriver) — so it is NOT a pure
         // side-table: FiberElementCleaner pauses the tick on element teardown and Reconciler.Dispose sweeps
         // any binding still live at root disposal.
-        public Dictionary<VisualElement, AnchoredBinding> AnchoredBindings { get; } = new();
+        public ElementSideTable<AnchoredBinding> AnchoredBindings { get; } = new();
     }
 
     internal sealed class DragAndDropState
@@ -330,14 +400,14 @@ namespace Velvet
         // the carrying element. None are pure side-tables: the draggable binding owns a registered
         // pointer-down armer, the overlay owns forced inline picking/position state, and all four are
         // torn down explicitly by FiberElementCleaner and swept by Release.
-        public Dictionary<VisualElement, DndScopeBinding> DndScopeBindings { get; } = new();
-        public Dictionary<VisualElement, DndDraggableBinding> DraggableBindings { get; } = new();
-        public Dictionary<VisualElement, DndDroppableBinding> DroppableBindings { get; } = new();
+        public ElementSideTable<DndScopeBinding> DndScopeBindings { get; } = new();
+        public ElementSideTable<DndDraggableBinding> DraggableBindings { get; } = new();
+        public ElementSideTable<DndDroppableBinding> DroppableBindings { get; } = new();
         // Next DndDroppableBinding.Order; only ever increases.
         public long NextDroppableOrder;
-        public Dictionary<VisualElement, DndOverlayBinding> DragOverlayBindings { get; } = new();
+        public ElementSideTable<DndOverlayBinding> DragOverlayBindings { get; } = new();
         // Elements carrying FiberElementProps.NoDrag. A side-table only: nothing is written to the element.
-        public HashSet<VisualElement> NoDragElements { get; } = new();
+        public ElementSideTable<bool> NoDragElements { get; } = new();
 
         internal void Release(ReconcilerContext ctx)
         {

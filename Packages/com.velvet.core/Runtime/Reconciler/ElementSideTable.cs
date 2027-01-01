@@ -6,6 +6,19 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
+    // What an element's teardown does with an entry, and where in the teardown (FiberElementCleaner). Tables of one stage
+    // are released in the order they are enrolled.
+    internal enum TeardownStage
+    {
+        // The entry is dropped, which is the whole of its teardown.
+        Dropped,
+        Variants,
+        Layout,
+        Paint,
+        Drivers,
+        DragAndDrop,
+    }
+
     // One record for each element that has an entry in the tables enrolled here: a chain naming each table that holds one
     // and where in it the entry is, so that an element's teardown visits those alone.
     internal sealed class ElementSideTables
@@ -19,8 +32,8 @@ namespace Velvet
             internal int Next;
         }
 
-        private readonly List<IElementSideTable> _tables = new();
-        // The first link of each element, the same one for as long as it has an entry.
+        private readonly List<(IElementSideTable Table, TeardownStage Stage)> _tables = new();
+        // The first link of each element.
         private readonly Dictionary<VisualElement, int> _records = new();
         private Link[] _links = Array.Empty<Link>();
         private int _used;
@@ -29,7 +42,15 @@ namespace Velvet
         internal void Enroll(IElementSideTable table)
         {
             table.Enroll(this, _tables.Count);
-            _tables.Add(table);
+            _tables.Add((table, TeardownStage.Dropped));
+        }
+
+        // release undoes what an entry holds on its element, ahead of the entry's removal.
+        internal void Enroll<TValue>(ElementSideTable<TValue> table, TeardownStage stage,
+            Action<ReconcilerContext, VisualElement, TValue> release)
+        {
+            table.Enroll(this, _tables.Count, release);
+            _tables.Add((table, stage));
         }
 
         // The place of element's entry in the table, or -1.
@@ -98,29 +119,56 @@ namespace Velvet
             }
         }
 
+        // Drops the element's entry in each table whose teardown that is.
         internal void Sweep(VisualElement element)
         {
             if (!_records.TryGetValue(element, out var first)) return;
             for (var link = first; link >= 0; link = _links[link].Next)
             {
-                var table = _tables[_links[link].Table];
+                var (table, stage) = _tables[_links[link].Table];
+                if (stage != TeardownStage.Dropped) continue;
                 table.Dropping(element);
                 table.Drop(_links[link].Place);
                 _links[link].Place = -1;
                 table.Dropped(element);
             }
-            _records.Remove(element);
-            while (first >= 0)
+            var kept = -1;
+            for (var link = first; link >= 0;)
             {
-                var next = _links[first].Next;
-                Give(first);
-                first = next;
+                var next = _links[link].Next;
+                if (_links[link].Place < 0) Give(link);
+                else (_links[link].Next, kept) = (kept, link);
+                link = next;
             }
+            if (kept >= 0) _records[element] = kept;
+            else _records.Remove(element);
+        }
+
+        // Releases the element's entry in each table of the stage. The record is read again behind each release, since
+        // one can write the element's other entries.
+        internal void Release(ReconcilerContext ctx, VisualElement element, TeardownStage stage)
+        {
+            for (var table = Next(element, stage, -1); table >= 0; table = Next(element, stage, table))
+            {
+                _tables[table].Table.Release(ctx, element);
+            }
+        }
+
+        private int Next(VisualElement element, TeardownStage stage, int after)
+        {
+            var next = -1;
+            if (!_records.TryGetValue(element, out var link)) return next;
+            for (; link >= 0; link = _links[link].Next)
+            {
+                var table = _links[link].Table;
+                if (table > after && (next < 0 || table < next) && _tables[table].Stage == stage) next = table;
+            }
+            return next;
         }
 
         internal void Clear()
         {
-            foreach (var table in _tables) table.DropAll();
+            foreach (var (table, _) in _tables) table.DropAll();
             _records.Clear();
             (_used, _free) = (0, -1);
         }
@@ -139,6 +187,9 @@ namespace Velvet
         void Drop(int place);
 
         void DropAll();
+
+        // For a table enrolled with a release.
+        void Release(ReconcilerContext ctx, VisualElement element);
     }
 
     // A table keyed by element whose entries are found through the record the ElementSideTables it is enrolled in keeps
@@ -152,6 +203,7 @@ namespace Velvet
     {
         private ElementSideTables? _owner;
         private int _index;
+        private Action<ReconcilerContext, VisualElement, TValue>? _release;
         // A place given up has a null key.
         private VisualElement?[] _keys = Array.Empty<VisualElement?>();
         private TValue[] _values = Array.Empty<TValue>();
@@ -175,6 +227,8 @@ namespace Velvet
         public int Count => _used - _free.Count;
 
         public KeyView Keys => new(this);
+
+        public ValueView Values => new(this);
 
         public TValue this[VisualElement element]
         {
@@ -285,6 +339,15 @@ namespace Velvet
         public TValue? GetValueOrDefault(VisualElement element) => TryGetValue(element, out var value) ? value : default;
 
         void IElementSideTable.Enroll(ElementSideTables owner, int index) => (_owner, _index) = (owner, index);
+
+        internal void Enroll(ElementSideTables owner, int index, Action<ReconcilerContext, VisualElement, TValue> release)
+            => (_owner, _index, _release) = (owner, index, release);
+
+        void IElementSideTable.Release(ReconcilerContext ctx, VisualElement element)
+        {
+            _release!(ctx, element, this[element]);
+            Remove(element);
+        }
 
         void IElementSideTable.Dropping(VisualElement element) => Writing(element);
 
@@ -398,6 +461,38 @@ namespace Velvet
             public readonly VisualElement Current => _entries.Current.Key;
 
             readonly object IEnumerator.Current => Current;
+
+            public bool MoveNext() => _entries.MoveNext();
+
+            public void Reset() => _entries.Reset();
+
+            public readonly void Dispose()
+            {
+            }
+        }
+
+        internal readonly struct ValueView : IEnumerable<TValue>
+        {
+            private readonly ElementSideTable<TValue> _table;
+
+            internal ValueView(ElementSideTable<TValue> table) => _table = table;
+
+            public ValueEnumerator GetEnumerator() => new(_table);
+
+            IEnumerator<TValue> IEnumerable<TValue>.GetEnumerator() => GetEnumerator();
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        internal struct ValueEnumerator : IEnumerator<TValue>
+        {
+            private Enumerator _entries;
+
+            internal ValueEnumerator(ElementSideTable<TValue> table) => _entries = table.GetEnumerator();
+
+            public readonly TValue Current => _entries.Current.Value;
+
+            readonly object? IEnumerator.Current => Current;
 
             public bool MoveNext() => _entries.MoveNext();
 

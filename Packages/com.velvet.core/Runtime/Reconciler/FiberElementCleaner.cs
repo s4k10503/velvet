@@ -355,19 +355,6 @@ namespace Velvet
             if (mounted != null) _ctx.ComponentRegistry.DisposeTogether(mounted);
         }
 
-        // Detaches an element-keyed manipulator: removes it from the element and drops its side-table entry.
-        // One helper so a new manipulator side-table is torn down by adding a call here, not by re-deriving the
-        // TryGetValue / RemoveManipulator / Remove triple by hand (the ghost-leak / pool-reuse bug class).
-        private static void DetachManipulator<T>(VisualElement element, Dictionary<VisualElement, T> table)
-            where T : class, IManipulator
-        {
-            if (table.TryGetValue(element, out var manipulator))
-            {
-                element.RemoveManipulator(manipulator);
-                table.Remove(element);
-            }
-        }
-
         // Releases resources for a single element (animations, events, components, gestures, VirtualList).
         // Performs no DOM operations. Shared logic between CleanupElement and
         // CleanupDescendants. Split into cohesive groups, called in their original sequence — see
@@ -381,7 +368,6 @@ namespace Velvet
             _ctx.ActiveDrag?.ReleaseClassesOf(element);
             CleanupEffectAndStyleBindingResources(element, instance);
             CleanupPaintResources(element);
-            CleanupElementDriverResources(element);
             CleanupFocusAndNavigationResources(element);
             CleanupDndResources(element);
             CleanupControllerResources(element);
@@ -453,13 +439,7 @@ namespace Velvet
             }
             _ctx.ComponentRegistry.Remove(instance);
             RelationalSourceSet.DropDeparted(_ctx, element);
-            DetachManipulator(element, _ctx.Host.Styling.GestureManipulators);
-            DetachManipulator(element, _ctx.Host.Styling.VariantManipulators);
-            DetachManipulator(element, _ctx.Host.Styling.ConditionalVariantManipulators);
-            DetachManipulator(element, _ctx.Host.Styling.ContainerVariantManipulators);
-            DetachManipulator(element, _ctx.Host.Styling.RelationalVariantManipulators);
-            // has-[:checked]: / has-[:focus]: own an event manipulator (descendant-event-driven); detach it.
-            DetachManipulator(element, _ctx.Host.Styling.HasVariantManipulators);
+            _ctx.ReleaseElementSideTables(element, TeardownStage.Variants);
             // Must run before ClearElementSideTables: that drops the claim, after which the [&>*]: container
             // that applied the payloads can no longer release them from this element.
             if (_ctx.Host.Styling.ChildVariantOwners.TryGetValue(element, out var variantOwner))
@@ -480,18 +460,7 @@ namespace Velvet
             // Detaching the element's stacked manipulators releases their inner-variant subscriptions (incl. a
             // stacked dark:'s process-wide VelvetTheme.DarkModeChanged), which would otherwise outlive unmount.
             _ctx.DetachStackedVariants(element);
-            DetachManipulator(element, _ctx.GapManipulators);
-            DetachManipulator(element, _ctx.Host.Styling.CompositeFlowManipulators);
-            DetachManipulator(element, _ctx.DivideManipulators);
-            DetachManipulator(element, _ctx.GridManipulators);
-            DetachManipulator(element, _ctx.Host.Styling.TextBalanceManipulators);
-            DetachManipulator(element, _ctx.Host.Styling.FlexMinSizeManipulators);
-            DetachManipulator(element, _ctx.ChildVariantManipulators);
-            if (_ctx.Host.Styling.PointerEventsScopes.TryGetValue(element, out var pointerEvents))
-            {
-                pointerEvents.Release();
-                _ctx.Host.Styling.PointerEventsScopes.Remove(element);
-            }
+            _ctx.ReleaseElementSideTables(element, TeardownStage.Layout);
             // Before the pool return, which resets a control's own picking mode and not its internals'.
             PointerEventsScope.ReleaseTorn(element);
             // Must run before ClearAll, which drops the holds and the layers the hand-back resolves to.
@@ -513,131 +482,19 @@ namespace Velvet
         // silhouettes, the baked gradient background, and the animate/filter-transition tick drivers.
         private void CleanupPaintResources(VisualElement element)
         {
-            if (_ctx.Host.Paint.ShadowBindings.TryGetValue(element, out var shadowBinding))
-            {
-                // Detach unhooks the paint + re-bake callbacks so a pooled element cannot ghost a prior
-                // consumer's box shadow. The baked shadow textures are cached process-wide (BoxShadowBaker)
-                // and are NOT destroyed here — only this element's paint binding is dropped.
-                BoxShadowSilhouette.Detach(element, shadowBinding);
-                _ctx.Host.Paint.ShadowBindings.Remove(element);
-            }
-            if (_ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var clipPathBinding))
-            {
-                // Keyed by the INNER element (the wrapper carries the baked VectorImage background).
-                // Destroy the image explicitly: off-panel teardown (EditMode) has no
-                // DetachFromPanelEvent path that would otherwise release it.
-                clipPathBinding.DisposeImage();
-                if (clipPathBinding.OnGeometry != null)
-                {
-                    element.UnregisterCallback(clipPathBinding.OnGeometry);
-                }
-                _ctx.Host.Paint.ClipPathBindings.Remove(element);
-            }
             // The colours a ring class named, whether or not a band was drawn: a reused element would hand them to
             // a descendant's -inherit.
             BandColourInheritance.Forget(element);
-            if (_ctx.Host.Paint.RingBindings.TryGetValue(element, out var ringBinding))
-            {
-                // The overlays hold no resource of their own, but they live in the element's PARENT and in the
-                // outline's host rather than in its subtree, so they do not leave with the element being
-                // removed — Detach is what takes them out of the hierarchy as well as unregistering the
-                // callbacks, and skipping it would strand a live band beside an unmounted element.
-                RingOverlay.Detach(element, ringBinding);
-                _ctx.Host.Paint.RingBindings.Remove(element);
-            }
-            if (_ctx.Host.Paint.BackdropBindings.TryGetValue(element, out var backdropBinding))
-            {
-                // Lives in the element's parent, as the ring band does.
-                BackdropFilterLayer.Detach(element, backdropBinding);
-                _ctx.Host.Paint.BackdropBindings.Remove(element);
-            }
-            if (_ctx.Host.Paint.BorderStyleBindings.TryGetValue(element, out var borderStyleBinding))
-            {
-                // BorderStyleSilhouette.Detach also unregisters the two callbacks the binding registered on
-                // the element. Nothing else does: neither FiberElementPoolReset nor FiberPrimitiveElementPool
-                // contains an UnregisterCallback, and this cleanup runs on every element while a pool return
-                // runs on five types.
-                BorderStyleSilhouette.Detach(element, borderStyleBinding);
-                _ctx.Host.Paint.BorderStyleBindings.Remove(element);
-            }
-            if (_ctx.DivideDashBindings.TryGetValue(element, out var divideDashBinding))
-            {
-                // Keyed by the divided CHILD, so a keyed-list reorder recycling one child independently of its
-                // divide container is still caught here (the container's own manipulator may never re-run for
-                // it).
-                DivideDashPainter.Detach(element, divideDashBinding);
-                _ctx.DivideDashBindings.Remove(element);
-            }
-            if (_ctx.Host.Styling.TextOverlineBindings.TryGetValue(element, out var overlineBinding))
-            {
-                TextOverlineSilhouette.Detach(element, overlineBinding);
-                _ctx.Host.Styling.TextOverlineBindings.Remove(element);
-            }
-            if (_ctx.Host.Styling.LeadingLengthProbes.TryGetValue(element, out var leadingProbe))
-            {
-                LeadingLengthProbe.Detach(_ctx, element, leadingProbe);
-            }
-            TextShownWatch.Detach(_ctx, element);
+            _ctx.ReleaseElementSideTables(element, TeardownStage.Paint);
             _ctx.Host.Styling.FontScope.Forget(element);
             StyleTransitionBehavior.Unwatch(element);
-            if (_ctx.Host.Paint.GradientBackgrounds.TryGetValue(element, out var gradientBinding))
-            {
-                // Clear the baked gradient background-image so a pooled element cannot ghost a prior
-                // gradient onto its next consumer. The texture itself is shared/cached, so it is NOT
-                // destroyed here — only this element's reference is dropped.
-                GradientBackground.Detach(element, gradientBinding);
-                GradientBackground.Clear(element);
-                _ctx.Host.Paint.GradientBackgrounds.Remove(element);
-            }
-            if (_ctx.Host.Paint.AnimationBindings.TryGetValue(element, out var animationBinding))
-            {
-                // Pause the recurring tick and restore the styles the motion drove so a pooled element does
-                // not keep ticking or ghost a panned position / hue filter onto its next consumer.
-                StyleAnimateDriver.Detach(element, animationBinding);
-                _ctx.Host.Paint.AnimationBindings.Remove(element);
-            }
-            if (_ctx.Host.Paint.FilterTransitionBindings.TryGetValue(element, out var filterTransitionBinding))
-            {
-                // Pause the one-shot tick and unregister so a pooled element does not keep ticking a mid-flight
-                // filter tween. The inline filter itself is scrubbed by FiberElementPoolReset before reuse; the
-                // ClearAll above only drops the arbitrary-value layer map, never style.filter.
-                StyleFilterTransitionDriver.Detach(element, filterTransitionBinding);
-                _ctx.Host.Paint.FilterTransitionBindings.Remove(element);
-            }
-            else if (StyleInputBoxSurface.IsBox(element))
+            _ctx.ReleaseElementSideTables(element, TeardownStage.Drivers);
+            if (StyleInputBoxSurface.IsBox(element))
             {
                 // The reconciler never binds a field's input box up front, and the pool reset scrubs the
                 // control alone, so a tween the write hook bound there would tick onto a pooled field's next
                 // consumer.
                 StyleFilterTransitionDriver.DetachBound(element);
-            }
-        }
-
-        // The GameObject/texture-backed element drivers: SceneView camera output, the particle
-        // simulation host, and the anchored-projection tick.
-        private void CleanupElementDriverResources(VisualElement element)
-        {
-            if (_ctx.Host.Scene.SceneViewBindings.TryGetValue(element, out var sceneViewBinding))
-            {
-                // Release both ends of the camera-output pair: the geometry callback, the camera's target
-                // (only when it still points at the framework texture — a user reassignment after mount is
-                // left intact), the texture itself, and the background image showing it.
-                SceneViewDriver.Detach(element, sceneViewBinding);
-                _ctx.Host.Scene.SceneViewBindings.Remove(element);
-            }
-            if (_ctx.Host.Scene.ParticlesBindings.TryGetValue(element, out var particlesBinding))
-            {
-                // Unhook the particle painter, pause the repaint tick, and destroy the hidden simulation
-                // host so no orphaned GameObject keeps simulating after the element leaves.
-                ParticlesDriver.Detach(element, particlesBinding);
-                _ctx.Host.Scene.ParticlesBindings.Remove(element);
-            }
-            if (_ctx.Host.Scene.AnchoredBindings.TryGetValue(element, out var anchoredBinding))
-            {
-                // Pause the recurring projection tick so a pooled element does not keep repositioning
-                // itself after it is reused for something unrelated.
-                AnchoredDriver.Detach(element, anchoredBinding);
-                _ctx.Host.Scene.AnchoredBindings.Remove(element);
             }
         }
 
@@ -715,27 +572,7 @@ namespace Velvet
         // mid-flush are safe — they schedule a follow-up render.)
         private void CleanupDndResources(VisualElement element)
         {
-            if (_ctx.Host.DragAndDrop.DndScopeBindings.ContainsKey(element))
-            {
-                DndScopeDriver.Detach(element, _ctx);
-                _ctx.Host.DragAndDrop.DndScopeBindings.Remove(element);
-            }
-            if (_ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(element, out var draggableBinding))
-            {
-                DndDraggableDriver.Detach(element, draggableBinding, _ctx);
-                _ctx.Host.DragAndDrop.DraggableBindings.Remove(element);
-            }
-            if (_ctx.Host.DragAndDrop.DroppableBindings.ContainsKey(element))
-            {
-                DndDroppableDriver.Detach(element, _ctx);
-                _ctx.Host.DragAndDrop.DroppableBindings.Remove(element);
-            }
-            if (_ctx.Host.DragAndDrop.DragOverlayBindings.ContainsKey(element))
-            {
-                DndOverlayDriver.Detach(element, _ctx);
-                _ctx.Host.DragAndDrop.DragOverlayBindings.Remove(element);
-            }
-            _ctx.Host.DragAndDrop.NoDragElements.Remove(element);
+            _ctx.ReleaseElementSideTables(element, TeardownStage.DragAndDrop);
             _ctx.ActiveDrag?.ForgetPressChainElement(element);
         }
 
