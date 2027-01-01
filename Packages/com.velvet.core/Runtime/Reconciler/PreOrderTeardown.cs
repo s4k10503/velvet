@@ -89,7 +89,7 @@ namespace Velvet
             var mount = fiber.MountPoint;
             if (mount.IsNone) return;
             // Behind the last row, which for a Portal's is where the walk leaves its placeholder.
-            var start = ChildListWrites.RowAt(mount.Element(), fiber.MountSlotStart).AsInstance();
+            var start = Ctx.ChildLists.RowAt(mount, fiber.MountSlotStart);
             if (start.IsNone)
             {
                 AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : mount, fiber);
@@ -169,9 +169,8 @@ namespace Velvet
             try
             {
                 // Copied first: a cleanup can change the children.
-                var host = element.Element();
-                var count = ChildListWrites.HierarchyCount(host);
-                for (var i = 0; i < count; i++) children.Add(ChildListWrites.HierarchyChild(host, i).AsInstance());
+                var count = Ctx.ChildLists.HierarchyCount(element);
+                for (var i = 0; i < count; i++) children.Add(Ctx.ChildLists.HierarchyChild(element, i));
                 foreach (var child in children)
                 {
                     var childElement = child.Element();
@@ -208,7 +207,7 @@ namespace Velvet
         private void VisitPortalRows(HostInstance placeholder)
         {
             if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Container == null) return;
-            foreach (var row in _rendered.Of(portal.Container.AsInstance()))
+            foreach (var row in _rendered.Of(Ctx.ChildLists, portal.Container.AsInstance()))
             {
                 Visit(Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row);
                 if (PlansTakeDowns) Steps.Add(new Step { Left = row, Element = placeholder });

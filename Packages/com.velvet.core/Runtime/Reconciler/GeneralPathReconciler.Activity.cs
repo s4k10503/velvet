@@ -210,7 +210,7 @@ namespace Velvet
             foreach (var element in hidden)
             {
                 changes.Add((0, element, true));
-                _ctx.Pass.HidesDecided[element.Element()] = true;
+                _ctx.Pass.HidesDecided[element] = true;
             }
             if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(() => _ctx.HostCommit.ApplyOffscreenChanges(changes, null, OffscreenEnd.AfterHides));
             else _ctx.HostCommit.ApplyOffscreenChanges(changes, null, OffscreenEnd.AfterHides);
