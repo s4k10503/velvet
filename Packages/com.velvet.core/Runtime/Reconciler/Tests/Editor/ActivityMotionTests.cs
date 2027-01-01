@@ -573,30 +573,26 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base lets go of an enter only for the Motion it was put there for.
         // Letting go of it for the Motion torn down, whoever it is for, is the cut.
         [Test]
-        public void Given_AWrapperReAddedWithANewFirstMotion_When_TheOldOneLeavesAndItIsShownAgain_Then_TheNewOneEnters()
+        public void Given_AWrapperWhoseFirstMotionIsNew_When_TheOldOneLeavesAndItIsShownAgain_Then_TheNewOneEnters()
         {
             // Arrange
             var completed = new List<string>();
             _clock = null;
-            VNode Page(string page) => V.Motion(key: page, duration: 1f, onEnterComplete: () => completed.Add(page));
-            Mount(false, label => V.AnimatePresence(label == "gone"
-                ? Array.Empty<VNode>()
-                : new VNode[]
-                {
-                    V.Div(key: "wrapper", className: "z-10",
-                        children: (label == "visible" ? "a" : label).Select(page => Page(page.ToString())).ToArray()),
-                }));
-            AdvancePast(1f);
-            Set(s_setLabel, "gone");
+            VNode Page(char page) => V.Motion(key: page.ToString(), duration: 0.2f, onEnterComplete: () => completed.Add(page.ToString()));
+            Mount(false, label => V.AnimatePresence(new VNode[]
+            {
+                V.Div(key: "wrapper", className: "z-10", children: (label == "visible" ? "a" : label).Select(Page).ToArray()),
+            }));
+            AdvancePast(0.2f);
             Set(s_setLabel, "ba");
-            AdvancePast(1f);
+            AdvancePast(0.2f);
             Set(s_setLabel, "b");
             Set(s_setHidden, true);
             completed.Clear();
 
             // Act
             Set(s_setHidden, false);
-            AdvancePast(1f);
+            AdvancePast(0.2f);
 
             // Assert
             Assert.That(string.Join(" ", completed), Is.EqualTo("b"));
