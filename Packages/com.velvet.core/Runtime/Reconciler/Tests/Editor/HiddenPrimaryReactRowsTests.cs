@@ -97,7 +97,8 @@ namespace Velvet.Tests
         }
 
         // The modes: 'i' as below, 'n' with no initial value for the deferred one, 'm' with a pending read from the mount
-        // on, 'h' with a host element around the children, 'd' with a value the parent defers as well.
+        // on, 'h' with a host element around the children, 'd' with a value the parent defers as well, 'z' with a sibling of
+        // the Suspense that reads its state too.
         [Component(Compiler = false)]
         private static VNode TheSuspense()
         {
@@ -115,9 +116,9 @@ namespace Velvet.Tests
                 children: s_mode == 'h' ? new VNode[] { V.Div(children: children) } : children);
         }
 
-        // "a=q" sets a's key, "A=1" the mark shown behind it, "Ta=q" sets the key in a transition, "!q" settles that read,
-        // "host" renders the component of the Suspense, "act" starts an async action and "end" ends
-        // the first of those running.
+        // "a=q" sets a's key, "A=1" the mark shown behind it, "Ta=q" sets the key in a transition, "Tbz=q" those of two in
+        // one, "!q" settles that read, "host" renders the component of the Suspense, "act" starts an async action and "end"
+        // ends the first of those running.
         private static void Do(string part)
         {
             switch (part)
@@ -141,10 +142,17 @@ namespace Velvet.Tests
             }
             var inTransition = part[0] == 'T';
             var assigned = part.Substring(inTransition ? 1 : 0).Split('=');
-            // A component whose mount suspended has no state to set yet.
-            if (!s_set.TryGetValue(assigned[0], out var set)) return;
-            if (inTransition) s_start.Invoke(() => set.Invoke(assigned[1]));
-            else set.Invoke(assigned[1]);
+            if (inTransition) s_start.Invoke(Assign);
+            else Assign();
+
+            void Assign()
+            {
+                foreach (var name in assigned[0])
+                {
+                    // A component whose mount suspended has no state to set yet.
+                    if (s_set.TryGetValue(name.ToString(), out var set)) set.Invoke(assigned[1]);
+                }
+            }
         }
 
         private static void EndTheFirstAction() => s_actions.Dequeue().TrySetResult(1);
@@ -156,7 +164,10 @@ namespace Velvet.Tests
             s_mode = mode;
             var root = new VisualElement();
             using var mounted = V.Mount(root,
-                V.Fragment(children: new VNode?[] { V.Component(Starter), V.Component(TheSuspense) }));
+                V.Fragment(children: new VNode?[]
+                {
+                    V.Component(Starter), V.Component(TheSuspense), mode == 'z' ? V.Component(ReadsItsState, "z", key: "z") : null,
+                }));
             var shown = new List<string> { Show(mounted, root) };
             foreach (var together in events.Split('>').Concat(s_settles))
             {
@@ -559,6 +570,12 @@ i|act>a=p Ta=ready9>v=heavy>a=none Tb=ready2>end|_,_/_/_>=>->=>heavy,ready0/_/_>
 i|act>a=p Ta=ready9>v=heavy>a=none Tv=heavy2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>heavy2,heavy2/_/_
 i|act>a=p v=heavy>a=none Tv=heavy2>end|_,_/_/_>=>->heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>=>heavy2,heavy2/_/_
 i|act>a=p v=heavy>v=heavy>a=none Tb=q2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>heavy,heavy/_/q2>=
-i|act>a=p>v=heavy>a=none Tb=q2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>heavy,heavy/_/q2>=";
+i|act>a=p>v=heavy>a=none Tb=q2>end|_,_/_/_>=>->=>heavy,ready0/_/_>=>=>heavy,heavy/_/_>=>=>heavy,heavy/_/q2>=
+z|act>a=p Tbz=q>v=heavy>host>end|_,_/_/_/_>=>-/_>=>=>=>heavy,ready0/p/_/_>=>heavy,heavy/p/q/q>=>=>=
+z|a=p Tbz=q>v=heavy>act>host>end|_,_/_/_/_>-/_>=>=>=>=>heavy,ready0/p/_/_>=>heavy,heavy/p/q/q>=>=>=
+z|a=p Tbz=q>act>v=heavy>host>end|_,_/_/_/_>-/_>=>=>=>=>heavy,ready0/p/_/_>=>heavy,heavy/p/q/q>=>=>=
+z|a=p Tbz=q>v=heavy>act>a=none>end|_,_/_/_/_>-/_>=>=>heavy,ready0/_/_/_>=>=>=>heavy,heavy/_/q/q>=>=>=
+z|a=p Tbz=q>v=heavy>act>a=none Tbz=q2>end|_,_/_/_/_>-/_>=>=>heavy,ready0/_/_/_>=>=>=>=>=>heavy,heavy/_/q2/q2>=
+z|a=p Tbz=q>v=heavy>act>a=none Tv=heavy2>end|_,_/_/_/_>-/_>=>=>heavy,ready0/_/_/_>=>=>=>=>=>=>heavy2,heavy2/_/q/q";
     }
 }
