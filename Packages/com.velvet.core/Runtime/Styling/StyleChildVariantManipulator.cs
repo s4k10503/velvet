@@ -15,7 +15,7 @@ namespace Velvet
     // Lifecycle mirrors StyleGapManipulator / StyleDivideManipulator: the reconciler attaches one per
     // container carrying a [&>*]: token, keeps it in ReconcilerContext.ChildVariantManipulators, and removes
     // it on cleanup / dispose. UnregisterCallbacksFromTarget clears what it still owns and still tracks —
-    // ReconcilerContext.ChildVariantOwners decides the first, and a child that went out of flow after being
+    // StylingState.ChildVariantOwners decides the first, and a child that went out of flow after being
     // written to leaves the second, so it keeps the payload. Re-application has the same three sources as gap / divide: the
     // reconciler's post-children pass (the panel-independent path that also covers EditMode), a
     // GeometryChangedEvent (a child add / remove / reorder from an unrelated reconcile), and an
@@ -49,7 +49,7 @@ namespace Velvet
 
         // Every child this manipulator has applied the payload to. On each Apply / Clear any tracked
         // element no longer a current child is offered for release; whether it loses the payload is the
-        // claim's answer, not this list's — see ReconcilerContext.ChildVariantOwners.
+        // claim's answer, not this list's — see StylingState.ChildVariantOwners.
         private readonly List<VisualElement> _applied = new();
 
         // Signature of the last successful Apply: the current in-flow child identity set. Apply() early-returns
@@ -159,7 +159,7 @@ namespace Velvet
                 // A clipped child sits in the container as its clip wrapper; the payload is the child's.
                 var target = ClipPathLayoutBox.InnerOf(child);
                 ApplyPayloads(target, true);
-                StyleChildOwnership.Claim(_ctx.ChildVariantOwners, target, this);
+                StyleChildOwnership.Claim(_ctx.Host.Styling.ChildVariantOwners, target, this);
                 _applied.Add(target);
             }
 
@@ -178,12 +178,12 @@ namespace Velvet
             _hasSignature = false;
         }
 
-        // The claim in ReconcilerContext.ChildVariantOwners decides this, not the tracked list, and every
+        // The claim in StylingState.ChildVariantOwners decides this, not the tracked list, and every
         // turn-off goes through here so no path can skip the question — FiberElementCleaner's, for a child the
         // reconciler removes, included.
         internal void ReleasePayloads(VisualElement child)
         {
-            if (StyleChildOwnership.TryRelease(_ctx.ChildVariantOwners, child, this))
+            if (StyleChildOwnership.TryRelease(_ctx.Host.Styling.ChildVariantOwners, child, this))
             {
                 ApplyPayloads(child, false);
             }

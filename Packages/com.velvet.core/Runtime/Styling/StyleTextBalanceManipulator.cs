@@ -15,7 +15,7 @@ namespace Velvet
     //
     // One per leaf whose resolved text-wrap-style is balance or pretty, wherever in the tree the class was
     // written — the style inherits as it does in CSS, so the resolver attaches it to every text leaf under
-    // the element that carries the class. It is tracked in ReconcilerContext.TextBalanceManipulators and
+    // the element that carries the class. It is tracked in StylingState.TextBalanceManipulators and
     // removed on cleanup. Its events re-derive the leaf (StyleTextEffectResolver.ReapplyElement) when the
     // width the text is laid out in, or the font it is measured in, changes; Break answers from the last
     // result while neither the text nor those have, and keeps what it measured of a text across widths.

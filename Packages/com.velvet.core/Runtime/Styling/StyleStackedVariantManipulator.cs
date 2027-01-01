@@ -164,7 +164,7 @@ namespace Velvet
             if (_source == StackedInnerSource.ElementLocal)
             {
                 _elementSignals ??= new ElementLocalVariantSignals(OnElementSignal);
-                _elementSignals.Hook(target, seedChecked: TracksChecked, registerChecked: TracksChecked, _ctx.CheckedReaders);
+                _elementSignals.Hook(target, seedChecked: TracksChecked, registerChecked: TracksChecked, _ctx.Host.Styling.CheckedReaders);
             }
             else if (_source == StackedInnerSource.Theme)
             {

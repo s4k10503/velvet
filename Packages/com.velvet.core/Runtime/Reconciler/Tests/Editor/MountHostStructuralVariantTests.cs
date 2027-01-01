@@ -115,7 +115,7 @@ namespace Velvet.Tests
             return V.Div(name: "row0", className: kept ? "only:w-[20px]" : "flex");
         }
 
-        // GREEN_ON_BASE(characterization): the base already takes it off; deleting `|| _ctx.StructuralVariants.ContainsKey(element)` from the patcher's variant test reddens it.
+        // GREEN_ON_BASE(characterization): the base already takes it off; deleting `|| _ctx.Host.Styling.StructuralVariants.ContainsKey(element)` from the patcher's variant test reddens it.
         [Test]
         public void Given_AnAppliedOnlyVariant_When_ARerenderLeavesOnlyAPlainClass_Then_ItsPayloadIsTakenOff()
         {
