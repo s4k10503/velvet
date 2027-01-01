@@ -467,5 +467,44 @@ namespace Velvet.Tests
             // Assert
             Assert.That(StyleThemeTokens.ContextOf(target), Is.Null);
         }
+
+        // Queues an update from its first commit, whose render throws a signal naming no boundary.
+        [Component]
+        private static VNode ThrowsInTheUpdateItsFirstCommitQueues()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
+            {
+                setTick.Invoke(1);
+                return null;
+            }), Array.Empty<object>());
+            if (tick > 0)
+            {
+                throw new BoundaryCaughtSignal(null, Array.Empty<VNode>(), null, new InvalidOperationException("render"),
+                    new ErrorInfo(string.Empty));
+            }
+            return V.Div();
+        }
+
+        [Test]
+        public void Given_AMountThatThrows_When_TheExceptionLeavesVMount_Then_ItsTargetHasNoThemeScope()
+        {
+            // Arrange
+            var target = new VisualElement();
+            object scope = "the mount did not throw";
+
+            // Act
+            try
+            {
+                V.Mount(target, V.Component(ThrowsInTheUpdateItsFirstCommitQueues));
+            }
+            catch (BoundaryCaughtSignal)
+            {
+                scope = StyleThemeTokens.ContextOf(target);
+            }
+
+            // Assert
+            Assert.That(scope, Is.Null);
+        }
     }
 }

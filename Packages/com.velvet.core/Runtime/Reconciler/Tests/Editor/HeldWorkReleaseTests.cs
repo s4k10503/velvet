@@ -886,27 +886,6 @@ namespace Velvet.Tests
             LogAssert.NoUnexpectedReceived();
         }
 
-        [Test]
-        public void Given_AMountWhoseFirstCommitThrows_When_TheExceptionLeavesVMount_Then_ItsTargetHasNoThemeScope()
-        {
-            // Arrange
-            var target = new VisualElement();
-            TestDelegate mount = () => V.Mount(target,
-                WithAKicker(V.Component(QueuesAndThrowsFromItsFirstCommit, key: "thrower")));
-
-            // Act
-            try
-            {
-                mount();
-            }
-            catch (BoundaryCaughtSignal)
-            {
-            }
-
-            // Assert
-            Assert.That(StyleThemeTokens.ContextOf(target), Is.Null);
-        }
-
         private static StateUpdater<int> s_setQueuesAndThrows;
 
         private static ComponentFiber s_queuesAndThrowsFiber = null!;
