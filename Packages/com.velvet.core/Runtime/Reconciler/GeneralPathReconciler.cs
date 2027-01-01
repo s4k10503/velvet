@@ -2099,8 +2099,8 @@ namespace Velvet
                 Lanes = LanesWith(in primary),
             };
 
-        // As in React, hidden children one of which holds a transition that waits for the async actions put a deferred
-        // value off anew, though an earlier attempt rendered it.
+        // Hidden children one of which holds a transition that waits for the async actions put a deferred value off anew, though
+        // an earlier attempt rendered it, for an update to show them ahead of what that value reads.
         private HiddenLanes LanesOfAnAttempt(in OpenPrimary primary)
         {
             var lanes = LanesWith(in primary);
@@ -2112,9 +2112,9 @@ namespace Velvet
         private HiddenLanes LanesWith(in OpenPrimary primary)
         {
             var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
-            if (!FiberWorkLoop.IsRenderingTransitionLane) return lanes;
             return lanes.Joined(new HiddenLanes(
-                FiberWorkLoop.TransitionsWaitForActions ? 0 : FiberWorkLoop.TransitionUpdates, _ctx.RendersDeferredWork));
+                FiberWorkLoop.IsRenderingTransitionUpdates ? FiberWorkLoop.TransitionUpdates : 0,
+                FiberWorkLoop.RenderLane == FiberUpdatePriority.DeferredValue));
         }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
@@ -2215,15 +2215,17 @@ namespace Velvet
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
             FiberWorkLoop.TakeTheReadBehindTheTransitions(boundary);
-            var held = FiberPendingWork.TakeHiddenTransitionBelow(boundary, LanesWith(in primary));
+            var held = FiberPendingWork.TakeHiddenLanesBelow(boundary, LanesWith(in primary));
+            if (FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked) held.Add(FiberUpdatePriority.DeferredValue);
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
-            var retry = held.IsAnUpdate ? OwedRetry.Transition
-                : held.Held || FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked ? OwedRetry.DeferredValue
-                : OwedRetry.RendersOn;
-            if (retry == OwedRetry.RendersOn && !(stopped && _ctx.SuspendedPrimaryHere == SuspendedPrimary.StopsThenRendersOn)) return;
-            if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, retry));
-            else FiberWorkLoop.RequestOwedRetry(boundary, retry);
+            if (held.Count == 0 && stopped && _ctx.SuspendedPrimaryHere == SuspendedPrimary.StopsThenRendersOn) held.Add(FiberUpdatePriority.Normal);
+            for (var lane = FiberUpdatePriority.Normal; lane <= FiberUpdatePriority.DeferredValue; lane++)
+            {
+                if (!held.Contains(lane)) continue;
+                if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, lane));
+                else FiberWorkLoop.RequestOwedRetry(boundary, lane);
+            }
         }
 
         private void DiscardPrimary(in OpenPrimary primary)
@@ -2571,11 +2573,10 @@ namespace Velvet
                     // FiberRenderer.NotifyAsyncResourceCompleted routes a resolved read by it between passes.
                     if (fiber.IsOffscreen && (fiber.HiddenUnder.IsNone || IsAtOrUnder(fiber.HiddenUnder, roots))) continue;
                     var wasOffscreen = fiber.IsOffscreen;
-                    SetOffscreen(commit, fiber, true, HolderFor(fiber, placeholder, roots), boundaryFiber);
+                    SetOffscreen(commit, fiber, true, _ctx.HostConfig.NodeInstanceOf(HolderFor(fiber, placeholder, roots)), boundaryFiber);
                     if (!wasOffscreen) AddOffscreenChange(commit, fiber, hidden: true);
                 }
-                else if (roots.Contains(fiber.HiddenUnder)
-                    && (!walk.ActivityRows.Contains(fiber.HiddenUnder) || ReferenceEquals(fiber.OffscreenUnder, boundaryFiber)))
+                else if (IsRevealedWith(fiber, roots, walk, boundaryFiber))
                 {
                     SetOffscreen(commit, fiber, false, hiddenUnder: default, offscreenUnder: null);
                     AddOffscreenChange(commit, fiber, hidden: false);
@@ -2735,6 +2736,15 @@ namespace Velvet
         {
             var holder = HolderOf(fiber.MountHost, roots);
             return holder.IsNone && !placeholder.IsNone ? HolderOf(placeholder, roots) : holder;
+        }
+
+        private bool IsRevealedWith(
+            ComponentFiber fiber, HashSet<HostInstance> roots, InlineWalk walk, ComponentFiber? boundaryFiber)
+        {
+            if (fiber.HiddenUnder.IsNone) return false;
+            var row = _ctx.HostConfig.SlotOwnerOf(_ctx.HostConfig.RowOf(fiber.HiddenUnder));
+            return roots.Contains(row)
+                && (!walk.ActivityRows.Contains(row) || ReferenceEquals(fiber.OffscreenUnder, boundaryFiber));
         }
 
         private static void SetOffscreen(GeneralCommitState commit, ComponentFiber fiber, bool offscreen,
@@ -3869,7 +3879,7 @@ namespace Velvet
             if (!state.Exiting.Remove(key)) return;
             state.ExitComplete.Add(key);
             // A disposed boundary has no ghost left to drop, and ScheduleRerender has no disposed guard of its own
-            // (unlike the public RequestRenderFromHook/RequestTransitionRerender), so scheduling would pin a
+            // (unlike the public RequestRenderFromHook), so scheduling would pin a
             // disposed fiber dirty in the batch scheduler forever. A presence with no boundary fiber was expanded by
             // a Reconciler.Reconcile call made outside every component render, and the caller's next one drops the
             // ghost.

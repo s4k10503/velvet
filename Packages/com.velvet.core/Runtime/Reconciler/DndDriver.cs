@@ -219,7 +219,7 @@ namespace Velvet
             // the cross-panel pointer router.
             positioner.pickingMode = PickingMode.Ignore;
             positioner.style.position = Position.Absolute;
-            positioner.style.display = DisplayStyle.None;
+            SuspenseHiddenElements.Write(positioner, DisplayStyle.None);
             return new DndOverlayBinding { Settings = settings };
         }
 
@@ -232,7 +232,7 @@ namespace Velvet
             }
             positioner.pickingMode = PickingMode.Position;
             positioner.style.position = StyleKeyword.Null;
-            positioner.style.display = StyleKeyword.Null;
+            SuspenseHiddenElements.Write(positioner, StyleKeyword.Null);
             positioner.style.left = StyleKeyword.Null;
             positioner.style.top = StyleKeyword.Null;
             positioner.style.width = StyleKeyword.Null;
@@ -242,14 +242,14 @@ namespace Velvet
         public static void BeginSession(VisualElement positioner, DndOverlayBinding binding, Vector2 sourceSize)
         {
             DndDropAnimator.Stop(binding);
-            positioner.style.display = DisplayStyle.Flex;
+            SuspenseHiddenElements.Write(positioner, DisplayStyle.Flex);
             positioner.style.width = sourceSize.x;
             positioner.style.height = sourceSize.y;
         }
 
         public static void EndSession(VisualElement positioner, DndOverlayBinding binding)
         {
-            positioner.style.display = DisplayStyle.None;
+            SuspenseHiddenElements.Write(positioner, DisplayStyle.None);
         }
 
         // Pins the positioner's top-left at topLeft, a point in the source's panel. An overlay that can show
@@ -272,7 +272,7 @@ namespace Velvet
                         + "(Player-context) panels, and a Camera.main when either is a world-space panel; "
                         + "hiding the overlay.");
                 }
-                positioner.style.display = DisplayStyle.None;
+                SuspenseHiddenElements.Write(positioner, DisplayStyle.None);
                 return;
             }
             positioner.style.left = local.x;

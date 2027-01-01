@@ -51,7 +51,7 @@ namespace Velvet
                 }
                 catch (FiberSuspendSignal)
                 {
-                    FiberRenderer.SuspendPassOwner(fiber, transitionPass: false);
+                    FiberRenderer.SuspendPassOwner(fiber, FiberLane.Hidden);
                 }
                 finally
                 {
@@ -150,7 +150,7 @@ namespace Velvet
             {
                 var updated = fiber.LaneQueue;
                 updated.ExceptWith(fiber.RetryLanes);
-                if (updated is { Count: > 0, Min: not FiberUpdatePriority.Transition }
+                if (updated is { Count: > 0, Min: < FiberUpdatePriority.Transition }
                     && ReferenceEquals(HiddenActivities.InnermostHiding(fiber), activity)) return FiberWorkLoop.TransitionUpdates;
             }
             return activity.TransitionsAtTheHide;

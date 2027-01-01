@@ -21,11 +21,23 @@ namespace Velvet
             internal bool InTransition;
             // The pass that carried it (FiberPassJournal.PassesEnded).
             internal int CarriedIn;
+            // What the render that made it stopped at, where that render waits with its updates.
+            internal IFiberAsyncResource[]? StoppedAt;
             internal AsyncReads Reads;
             internal ComponentFiber? Retries;
             internal List<Mount>? Below;
 
             internal bool IsEmpty => Reads.IsEmpty && Below is not { Count: > 0 };
+
+            // As FiberAsyncResourceLanes.LetGo, of each read here and below.
+            internal bool LetGo(FiberLaneSet lanes)
+            {
+                var unwanted = true;
+                foreach (var read in Reads.All()) unwanted &= read.LetGo(lanes);
+                if (Below == null) return unwanted;
+                foreach (var mount in Below) unwanted &= mount.LetGo(lanes);
+                return unwanted;
+            }
 
             internal void Dispose()
             {
@@ -55,7 +67,8 @@ namespace Velvet
         // Called before the discard disposes the mounts, which would dispose what they read. retries is the component
         // rendering the Suspense that hides the primary they were mounted in, where the rest of the pass goes on. Where all
         // of it is discarded, what an earlier pass carried for such a component is carried for it again.
-        internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null)
+        internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null,
+            IFiberAsyncResource[]? stoppedAt = null)
         {
             if (mounted.Count == 0) return;
             var mounts = new Dictionary<ComponentFiber, Taken>();
@@ -72,6 +85,7 @@ namespace Velvet
                 mount.Identity = identity;
                 mount.Under = under;
                 mount.InTransition = inTransition;
+                mount.StoppedAt = stoppedAt;
                 mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
                 mount.Retries = retries ?? mount.Retries;
                 if (mount.Retries is { } retriedBy) mount.Reads.BindTo(() => OnSettled(retriedBy));
@@ -293,19 +307,54 @@ namespace Velvet
             return false;
         }
 
-        // A committed render that did not mount a place again has no use for what was read there, but for a transition's,
-        // which a render of another lane does not decide, and one this very pass carried, whose retry is still to come.
-        internal void DropUnclaimed(ComponentFiber rendered, bool inTransition)
+        // A committed render that did not mount a place again has no use for what was read there, but for what other lanes than
+        // its own read, whose render is still to decide that, and what this very pass carried, whose retry is still to come.
+        internal void DropUnclaimed(ComponentFiber rendered, FiberLaneSet lanes)
         {
             if (!_below.TryGetValue(rendered, out var mounts)) return;
+            var background = lanes;
+            background.RetainAll(FiberLane.BackgroundLanesOf(FiberLane.Hidden));
             for (var i = mounts.Count - 1; i >= 0; i--)
             {
-                if (mounts[i].InTransition && !inTransition || mounts[i].CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
                 var mount = mounts[i];
+                if (mount.CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
+                if (mount.InTransition && (background.Count == 0 || !mount.LetGo(background))) continue;
+                // What is still to be shown that stopped at the read mounts the place again.
+                if (IsAwaited(mount))
+                {
+                    mount.InTransition = false;
+                    continue;
+                }
                 mounts.RemoveAt(i);
                 mount.Dispose();
             }
             if (mounts.Count == 0) _below.Remove(rendered);
+        }
+
+        private bool IsAwaited(Mount mount) => mount.StoppedAt != null && _ctx.HeldUpdates.AwaitAny(mount.StoppedAt);
+
+        // The same for the mounts of an update that waited, where the component above the place bailed out.
+        internal void DropUnwaited()
+        {
+            if (_below.Count == 0) return;
+            List<Mount>? dropped = null;
+            foreach (var mounts in _below.Values)
+            {
+                for (var i = mounts.Count - 1; i >= 0; i--)
+                {
+                    var mount = mounts[i];
+                    if (mount.InTransition || mount.Retries != null || mount.StoppedAt == null
+                        || mount.CarriedIn == _ctx.Pass.Journal.PassesEnded || IsAwaited(mount)) continue;
+                    mounts.RemoveAt(i);
+                    (dropped ??= new()).Add(mount);
+                }
+            }
+            if (dropped == null) return;
+            foreach (var parent in new List<ComponentFiber>(_below.Keys))
+            {
+                if (_below[parent].Count == 0) _below.Remove(parent);
+            }
+            foreach (var mount in dropped) mount.Dispose();
         }
 
         internal void DisposeBelow(ComponentFiber unmounted)
@@ -342,32 +391,28 @@ namespace Velvet
         internal bool IsEmpty => Slots is not { Count: > 0 } && Stashed is not { Count: > 0 }
             && SetAside is not { Count: > 0 };
 
-        internal void BindTo(Action onCompleted)
+        internal IEnumerable<IFiberAsyncResource> All()
         {
             if (Slots != null)
             {
-                foreach (var read in Slots) read.OnCompleted = onCompleted;
+                foreach (var read in Slots) yield return read;
             }
             if (SetAside != null)
             {
-                foreach (var aside in SetAside) aside.Resource.OnCompleted = onCompleted;
+                foreach (var aside in SetAside) yield return aside.Resource;
             }
-            if (Stashed == null) return;
-            foreach (var read in Stashed.Values) read.OnCompleted = onCompleted;
+            if (Stashed == null) yield break;
+            foreach (var read in Stashed.Values) yield return read;
+        }
+
+        internal void BindTo(Action onCompleted)
+        {
+            foreach (var read in All()) read.OnCompleted = onCompleted;
         }
 
         internal void Dispose()
         {
-            if (Slots != null)
-            {
-                foreach (var read in Slots) read.Dispose();
-            }
-            if (SetAside != null)
-            {
-                foreach (var aside in SetAside) aside.Resource.Dispose();
-            }
-            if (Stashed == null) return;
-            foreach (var read in Stashed.Values) read.Dispose();
+            foreach (var read in All()) read.Dispose();
         }
     }
 

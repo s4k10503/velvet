@@ -395,7 +395,7 @@ namespace Velvet
             foreach (var slot in OptimisticDependents)
             {
                 slot.Reown(this, null);
-                FiberWorkLoop.RequestRenderOfTransition(slot.Fiber);
+                FiberWorkLoop.RequestTransitionRerender(slot.Fiber);
             }
             OptimisticDependents.Clear();
         }
@@ -456,7 +456,7 @@ namespace Velvet
 
         // The hidden tier renders the lanes a transition's work waits in outside a transition.
         private bool ClearsInTheHiddenTier
-            => FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition && !FiberWorkLoop.IsRenderingTransitionLane
+            => FiberWorkLoop.RenderLane == FiberLane.Hidden
                 && !FiberWorkLoop.TransitionsWaitForActions && ClearOrder > FiberWorkLoop.TransitionsLeftBehind;
 
         // drainingFiber: see SettlesWithCommitOf, null outside a Transition-lane drain.
@@ -521,7 +521,7 @@ namespace Velvet
             {
                 if (ClearsWithTheHiddenChildren || ClearsInTheHiddenTier) ShownCleared = true;
                 else if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
-                else FiberWorkLoop.RequestRenderOfTransition(DeclaringFiber);
+                else FiberWorkLoop.RequestTransitionRerender(DeclaringFiber);
             }
             LastRenderedPending = IsPending && !ShownCleared;
             return LastRenderedPending;
@@ -534,7 +534,8 @@ namespace Velvet
             var scheduler = DeclaringFiber.Reconciler?.Context.BatchScheduler;
             foreach (var fiber in EnrolledFibers)
             {
-                if (!ReferenceEquals(fiber, DeclaringFiber) && scheduler?.WaitsOnTheDelayedTier(fiber) == true) return true;
+                if (!ReferenceEquals(fiber, DeclaringFiber) && fiber.LaneQueue.Contains(FiberUpdatePriority.Transition)
+                    && scheduler?.WaitsOnTheDelayedTier(fiber) == true) return true;
             }
             return false;
         }
@@ -871,7 +872,7 @@ namespace Velvet
 
             var state = _baseState;
             var newBaseState = state;
-            var leavesHeld = renderLane == FiberUpdatePriority.Transition && fiber.HoldsAnUrgentUpdate;
+            var leavesHeld = renderLane >= FiberUpdatePriority.Transition && fiber.HoldsAnUrgentUpdate;
             List<HookUpdate<TState, TAction>>? newBaseQueue = null;
             foreach (var update in _baseQueue)
             {
@@ -885,7 +886,7 @@ namespace Velvet
                         newBaseState = state;
                     }
                     newBaseQueue.Add(update);
-                    if (update.Lane == FiberUpdatePriority.Transition) FiberWorkLoop.RequestRenderOfTransition(fiber);
+                    if (update.Lane == FiberUpdatePriority.Transition) FiberWorkLoop.RequestTransitionRerender(fiber);
                     else FiberWorkLoop.ScheduleRerender(fiber, update.Lane);
                     continue;
                 }

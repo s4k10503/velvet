@@ -211,6 +211,7 @@ namespace Velvet
                     entry.Write!(outer);
                 }
             }
+            SuspenseHiddenElements.Move(element, binding.Wrapper);
             // The duration copied above can give the wrapper a transition of what it now lays out, as a duration class it
             // mirrors can (SyncClasses).
             if (outer.transitionDuration.keyword != StyleKeyword.Null)
@@ -236,6 +237,7 @@ namespace Velvet
                     entry.Transfer!(outer, inner);
                 }
             }
+            SuspenseHiddenElements.Move(binding.Wrapper, element);
         }
 
         // Brings the wrapper's class list level with the element's live one. Only the classes this mirror added

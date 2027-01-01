@@ -104,7 +104,7 @@ namespace Velvet.Tests
             renderer.Host.Passes.Now = time;
 
             // Assert
-            return FiberLane.IsTransitionExpired(counter!);
+            return FiberLane.IsExpired(counter!, FiberUpdatePriority.Transition);
         }
 
         [Test]
