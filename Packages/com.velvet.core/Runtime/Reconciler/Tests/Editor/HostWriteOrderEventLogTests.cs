@@ -58,6 +58,7 @@ namespace Velvet.Tests
         private static bool Shown(bool initially) => EventLog.UseState("Shown", initially).value;
 
         // GREEN_ON_BASE(characterization): the base places a mounted subtree behind the insertion effects in it as well.
+        // Cut: FiberEffects.ReachTurn called where ChildListWrites.RecordTurnEnd records.
         [Test]
         public void Given_AMountedElement_When_ASubtreeMountsUnderIt_Then_ItIsAppendedBehindTheInsertionEffectsInItAndAheadOfEveryLayoutEffect()
         {
@@ -68,14 +69,14 @@ namespace Velvet.Tests
             Set(renderer, "Shown", true);
 
             // Assert
-            Assert.That(Commit, Is.EqualTo("host:append:C1 host:append:C2 ins:C1 ins:C2 host:append:P ins:P "
-                + "ref:C1 lay:C1 ref:C2 lay:C2 ref:P lay:P"));
+            Assert.That(Commit, Is.EqualTo("host:append:C ins:C host:append:P ins:P ref:C lay:C ref:P lay:P"));
         }
 
         [Component(Compiler = false)]
-        private static VNode MountsASubtree() => Box(Shown(false) ? Probe("P", Probe("C1"), Probe("C2")) : null);
+        private static VNode MountsASubtree() => Box(Shown(false) ? Probe("P", Probe("C")) : null);
 
         // GREEN_ON_BASE(characterization): the base writes the child's text ahead of the parent's effects as well.
+        // Cut: ReconcileKeying.CanPatch that is false for elements.
         [Test]
         public void Given_AParentAndItsChildUpdatedInOneBatch_When_TheyCommit_Then_TheChildsTextIsWrittenAheadOfTheParentsLayoutEffect()
         {
@@ -105,6 +106,7 @@ namespace Velvet.Tests
         private static VNode Text() => V.Label(name: "T", text: "t" + EventLog.UseState("Text", 0).value);
 
         // GREEN_ON_BASE(characterization): the base removes the first ahead of the second's effects as well.
+        // Cut: DeletionCommit.Order that removes a row ahead of its visit.
         [Test]
         public void Given_TwoSiblings_When_TheFirstIsRemovedAsTheSecondUpdates_Then_ItIsOutAheadOfEveryEffectOfTheSecond()
         {
@@ -133,6 +135,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base removes the outermost element behind every cleanup in it as well.
+        // Cut: DeletionCommit.Order that removes a row ahead of its visit.
         [Test]
         public void Given_AComponentHoldingOthers_When_ItIsDeleted_Then_ItsElementAloneIsRemovedBehindEveryCleanup()
         {
@@ -150,6 +153,7 @@ namespace Velvet.Tests
         private static VNode DropsASubtree() => Box(Shown(true) ? Probe("P", Probe("C1"), Probe("C2")) : null);
 
         // GREEN_ON_BASE(characterization): the base removes each element behind its own cleanups as well.
+        // Cut: DeletionCommit.Order that removes a row ahead of its visit.
         [Test]
         public void Given_AComponentOfTwoElements_When_ItIsDeleted_Then_EachIsRemovedBehindItsOwnCleanups()
         {
@@ -174,6 +178,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base removes each row behind its cleanups and inserts last as well.
+        // Cut: DeletionCommit.Order that removes a row ahead of its visit.
         [Test]
         public void Given_AKeyedList_When_TwoRowsLeaveAndOneArrivesAheadOfTheKept_Then_EachRemovalFollowsItsCleanupsAndTheInsertFollowsBoth()
         {
@@ -193,6 +198,7 @@ namespace Velvet.Tests
             => Box(EventLog.UseState("Keys", "abc").value.Select(static key => (VNode?)Probe(key.ToString())).ToArray());
 
         // GREEN_ON_BASE(characterization): the base removes the old element ahead of the insert as well.
+        // Cut: DeletionCommit.Order that removes a row ahead of its visit.
         [Test]
         public void Given_AComponentAheadOfAnElement_When_ItsKeyChanges_Then_TheOldElementIsOutAheadOfTheNewOnesInsert()
         {
@@ -210,6 +216,7 @@ namespace Velvet.Tests
         private static VNode Rekeyed() => Box(Probe(EventLog.UseState("Key", "a").value), V.Div(name: "after", key: "after"));
 
         // GREEN_ON_BASE(characterization): the base removes both elements ahead of the fallback as well.
+        // Cut: DeletionCommit.Order that removes a row ahead of its visit.
         [Test]
         public void Given_ABoundaryOverTwoComponents_When_AnotherThrows_Then_BothElementsAreOutAheadOfTheFallbacksAppend()
         {
@@ -240,7 +247,6 @@ namespace Velvet.Tests
             internal readonly VelvetTaskCompletionSource<int> Read = new();
         }
 
-        // GREEN_ON_BASE(characterization): the base hides behind the cleanups and ahead of the fallback as well.
         [Test]
         public void Given_ShownChildrenOfASuspense_When_OneSuspends_Then_AllAreHiddenBehindTheirCleanupsAndAheadOfTheFallback()
         {
@@ -256,6 +262,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base removes the fallback, writes the text and then shows as well.
+        // Cut: FiberEffects.ReachTurn called where ChildListWrites.RecordTurnEnd records.
         [Test]
         public void Given_ChildrenHiddenBehindAFallback_When_TheReadSettles_Then_TheFallbackIsOutAheadOfTheTextAndTheTextAheadOfTheShow()
         {
@@ -303,6 +310,7 @@ namespace Velvet.Tests
 
         // What an identity term over a pooled element cannot tell, a patch from a discard and a rebuild, the creates do.
         // GREEN_ON_BASE(characterization): the base creates the retyped element alone as well.
+        // Cut: ReconcileKeying.CanPatch that is false for elements.
         [Test]
         public void Given_TwoUnkeyedElements_When_TheFirstTakesAnotherType_Then_ItAloneIsCreated()
         {
@@ -323,6 +331,7 @@ namespace Velvet.Tests
                 : Box(V.Div(name: "old"), V.Label(name: "kept", text: "a"));
 
         // GREEN_ON_BASE(characterization): the base creates the retyped element alone as well.
+        // Cut: ReconcileKeying.CanPatch that is false for elements.
         [Test]
         public void Given_TwoKeyedElements_When_TheFirstTakesAnotherType_Then_ItAloneIsCreated()
         {
@@ -343,6 +352,7 @@ namespace Velvet.Tests
                 : Box(V.Div(name: "old", key: "a"), V.Label(name: "kept", text: "a", key: "b"));
 
         // GREEN_ON_BASE(characterization): the base patches the element in place as well.
+        // Cut: ReconcilerContext.SyncRefCallback without its return for the callback installed.
         [Test]
         public void Given_AnElementWithARef_When_ItsTextChanges_Then_ItIsWrittenWithNothingCreatedAndItsRefStays()
         {

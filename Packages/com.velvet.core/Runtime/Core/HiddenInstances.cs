@@ -27,8 +27,8 @@ namespace Velvet
 
         internal static void HideHeld(HostConfig host, HostInstance instance)
         {
-            if (!s_heldForHide.Remove(instance.Value!)) return;
-            s_hidden.GetValue(instance.Value!, _ => s_marked);
+            if (!s_heldForHide.Remove(instance.Value!) || IsHidden(instance)) return;
+            s_hidden.Add(instance.Value!, s_marked);
             host.SetHidden(instance, true);
         }
 

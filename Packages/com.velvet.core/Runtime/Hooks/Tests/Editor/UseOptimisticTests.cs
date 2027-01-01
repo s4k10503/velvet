@@ -99,14 +99,15 @@ namespace Velvet.Tests
             // Arrange
             s_passthrough = "base";
             using var mounted = TestRenderer.Create(V.Component(OptimisticRender, key: "optimistic-compose"));
+            var scheduler = mounted.Tree.GetSchedulerForTest();
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
 
             // Act
             s_addOptimistic.Invoke("a");
-            mounted.Step();
+            scheduler.DrainImmediateForTest();
             s_addOptimistic.Invoke("b");
-            mounted.Step();
+            scheduler.DrainImmediateForTest();
 
             // Assert
             Assert.That(s_observed, Is.EqualTo("base+a+b"),
@@ -150,17 +151,18 @@ namespace Velvet.Tests
         {
             // Arrange
             using var mounted = TestRenderer.Create(V.Component(ActionHostRender, key: "action-host"));
+            var scheduler = mounted.Tree.GetSchedulerForTest();
             s_hostStartFirst.Invoke(() =>
             {
                 s_hostAdd.Invoke("a");
                 s_hostSetTick.Invoke(1);
             });
-            mounted.Step();
+            scheduler.DrainImmediateForTest();
             var firstPending = s_hostObserved;
 
             // Act — the second call lights a flag already lit, joining the lifecycle the first one opened
             s_hostStartFirst.Invoke(() => s_hostSetTick.Invoke(2));
-            mounted.Step();
+            scheduler.DrainImmediateForTest();
             var joined = s_hostObserved;
             mounted.Act();
 
@@ -384,14 +386,15 @@ namespace Velvet.Tests
         {
             // Arrange — the subsumed render keeps only the lanes it asks for again, which is what this pins
             using var mounted = TestRenderer.Create(V.Component(SubsumingParentRender, key: "subsuming-parent"));
+            var scheduler = mounted.Tree.GetSchedulerForTest();
             LogAssert.Expect(LogType.Warning, OutsideEveryTransitionWarning);
             s_childAdd.Invoke("pending");
-            mounted.Step();
+            scheduler.DrainImmediateForTest();
             var shown = s_childObserved;
 
             // Act
             s_parentSetTick.Invoke(1);
-            mounted.Step();
+            scheduler.DrainImmediateForTest();
             var subsumed = s_childObserved;
             mounted.Act();
 
