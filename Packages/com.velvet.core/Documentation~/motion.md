@@ -305,8 +305,8 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   includes theirs. The parent's swap, mount enter and exit, and the enter of a presence child naming its own
   `animate`, all wait. A child repeating without end holds the parent for good, as in Framer.
 - `StaggerDirection = -1` starts the last child first, as Framer's `staggerDirection: -1` does, and so does any
-  value but 1: the children are numbered back from the count of those that are there, whether the Motion's node
-  declares them or a component below it renders them.
+  value but 1: as the Motion enters or changes its label, the children are numbered back from the count of those that
+  are there, whether the Motion's node declares them or a component below it renders them.
 - Each Motion numbers its own inheriting children, as Framer numbers each variant parent's: a child
   with variants of its own starts its children with it and numbers them from zero, while a Motion
   with neither variants nor a label of its own passes its parent's numbering through to the

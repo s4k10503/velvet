@@ -4373,7 +4373,8 @@ namespace Velvet.Tests
             Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
         }
 
-        private static VNode[] s_children;
+        // Built in each render, so that a component among them renders with the family.
+        private static Func<VNode[]> s_children;
 
         [Component(Compiler = false)]
         private static VNode FamilyOfChildren()
@@ -4391,7 +4392,7 @@ namespace Velvet.Tests
                             {
                                 ["visible"] = "opacity-100", ["gone"] = new MotionVariant("opacity-50", Staggered(-1)),
                             },
-                            children: s_children),
+                            children: s_children()),
                     }
                     : Array.Empty<VNode>()),
             });
@@ -4415,7 +4416,7 @@ namespace Velvet.Tests
         {
             // Arrange
             (s_waits, s_firstLabel) = (false, "gone");
-            s_children = new VNode[]
+            s_children = () => new VNode[]
             {
                 GrowingChild("a"),
                 V.Suspense(V.Label(name: "waiting"), new[] { GrowingChild("hidden"), V.Component(Reader, key: "reader") }),
@@ -4434,16 +4435,13 @@ namespace Velvet.Tests
 
         public enum TwoBelow { AComponent, AMemo, APortal }
 
-        private VNode HoldingTwo(TwoBelow below)
+        private static VNode HoldingTwo(TwoBelow below, VisualElement target)
         {
             switch (below)
             {
                 case TwoBelow.AComponent: return V.Component(TwoChildren);
                 case TwoBelow.AMemo: return V.Memoized(TwoChildren);
-                case TwoBelow.APortal:
-                    var target = new VisualElement();
-                    _window.rootVisualElement.Add(target);
-                    return V.Portal(target, new[] { GrowingChild("a"), GrowingChild("b") });
+                case TwoBelow.APortal: return V.Portal(target, new[] { GrowingChild("a"), GrowingChild("b") });
                 default: throw new ArgumentOutOfRangeException(nameof(below), below, null);
             }
         }
@@ -4453,8 +4451,12 @@ namespace Velvet.Tests
             [Values] TwoBelow below)
         {
             // Arrange
-            (s_firstLabel, s_children) = ("gone", new[] { HoldingTwo(below) });
+            var target = new VisualElement();
+            (s_firstLabel, s_children) = ("gone", () => new[] { HoldingTwo(below, target) });
             MountAtRest(FamilyOfChildren);
+            _window.rootVisualElement.Add(target);
+            ForcePanelUpdate(Panel);
+            Frame(2000);
 
             // Act
             var reached = OfTheFirst(() => Commit(() => s_setLabel.Invoke("visible")));
@@ -4467,7 +4469,7 @@ namespace Velvet.Tests
         public void Given_AReversedFamilyOfAComponentOfTwo_When_ItMounts_Then_TheFirstStartsInTheSecondSlot()
         {
             // Arrange
-            (s_firstLabel, s_children) = ("visible", new VNode[] { V.Component(TwoChildren) });
+            (s_firstLabel, s_children) = ("visible", () => new VNode[] { V.Component(TwoChildren) });
 
             // Act
             var reached = OfTheFirst(() => Mount(FamilyOfChildren));
@@ -4480,7 +4482,7 @@ namespace Velvet.Tests
         public void Given_AReversedFamilyOfAComponentOfTwo_When_ItIsRemoved_Then_TheFirstLeavesInTheSecondSlot()
         {
             // Arrange
-            (s_firstLabel, s_children) = ("visible", new VNode[] { V.Component(TwoChildren) });
+            (s_firstLabel, s_children) = ("visible", () => new VNode[] { V.Component(TwoChildren) });
             MountAtRest(FamilyOfChildren);
 
             // Act
