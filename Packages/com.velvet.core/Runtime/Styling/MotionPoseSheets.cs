@@ -139,7 +139,13 @@ namespace Velvet
         // a sync that leaves the pose as it was leaves what that play ranks. changed: whether it moved a class.
         internal static void PoseWritten(ReconcilerContext ctx, VisualElement element, bool changed)
         {
-            if (!Builds || !ctx.MotionNodes.TryGetValue(element, out var node)) return;
+            if (!Builds) return;
+            if (ctx.MotionNodes.TryGetValue(element, out var node)) NotePose(ctx, element, node, changed);
+        }
+
+        // Apart from PoseWritten, which each element patched comes to and none may allocate in (RetextAllocationTests).
+        private static void NotePose(ReconcilerContext ctx, VisualElement element, MotionNode node, bool changed)
+        {
             var own = node.ClassNames ?? Array.Empty<string>();
             var pose = ctx.MotionAppliedClasses.TryGetValue(element, out var resting) ? resting.VariantClasses : Array.Empty<string>();
             if (!s_held.TryGetValue(element, out var held))
@@ -187,6 +193,14 @@ namespace Velvet
             if (!s_held.TryGetValue(element, out var held)) return false;
             cls = Listed(cls);
             return held.Poses.Remove(cls) | held.Exits.Remove(cls);
+        }
+
+        // For the classes of the Motion's own that stay on element as a pose naming them too is taken off.
+        internal static void LeftToOwn(VisualElement element, string[] classes)
+        {
+            var ranks = false;
+            foreach (var cls in classes) ranks |= Removed(element, cls);
+            if (ranks) Follow(element);
         }
 
         // For the classes a variant or a gesture puts on element or takes off; a gesture's alone rank.

@@ -1143,7 +1143,7 @@ namespace Velvet
                 TakeOff(element, pending.FromClasses, pending.ToClasses!);
                 PutBackWithheld(element, pending);
                 StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, priority, Context,
-                    realiseInline: realiseInline, leaves: pending.IsExit);
+                    realiseInline: realiseInline, leaves: priority == StyleLayerPriority.Exit);
                 LetGoOfValues(element, pending);
                 pending.Hold?.EndAtSwap(host);
                 RunOnSwap(pending);
@@ -2079,10 +2079,12 @@ namespace Velvet
         private void Strip(VisualElement element, string[]? classes, string[] shown, string[]? kept = null)
         {
             var own = Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames;
+            var left = Array.Empty<string>();
             if (own != null && classes != null)
             {
                 using var themeScope = StyleThemeTokens.Use(Context, element);
                 var stays = Array.FindAll(classes, cls => Array.IndexOf(own, cls) >= 0 && !Writes(element, shown, cls));
+                left = kept == null ? stays : Array.FindAll(stays, cls => Array.IndexOf(kept, cls) < 0);
                 kept = kept == null ? stays : Array.FindAll(classes,
                     cls => Array.IndexOf(kept, cls) >= 0 || Array.IndexOf(stays, cls) >= 0);
                 foreach (var cls in classes)
@@ -2093,6 +2095,7 @@ namespace Velvet
                 }
             }
             StyleAnimationClassUtils.RemoveClasses(element, classes, kept, Context);
+            MotionPoseSheets.LeftToOwn(element, left);
         }
 
         // Has the classes of a Motion's own that a pose names too, and TakeOff took off once for one writing what they write,

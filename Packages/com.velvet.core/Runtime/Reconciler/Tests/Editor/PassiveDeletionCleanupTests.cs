@@ -574,8 +574,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs each deleted component's cleanup in the walk of its commit, and
-        // the updated one's in the drain. Have FiberEffects.UpdatedComesFirst return true where the deletion's Start has
-        // unmounted, and the first commit's deletion waits behind the updated component.
+        // the updated one's in the drain. Have FiberEffects.RunStagedDeletions break wherever updated is not null, and
+        // the first commit's deletion waits behind the updated component.
         [Test]
         public void Given_ADeletionWhoseParentAnotherCommitOfTheDrainDeletes_When_TheEffectsFlush_Then_TheCleanupsRunInCommitOrderAheadOfTheUpdatedOne()
         {
@@ -621,7 +621,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs the deletion ahead of a component inside the element. Drop
-        // the behindLast return of FiberEffects.StandsInFrontOf and the order flips.
+        // the ReachTurn call from ChildListWrites.ApplyOp and the order flips.
         [Test]
         public void Given_AnUpdatedComponentRenderingNothingInsideTheElementThatHeldADeletedOne_When_TheCommitsEffectsFlush_Then_TheDeletedCleanupRunsFirst()
         {
@@ -678,8 +678,8 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs this Portal's deletion ahead. Have
-        // FiberEffects.UpdatedComesFirst answer true wherever the deletion has a place and the order flips.
+        // GREEN_ON_BASE(characterization): the base runs this Portal's deletion ahead. Drop the
+        // ReachTurn call from ChildListWrites.ApplyOp and the order flips.
         [Test]
         public void Given_APortalThatLostAChildAheadOfAnUpdatedComponent_When_TheCommitsEffectsFlush_Then_TheDeletedCleanupRunsFirst()
         {
@@ -694,9 +694,8 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:deleted,cleanup:updated"));
         }
 
-        // GREEN_ON_BASE(characterization): the base finds the element physically under the Portal target. Compare
-        // against the start's MountPoint rather than LogicalElementTree.RowParentOf in FiberEffects.PlaceElement and
-        // the order flips.
+        // GREEN_ON_BASE(characterization): the base also runs the updated one's first. Have FiberEffects.RunStagedDeletions
+        // never break and the order flips.
         [Test]
         public void Given_AComponentInsideAPortal_When_AnUpdatedComponentPrecedesTheElementThatHeldADeletedOne_Then_TheUpdatedCleanupRunsFirst()
         {
