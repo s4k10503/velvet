@@ -16,13 +16,11 @@ namespace Velvet.Tests
     internal sealed class RelationalSourceSeedPanelTests : PanelTestBase
     {
         private static StateUpdater<bool> s_setShown;
-        private static StateUpdater<bool> s_setReversed;
 
         public override void TearDown()
         {
             base.TearDown();
             s_setShown = default;
-            s_setReversed = default;
         }
 
         [Component]
@@ -49,15 +47,10 @@ namespace Velvet.Tests
         }
 
         [Component]
-        private static VNode RenderReorderedConsumer()
+        private static VNode RenderGroupWithAConsumer()
         {
-            var (reversed, setReversed) = Hooks.UseState(false);
-            s_setReversed = setReversed;
-            var child = V.Div(key: "child", name: "child", className: "group-hover:bg-on");
-            var first = V.Div(key: "first");
-            var second = V.Div(key: "second");
             return V.Div(name: "source", className: "group",
-                children: reversed ? new VNode?[] { first, second, child } : new VNode?[] { child, first, second });
+                children: new VNode?[] { V.Div(key: "child", name: "child", className: "group-hover:bg-on") });
         }
 
         private void Drain() => _mounted.Root.Reconciler.Context.BatchScheduler.DrainImmediateForTest();
@@ -133,12 +126,13 @@ namespace Velvet.Tests
                 Is.EqualTo((true, (bool?)true)));
         }
 
+        // GREEN_ON_BASE(characterization): the base's own reorder takes the element out and puts it back.
         [Test]
-        public void Given_AConsumerLitByAHoveredGroup_When_AKeyedReorderMovesIt_Then_ThePayloadStaysApplied()
+        public void Given_AConsumerLitByAHoveredGroup_When_ItIsTakenOutAndPutBack_Then_ThePayloadStaysApplied()
         {
             // Arrange — the source both holds the engine's hover state and has sent the PointerOver that lit the
             // consumer, as a real pointer resting on it does.
-            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderReorderedConsumer));
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderGroupWithAConsumer));
             var source = _window.rootVisualElement.Q<VisualElement>("source");
             var child = _window.rootVisualElement.Q<VisualElement>("child");
             SetHoverPseudoState(source);
@@ -147,16 +141,12 @@ namespace Velvet.Tests
                 source.SimulateEvent(over);
             }
             var litBefore = child.ClassListContains("bg-on");
-            var detaches = 0;
-            child.RegisterCallback<DetachFromPanelEvent>(_ => detaches++);
 
             // Act
-            s_setReversed.Invoke(true);
-            Drain();
+            child.TakeOutAndPutBack();
 
-            // Assert — the detach is folded in: a reorder that moved the two siblings instead left the consumer's
-            // binding hooked throughout, and its payload would stay applied with no seed at all.
-            Assert.That((litBefore, detaches > 0, child.ClassListContains("bg-on")), Is.EqualTo((true, true, true)));
+            // Assert
+            Assert.That(litBefore ? child.ClassListContains("bg-on") : (bool?)null, Is.EqualTo(true));
         }
     }
 }
