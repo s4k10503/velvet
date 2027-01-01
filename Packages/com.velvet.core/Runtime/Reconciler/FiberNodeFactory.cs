@@ -413,7 +413,7 @@ namespace Velvet
                         var playback = MotionVariantResolver.PlaybackForChildren(motionNode,
                             _ctx.ComponentContextStack.Get(MotionContext.Playback));
                         var owner = _ctx.FiberStack.Current;
-                        if (start.WaitSec.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
+                        if (start.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
                         else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
                     }
                 }
@@ -509,7 +509,7 @@ namespace Velvet
             var claimed = claims ? ambient!.ClaimNextChildDelaySec() : default;
             if (ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion))
             {
-                claimed = claimed with { SlotSec = claimed.SlotSec + _ctx.PresenceAnchorEnterDelaySec };
+                claimed = claimed with { SlotSec = claimed.SlotSec + OrchestrationSec.Of(_ctx.PresenceAnchorEnterDelaySec) };
             }
             return new MountEnter
             {

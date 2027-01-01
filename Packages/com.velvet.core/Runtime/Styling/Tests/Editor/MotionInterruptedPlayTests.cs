@@ -4351,15 +4351,16 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base counts the hidden children both in the slots and in what they are
-        // counted back from. Drop the Recount call in ExpandSuspenseFallback, and the child starts a slot late.
+        // counted back from. Have MotionOrchestrationFrame.SlotCountedBack read its slot as it is claimed, and the fallback
+        // starts a slot early.
         [Test]
-        public void Given_AReversedFamilyOfASuspense_When_ItsLabelChangesAsTheSuspenseWaits_Then_TheLastChildStartsInTheFirstSlot()
+        public void Given_AReversedFamilyOfASuspense_When_ItsLabelChangesAsTheSuspenseWaits_Then_TheFallbackStartsInTheSecondSlot()
         {
             // Arrange & Act
-            var reached = HalfASecondAfterTheLabelChanged(-1, GrowingChild("waiting"), "b");
+            var reached = HalfASecondAfterTheLabelChanged(-1, GrowingChild("waiting"), "waiting");
 
             // Assert
-            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+            Assert.That(reached, Is.EqualTo(0.1f).Within(0.05f));
         }
 
         [Test]
@@ -4367,6 +4368,123 @@ namespace Velvet.Tests
         {
             // Arrange & Act
             var reached = HalfASecondAfterTheLabelChanged(-1, V.Label(name: "waiting"), "b");
+
+            // Assert
+            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        private static VNode[] s_children;
+
+        [Component(Compiler = false)]
+        private static VNode FamilyOfChildren()
+        {
+            var (label, setLabel) = Hooks.UseState(s_firstLabel);
+            var (shown, setShown) = Hooks.UseState(true);
+            (s_setLabel, s_setShown) = (setLabel, setShown);
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "family", initial: "gone", animate: label, exit: "gone", transition: Staggered(-1),
+                            variants: new Dictionary<string, MotionVariant>
+                            {
+                                ["visible"] = "opacity-100", ["gone"] = new MotionVariant("opacity-50", Staggered(-1)),
+                            },
+                            children: s_children),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode TwoChildren() => V.Fragment(children: new[] { GrowingChild("a"), GrowingChild("b") });
+
+        // The opacity of a 900 ms after the change, its slot being the second.
+        private float OfTheFirst(Action change)
+        {
+            change();
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            for (var at = 0; at < 900; at += 100) Frame(100);
+            return _window.rootVisualElement.Q("a").resolvedStyle.opacity;
+        }
+
+        [Test]
+        public void Given_AReversedFamilyWithAChildAheadOfASuspense_When_ItsLabelChangesAsTheSuspenseWaits_Then_TheHiddenChildrenAreNotCounted()
+        {
+            // Arrange
+            (s_waits, s_firstLabel) = (false, "gone");
+            s_children = new VNode[]
+            {
+                GrowingChild("a"),
+                V.Suspense(V.Label(name: "waiting"), new[] { GrowingChild("hidden"), V.Component(Reader, key: "reader") }),
+                GrowingChild("b"),
+            };
+            MountAtRest(FamilyOfChildren);
+            s_waits = true;
+
+            // Act
+            var reached = OfTheFirst(() => Commit(() => s_setLabel.Invoke("visible")));
+
+            // Assert — NaN where no fallback shows.
+            Assert.That(_window.rootVisualElement.Q("waiting") == null ? float.NaN : reached,
+                Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        public enum TwoBelow { AComponent, AMemo, APortal }
+
+        private VNode HoldingTwo(TwoBelow below)
+        {
+            switch (below)
+            {
+                case TwoBelow.AComponent: return V.Component(TwoChildren);
+                case TwoBelow.AMemo: return V.Memoized(TwoChildren);
+                case TwoBelow.APortal:
+                    var target = new VisualElement();
+                    _window.rootVisualElement.Add(target);
+                    return V.Portal(target, new[] { GrowingChild("a"), GrowingChild("b") });
+                default: throw new ArgumentOutOfRangeException(nameof(below), below, null);
+            }
+        }
+
+        [Test]
+        public void Given_AReversedFamilyWithTwoChildrenBelowWhatItDeclares_When_ItsLabelChanges_Then_TheFirstStartsInTheSecondSlot(
+            [Values] TwoBelow below)
+        {
+            // Arrange
+            (s_firstLabel, s_children) = ("gone", new[] { HoldingTwo(below) });
+            MountAtRest(FamilyOfChildren);
+
+            // Act
+            var reached = OfTheFirst(() => Commit(() => s_setLabel.Invoke("visible")));
+
+            // Assert
+            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AReversedFamilyOfAComponentOfTwo_When_ItMounts_Then_TheFirstStartsInTheSecondSlot()
+        {
+            // Arrange
+            (s_firstLabel, s_children) = ("visible", new VNode[] { V.Component(TwoChildren) });
+
+            // Act
+            var reached = OfTheFirst(() => Mount(FamilyOfChildren));
+
+            // Assert
+            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AReversedFamilyOfAComponentOfTwo_When_ItIsRemoved_Then_TheFirstLeavesInTheSecondSlot()
+        {
+            // Arrange
+            (s_firstLabel, s_children) = ("visible", new VNode[] { V.Component(TwoChildren) });
+            MountAtRest(FamilyOfChildren);
+
+            // Act
+            var reached = OfTheFirst(() => Commit(() => s_setShown.Invoke(false)));
 
             // Assert
             Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
