@@ -287,7 +287,7 @@ As in Framer Motion 12.31.3 inside React's `<Activity>`:
 
 A Motion mounted hidden whose label changes before the first show enters to the new one, where Framer's stays at its
 `initial`. A child removed from an `AnimatePresence` while hidden plays no exit and leaves with that render. Framer keeps
-it, and it enters again at the show and stays.
+it, and it enters again at the show and stays. One removed in the update that shows it plays no exit either, as in Framer.
 
 ## Orchestration (`staggerChildren` / `delayChildren` / `when`)
 

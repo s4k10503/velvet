@@ -3999,12 +3999,16 @@ namespace Velvet
             if (!TakeScopedForEnter(element, fromShown: true, from, to) || !goesOn) return from;
             var running = _runningOn[element][^1];
             var shown = Drawn(running)!;
-            if (running.Bezier!.Fed == ArbitraryProperty.TranslateX) shown.TranslateX = null;
-            if (running.Bezier.Fed == ArbitraryProperty.TranslateY) shown.TranslateY = null;
+            var fed = running.Bezier!.Fed;
+            if (fed == ArbitraryProperty.TranslateX) shown.TranslateX = null;
+            if (fed == ArbitraryProperty.TranslateY) shown.TranslateY = null;
             var pose = MotionPoseSpelling.Of(shown);
             var spelled = FiberNodePatcher.LonghandsOf(pose.ToArray());
-            pose.AddRange(from.Where(cls => !FiberNodePatcher.LonghandsOf(new[] { cls }).Overlaps(spelled)));
+            using var themeScope = StyleThemeTokens.Use(Context, element);
+            pose.AddRange(from.Where(cls => !FiberNodePatcher.LonghandsOf(new[] { cls }).Overlaps(spelled) || IsFed(cls)));
             return pose.ToArray();
+
+            bool IsFed(string cls) => fed != null && StyleTransitionHold.Moved.TranslateAxisOf(element, new[] { cls }) == fed;
         }
 
         private void TakeScopedForExit(VisualElement element, string[] toClasses)

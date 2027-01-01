@@ -3569,7 +3569,8 @@ namespace Velvet
             {
                 // A root the key no longer owns left the tree, and a pooled element can be serving another
                 // mount by now.
-                if (ReferenceEquals(_ctx.PresenceChildRoots.GetValueOrDefault(root.Element()).Roots, roots))
+                if (ReferenceEquals(_ctx.PresenceChildRoots.GetValueOrDefault(root.Element()).Roots, roots)
+                    && !SuspenseHiddenElements.IsAtOrUnderHidden(root.Element()))
                 {
                     count += CollectDescendantExitsUnder(root, null, null, in walk);
                 }
