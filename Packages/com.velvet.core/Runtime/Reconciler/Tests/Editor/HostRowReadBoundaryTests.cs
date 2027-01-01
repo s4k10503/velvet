@@ -91,7 +91,7 @@ namespace Velvet.Tests
             var offenders = ReadsIn(runtime, types);
 
             // Assert
-            Assert.That(string.Join("\n", missing.Concat(offenders)), Is.Empty, "read it through the host");
+            Assert.That(string.Join("\n", missing.Concat(offenders)), Is.Empty, "read it through the host or LiveRows");
         }
 
         [Test]
