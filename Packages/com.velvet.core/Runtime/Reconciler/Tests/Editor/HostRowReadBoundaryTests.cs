@@ -11,8 +11,9 @@ namespace Velvet.Tests
     /// Fails when a type of the row model or the walk that <c>RowModelTypes</c> or <c>TypesWithAHost</c> names, or a type
     /// nested in one, reads a child list, a parent or an owner off an element itself: a call to one of <c>Reads</c> on
     /// <c>VisualElement</c> or its <c>Hierarchy</c>. Fails too when one of them but <c>NamesLiveRows</c>
-    /// reads through <see cref="LiveRows"/>, which is one host's. Read from the compiled assembly, so a call is found
-    /// by what it calls and not by its spelling. The control case reads the same scan over a type of this assembly.
+    /// reads through <see cref="LiveRows"/>, which is one host's, and when one of <c>TypesThatMapRows</c> reads what
+    /// stands in an instance's slot from UI Toolkit's tables. Read from the compiled assembly, so a call is found by what
+    /// it calls and not by its spelling. The control case reads the same scan over a type of this assembly.
     /// </summary>
     [TestFixture]
     internal sealed class HostRowReadBoundaryTests
@@ -42,6 +43,24 @@ namespace Velvet.Tests
             typeof(PassSpan).FullName!,
             typeof(ReconcilerContext).FullName!,
             typeof(SharedRowContainers).FullName!,
+        };
+
+        // These take a row for the instance it stands for, or an instance for its row.
+        private static readonly string[] TypesThatMapRows =
+        {
+            typeof(DeletionCommit).FullName!,
+            typeof(FiberContextSpine).FullName!,
+            typeof(GeneralPathReconciler).FullName!,
+            typeof(LogicalElementTree).FullName!,
+            typeof(OldSlotOccupants).FullName!,
+            typeof(PreOrderTeardown).FullName!,
+            typeof(ReconcilerContext).FullName!,
+        };
+
+        // What UI Toolkit's own code answers that from: its two tables and the calls that read them.
+        private static readonly HashSet<string> OccupantReads = new()
+        {
+            "get_WrapperToInnerMap", "get_ZLayerPlaceholders", "ResolveWrapped", "PlaceholderOf", "PoolableOccupantOf",
         };
 
         private static readonly HashSet<string> Reads = new()
@@ -106,6 +125,19 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join("\n", offenders), Is.Empty, "ask the host the tree renders into");
+        }
+
+        [Test]
+        public void Given_TheTypesThatTakeARowForItsInstance_When_TheirCallsAreRead_Then_EachAsksTheHost()
+        {
+            // Arrange
+            using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+
+            // Act
+            var offenders = CallsIn(runtime, TypesThatMapRows, callee => OccupantReads.Contains(callee.Name));
+
+            // Assert
+            Assert.That(string.Join("\n", offenders), Is.Empty, "ask HostConfig.SlotOwnerOf, SlotHolderOf or WrappedIn");
         }
 
         // GREEN_ON_BASE(construction): both sides are this assembly's own text, and nothing of the base's behaviour is

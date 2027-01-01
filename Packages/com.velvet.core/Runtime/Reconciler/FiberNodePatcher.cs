@@ -17,6 +17,8 @@ namespace Velvet
         // The child lists of the host it patches on.
         internal ChildListWrites ChildLists => _ctx.ChildLists;
 
+        internal HostConfig HostConfig => _ctx.HostConfig;
+
         public FiberNodePatcher(ReconcilerContext ctx)
         {
             _ctx = ctx;
@@ -455,7 +457,7 @@ namespace Velvet
         {
             var element = patch.Element;
             patch.Kind = SelfPatchKind.Element;
-            patch.Slot = _ctx.ZLayerPlaceholders.TryGetValue(element, out var placed) ? placed : element;
+            patch.Slot = _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(element, out var placed) ? placed : element;
             patch.Self = _wrappers.ResolveWrapped(patch.Slot);
             patch.Staged = ChildListWrites.StagesPatch(patch.Self);
             LandHeldUnlessStaged(patch);
@@ -511,7 +513,7 @@ namespace Velvet
         {
             var element = patch.Element;
             patch.Kind = SelfPatchKind.Motion;
-            patch.Slot = _ctx.ZLayerPlaceholders.TryGetValue(element, out var placed) ? placed : element;
+            patch.Slot = _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(element, out var placed) ? placed : element;
             patch.Self = _wrappers.ResolveWrapped(patch.Slot);
             PatchMotionPre(ref patch, oldNode, newNode);
         }
@@ -4393,7 +4395,7 @@ namespace Velvet
                 // through the z-registry first, then the ordinary wrapper unwrap (the slot may ALSO hold a
                 // shadow / clip-path WRAPPER either way).
                 var inner = WrapperInfrastructure.InnerOf(ctx,
-                    ctx.ZLayerPlaceholders.TryGetValue(slotOccupant, out var real) ? real : slotOccupant);
+                    ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(slotOccupant, out var real) ? real : slotOccupant);
                 if (ctx.Host.Styling.StructuralVariants.TryGetValue(inner, out var rules))
                 {
                     (ruled ??= new()).Add((inner, offset + slot, rules));

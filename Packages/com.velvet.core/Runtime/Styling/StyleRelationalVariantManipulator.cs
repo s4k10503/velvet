@@ -262,7 +262,7 @@ namespace Velvet
         {
             var physicalParent = element.parent;
             var outer = physicalParent != null
-                && ReferenceEquals(ctx.WrapperToInnerMap.GetValueOrDefault(physicalParent), element)
+                && ReferenceEquals(ctx.Host.Occupants.WrapperToInnerMap.GetValueOrDefault(physicalParent), element)
                     ? physicalParent
                     : element;
             if (!FiberZLayerCoordinator.TryGetLogicalPosition(ctx, outer, out var parent, out var index))
@@ -294,11 +294,11 @@ namespace Velvet
             {
                 return null;
             }
-            if (ctx.ZLayerPlaceholders.TryGetValue(sibling, out var relocated))
+            if (ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(sibling, out var relocated))
             {
                 sibling = relocated;
             }
-            if (ctx.WrapperToInnerMap.TryGetValue(sibling, out var inner))
+            if (ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(sibling, out var inner))
             {
                 sibling = inner;
             }
