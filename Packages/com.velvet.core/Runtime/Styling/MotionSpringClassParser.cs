@@ -796,14 +796,15 @@ namespace Velvet
             return holders.Any;
         }
 
-        // Replaces the uniform scale channel with an x and a y one where a side names an axis of its own. The sides
+        // Replaces the uniform scale channel with an x and a y one where a side names an axis of its own, or an exit takes
+        // the scale from a gesture that has the axes apart. The sides
         // are read here rather than through the slot claims, which keep one winner per slot.
         private static void PairScaleAxes(List<MotionPoseToken> fromTokens, List<MotionPoseToken> toTokens,
             MotionSlotContext? context, MotionSlotContext? reading, ref SpringPlan plan)
         {
             var hasFrom = TryReadScale(fromTokens, context, out var from);
             var hasTo = TryReadScale(toTokens, context, out var to);
-            if (!(from.PerAxis || to.PerAxis))
+            if (!(from.PerAxis || to.PerAxis || TakesUneven(reading, from.Swapped || to.Swapped)))
             {
                 return;
             }
@@ -838,6 +839,12 @@ namespace Velvet
             {
                 plan.ScaleY = (start.y, target.y);
             }
+        }
+
+        private static bool TakesUneven(MotionSlotContext? reading, bool swapped)
+        {
+            if (reading == null || !swapped || !reading.TakesFromGesture(ArbitraryProperty.Scale)) return false;
+            return reading.TryReadScaleAxes(out var shown) && shown.x != shown.y;
         }
 
         #endregion

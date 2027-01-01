@@ -6037,6 +6037,8 @@ namespace Velvet.Tests
 
         [TestCase("opacity-[0.5]", "opacity-[1]", "opacity-[0]", 0.25f)]
         [TestCase("scale-[2]", "scale-[1]", "scale-[0]", 1f)]
+        [TestCase("scale-x-[2]", "scale-[1]", "scale-[0]", 1f)]
+        [TestCase("translate-x-[40px]", "translate-x-[10px]", "translate-x-[0px]", 20f)]
         [TestCase("w-[200px]", "w-[100px]", "w-[0px]", 100f)]
         public void Given_AMotionAHoverMoves_When_ABezierExitIsHalfWay_Then_ItIsHalfWayFromTheHoversToTheExits(
             string hover, string pose, string gone, float halfWay)
@@ -6053,7 +6055,10 @@ namespace Velvet.Tests
 
             // Assert
             var style = Second.resolvedStyle;
-            var shown = hover[0] switch { 'o' => style.opacity, 's' => style.scale.value.x, _ => style.width };
+            var shown = hover[0] switch
+            {
+                'o' => style.opacity, 's' => style.scale.value.x, 't' => style.translate.x, _ => style.width,
+            };
             Assert.That(shown / halfWay, Is.EqualTo(1f).Within(0.1f));
         }
 
