@@ -169,7 +169,7 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base already hands the wrapper to the clip; writing `wrapped = true;` after the correction comes off in ApplyClipPathOnPatch reddens it.
+        // GREEN_ON_BASE(characterization): the base already hands the wrapper to the clip; returning once the correction is off in ApplyClipWrapperOnPatch reddens it.
         [Test]
         public void Given_ARotatedLayoutIdMotionInsideAnother_When_ItTakesAClip_Then_TheWrapperItHoldsCarriesTheClip()
         {

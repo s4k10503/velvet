@@ -51,6 +51,34 @@ namespace Velvet
 
         internal virtual void ExitRender() { }
 
+        // The container of instance's rows, where the host keeps them in an instance of its own.
+        internal virtual HostInstance ContainerOf(HostInstance instance) => instance;
+
+        // In the render, for two nodes instance can be updated between: what the commit will need, none where there is
+        // nothing to write. It writes nothing the host shows.
+        internal abstract HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode);
+
+        // Around the walk of the children of an element whose update was prepared. Always paired, also where it throws.
+        internal virtual void EnterChildren(in HostUpdate update) { }
+
+        internal virtual void ExitChildren(in HostUpdate update) { }
+
+        // In the render, behind ExitChildren where the walk did not throw: the last call ahead of CommitUpdate that can
+        // change which row stands for the instance.
+        internal virtual void ChildrenReconciled(in HostUpdate update) { }
+
+        // Renders the rows of a node whose rows the host picks, where the walk would have gone into another's children.
+        internal virtual void RenderOwnRows(in HostUpdate update, OwnRows which)
+            => throw new NotSupportedException("This host picks no rows.");
+
+        // A component takes what it throws.
+        internal abstract void CommitUpdate(in HostUpdate update, HostUpdateStep step);
+
+        // Behind the writes to parent's rows, once for each walk of them. Not asked for where FollowsRows is false.
+        internal virtual void CommitChildren(HostInstance parent) { }
+
+        internal virtual bool FollowsRows => false;
+
         // Ahead of a ref callback on instance, and of the layout effects and handles of a component mounted at it,
         // either of which can read a box. What the host's own computation throws reaches the boundary of the component
         // the read is for.
@@ -59,6 +87,18 @@ namespace Velvet
         // at is what the step names, and none where it names nothing. A throw belongs to no component: it leaves through
         // whoever ran the pass.
         internal virtual void At(HostStep step, HostInstance at = default) { }
+    }
+
+    internal enum OwnRows : byte
+    {
+        // The node is new.
+        Render,
+
+        // The same node, with work owed in its rows.
+        Revisit,
+
+        // The same node, with none.
+        Keep,
     }
 
     // In the order a wave reaches them (FiberWave), but for RevealsDone, which falls inside the writes.

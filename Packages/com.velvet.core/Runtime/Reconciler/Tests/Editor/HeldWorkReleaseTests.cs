@@ -75,11 +75,10 @@ namespace Velvet.Tests
         {
             // Arrange — the held item's exception is logged
             LogAssert.Expect(LogType.Exception, new Regex("held"));
-            var patcher = new FiberNodePatcher(_walker.Context);
             Action ask = () =>
             {
                 HoldFor(Holder, () => throw new InvalidOperationException("held"));
-                ChildListWrites.RecordPatchPre(new PendingPatch(patcher, new Label(), null, new ElementNode(), 0));
+                ChildListWrites.RecordPatchPre(new RecordedUpdate(_walker.Context, new HostUpdate(new Label().AsInstance(), null, new ElementNode()), 0));
             };
 
             // Act

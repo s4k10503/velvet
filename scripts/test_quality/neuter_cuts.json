@@ -29,7 +29,12 @@
         },
         {
           "file": "Packages/com.velvet.core/Runtime/Reconciler/FiberClipPathApplier.cs",
-          "anchor": "internal bool ApplyClipPathOnPatch(VisualElement element, string[] classNames)",
+          "anchor": "internal void ApplyClipWrapperOnPatch(VisualElement element, string[] classNames)",
+          "neuter": "return;"
+        },
+        {
+          "file": "Packages/com.velvet.core/Runtime/Reconciler/FiberClipPathApplier.cs",
+          "anchor": "internal bool RefreshClipMaskOnPatch(VisualElement element, string[] classNames)",
           "neuter": "return false;"
         }
       ]

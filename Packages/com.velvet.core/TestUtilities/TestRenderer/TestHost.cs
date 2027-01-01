@@ -53,11 +53,15 @@ namespace Velvet.TestUtilities.Rendering
         internal void RemoveChild(HostInstance parent, HostInstance child) => _rows.Remove(parent, child);
 
         /// <summary>Records <c>text</c> for a changed text and <c>update</c> for any other change a snapshot shows.</summary>
-        internal void Update(HostInstance instance, VNode next)
+        internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
+            => new(instance, oldNode, newNode);
+
+        internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step)
         {
-            var written = Unwrap(instance);
+            if (step != HostUpdateStep.BeforeChildren) return;
+            var written = Unwrap(update.Instance);
             var (text, attributes) = (written.Text, written.Attributes);
-            written.Node = next;
+            written.Node = update.NewNode!;
             if (written.Attributes != attributes) _rows.Record("update", written);
             if (written.Text != text) _rows.Record("text", written, "=" + written.Text);
         }
