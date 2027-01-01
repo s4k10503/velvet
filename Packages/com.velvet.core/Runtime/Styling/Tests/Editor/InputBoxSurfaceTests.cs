@@ -1096,7 +1096,7 @@ namespace Velvet.Tests
             }
 
             // Assert
-            Assert.That(scope.Reconciler.Context.StackedVariantManipulators.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.Context.Host.StackedVariants.StackedVariantManipulators.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -1107,7 +1107,7 @@ namespace Velvet.Tests
             var tree = new VNode[] { V.TextField(className: "shadow-lg hover:bg-red-500") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
             var context = scope.Reconciler.Context;
-            var held = (context.Host.Paint.ShadowBindings.Count, context.StackedVariantManipulators.Count);
+            var held = (context.Host.Paint.ShadowBindings.Count, context.Host.StackedVariants.StackedVariantManipulators.Count);
 
             // Act
             var field = scope.Root[0];
@@ -1115,7 +1115,7 @@ namespace Velvet.Tests
             new FiberElementCleaner(context).ReturnRolledBackOrphan(field.AsInstance());
 
             // Assert
-            Assert.That((held, context.Host.Paint.ShadowBindings.Count, context.StackedVariantManipulators.Count),
+            Assert.That((held, context.Host.Paint.ShadowBindings.Count, context.Host.StackedVariants.StackedVariantManipulators.Count),
                 Is.EqualTo(((1, 1), 0, 0)));
         }
 

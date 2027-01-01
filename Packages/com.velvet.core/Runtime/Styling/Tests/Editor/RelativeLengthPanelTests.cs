@@ -928,7 +928,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.GapManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.Host.Styling.GapManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base starts the grid's poll when a patch turns its gap into a measured one.
@@ -943,7 +943,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.GridManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.Host.Styling.GridManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base starts the divider's poll when a patch turns its width into a measured one.
@@ -958,7 +958,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.DivideManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.Host.Styling.DivideManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base starts the grid's poll when it mounts with a measured gap.
@@ -969,7 +969,7 @@ namespace Velvet.Tests
             Mount("text-[20px] w-[200px] h-[100px] grid grid-cols-2 gap-[1em]", "w-[10px] h-[10px]");
 
             // Assert
-            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.GridManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.Host.Styling.GridManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base stops a gap's, a grid's and a divider's poll when a patch takes its class away.
@@ -980,9 +980,9 @@ namespace Velvet.Tests
         {
             // Arrange
             Mount("text-[20px] w-[200px] h-[100px] " + measured, "w-[10px] h-[10px]");
-            var poll = family == 0 ? ManipulatorPollOf(ctx => ctx.GapManipulators)
-                : family == 1 ? ManipulatorPollOf(ctx => ctx.GridManipulators)
-                : ManipulatorPollOf(ctx => ctx.DivideManipulators);
+            var poll = family == 0 ? ManipulatorPollOf(ctx => ctx.Host.Styling.GapManipulators)
+                : family == 1 ? ManipulatorPollOf(ctx => ctx.Host.Styling.GridManipulators)
+                : ManipulatorPollOf(ctx => ctx.Host.Styling.DivideManipulators);
 
             // Act
             s_parentClass.Set("text-[20px] w-[200px] h-[100px]");

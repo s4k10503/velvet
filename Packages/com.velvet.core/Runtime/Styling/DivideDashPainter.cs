@@ -63,7 +63,7 @@ namespace Velvet
     // on each DIVIDED CHILD's own generateVisualContent, not the container's: a container's generateVisualContent
     // always paints BEHIND its children, so a divider drawn from the container would be hidden under any child
     // with an opaque background — the same reason the shadow paints on the shadowed element itself. Keyed per
-    // child in ReconcilerContext.DivideDashBindings; torn down by FiberElementCleaner (so a keyed-list reorder
+    // child in StylingState.DivideDashBindings; torn down by FiberElementCleaner (so a keyed-list reorder
     // recycling one child independently of its container is still caught) and swept by Reconciler.Dispose.
     //
     // The child's own slot on the edge holds the mask, so a restyle that moves the color the dash takes can leave

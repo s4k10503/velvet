@@ -322,7 +322,7 @@ namespace Velvet.Tests
             Root.Add(kept);
             kept.Add(child);
             var projection = new LayoutIdProjection(Root, StyleKeyword.Null, StyleKeyword.Null, Vector3.zero, Vector3.one);
-            ctx.LayoutIdProjections.Add(kept, projection);
+            ctx.Host.LayoutId.LayoutIdProjections.Add(kept, projection);
             LayoutIdPicking.Ignore(torn, projection);
             LayoutIdPicking.Ignore(kept, projection);
             // Act
@@ -342,9 +342,9 @@ namespace Velvet.Tests
             element.style.height = 100f;
             Root.Add(element);
             Tick();
-            ctx.ElementToLayoutId[element] = "card";
-            ctx.LayoutIdMembers["card"] = new List<VisualElement> { element };
-            ctx.LayoutIdRegistry["card"] = (element, null);
+            ctx.Host.LayoutId.ElementToLayoutId[element] = "card";
+            ctx.Host.LayoutId.LayoutIdMembers["card"] = new List<VisualElement> { element };
+            ctx.Host.LayoutId.LayoutIdRegistry["card"] = (element, null);
             var box = new LayoutIdBox(Root, element.layout, element.worldBound.center,
                 element.worldBound.size, Vector2.one, null);
             var pending = new LayoutIdPendingSettle(box, element.layout, LayoutIdTiming.From(null)) { ReadOffItself = true };
@@ -352,7 +352,7 @@ namespace Velvet.Tests
             typeof(MotionLayoutIdDriver).GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic)
                 .Invoke(null, new object[] { element, pending, ctx });
             // Assert
-            Assert.That(ctx.LayoutIdProjections.ContainsKey(element), Is.False);
+            Assert.That(ctx.Host.LayoutId.LayoutIdProjections.ContainsKey(element), Is.False);
         }
 
         private static void EndProjectionFade(VisualElement element, LayoutIdProjection projection) =>

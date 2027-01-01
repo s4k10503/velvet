@@ -135,7 +135,7 @@ namespace Velvet
             _ctx = ctx;
             _ownsContext = makeHost != null;
             // The root builds its parts now rather than at first use: constructing them is what assigns
-            // PaintState's PaintLeases and ClipPathReResolve and the context's VariantGatedReSync.
+            // PaintState's PaintLeases and ClipPathReResolve and VariantGates' VariantGatedReSync.
             if (makeHost != null)
             {
                 BuildParts();
@@ -292,7 +292,7 @@ namespace Velvet
                 UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A reconcile pass ran with no entry on the stack.");
                 profilerScope = s_reconcileMarker.Auto();
                 if (!JoinsTheWavesPass()) ChildListWrites.BeginPass();
-                _ctx.RelationalTreeWatch.Watch(element?.panel);
+                _ctx.Host.Styling.RelationalTreeWatch.Watch(element?.panel);
                 BeginOrJoinPass();
                 if (frameBudgetMs > 0) _ctx.Pass.Discardable = true;
             }
@@ -999,7 +999,7 @@ namespace Velvet
             _ctx.BatchScheduler.Clear();
             _ctx.StyleAnimationScheduler.CancelAll();
             _ctx.StyleAnimationScheduler.ReleaseClock();
-            _ctx.EventManager.Clear();
+            _ctx.Host.Elements.EventManager.Clear();
             _ctx.ComponentRegistry.Dispose();
             _ctx.PendingCaughtErrorReports.Clear();
             _ctx.FiberMemoCache.Clear();
@@ -1085,11 +1085,11 @@ namespace Velvet
             }
             _ctx.Host.Paint.BorderStyleBindings.Clear();
             // Detach each so a still-mounted divider at root disposal leaves no live delegate.
-            foreach (var (element, binding) in _ctx.DivideDashBindings)
+            foreach (var (element, binding) in _ctx.Host.Styling.DivideDashBindings)
             {
                 DivideDashPainter.Detach(element, binding);
             }
-            _ctx.DivideDashBindings.Clear();
+            _ctx.Host.Styling.DivideDashBindings.Clear();
             // Detach each so a still-mounted text leaf at root disposal leaves no live delegate.
             foreach (var (element, binding) in _ctx.Host.Styling.TextOverlineBindings)
             {
@@ -1158,15 +1158,15 @@ namespace Velvet
             // Focus-scope bindings own a registered attach callback each; the navigator's listeners
             // (and any still-pending attach hooks) sit on elements that outlive this reconciler, so both
             // are released explicitly.
-            foreach (var (element, binding) in _ctx.FocusScopeBindings)
+            foreach (var (element, binding) in _ctx.Host.Focus.FocusScopeBindings)
             {
                 FocusScopeDriver.Detach(element, binding);
             }
-            _ctx.FocusScopeBindings.Clear();
-            _ctx.ChainedPlaceholders.Clear();
-            _ctx.ChainedHostRoots.Clear();
-            _ctx.AppendedPlaceholders.Clear();
-            _ctx.AppendedHosts.Clear();
+            _ctx.Host.Focus.FocusScopeBindings.Clear();
+            _ctx.Host.Focus.ChainedPlaceholders.Clear();
+            _ctx.Host.Focus.ChainedHostRoots.Clear();
+            _ctx.Host.Focus.AppendedPlaceholders.Clear();
+            _ctx.Host.Focus.AppendedHosts.Clear();
             FiberFocusNavigator.DetachAll(_ctx);
         }
 
@@ -1192,7 +1192,7 @@ namespace Velvet
             // Emptying it here makes every turn-off below inert on that path. A width token still re-derives
             // the layout manipulators through the re-sync's other trigger, which the loops at the end of this
             // method sweep.
-            _ctx.VariantGateClasses.Clear();
+            _ctx.Host.VariantGates.VariantGateClasses.Clear();
             foreach (var (element, manipulator) in _ctx.Host.Styling.GestureManipulators)
             {
                 element.RemoveManipulator(manipulator);
@@ -1223,50 +1223,50 @@ namespace Velvet
             }
 
             _ctx.Host.Styling.RelationalVariantManipulators.Clear();
-            _ctx.RelationalTreeWatch.UnwatchAll();
+            _ctx.Host.Styling.RelationalTreeWatch.UnwatchAll();
             foreach (var (element, manipulator) in _ctx.Host.Styling.HasVariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
             _ctx.Host.Styling.HasVariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.ChildVariantManipulators)
+            foreach (var (element, manipulator) in _ctx.Host.Styling.ChildVariantManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.ChildVariantManipulators.Clear();
+            _ctx.Host.Styling.ChildVariantManipulators.Clear();
             // Over a copy: a detach closes its leaf through GateStackedVariant, which can remove from this table.
-            foreach (var stacked in new List<StyleStackedVariantManipulator>(_ctx.StackedVariantManipulators.Values))
+            foreach (var stacked in new List<StyleStackedVariantManipulator>(_ctx.Host.StackedVariants.StackedVariantManipulators.Values))
             {
                 stacked.target?.RemoveManipulator(stacked);
             }
 
-            _ctx.ClearStackedVariants();
-            foreach (var (element, manipulator) in _ctx.GapManipulators)
+            _ctx.Host.StackedVariants.ClearStackedVariants();
+            foreach (var (element, manipulator) in _ctx.Host.Styling.GapManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.GapManipulators.Clear();
+            _ctx.Host.Styling.GapManipulators.Clear();
             foreach (var (element, manipulator) in _ctx.Host.Styling.CompositeFlowManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
             _ctx.Host.Styling.CompositeFlowManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.DivideManipulators)
+            foreach (var (element, manipulator) in _ctx.Host.Styling.DivideManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.DivideManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.GridManipulators)
+            _ctx.Host.Styling.DivideManipulators.Clear();
+            foreach (var (element, manipulator) in _ctx.Host.Styling.GridManipulators)
             {
                 element.RemoveManipulator(manipulator);
             }
 
-            _ctx.GridManipulators.Clear();
+            _ctx.Host.Styling.GridManipulators.Clear();
             foreach (var (element, manipulator) in _ctx.Host.Styling.TextBalanceManipulators)
             {
                 element.RemoveManipulator(manipulator);

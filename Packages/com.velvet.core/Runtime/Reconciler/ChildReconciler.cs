@@ -190,7 +190,7 @@ namespace Velvet
             _ctx.ReconcileParent = parent;
             try
             {
-                using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(PortalContainer.HostOf(parent).ElementOrNull()));
+                using var rows = new RowsBracket(_ctx.HostConfig, PortalContainer.HostOf(parent));
                 ReconcileUnder(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
             }
             finally

@@ -199,7 +199,7 @@ namespace Velvet
             // After the setup above, which what the move attaches to the new panel reads.
             record.Content.MoveTo(root);
             if (previousRoot == null) return;
-            ctx.RelationalTreeWatch.Watch(root.panel);
+            ctx.Host.Styling.RelationalTreeWatch.Watch(root.panel);
             // It holds the root its panel had, which no pointer event reaches any more.
             var drag = ctx.ActiveDrag;
             if (drag != null && record.Content.Contains(drag.Source)) drag.CancelForTeardown();

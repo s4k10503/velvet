@@ -80,18 +80,18 @@ namespace Velvet
                 var node = (MotionNode)made.NewNode!;
                 _patcher.EnterMotionChildren(node, motion.ChildLabel, motion.Enter.InitialLabel, motion.ChildOrchestration,
                     motion.Playback);
-                if (node.LayoutId != null) _ctx.LayoutIdMotionDepth++;
+                if (node.LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth++;
             }
-            if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth++;
+            if (HostsChildVariant(made)) _ctx.Host.Styling.ChildVariantHostDepth++;
         }
 
         internal void ExitChildren(in HostUpdate made)
         {
-            if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth--;
+            if (HostsChildVariant(made)) _ctx.Host.Styling.ChildVariantHostDepth--;
             if (made.Payload is MotionCreation { Kept: var motion })
             {
                 var node = (MotionNode)made.NewNode!;
-                if (node.LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                if (node.LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth--;
                 _patcher.ExitMotionChildren(node, motion.ChildLabel);
             }
         }
@@ -118,7 +118,7 @@ namespace Velvet
 
         private VisualElement CreateForElementNode(ElementNode elementNode, ComponentFiber? owner)
         {
-            var element = _ctx.FiberElementFactory.Create(elementNode);
+            var element = _ctx.Host.Elements.FiberElementFactory.Create(elementNode);
             // The ComponentFiber whose Body is mid-render right now, the element's logical owner, reset to null on pool
             // reuse (FiberElementPoolReset.ResetCommonState). SharedRowContainers.AddCreators reads it to name the context
             // whose walk reconciles the element's rows, and walks on past an element the application wrote over.
@@ -172,7 +172,7 @@ namespace Velvet
             // lines up — has-[.class]:shadow-lg over a matching child, structural, data-/aria-,
             // supports- — and not dark: or md:, which are still off while the element is detached and
             // arrive later through attach.
-            _ctx.ExpectPlayGates(element, null);
+            _ctx.Host.VariantGates.ExpectPlayGates(element, null);
             var paintClasses = _patcher.ResolveVariantClassesOnCreate(element, classNames);
             // Skew is wrapper-less (the element's own inline rotate and scale), so it attaches before — and
             // composes with — any wrap layer below, including a user wrapElement.
@@ -280,7 +280,7 @@ namespace Velvet
             var writtenClasses = StyleInputBoxSurface.IsControlType(motionNode.ElementType)
                 ? StyleInputBoxSurface.Route(appliedClasses)
                 : appliedClasses;
-            var element = _ctx.FiberElementFactory.CreateMotion(motionNode, writtenClasses);
+            var element = _ctx.Host.Elements.FiberElementFactory.CreateMotion(motionNode, writtenClasses);
             _ctx.MotionNodes[element] = motionNode;
             // The same stamp as CreateForElementNode's.
             element.userData = owner;
@@ -377,7 +377,7 @@ namespace Velvet
             _patcher.ApplyTextEffectsOnCreate(element, classNames);
             // The element path's sequence, from the same composed source. The shadow and the ring take their
             // patch-time entries rather than ApplyShadowOnCreate / ApplyRingOnCreate.
-            _ctx.ExpectPlayGates(element, motionNode);
+            _ctx.Host.VariantGates.ExpectPlayGates(element, motionNode);
             var motionPaintClasses = _patcher.ResolveVariantClassesOnCreate(element, classNames);
             _patcher.Appliers.ApplySkewOnCreate(element, motionPaintClasses);
             _patcher.Appliers.ApplyGradientOnCreate(element, motionPaintClasses);
@@ -520,7 +520,7 @@ namespace Velvet
         {
             if (clipActive || motionNode.LayoutId == null || !MotionLayoutIdDriver.Corrects(appliedClasses)) return false;
             var parent = _ctx.ReconcileParent.Value is PortalContainer portal ? portal.Target : _ctx.ReconcileParent;
-            return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent.ElementOrNull(), _ctx);
+            return _ctx.Host.LayoutId.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent.ElementOrNull(), _ctx);
         }
 
         // The variant enter a Motion plays as it mounts, from its own labels or inherited ones. Claimed is the
@@ -598,7 +598,7 @@ namespace Velvet
                 scrollView, virtualListNode, bridge, owner, detachedHost,
                 _ctx.CurrentPortalPlaceholder.ElementOrNull());
             _ctx.VirtualListControllers[scrollView] = controller;
-            _ctx.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
+            _ctx.Host.Elements.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
 
             // Apply class-driven styling the same way the ElementNode path does, so a virtualized
             // list container honours variants, the font layer and pointer-events.
@@ -611,7 +611,7 @@ namespace Velvet
 
         private VisualElement CreateForTextNode(TextNode textNode)
         {
-            var label = _ctx.FiberElementFactory.CreateText(textNode);
+            var label = _ctx.Host.Elements.FiberElementFactory.CreateText(textNode);
             // Capture the raw text (and apply any already-resolved ancestor effect) so a text-transform /
             // -decoration carried by an ANCESTOR cascades onto this leaf — a TextNode has no class of its
             // own. At mount the ancestor's own effect is parsed in its later post-children pass, which

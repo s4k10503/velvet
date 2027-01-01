@@ -186,7 +186,7 @@ namespace Velvet.Tests
             var button = scope.Root.Q<Button>();
             var tracked = (IDictionary)typeof(FiberEventBindingManager)
                 .GetField("_clickGates", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .GetValue(ReconcilerContextProbe.Of(scope).EventManager)!;
+                .GetValue(ReconcilerContextProbe.Of(scope).Host.Elements.EventManager)!;
             var gate = tracked[button]!;
             ((System.Collections.Generic.ISet<int>)gate.GetType().GetField("OffChainDowns")!.GetValue(gate)!).Add(7);
             gate.GetType().GetField("Suppress")!.SetValue(gate, true);
@@ -259,7 +259,7 @@ namespace Velvet.Tests
             using var scope = Mounted(rows);
             var gates = (IDictionary)typeof(FiberEventBindingManager)
                 .GetField("_clickGates", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .GetValue(ReconcilerContextProbe.Of(scope).EventManager)!;
+                .GetValue(ReconcilerContextProbe.Of(scope).Host.Elements.EventManager)!;
             var trackedWhileMounted = gates.Count > 0;
 
             // Act
@@ -353,7 +353,7 @@ namespace Velvet.Tests
             var bindings = new FiberEventBinding[] { new ClickedEventBinding { Handler = _ => { } } };
             var rows = Enumerable.Range(0, Rows).Select(_ => (VNode)V.Div("flex flex-row", V.Button("p-1", bindings))).ToArray();
             using var scope = Mounted(rows);
-            var manager = ReconcilerContextProbe.Of(scope).EventManager;
+            var manager = ReconcilerContextProbe.Of(scope).Host.Elements.EventManager;
             IDictionary Table(string name) => (IDictionary)typeof(FiberEventBindingManager)
                 .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(manager)!;
             var trackedWhileMounted = Table("_clickedEventSlots").Count > 0 && Table("_unbindActions").Count > 0;

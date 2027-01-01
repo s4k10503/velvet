@@ -1469,9 +1469,9 @@ namespace Velvet
         // without the parent's own patch, which is what re-runs them otherwise.
         private static void ReapplyChildWalkers(ReconcilerContext ctx, VisualElement parent)
         {
-            if (ctx.GapManipulators.TryGetValue(parent, out var gap)) gap.Reapply();
-            if (ctx.GridManipulators.TryGetValue(parent, out var grid)) grid.Apply();
-            if (ctx.DivideManipulators.TryGetValue(parent, out var divide)) divide.Reapply();
+            if (ctx.Host.Styling.GapManipulators.TryGetValue(parent, out var gap)) gap.Reapply();
+            if (ctx.Host.Styling.GridManipulators.TryGetValue(parent, out var grid)) grid.Apply();
+            if (ctx.Host.Styling.DivideManipulators.TryGetValue(parent, out var divide)) divide.Reapply();
         }
     }
 }

@@ -109,6 +109,10 @@ namespace Velvet.Tests
 
             internal override void ExitRows() => _inner.ExitRows();
 
+            internal override void EnterNewPortal(HostInstance target) => _inner.EnterNewPortal(target);
+
+            internal override void ExitNewPortal() => _inner.ExitNewPortal();
+
             internal override void BeforeFirstPortalRow(HostInstance target) => _inner.BeforeFirstPortalRow(target);
 
             internal override void RowsReconciled(HostInstance container) => _inner.RowsReconciled(container);
@@ -293,6 +297,10 @@ namespace Velvet.Tests
             internal override bool EnterRows(HostInstance container) => _inner.EnterRows(container);
 
             internal override void ExitRows() => _inner.ExitRows();
+
+            internal override void EnterNewPortal(HostInstance target) => _inner.EnterNewPortal(target);
+
+            internal override void ExitNewPortal() => _inner.ExitNewPortal();
 
             internal override void BeforeFirstPortalRow(HostInstance target) => _inner.BeforeFirstPortalRow(target);
 

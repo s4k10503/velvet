@@ -30,7 +30,7 @@ namespace Velvet
         Appended,
     }
 
-    // Reconciler-side bookkeeping for one focus scope, keyed in ReconcilerContext.FocusScopeBindings by the
+    // Reconciler-side bookkeeping for one focus scope, keyed in FocusState.FocusScopeBindings by the
     // scope root element, or by a V.FocusScope's start sentinel. Mutable per-scope focus state the navigator
     // maintains from FocusIn events: the member that last held focus (SingleTabStop re-entry / Contain snap-back
     // target). The element focused when the scope mounted, RestoreFocus's target on unmount, is React Aria's
@@ -124,7 +124,7 @@ namespace Velvet
                     return;
                 }
                 pending.Element.UnregisterCallback(pending.Hook);
-                ctx.NavigatorPendingAttachHooks.Remove(pending);
+                ctx.Host.Focus.NavigatorPendingAttachHooks.Remove(pending);
             };
         }
 
@@ -140,7 +140,7 @@ namespace Velvet
                 AttachToRoot(root, ctx);
                 return null;
             }
-            foreach (var existing in ctx.NavigatorPendingAttachHooks)
+            foreach (var existing in ctx.Host.Focus.NavigatorPendingAttachHooks)
             {
                 if (ReferenceEquals(existing.Element, element))
                 {
@@ -150,12 +150,12 @@ namespace Velvet
             NavigatorPendingAttach pending = null!;
             EventCallback<AttachToPanelEvent> hook = _ =>
             {
-                ctx.NavigatorPendingAttachHooks.Remove(pending);
+                ctx.Host.Focus.NavigatorPendingAttachHooks.Remove(pending);
                 AttachToRoot(element.panel?.visualTree, ctx);
             };
             pending = new NavigatorPendingAttach(element, hook);
             element.RegisterCallback(hook, CallbackOptions.Once);
-            ctx.NavigatorPendingAttachHooks.Add(pending);
+            ctx.Host.Focus.NavigatorPendingAttachHooks.Add(pending);
             return pending;
         }
 
@@ -164,20 +164,20 @@ namespace Velvet
         // would attach the navigator to whatever panel the recycled element lands in).
         internal static void ReleasePendingAttachHooks(VisualElement element, ReconcilerContext ctx)
         {
-            for (var i = ctx.NavigatorPendingAttachHooks.Count - 1; i >= 0; i--)
+            for (var i = ctx.Host.Focus.NavigatorPendingAttachHooks.Count - 1; i >= 0; i--)
             {
-                var pending = ctx.NavigatorPendingAttachHooks[i];
+                var pending = ctx.Host.Focus.NavigatorPendingAttachHooks[i];
                 if (ReferenceEquals(pending.Element, element))
                 {
                     element.UnregisterCallback(pending.Hook);
-                    ctx.NavigatorPendingAttachHooks.RemoveAt(i);
+                    ctx.Host.Focus.NavigatorPendingAttachHooks.RemoveAt(i);
                 }
             }
         }
 
         private static void AttachToRoot(VisualElement? root, ReconcilerContext ctx)
         {
-            if (root == null || ctx.NavigatorAttachments.ContainsKey(root))
+            if (root == null || ctx.Host.Focus.NavigatorAttachments.ContainsKey(root))
             {
                 return;
             }
@@ -191,7 +191,7 @@ namespace Velvet
             root.RegisterCallback(onArrow);
             root.RegisterCallback(onFocusIn);
             root.RegisterCallback(onFocusOut);
-            ctx.NavigatorAttachments[root] = (onMove, onArrow, onFocusIn, onFocusOut);
+            ctx.Host.Focus.NavigatorAttachments[root] = (onMove, onArrow, onFocusIn, onFocusOut);
             if (!s_attachedContexts.Contains(ctx))
             {
                 s_attachedContexts.Add(ctx);
@@ -200,23 +200,23 @@ namespace Velvet
 
         internal static void DetachAll(ReconcilerContext ctx)
         {
-            foreach (var (root, callbacks) in ctx.NavigatorAttachments)
+            foreach (var (root, callbacks) in ctx.Host.Focus.NavigatorAttachments)
             {
                 root.UnregisterCallback(callbacks.OnMove, TrickleDown.TrickleDown);
                 root.UnregisterCallback(callbacks.OnArrow);
                 root.UnregisterCallback(callbacks.OnFocusIn);
                 root.UnregisterCallback(callbacks.OnFocusOut);
             }
-            ctx.NavigatorAttachments.Clear();
+            ctx.Host.Focus.NavigatorAttachments.Clear();
             // MUTANT_SURVIVES(equivalent, line removed): a disposed context has emptied its scope, portal
             // and z-layer tables, so a focused element it still finds is one a live context finds as well,
             // or one pulled back from exactly as a reading that finds nothing is.
             s_attachedContexts.Remove(ctx);
-            foreach (var pending in ctx.NavigatorPendingAttachHooks)
+            foreach (var pending in ctx.Host.Focus.NavigatorPendingAttachHooks)
             {
                 pending.Element.UnregisterCallback(pending.Hook);
             }
-            ctx.NavigatorPendingAttachHooks.Clear();
+            ctx.Host.Focus.NavigatorPendingAttachHooks.Clear();
         }
 
         // Configures a portal placeholder's participation in Tab order (PanelFocusOrder). Chained: the hidden
@@ -238,16 +238,16 @@ namespace Velvet
                 placeholder.style.height = 0f;
                 placeholder.focusable = true;
                 placeholder.tabIndex = 0;
-                ctx.ChainedPlaceholders[placeholder] = record;
+                ctx.Host.Focus.ChainedPlaceholders[placeholder] = record;
                 // A shared layer host can carry several portals; the first chained one owns the host's
                 // ring-edge escape (flow between two portals' slots stays panel-internal either way), and
                 // ownership is handed to a survivor when the owner departs — see ReleaseChainedOwnership.
-                ctx.ChainedHostRoots.TryAdd(hostRoot, placeholder);
+                ctx.Host.Focus.ChainedHostRoots.TryAdd(hostRoot, placeholder);
                 EnsureAttached(placeholder, ctx);
                 EnsureAttached(hostRoot, ctx);
                 return;
             }
-            if (ctx.ChainedPlaceholders.Remove(placeholder))
+            if (ctx.Host.Focus.ChainedPlaceholders.Remove(placeholder))
             {
                 placeholder.style.display = DisplayStyle.None;
                 placeholder.style.position = StyleKeyword.Null;
@@ -260,10 +260,10 @@ namespace Velvet
             }
             if (order == PanelFocusOrder.Appended && hostRoot != null)
             {
-                ctx.AppendedPlaceholders[placeholder] = record;
-                if (!ctx.AppendedHosts.Contains(record))
+                ctx.Host.Focus.AppendedPlaceholders[placeholder] = record;
+                if (!ctx.Host.Focus.AppendedHosts.Contains(record))
                 {
-                    ctx.AppendedHosts.Add(record);
+                    ctx.Host.Focus.AppendedHosts.Add(record);
                 }
                 EnsureAttached(hostRoot, ctx);
             }
@@ -273,9 +273,9 @@ namespace Velvet
         // the successor first.
         internal static void RekeyChainedHost(VisualElement previousRoot, VisualElement root, ReconcilerContext ctx)
         {
-            if (ctx.ChainedHostRoots.Remove(previousRoot, out var owner))
+            if (ctx.Host.Focus.ChainedHostRoots.Remove(previousRoot, out var owner))
             {
-                ctx.ChainedHostRoots[root] = owner;
+                ctx.Host.Focus.ChainedHostRoots[root] = owner;
             }
         }
 
@@ -283,18 +283,18 @@ namespace Velvet
         // the portal unmounts (FiberElementCleaner) and whenever its FocusOrder is configured again.
         internal static void ReleaseAppended(VisualElement placeholder, ReconcilerContext ctx)
         {
-            if (!ctx.AppendedPlaceholders.Remove(placeholder, out var record))
+            if (!ctx.Host.Focus.AppendedPlaceholders.Remove(placeholder, out var record))
             {
                 return;
             }
-            foreach (var other in ctx.AppendedPlaceholders.Values)
+            foreach (var other in ctx.Host.Focus.AppendedPlaceholders.Values)
             {
                 if (ReferenceEquals(other, record))
                 {
                     return;
                 }
             }
-            ctx.AppendedHosts.Remove(record);
+            ctx.Host.Focus.AppendedHosts.Remove(record);
         }
 
         // Drops `placeholder`'s ring-edge-escape ownership of `hostRoot` and re-elects any surviving
@@ -305,17 +305,17 @@ namespace Velvet
         internal static void ReleaseChainedOwnership(
             VisualElement placeholder, VisualElement? hostRoot, ReconcilerContext ctx)
         {
-            if (hostRoot == null || !ctx.ChainedHostRoots.TryGetValue(hostRoot, out var owner)
+            if (hostRoot == null || !ctx.Host.Focus.ChainedHostRoots.TryGetValue(hostRoot, out var owner)
                 || !ReferenceEquals(owner, placeholder))
             {
                 return;
             }
-            ctx.ChainedHostRoots.Remove(hostRoot);
-            foreach (var (candidate, record) in ctx.ChainedPlaceholders)
+            ctx.Host.Focus.ChainedHostRoots.Remove(hostRoot);
+            foreach (var (candidate, record) in ctx.Host.Focus.ChainedPlaceholders)
             {
                 if (ReferenceEquals(record.Root, hostRoot))
                 {
-                    ctx.ChainedHostRoots[hostRoot] = candidate;
+                    ctx.Host.Focus.ChainedHostRoots[hostRoot] = candidate;
                     return;
                 }
             }
@@ -595,7 +595,7 @@ namespace Velvet
         private static bool TryAppendedHop(in NavigationMove move, bool requireRingEdge)
         {
             var ctx = move.Ctx;
-            if (ctx.AppendedHosts.Count == 0)
+            if (ctx.Host.Focus.AppendedHosts.Count == 0)
             {
                 return false;
             }
@@ -642,10 +642,10 @@ namespace Velvet
                 return panels;
             }
             panels.Add(main);
-            foreach (var record in ctx.AppendedHosts)
+            foreach (var record in ctx.Host.Focus.AppendedHosts)
             {
                 var hostRoot = record.Document != null ? record.Document.rootVisualElement : null;
-                if (hostRoot?.panel?.visualTree is { } root && !ctx.ChainedHostRoots.ContainsKey(hostRoot)
+                if (hostRoot?.panel?.visualTree is { } root && !ctx.Host.Focus.ChainedHostRoots.ContainsKey(hostRoot)
                     && !panels.Contains(root))
                 {
                     panels.Add(root);
@@ -658,7 +658,7 @@ namespace Velvet
         // placeholder's own forwarding does for a move that carries its direction; Focus() carries none.
         private static VisualElement EnterProxy(VisualElement landing, bool forward, ReconcilerContext ctx)
         {
-            if (!ctx.ChainedPlaceholders.TryGetValue(landing, out var record) || record.Document == null)
+            if (!ctx.Host.Focus.ChainedPlaceholders.TryGetValue(landing, out var record) || record.Document == null)
             {
                 return landing;
             }
@@ -671,7 +671,7 @@ namespace Velvet
         // element the move listener happened to be registered on (the canonical visualTree).
         private static VisualElement? FindChainedPlaceholderForPanel(IPanel panel, ReconcilerContext ctx)
         {
-            foreach (var (hostRoot, placeholder) in ctx.ChainedHostRoots)
+            foreach (var (hostRoot, placeholder) in ctx.Host.Focus.ChainedHostRoots)
             {
                 if (hostRoot.panel == panel)
                 {
@@ -821,7 +821,7 @@ namespace Velvet
             // (a spatial move can land here), and forwarding it would cross the panel boundary out of a
             // modal. A placeholder INSIDE the modal forwards normally — the portal is the modal's own
             // content.
-            if (ctx.ChainedPlaceholders.TryGetValue(target, out var hostRecord))
+            if (ctx.Host.Focus.ChainedPlaceholders.TryGetValue(target, out var hostRecord))
             {
                 ForwardChainedPlaceholder(evt, target, hostRecord, ctx);
                 return;
@@ -916,7 +916,7 @@ namespace Velvet
         {
             VisualElement? scope = null;
             newest = null;
-            foreach (var (candidate, binding) in ctx.FocusScopeBindings)
+            foreach (var (candidate, binding) in ctx.Host.Focus.FocusScopeBindings)
             {
                 if (binding.LostFocusToAHide && candidate.panel != null && Contains(candidate, binding)
                     && (newest == null || binding.Sequence > newest.Sequence) && Escapes(target, candidate, binding))
@@ -1110,7 +1110,7 @@ namespace Velvet
             root.schedule.Execute(() =>
             {
                 if (containRoot.panel == null
-                    || !ctx.FocusScopeBindings.TryGetValue(containRoot, out var binding)
+                    || !ctx.Host.Focus.FocusScopeBindings.TryGetValue(containRoot, out var binding)
                     || !ReferenceEquals(binding, armedBinding)
                     || !Contains(containRoot, binding))
                 {
@@ -1300,7 +1300,7 @@ namespace Velvet
             var found = false;
             foreach (var ctx in s_attachedContexts)
             {
-                foreach (var root in ctx.NavigatorAttachments.Keys)
+                foreach (var root in ctx.Host.Focus.NavigatorAttachments.Keys)
                 {
                     found |= DelegatedFocusRing.HasPendingChange(root.panel?.focusController, out var pending) && pending != null;
                 }
@@ -1452,11 +1452,11 @@ namespace Velvet
             {
                 if (_only != null)
                 {
-                    return _only.FocusScopeBindings.TryGetValue(element, out binding!);
+                    return _only.Host.Focus.FocusScopeBindings.TryGetValue(element, out binding!);
                 }
                 foreach (var ctx in s_attachedContexts)
                 {
-                    if (ctx.FocusScopeBindings.TryGetValue(element, out binding!))
+                    if (ctx.Host.Focus.FocusScopeBindings.TryGetValue(element, out binding!))
                     {
                         return true;
                     }
@@ -1565,7 +1565,7 @@ namespace Velvet
 
         public static void Detach(VisualElement element, FocusScopeBinding binding)
         {
-            binding.Context?.DeferredAutoFocus.RemoveAll(entry => ReferenceEquals(entry.Scope, element));
+            binding.Context?.Host.Focus.DeferredAutoFocus.RemoveAll(entry => ReferenceEquals(entry.Scope, element));
             if (binding.OnAttach != null)
             {
                 element.UnregisterCallback(binding.OnAttach);
@@ -1583,11 +1583,11 @@ namespace Velvet
         // The autoFocus of the scopes a Suspense kept hidden at their attach, for the commit that reveals them.
         internal static void FireDeferredAutoFocus(ReconcilerContext ctx)
         {
-            if (ctx.DeferredAutoFocus.Count == 0)
+            if (ctx.Host.Focus.DeferredAutoFocus.Count == 0)
             {
                 return;
             }
-            var deferred = ctx.DeferredAutoFocus.ToArray();
+            var deferred = ctx.Host.Focus.DeferredAutoFocus.ToArray();
             foreach (var entry in deferred)
             {
                 if (entry.Scope.panel == null || SuspenseHiddenElements.IsAtOrUnderHidden(entry.Scope)
@@ -1595,7 +1595,7 @@ namespace Velvet
                 {
                     continue;
                 }
-                ctx.DeferredAutoFocus.Remove(entry);
+                ctx.Host.Focus.DeferredAutoFocus.Remove(entry);
                 TakeAutoFocus(entry.Scope, entry.Binding, afterStyles: true);
             }
         }
@@ -1621,9 +1621,9 @@ namespace Velvet
             var placeholder = binding.PortalPlaceholder;
             if (SuspenseHiddenElements.IsAtOrUnderHidden(scope) || SuspenseHiddenElements.IsAtOrUnderHidden(placeholder))
             {
-                if (binding.Context is { } ctx && !ctx.DeferredAutoFocus.Exists(entry => ReferenceEquals(entry.Scope, scope)))
+                if (binding.Context is { } ctx && !ctx.Host.Focus.DeferredAutoFocus.Exists(entry => ReferenceEquals(entry.Scope, scope)))
                 {
-                    ctx.DeferredAutoFocus.Add(new DeferredAutoFocus(scope, binding, placeholder));
+                    ctx.Host.Focus.DeferredAutoFocus.Add(new DeferredAutoFocus(scope, binding, placeholder));
                 }
                 return;
             }

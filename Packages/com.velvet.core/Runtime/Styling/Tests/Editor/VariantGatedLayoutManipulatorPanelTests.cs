@@ -79,7 +79,7 @@ namespace Velvet.Tests
                 "Precondition: the responsive payload put the grid class on the live class list");
 
             // Assert — the grid owns the child margins, so the gap manipulator must be gone.
-            Assert.That(Context.GapManipulators.ContainsKey(container), Is.False);
+            Assert.That(Context.Host.Styling.GapManipulators.ContainsKey(container), Is.False);
         }
 
         // GREEN_ON_BASE(refactor): the fixture now attaches the bundled sheet so flex-row stays a row under a laid-out gap; this case asks what it asked before.
@@ -92,7 +92,7 @@ namespace Velvet.Tests
                 "Precondition: the responsive payload put the column spec on the live class list");
 
             // Assert — the column sizing is now owned by a grid manipulator.
-            Assert.That(Context.GridManipulators.ContainsKey(container), Is.True);
+            Assert.That(Context.Host.Styling.GridManipulators.ContainsKey(container), Is.True);
         }
 
         // GREEN_ON_BASE(refactor): the fixture now attaches the bundled sheet so flex-row stays a row under a laid-out gap; this case asks what it asked before.
@@ -105,7 +105,7 @@ namespace Velvet.Tests
                 "Precondition: the panel root resolved below the md breakpoint");
 
             // Assert
-            Assert.That(Context.GapManipulators.ContainsKey(container), Is.True);
+            Assert.That(Context.Host.Styling.GapManipulators.ContainsKey(container), Is.True);
         }
 
         // GREEN_ON_BASE(refactor): the fixture now attaches the bundled sheet so flex-row stays a row under a laid-out gap; this case asks what it asked before.
@@ -121,7 +121,7 @@ namespace Velvet.Tests
             ResolveAt(NarrowPanel, container);
 
             // Assert — ownership hands back to the gap manipulator.
-            Assert.That(Context.GapManipulators.ContainsKey(container), Is.True);
+            Assert.That(Context.Host.Styling.GapManipulators.ContainsKey(container), Is.True);
         }
 
         // GREEN_ON_BASE(refactor): the fixture now attaches the bundled sheet so flex-row stays a row under a laid-out gap; this case asks what it asked before.
@@ -137,7 +137,7 @@ namespace Velvet.Tests
             ResolveAt(NarrowPanel, container);
 
             // Assert — no grid class left, so no grid manipulator may survive to size the children.
-            Assert.That(Context.GridManipulators.ContainsKey(container), Is.False);
+            Assert.That(Context.Host.Styling.GridManipulators.ContainsKey(container), Is.False);
         }
 
         // GREEN_ON_BASE(refactor): the fixture now attaches the bundled sheet so flex-row stays a row under a laid-out gap; this case asks what it asked before.
@@ -185,7 +185,7 @@ namespace Velvet.Tests
                 "Precondition: the responsive payload put the gap class on the live class list");
 
             // Assert
-            Assert.That(Context.GapManipulators.ContainsKey(container), Is.True);
+            Assert.That(Context.Host.Styling.GapManipulators.ContainsKey(container), Is.True);
         }
     }
 
@@ -218,14 +218,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var tree = new VNode[] { Container("flex flex-col dark:divide-y") };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            Assume.That(scope.Reconciler.Context.DivideManipulators.Count, Is.EqualTo(0),
+            Assume.That(scope.Reconciler.Context.Host.Styling.DivideManipulators.Count, Is.EqualTo(0),
                 "Precondition: nothing carries a divide while the theme is light");
 
             // Act
             VelvetTheme.IsDark = true;
 
             // Assert
-            Assert.That(scope.Reconciler.Context.DivideManipulators.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.Context.Host.Styling.DivideManipulators.Count, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(refactor): this fixture and case are unchanged; they share a file with the responsive-grid fixture, which now attaches the bundled sheet.

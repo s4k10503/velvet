@@ -73,7 +73,7 @@ namespace Velvet.Tests
         }
 
         private bool MoveRuns(VisualElement element)
-            => _mounted!.Root.Reconciler.Context.LayoutIdProjections.ContainsKey(element);
+            => _mounted!.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.ContainsKey(element);
 
         private void Patch(int toSpacer, string fromClassName, string toClassName) => _mounted!.Root.Reconciler.Reconcile(
             _window.rootVisualElement, new VNode[] { Row(0, fromClassName) }, new VNode[] { Row(toSpacer, toClassName) });

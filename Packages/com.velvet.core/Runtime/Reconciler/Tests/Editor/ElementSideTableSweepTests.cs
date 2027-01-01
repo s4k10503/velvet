@@ -231,8 +231,17 @@ namespace Velvet.Tests
             Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
 
+        // Keyed by a parent, a tree or a panel root, or taken down by a step that reads more than its own entry.
+        private static readonly string[] s_mapsOfTheirOwn =
+        {
+            nameof(LayoutIdState.LayoutIdBoxParents), nameof(LayoutIdState.LayoutIdPendingSettles),
+            nameof(LayoutIdState.LayoutIdProjections), nameof(LayoutIdState.LayoutIdFrames),
+            nameof(FocusState.FocusScopeBindings), nameof(FocusState.ChainedPlaceholders), nameof(FocusState.ChainedHostRoots),
+            nameof(FocusState.AppendedPlaceholders), nameof(FocusState.NavigatorAttachments), "_stackedVariantsByTarget",
+        };
+
         // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.
-        // Making one of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
+        // Making another of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
         // entry of theirs goes where the element it names is retired.
         [Test]
         public void Given_TheHostSections_When_TheirFieldsAreRead_Then_NoneIsAMapOfItsOwnKeyedByElement()
@@ -242,7 +251,7 @@ namespace Velvet.Tests
                 .Where(static section => section.FieldType != typeof(OccupantState))
                 .SelectMany(static section => section.FieldType.GetFields(Instance | BindingFlags.Public))
                 .Where(static field => field.FieldType.GetGenericArguments() is var of && of.Length > 1 && of[0] == typeof(VisualElement))
-                .Select(static field => field.Name);
+                .Select(static field => field.Name).Where(static name => !s_mapsOfTheirOwn.Any(map => name == map || name == $"<{map}>k__BackingField"));
 
             // Assert
             Assert.That(string.Join(", ", keyed), Is.Empty);
@@ -271,16 +280,16 @@ namespace Velvet.Tests
         public void Given_AnElementInReleasedTablesToo_When_ThePureOnesAreSwept_Then_TheOthersKeepTheirEntries()
         {
             // Arrange
-            _context.GapManipulators[_element] = null!;
+            _context.Host.Styling.GapManipulators[_element] = null!;
             _context.Host.Styling.TextRawText[_element] = "raw";
-            _context.DivideManipulators[_element] = null!;
+            _context.Host.Styling.DivideManipulators[_element] = null!;
 
             // Act
             _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
-            Assert.That((_context.GapManipulators.ContainsKey(_element) ? "gap " : "")
-                + (_context.DivideManipulators.ContainsKey(_element) ? "divide" : ""), Is.EqualTo("gap divide"));
+            Assert.That((_context.Host.Styling.GapManipulators.ContainsKey(_element) ? "gap " : "")
+                + (_context.Host.Styling.DivideManipulators.ContainsKey(_element) ? "divide" : ""), Is.EqualTo("gap divide"));
         }
 
         // Releasing in the order the record names the tables reddens it.

@@ -299,7 +299,7 @@ namespace Velvet.Tests
         // The one panel the watch holds, or null where it holds none or more than one.
         private IPanel SoleWatchedPanel()
         {
-            var watch = _mounted.Root.Reconciler.Context.RelationalTreeWatch;
+            var watch = _mounted.Root.Reconciler.Context.Host.Styling.RelationalTreeWatch;
             var watched = (System.Collections.IDictionary)typeof(RelationalTreeWatch)
                 .GetField("_watched", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(watch);
             if (watched.Count != 1)

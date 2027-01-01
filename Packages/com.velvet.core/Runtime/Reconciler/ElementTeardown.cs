@@ -76,15 +76,15 @@ namespace Velvet
             // never keeps ticking against it.
             MotionLayoutIdDriver.CancelForTeardown(element, _ctx);
             var belowDiscardedRoot = _ctx.IsBelowDiscardedRoot(element);
-            if (belowDiscardedRoot) _ctx.EventManager.ForgetDiscardedBindings(element);
-            else _ctx.EventManager.UnbindAll(element);
+            if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscardedBindings(element);
+            else _ctx.Host.Elements.EventManager.UnbindAll(element);
             // A pooled Button is handed out again as the same instance, so the press origin recorded for it must
             // not survive into whatever mounts it next; its gate callbacks stay registered (Park).
             if (element is Button button)
             {
-                if (belowDiscardedRoot) _ctx.EventManager.ForgetDiscarded(button);
-                else if (_ctx.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.EventManager.Park(button);
-                else _ctx.EventManager.Forget(button);
+                if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscarded(button);
+                else if (_ctx.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.Host.Elements.EventManager.Park(button);
+                else _ctx.Host.Elements.EventManager.Forget(button);
             }
             RelationalSourceSet.DropDeparted(_ctx, element);
             _ctx.ReleaseElementSideTables(element, TeardownStage.Variants);
@@ -107,7 +107,7 @@ namespace Velvet
             _ctx.SweepElementSideTables(element);
             // Detaching the element's stacked manipulators releases their inner-variant subscriptions (incl. a
             // stacked dark:'s process-wide VelvetTheme.DarkModeChanged), which would otherwise outlive unmount.
-            _ctx.DetachStackedVariants(element);
+            _ctx.Host.StackedVariants.DetachStackedVariants(element);
             _ctx.ReleaseElementSideTables(element, TeardownStage.Layout);
             // Before the pool return, which resets a control's own picking mode and not its internals'.
             PointerEventsScope.ReleaseTorn(element);
@@ -164,9 +164,9 @@ namespace Velvet
             // (panel / canGrabFocus / Contains) all pass again for a recycled element mounted elsewhere,
             // so focus would land on a widget in a different logical role. Dropping the reference here
             // makes those paths fall back (ring-first entry / skipped restore) instead.
-            if (_ctx.FocusScopeBindings.Count > 0)
+            if (_ctx.Host.Focus.FocusScopeBindings.Count > 0)
             {
-                foreach (var scopeBinding in _ctx.FocusScopeBindings.Values)
+                foreach (var scopeBinding in _ctx.Host.Focus.FocusScopeBindings.Values)
                 {
                     if (ReferenceEquals(scopeBinding.LastFocusedMember, element)) scopeBinding.LastFocusedMember = null;
                     if (ReferenceEquals(scopeBinding.RestoreTarget, element)) scopeBinding.RestoreTarget = null;
@@ -175,17 +175,17 @@ namespace Velvet
             // A chained portal placeholder unmounting releases both chained registries; if it owned the
             // host's ring-edge escape, ownership is handed to a surviving chained placeholder of the same
             // host (removal from ChainedPlaceholders first, so the departing one cannot re-elect itself).
-            if (_ctx.ChainedPlaceholders.Remove(element, out var chainedRecord))
+            if (_ctx.Host.Focus.ChainedPlaceholders.Remove(element, out var chainedRecord))
             {
                 FiberFocusNavigator.ReleaseChainedOwnership(element, chainedRecord.Root, _ctx);
             }
-            if (_ctx.AppendedPlaceholders.Count > 0)
+            if (_ctx.Host.Focus.AppendedPlaceholders.Count > 0)
             {
                 FiberFocusNavigator.ReleaseAppended(element, _ctx);
             }
             // A deferred navigator attach hook still pending on this element unregisters with it — a
             // pooled element must not carry a live hook into its next role.
-            if (_ctx.NavigatorPendingAttachHooks.Count > 0)
+            if (_ctx.Host.Focus.NavigatorPendingAttachHooks.Count > 0)
             {
                 FiberFocusNavigator.ReleasePendingAttachHooks(element, _ctx);
             }
@@ -193,7 +193,7 @@ namespace Velvet
 
         private void TearDownFocusScope(VisualElement scope)
         {
-            if (!_ctx.FocusScopeBindings.Remove(scope, out var focusScopeBinding))
+            if (!_ctx.Host.Focus.FocusScopeBindings.Remove(scope, out var focusScopeBinding))
             {
                 return;
             }

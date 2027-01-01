@@ -103,6 +103,12 @@ namespace Velvet
 
         internal virtual void ExitRows() { }
 
+        // Around the first walk of a Portal's rows, which are not in target yet. target is none where the host has still to
+        // make it. Always paired, and nested for a Portal inside another one.
+        internal virtual void EnterNewPortal(HostInstance target) { }
+
+        internal virtual void ExitNewPortal() { }
+
         // In the commit, ahead of the first row a mounted Portal puts into target.
         internal virtual void BeforeFirstPortalRow(HostInstance target) { }
 
@@ -289,6 +295,20 @@ namespace Velvet
         internal RowsBracket(HostConfig host, HostInstance container) => _entered = host.EnterRows(container) ? host : null;
 
         public void Dispose() => _entered?.ExitRows();
+    }
+
+    // For a using statement.
+    internal readonly struct NewPortalBracket : IDisposable
+    {
+        private readonly HostConfig _host;
+
+        internal NewPortalBracket(HostConfig host, HostInstance target)
+        {
+            _host = host;
+            host.EnterNewPortal(target);
+        }
+
+        public void Dispose() => _host.ExitNewPortal();
     }
 
     // An instance the host keeps somewhere else than in the row it made for it, from its creation until the commit has the

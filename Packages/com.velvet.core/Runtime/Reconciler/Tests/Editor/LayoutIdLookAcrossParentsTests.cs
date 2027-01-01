@@ -90,7 +90,7 @@ namespace Velvet.Tests
 
             // Assert — "c" mixes its rotate in from a's own none, rather than from the rotate "a" was drawn at over "b".
             var c = Root.Q<VisualElement>("c");
-            var from = mounted.Root.Reconciler.Context.LayoutIdProjections.TryGetValue(c, out var projection) ? projection.FromLook : null;
+            var from = mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdProjections.TryGetValue(c, out var projection) ? projection.FromLook : null;
             Assert.That(from?.Rotate ?? float.NaN, Is.EqualTo(0f).Within(0.5f));
         }
     }

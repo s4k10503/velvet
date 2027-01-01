@@ -31,7 +31,7 @@ namespace Velvet
 
         // The key of the shape utility a variant applied, which TryExtract takes over the element's own.
         private long KeyOf(VisualElement element)
-            => _ctx.VariantGateClasses.TryGetValue(element, out var state)
+            => _ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state)
                 ? state.StrongestKey(static cls => StyleGradientClass.IsReadableActivator(cls))
                 : StyleLayerPriority.Base;
 

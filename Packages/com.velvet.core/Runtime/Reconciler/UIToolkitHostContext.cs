@@ -9,13 +9,25 @@ namespace Velvet
     {
         internal OccupantState Occupants { get; } = new();
         internal DragAndDropState DragAndDrop { get; } = new();
-        internal StylingState Styling { get; } = new();
+        internal StylingState Styling { get; }
+        internal StackedVariants StackedVariants { get; }
+        internal VariantGates VariantGates { get; }
         internal PaintState Paint { get; } = new();
         internal SceneState Scene { get; } = new();
+        internal ElementsState Elements { get; }
+        internal FocusState Focus { get; } = new();
+        internal LayoutIdState LayoutId { get; } = new();
 
-        // The tables whose entries hold something on their element, in the order its teardown lets go of them. Those of
-        // ctx stand among them for their place in it.
-        internal void EnrollReleased(ReconcilerContext ctx, ElementSideTables tables)
+        internal UIToolkitHostContext(ReconcilerContext ctx)
+        {
+            Elements = new ElementsState(ctx.BatchScheduler);
+            Styling = new StylingState(ctx);
+            StackedVariants = new StackedVariants(ctx);
+            VariantGates = new VariantGates(ctx);
+        }
+
+        // The tables whose entries hold something on their element, in the order its teardown lets go of them.
+        internal void EnrollReleased(ElementSideTables tables)
         {
             const TeardownStage variants = TeardownStage.Variants;
             EnrollManipulators(tables, Styling.GestureManipulators, variants);
@@ -26,13 +38,13 @@ namespace Velvet
             EnrollManipulators(tables, Styling.HasVariantManipulators, variants);
 
             const TeardownStage layout = TeardownStage.Layout;
-            EnrollManipulators(tables, ctx.GapManipulators, layout);
+            EnrollManipulators(tables, Styling.GapManipulators, layout);
             EnrollManipulators(tables, Styling.CompositeFlowManipulators, layout);
-            EnrollManipulators(tables, ctx.DivideManipulators, layout);
-            EnrollManipulators(tables, ctx.GridManipulators, layout);
+            EnrollManipulators(tables, Styling.DivideManipulators, layout);
+            EnrollManipulators(tables, Styling.GridManipulators, layout);
             EnrollManipulators(tables, Styling.TextBalanceManipulators, layout);
             EnrollManipulators(tables, Styling.FlexMinSizeManipulators, layout);
-            EnrollManipulators(tables, ctx.ChildVariantManipulators, layout);
+            EnrollManipulators(tables, Styling.ChildVariantManipulators, layout);
             tables.Enroll(Styling.PointerEventsScopes, layout, static (_, _, scope) => scope.Release());
 
             const TeardownStage paint = TeardownStage.Paint;
@@ -48,7 +60,7 @@ namespace Velvet
             tables.Enroll(Paint.BorderStyleBindings, paint,
                 static (_, element, binding) => BorderStyleSilhouette.Detach(element, binding));
             // Keyed by the divided child, which can leave without its container's manipulator running again.
-            tables.Enroll(ctx.DivideDashBindings, paint, static (_, element, binding) => DivideDashPainter.Detach(element, binding));
+            tables.Enroll(Styling.DivideDashBindings, paint, static (_, element, binding) => DivideDashPainter.Detach(element, binding));
             tables.Enroll(Styling.TextOverlineBindings, paint,
                 static (_, element, binding) => TextOverlineSilhouette.Detach(element, binding));
             tables.Enroll(Styling.LeadingLengthProbes, paint,
@@ -99,6 +111,60 @@ namespace Velvet
 
     internal sealed class StylingState
     {
+        internal StylingState(ReconcilerContext ctx) => RelationalTreeWatch = new RelationalTreeWatch(ctx);
+
+        // The panels this context renders onto, followed for the changes its own passes do not make.
+        public RelationalTreeWatch RelationalTreeWatch { get; }
+
+        public ElementSideTable<StyleGapManipulator> GapManipulators { get; } = new();
+        public ElementSideTable<StyleDivideManipulator> DivideManipulators { get; } = new();
+        public ElementSideTable<StyleGridManipulator> GridManipulators { get; } = new();
+
+        // Per-divided-child dashed / dotted divider paint (divide-dashed / divide-dotted), keyed by the CHILD
+        // element (not the container) — the divider is painted on the child's own generateVisualContent, since
+        // a container paints BEHIND its children. Attached / updated by StyleDivideManipulator;
+        // FiberElementCleaner detaches it per child (so a keyed-list reorder recycling one child is still
+        // caught) and Reconciler.Dispose sweeps the rest.
+        public ElementSideTable<DivideDashChildBinding> DivideDashBindings { get; } = new();
+        // [&>*]:<utility> child-combinator variant — a manipulator on the CONTAINER that applies the wrapped
+        // payload to each direct child. Mirrors GapManipulators / DivideManipulators; removed on cleanup /
+        // dispose. The per-child stacked manipulators a state-variant payload spawns live in
+        // StackedVariantManipulators (keyed by the child) and are swept with each child, not here.
+        public ElementSideTable<StyleChildVariantManipulator> ChildVariantManipulators { get; } = new();
+
+        // Above zero while the children of a container carrying a [&>*]: token are being reconciled, so that each
+        // element made or patched there is recorded for the re-sync the container's payload raises
+        // (FiberNodePatcher.RecordVariantGateSource). Nested containers raise it further; it is a superset of the
+        // direct children, which costs a record per descendant and nothing else.
+        internal int ChildVariantHostDepth;
+
+        // Whether parent, as a reconcile target, is the child container of an element that carries a manipulator.
+        internal bool HostsChildVariant(VisualElement? parent)
+        {
+            if (ChildVariantManipulators.Count == 0 || parent == null)
+            {
+                return false;
+            }
+            if (ChildVariantManipulators.ContainsKey(parent))
+            {
+                return true;
+            }
+            var owner = ChildListWrites.Above(parent);
+            for (var level = 0; owner != null && level < 4; level++, owner = ChildListWrites.Above(owner))
+            {
+                if (ChildVariantManipulators.ContainsKey(owner)
+                    && ReferenceEquals(FiberNodePatcher.GetChildContainer(owner), parent))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // What FiberNodePatcher.RestyleTreeAround was asked to re-derive while this context's pass was open, which the
+        // end of the pass does once its writes have applied (Reconciler.FinishPass).
+        internal HashSet<VisualElement> TreeRestyleSeeds { get; } = new();
+
         // Each element's own parsed text-transform, text-decoration, whitespace and leading
         // (StyleTextEffectResolver), which the cascade reads.
         public ElementSideTable<TextEffect> TextEffects { get; } = new();
@@ -232,7 +298,7 @@ namespace Velvet
         public ElementSideTable<StyleCompositeFlowManipulator> CompositeFlowManipulators { get; } = new();
 
         // The line-breaking manipulator of each text leaf whose resolved text-wrap-style is balance or pretty
-        // (StyleTextEffectResolver attaches it). Mirrors ReconcilerContext.GapManipulators / GridManipulators; removed on
+        // (StyleTextEffectResolver attaches it). Mirrors StylingState.GapManipulators / GridManipulators; removed on
         // cleanup / dispose.
         public ElementSideTable<StyleTextBalanceManipulator> TextBalanceManipulators { get; } = new();
         // The automatic minimum size of a text flex item, one per Label / Button the reconciler creates.
@@ -398,6 +464,119 @@ namespace Velvet
         // side-table: FiberElementCleaner pauses the tick on element teardown and Reconciler.Dispose sweeps
         // any binding still live at root disposal.
         public ElementSideTable<AnchoredBinding> AnchoredBindings { get; } = new();
+    }
+
+    internal sealed class LayoutIdState
+    {
+        // The element a V.Motion(layoutId:) id is registered to, and the box MotionLayoutIdDriver falls
+        // back to when that element gives none. A null element marks a torn-down element's box, which stays until
+        // another Motion takes the id. Keyed by the id string, not an element, so it
+        // cannot be enrolled with the pure side tables (their sweep clears entries keyed BY
+        // a departing element, not entries that happen to reference one as a value) — ElementToLayoutId
+        // is the reverse index that makes manual cleanup possible: when an element is torn down, look up
+        // its id here, and only then touch the LayoutIdRegistry entry IF it still points at this exact
+        // element (a replacement created before the old element's teardown has already taken it over).
+        public Dictionary<string, (VisualElement? Element, LayoutIdBox? Box)> LayoutIdRegistry { get; } = new();
+        public ElementSideTable<string> ElementToLayoutId { get; } = new();
+        // How many layoutId Motions the children being created are inside, which a Motion created with no parent yet
+        // reads as an ancestor (MotionLayoutIdDriver.Corrects).
+        internal int LayoutIdMotionDepth;
+
+        // The ids whose entry holds a box read under each parent, and the ids whose entry lost its element, oldest
+        // first (MotionLayoutIdDriver.SetEntry).
+        public Dictionary<VisualElement, HashSet<string>> LayoutIdBoxParents { get; } = new();
+        public Queue<string> LayoutIdSnapshotOrder { get; } = new();
+
+        // The live elements holding each id, in the order they joined it; LayoutIdRegistry names the lead among
+        // them. Each member's layout transition, for a lead it takes without a patch of its own; the inline
+        // visibility each member another leads held before it followed that lead; and the members inside a
+        // V.AnimatePresence child whose exit is running, with the element that child's exit started on.
+        public Dictionary<string, List<VisualElement>> LayoutIdMembers { get; } = new();
+        public ElementSideTable<LayoutIdTiming> LayoutIdTimings { get; } = new();
+        public ElementSideTable<StyleEnum<Visibility>> LayoutIdFollows { get; } = new();
+        // The ids of the Motions a V.Activity hides, which hold them again when they are shown.
+        public ElementSideTable<string> LayoutIdsHidden { get; } = new();
+        public ElementSideTable<VisualElement> LayoutIdExiting { get; } = new();
+        // The relegated presence children waiting for a lead to land (MotionLayoutIdDriver.Relegate).
+        public List<LayoutIdLanding> LayoutIdLandings { get; } = new();
+        // The translate, in pixels, the scale and the rotate, in degrees, a projection ended inside this render handed back
+        // to its element, which the element's resolved style shows only after the next style pass
+        // (MotionLayoutIdDriver.CreateProjection).
+        public ElementSideTable<(UnityEngine.Vector3? Translate, UnityEngine.Vector3? Scale, float? Rotate)> LayoutIdRestored { get; } = new();
+
+        // The GeometryChangedEvent callback a layoutId patch waits on for its new rect, with the box it
+        // tweens from. A registered callback, so it is removed explicitly at teardown like
+        // LayoutIdProjections below rather than enrolled.
+        public Dictionary<VisualElement, LayoutIdPendingSettle> LayoutIdPendingSettles { get; } = new();
+
+        // The layoutId Motions whose inline translate and scale MotionLayoutIdDriver currently writes, and
+        // the frame that steps and writes them, keyed by the tree it runs on (PanelHostContent.TreeOf). An element's
+        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its tree
+        // has none left.
+        public Dictionary<VisualElement, LayoutIdProjection> LayoutIdProjections { get; } = new();
+        public Dictionary<VisualElement, IVisualElementScheduledItem> LayoutIdFrames { get; } = new();
+
+        internal void Enroll(ElementSideTables pure)
+        {
+            pure.Enroll(ElementToLayoutId);
+            pure.Enroll(LayoutIdTimings);
+            pure.Enroll(LayoutIdFollows);
+            pure.Enroll(LayoutIdsHidden);
+            pure.Enroll(LayoutIdExiting);
+            pure.Enroll(LayoutIdRestored);
+        }
+    }
+
+    internal sealed class FocusState
+    {
+        // Per-focus-scope bookkeeping (FiberElementProps.FocusScope / V.FocusScope), keyed by the scope
+        // root element, or by a V.FocusScope's start sentinel. The binding owns a registered AttachToPanelEvent callback (AutoFocus / lazy
+        // navigator attach), so it is NOT a pure side-table: FiberElementCleaner fires RestoreFocus and
+        // detaches it on teardown, and Reconciler.Dispose sweeps any binding still live at root disposal.
+        // FiberFocusNavigator consults this registry at event time (its ScopeWalk resolves an element's scopes
+        // against these keys).
+        public Dictionary<VisualElement, FocusScopeBinding> FocusScopeBindings { get; } = new();
+
+        internal List<DeferredAutoFocus> DeferredAutoFocus { get; } = new();
+
+        // Chained-portal focus bookkeeping (PanelFocusOrder.Chained): the DECLARING-panel placeholder that
+        // acts as the portal's proxy tab stop → the host record its focus forwards into, plus the reverse
+        // index (host panel root → placeholder) the host-edge escape consults. Entries are added in
+        // PlacePortalMounts and removed by FiberElementCleaner when the portal unmounts;
+        // Reconciler.Dispose sweeps the rest.
+        public Dictionary<VisualElement, PanelHostRecord> ChainedPlaceholders { get; } = new();
+        public Dictionary<VisualElement, VisualElement> ChainedHostRoots { get; } = new();
+
+        // Appended-portal focus bookkeeping (PanelFocusOrder.Appended): each appended portal's placeholder → its
+        // host record, and the hosts in the order their first appended portal mounted, which is the order they
+        // follow the tree's own panel in Tab order. Maintained by FiberFocusNavigator.ConfigurePortalFocusOrder and
+        // ReleaseAppended; Reconciler.Dispose sweeps the rest.
+        public Dictionary<VisualElement, PanelHostRecord> AppendedPlaceholders { get; } = new();
+        public List<PanelHostRecord> AppendedHosts { get; } = new();
+
+        // The panel roots FiberFocusNavigator has attached its listeners to, with the registered
+        // callbacks retained so Reconciler.Dispose can unregister them (panel roots belong to the user /
+        // the host panels and can outlive this reconciler). Keyed by the panel's TRUE root
+        // (panel.visualTree), so two attach requests from different elements of one panel dedup.
+        public Dictionary<VisualElement, (EventCallback<NavigationMoveEvent> OnMove, EventCallback<NavigationMoveEvent> OnArrow, EventCallback<FocusInEvent> OnFocusIn, EventCallback<FocusOutEvent> OnFocusOut)> NavigatorAttachments { get; } = new();
+
+        // Deferred navigator attachments: elements whose panel was unresolved when EnsureAttached ran (a
+        // detached mount root, a placeholder configured before its declaring tree attaches), each holding
+        // a self-removing AttachToPanelEvent hook. Tracked so DetachAll can unregister hooks that never
+        // fired.
+        public List<NavigatorPendingAttach> NavigatorPendingAttachHooks { get; } = new();
+    }
+
+    internal sealed class ElementsState
+    {
+        public FiberEventBindingManager EventManager { get; }
+        public FiberElementFactory FiberElementFactory { get; }
+
+        internal ElementsState(FiberBatchScheduler scheduler)
+        {
+            EventManager = new FiberEventBindingManager(scheduler);
+            FiberElementFactory = new FiberElementFactory(EventManager);
+        }
     }
 
     internal sealed class DragAndDropState

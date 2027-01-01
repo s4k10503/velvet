@@ -11,7 +11,7 @@ namespace Velvet
     // one under divide-x-reverse / divide-y-reverse — see ResolveEdge.
     //
     // Lifecycle mirrors StyleGapManipulator: the reconciler attaches one per divide container, keeps it
-    // in ReconcilerContext.DivideManipulators, and removes it on cleanup / dispose.
+    // in StylingState.DivideManipulators, and removes it on cleanup / dispose.
     // UnregisterCallbacksFromTarget clears what it still owns, on the same terms the gap manipulator's
     // header states, against StylingState.ChildDividerOwners.
     // Re-application has the same three sources as the gap manipulator:
@@ -259,7 +259,7 @@ namespace Velvet
             }
 
             // Dashed / dotted divider: read any inline color of the child's own BEFORE masking.
-            _ctx.DivideDashBindings.TryGetValue(child, out var binding);
+            _ctx.Host.Styling.DivideDashBindings.TryGetValue(child, out var binding);
             var inline = InlineOwnColor(child, edge, binding);
             var driven = DrivenColor(child, edge);
 
@@ -276,7 +276,7 @@ namespace Velvet
             else
             {
                 binding = DivideDashPainter.Attach(child, edge, style);
-                _ctx.DivideDashBindings[child] = binding;
+                _ctx.Host.Styling.DivideDashBindings[child] = binding;
             }
             binding.Divider = _spec.HasColor ? _spec.Color : (Color?)null;
             binding.DividerImportant = (_spec.Important & DivideImportance.Color) != 0;
@@ -467,7 +467,7 @@ namespace Velvet
         // binding kept while the mask held the slot: a write since the last paint, or the one the binding took.
         private (DivideEdge Edge, Color Color)? DetachDash(VisualElement child)
         {
-            if (!_ctx.DivideDashBindings.TryGetValue(child, out var binding))
+            if (!_ctx.Host.Styling.DivideDashBindings.TryGetValue(child, out var binding))
             {
                 return null;
             }
@@ -477,7 +477,7 @@ namespace Velvet
                     ? written.value
                     : null;
             DivideDashPainter.Detach(child, binding);
-            _ctx.DivideDashBindings.Remove(child);
+            _ctx.Host.Styling.DivideDashBindings.Remove(child);
             return code is { } color ? (binding.Edge, color) : null;
         }
 

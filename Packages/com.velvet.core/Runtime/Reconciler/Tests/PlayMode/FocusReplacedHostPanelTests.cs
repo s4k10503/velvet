@@ -120,7 +120,7 @@ namespace Velvet.Tests
         }
 
         private bool NavigatorIsOn(VisualElement root)
-            => root.panel != null && Context.NavigatorAttachments.ContainsKey(root.panel.visualTree);
+            => root.panel != null && Context.Host.Focus.NavigatorAttachments.ContainsKey(root.panel.visualTree);
 
         // GREEN_ON_BASE(characterization): the base already attaches the navigator to a host's first panel.
         [UnityTest]
@@ -162,7 +162,7 @@ namespace Velvet.Tests
             yield return MountLayerHost(PanelFocusOrder.Chained);
 
             // Act
-            var owned = Context.ChainedHostRoots.ContainsKey(LayerDocument.rootVisualElement);
+            var owned = Context.Host.Focus.ChainedHostRoots.ContainsKey(LayerDocument.rootVisualElement);
 
             // Assert
             Assert.That(owned, Is.True);
@@ -182,7 +182,7 @@ namespace Velvet.Tests
             var root = document.rootVisualElement;
 
             // Assert — false where the host kept its panel
-            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.ChainedHostRoots.ContainsKey(root), Is.True);
+            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.Host.Focus.ChainedHostRoots.ContainsKey(root), Is.True);
         }
 
         [UnityTest]
@@ -199,7 +199,7 @@ namespace Velvet.Tests
             var root = document.rootVisualElement;
 
             // Assert
-            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.EventManager.IsBridgeAnchor(root), Is.True);
+            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.Host.Elements.EventManager.IsBridgeAnchor(root), Is.True);
         }
 
         [UnityTest]
@@ -215,7 +215,7 @@ namespace Velvet.Tests
             yield return ReplaceRoot(document);
 
             // Assert — true where the host kept its root, which then carries the bridge still
-            Assert.That(Replaced(document.rootVisualElement, oldRoot, oldPanel) ? Context.EventManager.IsBridgeAnchor(oldRoot) : true, Is.False);
+            Assert.That(Replaced(document.rootVisualElement, oldRoot, oldPanel) ? Context.Host.Elements.EventManager.IsBridgeAnchor(oldRoot) : true, Is.False);
         }
 
         // GREEN_ON_BASE(refactor): the element holding the portal's children is asked, which the base's root was itself.
@@ -512,7 +512,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base's render of the portal into the new root watches its panel.
-        // Drop `ctx.RelationalTreeWatch.Watch(root.panel)` from PanelHostFactory.ApplyRootSetup and no one watches it.
+        // Drop `ctx.Host.Styling.RelationalTreeWatch.Watch(root.panel)` from PanelHostFactory.ApplyRootSetup and no one watches it.
         [UnityTest]
         public IEnumerator Given_ALayerHostWhosePanelWasReplaced_When_NothingPatchesThePortal_Then_ItsNewPanelIsWatchedForTreeChanges()
         {
@@ -526,7 +526,7 @@ namespace Velvet.Tests
             yield return ReplaceRoot(document);
             var root = document.rootVisualElement;
             var watched = (IDictionary)typeof(RelationalTreeWatch).GetField("_watched", BindingFlags.NonPublic | BindingFlags.Instance)
-                .GetValue(Context.RelationalTreeWatch);
+                .GetValue(Context.Host.Styling.RelationalTreeWatch);
 
             // Assert
             Assert.That(Replaced(root, oldRoot, oldPanel) && watched.Contains(root.panel), Is.True);
@@ -563,19 +563,19 @@ namespace Velvet.Tests
             var document = LayerDocument;
             var oldRoot = document.rootVisualElement;
             var oldPanel = oldRoot.panel;
-            var moving = Context.LayoutIdProjections.Count == 1;
+            var moving = Context.Host.LayoutId.LayoutIdProjections.Count == 1;
 
             // Act
             yield return ReplaceRoot(document);
             var replaced = Replaced(document.rootVisualElement, oldRoot, oldPanel);
             var deadline = Time.realtimeSinceStartupAsDouble + 5.0;
-            while (Context.LayoutIdProjections.Count > 0 && Time.realtimeSinceStartupAsDouble < deadline)
+            while (Context.Host.LayoutId.LayoutIdProjections.Count > 0 && Time.realtimeSinceStartupAsDouble < deadline)
             {
                 yield return null;
             }
 
             // Assert — -1 where nothing was moving or the host kept its panel.
-            Assert.That(moving && replaced ? Context.LayoutIdProjections.Count : -1, Is.Zero);
+            Assert.That(moving && replaced ? Context.Host.LayoutId.LayoutIdProjections.Count : -1, Is.Zero);
         }
 
         [UnityTest]

@@ -72,13 +72,13 @@ namespace Velvet
         // element's own parent, so no unrelated ancestor grid can claim it.
         protected bool IsSizedByGridParent(VisualElement parent)
         {
-            if (_ctx.GridManipulators.Count == 0)
+            if (_ctx.Host.Styling.GridManipulators.Count == 0)
             {
                 return false;
             }
             for (var ancestor = parent; ancestor != null; ancestor = ancestor.parent)
             {
-                if (_ctx.GridManipulators.ContainsKey(ancestor)
+                if (_ctx.Host.Styling.GridManipulators.ContainsKey(ancestor)
                     && ReferenceEquals(FiberNodePatcher.GetChildContainer(ancestor), parent))
                 {
                     return true;

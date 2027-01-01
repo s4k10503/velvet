@@ -39,7 +39,7 @@ namespace Velvet
         // give that element to another Motion: the pool resets a control's own mode and not its internals'.
         public static void Release(VisualElement torn, ReconcilerContext ctx)
         {
-            foreach (var projection in ctx.LayoutIdProjections.Values)
+            foreach (var projection in ctx.Host.LayoutId.LayoutIdProjections.Values)
             {
                 s_released.Clear();
                 foreach (var element in projection.Picking ?? s_none)

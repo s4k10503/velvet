@@ -14,6 +14,7 @@ namespace Velvet
         private readonly PanelPortals _portals;
         private readonly ElementTeardown _teardown;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
+        private readonly Stack<(bool Entered, int EnclosingLayoutIds)> _newPortals = new();
 
         // A Reconciler built on its own has no container: it is handed one with each reconcile.
         internal UIToolkitHost(Reconciler core, VisualElement? container = null, MotionClock? motionClock = null)
@@ -190,6 +191,31 @@ namespace Velvet
         internal override void BeforeRows(HostInstance container)
             => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container.ElementOrNull());
 
+        internal override bool EnterRows(HostInstance container)
+        {
+            var styling = _ctx.Host.Styling;
+            if (!styling.HostsChildVariant(container.ElementOrNull())) return false;
+            styling.ChildVariantHostDepth++;
+            return true;
+        }
+
+        internal override void ExitRows() => _ctx.Host.Styling.ChildVariantHostDepth--;
+
+        internal override void EnterNewPortal(HostInstance target)
+        {
+            var layoutIds = _ctx.Host.LayoutId;
+            _newPortals.Push((EnterRows(target), layoutIds.LayoutIdMotionDepth));
+            // A layoutId Motion around the Portal is no ancestor of the children on their target.
+            layoutIds.LayoutIdMotionDepth = 0;
+        }
+
+        internal override void ExitNewPortal()
+        {
+            var (entered, enclosingLayoutIds) = _newPortals.Pop();
+            _ctx.Host.LayoutId.LayoutIdMotionDepth = enclosingLayoutIds;
+            if (entered) ExitRows();
+        }
+
         internal override void BeforeFirstPortalRow(HostInstance target)
             => SharedRowContainers.NotePlacer(this, _ctx, target.Element());
 
@@ -211,14 +237,14 @@ namespace Velvet
             {
                 if (instance.ElementOrNull() is not { } element) continue;
                 _ctx.PendingZLayerResorts.Remove(element);
-                _ctx.TreeRestyleSeeds.Remove(element);
+                _ctx.Host.Styling.TreeRestyleSeeds.Remove(element);
             }
         }
 
         internal override void DropQueued()
         {
             _ctx.PendingZLayerResorts.Clear();
-            _ctx.TreeRestyleSeeds.Clear();
+            _ctx.Host.Styling.TreeRestyleSeeds.Clear();
             _ctx.PendingSettles.Clear();
             _ctx.DeclaringResolveMisses.Clear();
         }
@@ -310,18 +336,18 @@ namespace Velvet
         // After the Portals' children joined their targets, whose matches they can change.
         private void RestyleSeeds()
         {
-            foreach (var seed in _ctx.TreeRestyleSeeds)
+            foreach (var seed in _ctx.Host.Styling.TreeRestyleSeeds)
             {
                 _patcher.ApplyStructuralVariants(seed);
             }
-            FiberNodePatcher.RefreshHasVariantsAbove(_ctx.TreeRestyleSeeds);
+            FiberNodePatcher.RefreshHasVariantsAbove(_ctx.Host.Styling.TreeRestyleSeeds);
         }
 
         private void EndPass(HostInstance reconciledInto)
         {
             // MUTANT_SURVIVES(equivalent, line removed): a seed left behind is re-derived again at the end of
             // the next pass, which reads the tree as it stands then.
-            _ctx.TreeRestyleSeeds.Clear();
+            _ctx.Host.Styling.TreeRestyleSeeds.Clear();
             _ctx.PendingSettles.Clear();
             // Declaring-resolution misses are scoped to one top-level pass: retrying the
             // scan next pass is what lets a late-arriving declaring panel resolve.
@@ -347,7 +373,7 @@ namespace Velvet
             _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             _ctx.SyncPortalRowFamilies();
             // After the placement of the Portals' rows, which puts them onto other panels.
-            _ctx.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
+            _ctx.Host.Styling.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
         }
     }
 }

@@ -209,7 +209,7 @@ namespace Velvet
                 staging, Target: default, targetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
             _ctx.PendingHostPlaceholders.Add(placeholder);
             _ctx.PendingPortalMounts.Add((placeholder, default));
-            using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target.ElementOrNull()));
+            using var portal = new NewPortalBracket(_ctx.HostConfig, target);
             try
             {
                 _portals.MountChildren(placeholder, staging, children ?? Array.Empty<VNode>());

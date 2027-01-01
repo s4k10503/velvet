@@ -31,7 +31,7 @@ namespace Velvet
             // the paint layers (gradient / animate / shadow / border-style) and the skew. A variant that toggles
             // one of their gate tokens changes what the element should carry, and that toggle never reaches
             // the reconciled class array those passes are otherwise configured from.
-            _ctx.VariantGatedReSync ??= ReSyncVariantGatedPasses;
+            _ctx.Host.VariantGates.VariantGatedReSync ??= ReSyncVariantGatedPasses;
         }
 
         // The className-driven effect appliers (skew/gradient/motion/shadow/ring/clip-path/gesture).
@@ -130,18 +130,18 @@ namespace Velvet
             {
                 EnterMotionChildren((MotionNode)node, motion.ChildLabel, motion.InitialLabel, motion.ChildOrchestration,
                     motion.Playback);
-                if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth++;
+                if (((MotionNode)node).LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth++;
             }
-            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.ChildVariantHostDepth++;
+            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.Host.Styling.ChildVariantHostDepth++;
         }
 
         internal void ExitChildren(in HostUpdate update)
         {
             var node = (BaseElementNode)update.NewNode!;
-            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.ChildVariantHostDepth--;
+            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.Host.Styling.ChildVariantHostDepth--;
             if (update.Payload is MotionUpdate { Patch: var motion })
             {
-                if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                if (((MotionNode)node).LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth--;
                 ExitMotionChildren((MotionNode)node, motion.ChildLabel);
             }
         }
@@ -334,8 +334,8 @@ namespace Velvet
         // The condition under which ResolveGateClasses hands back something other than the reconciled
         // array, which is what the class diff cannot answer for.
         private bool HasLitVariantGateTokens(VisualElement element)
-            => _ctx.VariantGateClasses.Count != 0
-                && _ctx.VariantGateClasses.TryGetValue(element, out var state)
+            => _ctx.Host.VariantGates.VariantGateClasses.Count != 0
+                && _ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state)
                 && state.Composes;
 
         // Whether a Motion play holds classElement's stack position, in which case the z this patch resolved is left
@@ -394,7 +394,7 @@ namespace Velvet
             // A field's input box decides its bounds-spacers from the payloads routed to it, applied or not
             // (WrapperInfrastructure.CarriesFilter), and a routed payload that is not applied re-syncs nothing.
             if (!ReferenceEquals(oldClassNames, newClassNames) && StyleInputBoxSurface.IsControl(element)
-                && StyleInputBoxSurface.TryGetBox(element, out var box) && _ctx.VariantGateClasses.ContainsKey(box))
+                && StyleInputBoxSurface.TryGetBox(element, out var box) && _ctx.Host.VariantGates.VariantGateClasses.ContainsKey(box))
             {
                 ReSyncVariantGatedPasses(box);
             }
@@ -549,7 +549,7 @@ namespace Velvet
                 (oldClasses, newClasses) = (motion.AppliedOld, motion.AppliedNew);
             }
             var clipActive = _appliers.RefreshClipMaskOnPatch(element, newClasses);
-            _ctx.ExpectPlayGates(element, node as MotionNode);
+            _ctx.Host.VariantGates.ExpectPlayGates(element, node as MotionNode);
             ApplyPostChildrenClassPasses(element, oldClasses, newClasses, clipActive);
             if (node is MotionNode motionNode)
             {
@@ -592,17 +592,17 @@ namespace Velvet
 
         private void RebindEvents(VisualElement element, FiberEventBinding[] newEvents)
         {
-            if (!_ctx.EventManager.HasSameBindings(element, newEvents))
+            if (!_ctx.Host.Elements.EventManager.HasSameBindings(element, newEvents))
             {
-                _ctx.EventManager.UnbindAll(element);
+                _ctx.Host.Elements.EventManager.UnbindAll(element);
                 if (newEvents != null)
                 {
                     foreach (var evt in newEvents)
                     {
-                        _ctx.EventManager.Bind(element, evt);
+                        _ctx.Host.Elements.EventManager.Bind(element, evt);
                     }
                 }
-                _ctx.EventManager.Rebound(element);
+                _ctx.Host.Elements.EventManager.Rebound(element);
             }
         }
 
@@ -2111,7 +2111,7 @@ namespace Velvet
                     element.RemoveManipulator(existing);
                     table.Remove(element);
                     // The stacked manipulators existing gated are keyed by it, so no gate of theirs opens again.
-                    _ctx.DropStackedVariants(existing);
+                    _ctx.Host.StackedVariants.DropStackedVariants(existing);
                 }
             }
             else if (wanted)
@@ -2250,7 +2250,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleChildVariantManipulator> Table(ReconcilerContext ctx)
-                => ctx.ChildVariantManipulators;
+                => ctx.Host.Styling.ChildVariantManipulators;
 
             public StyleChildVariantManipulator Create(ReconcilerContext ctx)
                 => new StyleChildVariantManipulator(ctx, _payloads, _declarations, _inputBoxOnly);
@@ -2269,7 +2269,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleGapManipulator> Table(ReconcilerContext ctx)
-                => ctx.GapManipulators;
+                => ctx.Host.Styling.GapManipulators;
 
             public StyleGapManipulator Create(ReconcilerContext ctx)
                 => new StyleGapManipulator(ctx, _spec);
@@ -2300,7 +2300,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleDivideManipulator> Table(ReconcilerContext ctx)
-                => ctx.DivideManipulators;
+                => ctx.Host.Styling.DivideManipulators;
 
             public StyleDivideManipulator Create(ReconcilerContext ctx)
                 => new StyleDivideManipulator(_spec, ctx);
@@ -2319,7 +2319,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleGridManipulator> Table(ReconcilerContext ctx)
-                => ctx.GridManipulators;
+                => ctx.Host.Styling.GridManipulators;
 
             public StyleGridManipulator Create(ReconcilerContext ctx)
                 => new StyleGridManipulator(ctx, _spec);
@@ -2354,7 +2354,7 @@ namespace Velvet
         }
 
         // A stacked element-local inner (dark:hover:, has-[:checked]:hover:) is created when its outer gate opens
-        // and seeds itself from the element's own manipulator (ReconcilerContext.GateStackedVariant), so an element
+        // and seeds itself from the element's own manipulator (StackedVariants.GateStackedVariant), so an element
         // carrying one keeps that manipulator tracking its state even with no payload of its own. A has- token's
         // own payload is its first inner, so the chain is read from there.
         private static bool StacksElementLocalInner(string[] classNames)
@@ -3219,7 +3219,7 @@ namespace Velvet
         {
             if (PassIsOpen(ctx))
             {
-                ctx!.TreeRestyleSeeds.Add(element);
+                ctx!.Host.Styling.TreeRestyleSeeds.Add(element);
                 return;
             }
             if (ctx is { IsDisposed: false }) ctx.Root?.ApplyStructuralVariantsOf(element);
@@ -3254,7 +3254,7 @@ namespace Velvet
         {
             if (PassIsOpen(ctx))
             {
-                ctx!.TreeRestyleSeeds.Add(element);
+                ctx!.Host.Styling.TreeRestyleSeeds.Add(element);
                 return;
             }
             if (s_hasContexts.Count == 0)
@@ -3825,13 +3825,13 @@ namespace Velvet
             => StyleTextEffectResolver.Apply(_ctx, element, ResolveGateClasses(element, classNames));
 
         // Re-runs every class-driven pass a variant payload can change, for an element a variant just
-        // toggled a gate token on (wired to ReconcilerContext.VariantGatedReSync). Runs the same bodies the
+        // toggled a gate token on (wired to VariantGates.VariantGatedReSync). Runs the same bodies the
         // reconcile path runs, against the same composed source, so a toggle lands where a full patch would
         // put it — bar the two wrapper layers, whose parent surgery is forbidden in the pointer / focus
         // callback or breakpoint notification this is called from.
         private void ReSyncVariantGatedPasses(VisualElement element)
         {
-            _ctx.VariantGateClasses.TryGetValue(element, out var state);
+            _ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state);
             // The array the element's own reconcile pass last applied, or none when no pass ever recorded one: the
             // trigger was a width payload, which gates nothing and so never earns an entry. A child of a [&>*]:
             // container is recorded as it is created or patched (RecordVariantGateSource), so its payload paints
@@ -3896,7 +3896,7 @@ namespace Velvet
         private void RecordVariantGateSource(VisualElement element, string[] classNames)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            if (_ctx.VariantGateClasses.TryGetValue(element, out var state))
+            if (_ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state))
             {
                 state.Reconciled = classNames;
                 state.ReadReplaced(classNames);
@@ -3904,11 +3904,11 @@ namespace Velvet
             }
             // A child of a [&>*]: container declares nothing itself, yet the container's payload reaches it, so
             // the array is put aside for the re-sync that payload raises.
-            if (_ctx.ChildVariantHostDepth > 0 || StyleVariantPayload.DeclaresGatePayload(classNames))
+            if (_ctx.Host.Styling.ChildVariantHostDepth > 0 || StyleVariantPayload.DeclaresGatePayload(classNames))
             {
                 state = new VariantGateState { Reconciled = classNames };
                 state.ReadReplaced(classNames);
-                _ctx.VariantGateClasses[element] = state;
+                _ctx.Host.VariantGates.VariantGateClasses[element] = state;
             }
         }
 
@@ -3997,8 +3997,8 @@ namespace Velvet
         private string[] ResolveVariantClasses(VisualElement element, string[] oldClassNames,
             string[] newClassNames, out bool changed)
         {
-            if (_ctx.VariantGateClasses.Count == 0
-                || !_ctx.VariantGateClasses.TryGetValue(element, out var state))
+            if (_ctx.Host.VariantGates.VariantGateClasses.Count == 0
+                || !_ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state))
             {
                 changed = !ReferenceEquals(oldClassNames, newClassNames);
                 return newClassNames;
@@ -4037,8 +4037,8 @@ namespace Velvet
         // and advancing it here would swallow a payload one of the has- / attribute passes in between had just
         // toggled.
         private string[] ResolveGateClasses(VisualElement element, string[] classNames)
-            => _ctx.VariantGateClasses.Count == 0
-                || !_ctx.VariantGateClasses.TryGetValue(element, out var state)
+            => _ctx.Host.VariantGates.VariantGateClasses.Count == 0
+                || !_ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state)
                 || !state.Composes
                     ? classNames
                     : ComposeVariantClasses(element, classNames, state, state.Resolved);
@@ -4051,7 +4051,7 @@ namespace Velvet
         // reading them costs no enumerator — where walking the live list costs one per element per patch,
         // plus a membership test per class on it. The narrowing that buys is deliberate: a utility on the live
         // list drives a gate only when its writer signals it, as StyleVariantPayload.Apply and
-        // ReconcilerContext.TrackPlayGate do, and a writer with no signal could not keep a pass correct across
+        // VariantGates.TrackPlayGate do, and a writer with no signal could not keep a pass correct across
         // the toggle back off anyway.
         //
         // A token the reconciled array ALREADY names is appended again rather than left where it sits.
