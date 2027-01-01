@@ -1426,6 +1426,8 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.scale.value.y, Is.EqualTo(0.5f + 0.5f * 0.808f).Within(0.015f));
         }
 
+        // GREEN_ON_BASE(characterization): the base has it at rest by then too. It starts it on the way with the exit, half a
+        // second ahead of the enter's slot.
         [Test]
         public void Given_AnEnterNotSwappedYet_When_AnExitAlongXWaitsPastItsWayToRest_Then_ItStaysAtRestAlongY()
         {
@@ -3270,6 +3272,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.width, Is.LessThan(20f));
         }
 
+        // GREEN_ON_BASE(characterization): the base already moves the one it names. Reading it once it is off the panel reddens it.
         [Test]
         public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
@@ -3282,7 +3285,7 @@ namespace Velvet.Tests
             var element = Leaving(type, parts[0], parts[1], 500);
 
             // Assert — the part of its way it has left.
-            Assert.That(element.panel == null ? float.NaN : parts[2] switch
+            Assert.That(element.panel == null ? float.PositiveInfinity : parts[2] switch
             {
                 "width" => element.resolvedStyle.width / 80f,
                 "red" => element.resolvedStyle.backgroundColor.r,
@@ -3396,6 +3399,59 @@ namespace Velvet.Tests
 
             // Assert — NaN where the opacity is not part way.
             Assert.That(WayOf(element, value) - PartWay(element.resolvedStyle.opacity), Is.EqualTo(0f).Within(0.05f));
+        }
+
+        private static StateUpdater<bool> s_setHidden;
+
+        [Component(Compiler = false)]
+        private static VNode HidingBlur()
+        {
+            var (hidden, setHidden) = Hooks.UseState(false);
+            s_setHidden = setHidden;
+            var linear = new StyleTransitionConfig
+            {
+                Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+            };
+            return V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, new VNode[]
+            {
+                V.Motion(variants: new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "" },
+                    initial: "hidden", animate: "visible", transition: linear, children: new VNode[]
+                    {
+                        V.Motion(name: "b", transition: linear, variants: new Dictionary<string, MotionVariant>
+                        {
+                            ["hidden"] = "opacity-0 blur-[0px]", ["visible"] = "opacity-100 blur-[8px]",
+                        }),
+                    }),
+            });
+        }
+
+        private void Hide(bool hidden)
+        {
+            Commit(() => s_setHidden.Invoke(hidden));
+            ForcePanelUpdate(Panel);
+        }
+
+        private void Run(int ms)
+        {
+            for (var at = 0; at < ms; at += 4) Frame(4);
+        }
+
+        [Test]
+        public void Given_ABlurPartWay_When_AnActivityHidesAndShowsIt_Then_ItGoesOnFromWhereItStopped()
+        {
+            // Arrange
+            Mount(HidingBlur);
+            ForcePanelUpdate(Panel);
+            Run(500);
+            Hide(true);
+            Run(2000);
+
+            // Act
+            Hide(false);
+            Run(200);
+
+            // Assert
+            Assert.That(Blur(Second) / 8f, Is.EqualTo(0.6f).Within(0.05f));
         }
 
         [Test]
@@ -4504,6 +4560,7 @@ namespace Velvet.Tests
         }
 
         private static int s_direction;
+        private static StateUpdater<int> s_renderAgain;
 
         // Built in each render, so that a component among them renders with the family.
         private static Func<VNode[]> s_children;
@@ -4514,6 +4571,7 @@ namespace Velvet.Tests
             var (label, setLabel) = Hooks.UseState(s_firstLabel);
             var (shown, setShown) = Hooks.UseState(true);
             (s_setLabel, s_setShown) = (setLabel, setShown);
+            (_, s_renderAgain) = Hooks.UseState(0);
             return V.Div(children: new VNode[]
             {
                 V.AnimatePresence(children: shown
@@ -4635,12 +4693,17 @@ namespace Velvet.Tests
         [Test]
         public void Given_AFamilyWhoseLastChildASuspenseHides_When_ItIsRemoved_Then_TheRemovalDoesNotWaitForTheHiddenChild()
         {
-            // Arrange
-            MountWaiting(1, static () => new VNode[]
+            // Arrange — the hidden child at the pose its exit leaves.
+            (s_direction, s_waits, s_firstLabel) = (1, false, "visible");
+            s_children = static () => new VNode[]
             {
                 GrowingChild("a"), GrowingChild("b"),
                 V.Suspense(V.Label(name: "waiting"), new[] { GrowingChild("hidden"), V.Component(Reader, key: "reader") }),
-            });
+            };
+            MountAtRest(FamilyOfChildren);
+            s_waits = true;
+            Commit(() => s_renderAgain.Invoke(1));
+            Frame(FrameMs);
             var waiting = _window.rootVisualElement.Q("waiting");
 
             // Act
@@ -5260,6 +5323,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.05f));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends at the value too, and is wrong only on the way from one.
         [Test]
         public void Given_ALabelOfAnImportantUtility_When_TheTweenToItHasEnded_Then_ItsValueStands()
         {
@@ -5325,6 +5389,8 @@ namespace Velvet.Tests
         }
 
         // A Bezier starts at its slot, and a Tween at the frame past it.
+        // GREEN_ON_BASE(characterization): the base reads a bundled scale on both axes too. Have ScaleHolders.AddSheet give the
+        // factor to x alone and this reddens: the other axis starts from 1.
         [TestCase(TransitionType.Tween, 500)]
         [TestCase(TransitionType.Bezier, 396)]
         public void Given_APoseThatSkewsAndScalesOneAxis_When_ThePlayToItIsHalfWay_Then_TheOtherAxisIsHalfWayToRest(
@@ -5598,6 +5664,7 @@ namespace Velvet.Tests
                 variants: new Dictionary<string, MotionVariant> { ["hidden"] = "app-gone", ["visible"] = "visible" },
                 children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
 
+        // GREEN_ON_BASE(characterization): the base has the children of a parent that mounts so wait for it too.
         [Test]
         public void Given_AParentAnApplicationsClassHides_When_ItMountsToAPoseThatShowsIt_Then_ItsChildrenWaitForItsPlay()
         {
