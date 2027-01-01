@@ -161,7 +161,7 @@ namespace Velvet
             foreach (var exit in plan.Descendants)
             {
                 CancelEnterAheadOfThePatches(exit.Element.AsInstance());
-                _ctx.PresenceDescendantExitPlans[exit.Element] = plan;
+                _ctx.Host.Motion.PresenceDescendantExitPlans[exit.Element] = plan;
             }
         }
 
@@ -537,9 +537,9 @@ namespace Velvet
             var element = exit.Element;
             var baseClasses = _ctx.Host.Motion.MotionNodes.GetValueOrDefault(element)?.ClassNames;
             // Not where an exit started since holds the element.
-            if (ReferenceEquals(_ctx.PresenceDescendantExitPlans.GetValueOrDefault(element), plan))
+            if (ReferenceEquals(_ctx.Host.Motion.PresenceDescendantExitPlans.GetValueOrDefault(element), plan))
             {
-                _ctx.PresenceDescendantExitPlans.Remove(element);
+                _ctx.Host.Motion.PresenceDescendantExitPlans.Remove(element);
             }
             switch (plan.StatusOf(index))
             {

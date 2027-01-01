@@ -790,7 +790,7 @@ namespace Velvet
 
         // The variant exit element has finished while the child it is of waits for another.
         private StyleTransitionConfig? CompletedExitOf(VisualElement element, MotionNode node)
-            => _ctx.PresenceDescendantExitPlans.TryGetValue(element, out var plan) ? plan.CompletedExitOf(element)
+            => _ctx.Host.Motion.PresenceDescendantExitPlans.TryGetValue(element, out var plan) ? plan.CompletedExitOf(element)
                 : ReferenceEquals(node, _ctx.PresenceAnchorMotion) && _ctx.EnclosingPresenceChild is { } child
                     && child.State.ExitWaits.TryGetValue(child.Key, out var own) ? (own.Plan as PresenceMotions.ExitPlan)?.CompletedAnchorExit
                 : null;

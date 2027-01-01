@@ -8,7 +8,7 @@ namespace Velvet
 {
     // What ReconcilerContext.PortalState holds for each mounted Portal or WorldSpace placeholder. Container holds its rows,
     // and is null for a Portal no target was found for. Target is the element they stand in, once they do. TargetId is the
-    // registered id the Portal names, which ReconcilerContext.OnPortalTargetRegistered matches an incoming registration
+    // registered id the Portal names, which ReconcilerContext.PortalTargetRegistered matches an incoming registration
     // against, and is null for the layer, world-space and caller-held-element flavors, which no registration addresses.
     // DeclaringFiber is the component that rendered the node, whose re-render carries the registered element into a patch,
     // and is null for a Portal rendered outside any component body. Order is the place of its mount among the context's.
@@ -396,11 +396,11 @@ namespace Velvet
         }
 
         // The tables alone, for the host's teardown, which has some of its own go behind them.
-        internal void SweepElementSideTables(VisualElement element) => _elementSideTables.Sweep(element);
+        internal void SweepElementSideTables(HostInstance element) => _elementSideTables.Sweep(element.Value!);
 
         // Releases the element's entries in the tables of the stage.
-        internal void ReleaseElementSideTables(VisualElement element, TeardownStage stage)
-            => _elementSideTables.Release(this, element, stage);
+        internal void ReleaseElementSideTables(HostInstance element, TeardownStage stage)
+            => _elementSideTables.Release(this, element.Value!, stage);
 
         // Empties every side-table enrolled. Used by Reconciler.Dispose to drop all element references at once.
         internal void ClearAllSideTables() => _elementSideTables.Clear();
@@ -414,12 +414,6 @@ namespace Velvet
 
         // Numbers each committing presence-child emission, for PresenceChildRootOwner.Emission.
         internal long PresenceChildEmissionCount;
-
-        // The plan each descendant Motion of an exiting presence child belongs to, by that Motion's element, so
-        // a descendant torn down before its exit completes stops holding the child, and one torn down at all is
-        // left alone by a later re-entry. FiberElementCleaner reaches it; it is not a pure side-table, because
-        // its teardown tells the plan.
-        public WalkTable<VisualElement, PresenceMotions.ExitPlan> PresenceDescendantExitPlans { get; } = new();
 
         // The parent the children being reconciled are placed under (ChildReconciler.Reconcile).
         internal HostInstance ReconcileParent;
@@ -1081,10 +1075,10 @@ namespace Velvet
         // which its reorder places later, so those are rewritten too. Neither compares a parent. For the old instances
         // OldSlotOccupants.ReplaceOccupant gives why; a taken row stays a child of its own container until the reorder
         // places it, so a row naming `from` is one of the container the swap is in.
-        internal void NoteSlotOccupantChanged(VisualElement from, VisualElement to)
+        internal void NoteSlotOccupantChanged(HostInstance from, HostInstance to)
         {
-            foreach (var occupants in BufferPool.RentedOldSlotOccupants) occupants.ReplaceOccupant(from.AsInstance(), to.AsInstance());
-            foreach (var parked in ParkedDiffParents.Keys) (parked as ChildReconciler)?.ReplaceParkedRow(from.AsInstance(), to.AsInstance());
+            foreach (var occupants in BufferPool.RentedOldSlotOccupants) occupants.ReplaceOccupant(from, to);
+            foreach (var parked in ParkedDiffParents.Keys) (parked as ChildReconciler)?.ReplaceParkedRow(from, to);
         }
 
         internal HostCommitQueue HostCommit { get; }
@@ -2705,7 +2699,6 @@ namespace Velvet
         internal void MarkDisposed()
         {
             IsDisposed = true;
-            FiberPortalRegistry.TargetRegistered -= OnPortalTargetRegistered;
         }
 
         // Sets the bridge invoked from internal elements (e.g. FiberVirtualListController) that need access
@@ -2744,10 +2737,10 @@ namespace Velvet
             Host.ZLayers.Enroll(_elementSideTables);
             _elementSideTables.Enroll(RefsRemoved);
             Host.EnrollReleased(_elementSideTables);
-            FiberPortalRegistry.TargetRegistered += OnPortalTargetRegistered;
         }
 
-        // Carries a registration to the Portals on that id not already on the registered element. A Portal
+        // Called by the host once it finds registered for a Portal naming id. Carries
+        // a registration to the Portals on that id not already on the registered element. A Portal
         // re-reads the registry only when it is patched, and a registration causes no patch of its own,
         // so the registration reaches one only by asking its declaring component to render again;
         // PortalWalk.ContainerToPatch owns what that patch then does. Portals holding NO element
@@ -2758,7 +2751,7 @@ namespace Velvet
         // below still excludes only a genuine re-registration of the same element. The memo cache is
         // dropped first because a component whose hook inputs and props are unchanged otherwise hands back
         // the same VNode instances, and the reconciler skips a reference-identical node without patching it.
-        private void OnPortalTargetRegistered(string id, VisualElement registered)
+        internal void PortalTargetRegistered(string id, HostInstance registered)
         {
             if (IsDisposed)
             {
@@ -2767,7 +2760,7 @@ namespace Velvet
             foreach (var info in PortalState.Values)
             {
                 var target = info.Target.Or(info.Container?.Target ?? default);
-                if (info.TargetId != id || target == FiberNodePatcher.GetChildContainer(registered).AsInstance())
+                if (info.TargetId != id || target == registered)
                 {
                     continue;
                 }

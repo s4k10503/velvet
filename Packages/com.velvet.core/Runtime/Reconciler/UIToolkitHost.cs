@@ -37,7 +37,11 @@ namespace Velvet
                 SharedRowContainers.NotePlacer(this, _ctx, Container);
             }
             if (motionClock != null) _ctx.Host.Motion.StyleAnimationScheduler.MountOn(motionClock);
+            FiberPortalRegistry.TargetRegistered += TargetRegistered;
         }
+
+        private void TargetRegistered(string id, VisualElement target)
+            => _ctx.PortalTargetRegistered(id, FiberNodePatcher.GetChildContainer(target).AsInstance());
 
         internal override HostInstance Container { get; }
 
@@ -61,6 +65,7 @@ namespace Velvet
 
         public override void Dispose()
         {
+            FiberPortalRegistry.TargetRegistered -= TargetRegistered;
             // Released with the tree already, but for one whose first render threw.
             _ctx.Host.Motion.StyleAnimationScheduler.ReleaseClock();
             StyleThemeTokens.Release(_ctx);

@@ -633,7 +633,7 @@ namespace Velvet
             ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = real;
             ctx.Host.ZLayers.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
             ElementLists.HierarchyInsert(parent, ElementLists.HierarchyIndexOf(parent, real), placeholder);
-            ctx.NoteSlotOccupantChanged(real, placeholder);
+            ctx.NoteSlotOccupantChanged(real.AsInstance(), placeholder.AsInstance());
             ElementLists.PassPortalSlot(real, placeholder);
             MarkPending(ctx, parent);
         }
@@ -645,7 +645,7 @@ namespace Velvet
         {
             var parent = ElementLists.ParentOf(placeholder)!;
             Exchange(parent, placeholder, real);
-            ctx.NoteSlotOccupantChanged(placeholder, real);
+            ctx.NoteSlotOccupantChanged(placeholder.AsInstance(), real.AsInstance());
             ElementLists.PassPortalSlot(placeholder, real);
             Retire(ctx, placeholder);
             RetireAnchorOf(ctx, real);

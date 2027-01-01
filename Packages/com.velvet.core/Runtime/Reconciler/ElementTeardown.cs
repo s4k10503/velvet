@@ -66,7 +66,7 @@ namespace Velvet
             _ctx.Host.Motion.StyleAnimationScheduler.CancelExitForTeardown(element);
             // A descendant Motion leaving before its presence exit completes stops holding the exiting child;
             // the cancel above keeps that exit from completing as well.
-            if (_ctx.PresenceDescendantExitPlans.Remove(element, out var exitPlan))
+            if (_ctx.Host.Motion.PresenceDescendantExitPlans.Remove(element, out var exitPlan))
             {
                 exitPlan.TearDown(element);
             }
@@ -87,7 +87,7 @@ namespace Velvet
                 else _ctx.Host.Elements.EventManager.Forget(button);
             }
             RelationalSourceSet.DropDeparted(_ctx, element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Variants);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Variants);
             // Must run before SweepElementSideTables: that drops the claim, after which the [&>*]: container
             // that applied the payloads can no longer release them from this element.
             if (_ctx.Host.Styling.ChildVariantOwners.TryGetValue(element, out var variantOwner))
@@ -104,11 +104,11 @@ namespace Velvet
             // Cleared through one mechanism so a new such side-table is wired by enrolling it in
             // ReconcilerContext, not by adding a line here. Dropping these also prevents a pooled widget from
             // ghosting a prior consumer's attributes / propagated-variant classes into its next mount.
-            _ctx.SweepElementSideTables(element);
+            _ctx.SweepElementSideTables(element.AsInstance());
             // Detaching the element's stacked manipulators releases their inner-variant subscriptions (incl. a
             // stacked dark:'s process-wide VelvetTheme.DarkModeChanged), which would otherwise outlive unmount.
             _ctx.Host.StackedVariants.DetachStackedVariants(element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Layout);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Layout);
             // Before the pool return, which resets a control's own picking mode and not its internals'.
             PointerEventsScope.ReleaseTorn(element);
             // Must run before ClearAll, which drops the holds and the layers the hand-back resolves to.
@@ -134,10 +134,10 @@ namespace Velvet
             // The colours a ring class named, whether or not a band was drawn: a reused element would hand them to
             // a descendant's -inherit.
             BandColourInheritance.Forget(element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Paint);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Paint);
             _ctx.Host.Styling.FontScope.Forget(element);
             StyleTransitionBehavior.Unwatch(element);
-            _ctx.ReleaseElementSideTables(element, TeardownStage.Drivers);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.Drivers);
             if (StyleInputBoxSurface.IsBox(element))
             {
                 // The reconciler never binds a field's input box up front, and the pool reset scrubs the
@@ -221,7 +221,7 @@ namespace Velvet
         // mid-flush are safe — they schedule a follow-up render.)
         private void CleanupDndResources(VisualElement element)
         {
-            _ctx.ReleaseElementSideTables(element, TeardownStage.DragAndDrop);
+            _ctx.ReleaseElementSideTables(element.AsInstance(), TeardownStage.DragAndDrop);
             _ctx.Host.DragAndDrop.ActiveDrag?.ForgetPressChainElement(element);
         }
 

@@ -632,6 +632,12 @@ namespace Velvet
 
         internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
 
+        // The plan each descendant Motion of an exiting presence child belongs to, by that Motion's element, so
+        // a descendant torn down before its exit completes stops holding the child, and one torn down at all is
+        // left alone by a later re-entry. FiberElementCleaner reaches it; it is not a pure side-table, because
+        // its teardown tells the plan.
+        public WalkTable<VisualElement, PresenceMotions.ExitPlan> PresenceDescendantExitPlans { get; } = new();
+
         // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
         internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
 
