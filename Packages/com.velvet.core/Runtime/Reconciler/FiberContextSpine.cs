@@ -580,7 +580,7 @@ namespace Velvet
                     trail.Reaches = true;
                     return;
                 }
-                var element = ElementPuttingChildrenIn(container);
+                var element = ElementPuttingChildrenIn(walk.Context.HostConfig, container);
                 var row = RowOf(walk.Context, element);
                 container = ChildListWrites.ContainerOf(row.Element()).AsInstance();
                 if (!container.IsNone) trail.Way.Add((element, row, container));
@@ -627,12 +627,12 @@ namespace Velvet
         }
 
         // The element whose children go into container: the outermost one naming it as its contentContainer.
-        private static HostInstance ElementPuttingChildrenIn(HostInstance container)
+        private static HostInstance ElementPuttingChildrenIn(HostConfig host, HostInstance container)
         {
             var element = container;
-            for (var above = container.Element().hierarchy.parent; above != null; above = above.hierarchy.parent)
+            for (var above = host.ParentOf(container); !above.IsNone; above = host.ParentOf(above))
             {
-                if (above.contentContainer.AsInstance() == container) element = above.AsInstance();
+                if (above.Element().contentContainer.AsInstance() == container) element = above;
             }
             return element;
         }

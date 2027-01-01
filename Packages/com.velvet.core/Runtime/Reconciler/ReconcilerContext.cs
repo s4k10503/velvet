@@ -2056,7 +2056,7 @@ namespace Velvet
         private void RemoveRefCallback(HostInstance element, ComponentFiber? owner)
         {
             if (!RefCallbacks.ContainsKey(element)) return;
-            if (!ChildListWrites.IsRecording || element.Element().hierarchy.parent == null)
+            if (!ChildListWrites.IsRecording || HostConfig.ParentOf(element).IsNone)
             {
                 DetachRefCallback(element);
                 return;
