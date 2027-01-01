@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -511,23 +512,29 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", completed), Is.EqualTo(expected));
         }
 
-        [TestCase(true, "a b")]
-        [TestCase(false, "a")]
-        public void Given_APresetMotionInAWrapper_When_ItIsReplacedOrRemovedAndTheWrapperIsShownAgain_Then_OnlyTheMotionItHoldsEnters(
-            bool replaced, string expected)
+        [TestCase("a", "", false, "")]
+        [TestCase("a", "b", false, "b")]
+        [TestCase("ac", "c", false, "")]
+        [TestCase("a", "", true, "")]
+        [TestCase("a", "b", true, "b")]
+        [TestCase("ac", "c", true, "")]
+        public void Given_APresetMotionInAWrapper_When_ARenderTakesItOutAndTheWrapperIsShownAgain_Then_ItsEnterDoesNotPlay(
+            string before, string after, bool withTheShow, string expected)
         {
             // Arrange
             var completed = new List<string>();
             _clock = null;
-            VNode Page(string page) => V.Motion(key: page, duration: 0.2f, onEnterComplete: () => completed.Add(page));
+            VNode Page(char page) => V.Motion(key: page.ToString(), duration: 0.2f, onEnterComplete: () => completed.Add(page.ToString()));
             Mount(false, label => V.AnimatePresence(new VNode[]
             {
-                V.Div(key: "wrapper", className: "z-10", children: label != "dim" ? new[] { Page("a") }
-                    : replaced ? new[] { Page("b") } : Array.Empty<VNode>()),
+                V.Div(key: "wrapper", className: "z-10", children: (label == "dim" ? after : before).Select(Page).ToArray()),
             }));
             AdvancePast(0.2f);
-            Set(s_setLabel, "dim");
+            if (!withTheShow) Set(s_setLabel, "dim");
+            AdvancePast(0.2f);
             Set(s_setHidden, true);
+            completed.Clear();
+            if (withTheShow) s_setLabel.Invoke("dim");
 
             // Act
             Set(s_setHidden, false);
@@ -535,6 +542,32 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(" ", completed), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_APresetMotionANestedPresenceReplaced_When_ItIsShownAgain_Then_TheNestedOneEnters()
+        {
+            // Arrange
+            var completed = new List<string>();
+            _clock = null;
+            VNode Page(string page) => V.Motion(key: page, duration: 0.2f, onEnterComplete: () => completed.Add(page));
+            Mount(false, label => V.AnimatePresence(new VNode[]
+            {
+                V.Fragment(new VNode?[] { label is "nested" or "again" ? V.AnimatePresence(new[] { Page("b") }) : Page("a") }, key: "child"),
+            }));
+            AdvancePast(0.2f);
+            Set(s_setLabel, "nested");
+            Set(s_setLabel, "again");
+            AdvancePast(0.2f);
+            Set(s_setHidden, true);
+            completed.Clear();
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(0.2f);
+
+            // Assert
+            Assert.That(string.Join(" ", completed), Is.EqualTo("b"));
         }
 
         // A pooled element: the Motion elsewhere takes the one the removed Motion had.

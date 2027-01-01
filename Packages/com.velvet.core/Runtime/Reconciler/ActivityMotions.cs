@@ -22,6 +22,8 @@ namespace Velvet
             internal float PresenceDelaySec { get; init; }
             // The enter of a Motion with no variants.
             internal Action? Classic { get; init; }
+            // The Motion that enter is of, which an element around it can play.
+            internal VisualElement? PresetOf { get; init; }
             internal bool NeverShown { get; set; }
             internal bool Held { get; set; }
             // The pose a stopped play, or the first swap of a hidden Motion, left.
@@ -66,8 +68,22 @@ namespace Velvet
         internal void Enter(VisualElement element, Entry entry, Action play)
         {
             (entry.Held, entry.NeverShown) = (HiddenActivities.Hide(entry.Owner), HiddenActivities.Hide(entry.Owner));
+            if (entry.PresetOf is { } motion)
+            {
+                ForgetPresetEnter(_ctx, motion);
+                _ctx.PresetEnterTargets[motion] = element;
+            }
             _ctx.MotionsInActivities[element] = entry;
             if (!entry.Held) play();
+        }
+
+        // As the Motion at motion is torn down, or enters anew. The element around it outlasts it, and would enter again.
+        internal static void ForgetPresetEnter(ReconcilerContext ctx, VisualElement motion)
+        {
+            if (!ctx.PresetEnterTargets.Remove(motion, out var target)) return;
+            if (ctx.MotionsInActivities.GetValueOrDefault(target) is not { } entry || entry.PresetOf != motion) return;
+            entry.LetGoOfPaint();
+            ctx.MotionsInActivities.Remove(target);
         }
 
         // Whether element's plays wait for the commit that shows it.

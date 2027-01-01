@@ -18,15 +18,9 @@ namespace Velvet
         }
 
         // `plan` is the deletion that took the element down ahead of its removal, where one did.
-        public void RemoveElement(VisualElement parent, int index, DeletionPlan? plan = null,
+        public void RemoveElement(VisualElement parent, VisualElement element, DeletionPlan? plan = null,
             long turn = ReconcilePass.NoPlace)
         {
-            var element = ChildListWrites.ElementAtPhysical(parent, index);
-            if (element == null)
-            {
-                return;
-            }
-
             var poolable = plan?.PoolableOf(element.AsInstance()).ElementOrNull() ?? PoolableOccupantOf(element);
             // A walk whose pass can still be discarded takes nothing down: the teardown is recorded ahead of the
             // removal, and a discard drops both.
@@ -152,8 +146,11 @@ namespace Velvet
             // A removal of it threw: it is neither unwrapped, which would remove its inner a second time, nor handed to a
             // pool as that removal left it.
             if (ChildListWrites.RemovalThrew(removed)) return;
+            // Other code has put it somewhere of its own.
+            if (removed.hierarchy.parent != null) return;
             if (!ReferenceEquals(poolable, removed))
             {
+                if (!ReferenceEquals(poolable.hierarchy.parent, removed)) return;
                 ChildListWrites.RemoveFromHierarchy(poolable);
             }
             ReturnToPool(poolable);
@@ -427,6 +424,7 @@ namespace Velvet
         {
             DetachRef(instance);
             _ctx.StyleAnimationScheduler.CancelEnter(element, teardown: true);
+            ActivityMotions.ForgetPresetEnter(_ctx, element);
             _ctx.MotionsInActivities.GetValueOrDefault(element)?.LetGoOfPaint();
             // Teardown-flavored: this element is being released for good (pool return / disposal), not merely
             // interrupted, so an ordinary CancelExit's reversal hand-off (which assumes the element keeps

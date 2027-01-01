@@ -14,8 +14,6 @@ namespace Velvet
 
         private FiberElementCleaner _cleaner = null!;
         private HostInstance _container;
-        // The placeholder of the Portal whose children the reconcile that began the deletion is of, if it is one's.
-        private HostInstance _portal;
         private int _slotStart;
         private OldSlotOccupants? _occupants;
         // Each with the component whose output held it (ChildListWrites.RemovalOwner).
@@ -73,7 +71,6 @@ namespace Velvet
             commit.Ctx = ctx;
             commit._cleaner = cleaner;
             commit._container = container;
-            commit._portal = ctx.CurrentPortalPlaceholder;
             commit._slotStart = slotStart;
             commit._occupants = occupants;
             commit._anchor = anchor;
@@ -155,11 +152,11 @@ namespace Velvet
         // (AddCleanup) instead of making them. They do wherever a pass records.
         internal bool DefersTeardown => _deferred;
 
-        // Registers a removed row of the container for Teardown to clean up, where it is still the container's child, with
-        // the component whose output held it.
+        // Registers a removed row of the container for Teardown to clean up, where it is still the container's to remove,
+        // with the component whose output held it.
         internal void AddCleanup(HostInstance parent, HostInstance element, ComponentFiber? owner)
         {
-            if (ChildListWrites.PhysicalIndexOf(parent.Element(), element.Element()) < 0) return;
+            if (!ChildListWrites.HoldsOrLost(parent.Element(), element.Element())) return;
             var (poolable, discardedRoot) = _cleaner.PlanRemoval(element.Element(), _deletion);
             _cleanups.Add((parent, element, poolable.AsInstance(), discardedRoot.AsInstance(), owner));
         }
@@ -594,7 +591,7 @@ namespace Velvet
         {
             if (!_executed)
             {
-                FiberEffects.CleanUpDeleted(fiber, _container, _portal);
+                FiberEffects.CleanUpDeleted(fiber);
                 return;
             }
             Ctx.EffectCommitDepth++;
@@ -607,7 +604,7 @@ namespace Velvet
             {
                 Ctx.EffectCommitDepth--;
             }
-            FiberEffects.StageDeletedPassiveCleanups(fiber, _container, _portal);
+            FiberEffects.StageDeletedPassiveCleanups(fiber);
         }
 
         protected override void TakeDown(HostInstance element) => _cleaner.DetachRef(element);
@@ -624,8 +621,6 @@ namespace Velvet
             _cleaner = null!;
             // MUTANT_SURVIVES(equivalent): Begin assigns the container before any read.
             _container = default;
-            // MUTANT_SURVIVES(equivalent, line removed): Begin assigns the placeholder before any read.
-            _portal = default;
             // MUTANT_SURVIVES(equivalent): Begin assigns the occupants before any read.
             _occupants = null;
             _anchor = null;

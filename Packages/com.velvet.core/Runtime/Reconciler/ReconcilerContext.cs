@@ -1620,6 +1620,9 @@ namespace Velvet
 
         internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
 
+        // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
+        internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
+
         internal ActivityMotions? Motions { get; set; }
 
         // The hidden V.Activity whose render a suspend gives up, while its updates are taken back.
@@ -3675,6 +3678,7 @@ namespace Velvet
             _pureElementSideTables.Enroll(MotionChildLabel);
             _pureElementSideTables.Enroll(MotionNodes);
             _pureElementSideTables.Enroll(MotionsInActivities);
+            _pureElementSideTables.Enroll(PresetEnterTargets);
             _pureElementSideTables.Enroll(PresenceChildRoots);
             _pureElementSideTables.Enroll(ElementToLayoutId);
             _pureElementSideTables.Enroll(LayoutIdTimings);
