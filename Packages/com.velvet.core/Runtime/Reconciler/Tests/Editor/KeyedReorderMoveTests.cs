@@ -235,7 +235,6 @@ namespace Velvet.Tests
             Assert.That(string.Concat(_window.rootVisualElement.Q("a").parent.Children().Select(row => row.name)), Is.EqualTo("aecdbf"));
         }
 
-        // GREEN_ON_BASE(characterization): on the base a moved row leaves the panel and comes back, and ends as a new one would.
         // Having LiveRows.Move place a row one further on reddens it.
         [Test]
         public void Given_Rows_When_AReorderMovesSome_Then_TheyLookAsIfTheyHadBeenMountedInThatOrder(
