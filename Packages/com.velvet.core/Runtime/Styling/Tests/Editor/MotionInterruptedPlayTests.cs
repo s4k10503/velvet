@@ -4112,10 +4112,14 @@ namespace Velvet.Tests
             return V.Div(children: new VNode[] { V.AnimatePresence(children: children.ToArray()) });
         }
 
+        // GREEN_ON_BASE(characterization): the base patches nothing below the list. Have
+        // FiberRenderer.WalkCommittedOutput call FiberCommitWork.ReconcileOwnRows in place of RenderAndReconcile, and the
+        // sibling is not there.
         [Test]
         public void Given_AListOfABoundaryHalfWayOut_When_ItIsReAddedAsARowThrows_Then_ItsNextSiblingIsThereToo()
         {
             // Arrange
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Exception, "InvalidOperationException: asked to");
             MountAtRest(ListAheadOfASibling);
             ShowRows();
             Remove();
@@ -4135,6 +4139,257 @@ namespace Velvet.Tests
                     : (_window.rootVisualElement.Q("caught") == null ? "no fallback" : "a fallback")
                     + (_window.rootVisualElement.Q("after") == null ? " alone" : " and the sibling"),
                 Is.EqualTo("a fallback and the sibling"));
+        }
+
+        private static int s_fallbacks;
+        private static ComponentFiber s_boundary;
+
+        [Component(Compiler = false)]
+        private static VNode Throws()
+        {
+            s_boundary = FiberAmbientStack.Current.Parent;
+            throw new InvalidOperationException("always");
+        }
+
+        private static readonly VNode s_caughtRow = V.ErrorBoundary(static _ =>
+        {
+            s_fallbacks++;
+            return V.Label(name: "caught");
+        }, new VNode[] { V.Component(Throws) }, key: "row");
+
+        private static readonly VNode s_listOfACaughtRow = V.VirtualList(new[] { "row" }, item => item, itemHeight: 50f,
+            renderer: static _ => s_caughtRow, overscan: 0);
+
+        private static VNode LeavingList(VNode list, bool shown)
+            => V.AnimatePresence(children: shown
+                ? new VNode[]
+                {
+                    V.Motion(key: "list", name: "b", variants: s_keptPoses, animate: "visible", exit: "gone",
+                        transition: s_linearSecond, children: new[] { list }),
+                }
+                : Array.Empty<VNode>());
+
+        [Component(Compiler = false)]
+        private static VNode HoldingACaughtRow()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new[] { LeavingList(s_listOfACaughtRow, shown) });
+        }
+
+        // What read counted from the re-adding of a row that shows its fallback.
+        private string CountedOverACaughtRowsReturn(Func<int> read)
+        {
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Exception, "InvalidOperationException: always");
+            MountAtRest(HoldingACaughtRow);
+            ShowRows();
+            Remove();
+            Frame(500);
+            var reached = PartWay(Second.resolvedStyle.opacity);
+            var before = read();
+            ReAdd();
+            return float.IsNaN(reached) ? "not part way"
+                : _window.rootVisualElement.Q("caught") == null ? "no fallback" : (read() - before).ToString();
+        }
+
+        // GREEN_ON_BASE(characterization): the base patches nothing below the list. Have
+        // FiberRenderer.OutputToReconcile drop its first return, and the fallback is rendered again.
+        [Test]
+        public void Given_ABoundaryRowShowingItsFallbackHalfWayOut_When_ItIsReAdded_Then_ItsFallbackIsNotRenderedAgain()
+        {
+            // Act
+            var rendered = CountedOverACaughtRowsReturn(static () => s_fallbacks);
+
+            // Assert
+            Assert.That(rendered, Is.EqualTo("0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base patches nothing below the list. Have
+        // FiberRenderer.RendersToCount answer one for a walk too, and the walk is counted.
+        [Test]
+        public void Given_ABoundaryRowShowingItsFallbackHalfWayOut_When_ItIsReAdded_Then_NoRenderOfItIsCounted()
+        {
+            // Act
+            var rendered = CountedOverACaughtRowsReturn(static () => s_boundary.RenderCount);
+
+            // Assert
+            Assert.That(rendered, Is.EqualTo("0"));
+        }
+
+        private static readonly List<string> s_rowEffects = new();
+        private static Action<string> s_addToRow;
+        private static StateUpdater<int> s_setTick;
+        private static TransitionStarter s_startAhead;
+        private static TransitionStarter s_startReAdd;
+
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode OptimisticRow()
+        {
+            var (shown, add) = Hooks.UseOptimistic<string, string>("base", static (current, action) => current + "+" + action);
+            s_addToRow = add;
+            Hooks.UseLayoutEffect(() =>
+            {
+                s_rowEffects.Add("up " + shown);
+                return () => s_rowEffects.Add("down " + shown);
+            }, new object[] { shown });
+            return V.Label(text: shown);
+        }
+
+        private static readonly VNode s_listOfAnOptimisticRow = V.VirtualList(new[] { "row" }, item => item, itemHeight: 50f,
+            renderer: item => V.Component(OptimisticRow, key: item), overscan: 0);
+
+        [Component(Compiler = false)]
+        private static VNode Starters()
+        {
+            (_, s_startAhead) = Hooks.UseTransition();
+            (_, s_startReAdd) = Hooks.UseTransition();
+            return V.Label(text: "starters");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Ticking()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setTick = setTick;
+            return V.Label(text: "tick " + tick);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode HoldingAnOptimisticRow()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new[] { LeavingList(s_listOfAnOptimisticRow, shown) });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode TickingAheadOfAnOptimisticRow()
+            => V.Div(children: new VNode[]
+            {
+                V.Component(Starters, key: "starters"), V.Component(Ticking, key: "ticking"),
+                V.Component(HoldingAnOptimisticRow, key: "holding"),
+            });
+
+        // GREEN_ON_BASE(characterization): the base patches nothing below the list. Have
+        // FiberRenderer.LayoutEffectsToKeep answer zero for a walk too, and the row's effect neither goes down nor up.
+        [Test]
+        public void Given_ARowHalfWayOut_When_ItIsReAddedInTheWaveThatRenderedTheRow_Then_ItsLayoutEffectRuns()
+        {
+            // Arrange — the first transition lands at the ticking component, which has the row drop what it added ahead
+            // of the render that re-adds the list.
+            MountAtRest(TickingAheadOfAnOptimisticRow);
+            ShowRows();
+            Remove();
+            Frame(500);
+            var reached = PartWay(Second.resolvedStyle.opacity);
+            s_startAhead.Invoke(() =>
+            {
+                s_addToRow.Invoke("sent");
+                s_setTick.Invoke(1);
+            });
+            s_startReAdd.Invoke(() => s_setShown.Invoke(true));
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_rowEffects.Clear();
+
+            // Act
+            _mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert
+            Assert.That(float.IsNaN(reached) ? "not part way" : string.Join(", ", s_rowEffects),
+                Is.EqualTo("down base+sent, up base"));
+        }
+
+        private static bool s_waits;
+        private static readonly List<string> s_enters = new();
+
+        // Pending for good from the render that finds s_waits set.
+        [Component(Compiler = false)]
+        private static VNode Reader()
+        {
+            var waits = s_waits;
+            var value = Hooks.Use<int>(_ => waits ? new VelvetTaskCompletionSource<int>().Task : VelvetTask.FromResult(0), waits);
+            return V.Label(text: "read " + value);
+        }
+
+        private static VNode Entering(string name)
+            => V.Motion(key: name, name: name, variants: s_keptPoses, animate: "visible", exit: "gone", transition: s_linearSecond,
+                onEnterComplete: () => s_enters.Add(name));
+
+        [Component(Compiler = false)]
+        private static VNode HoldingAReader()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "key", variants: s_keptPoses, animate: "visible", exit: "gone", transition: s_linearSecond,
+                            children: new VNode[]
+                            {
+                                V.Suspense(V.Label(name: "waiting"), new[] { Entering("b"), V.Component(Reader, key: "reader") }),
+                                Entering("beside"),
+                            }),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        [Test]
+        public void Given_AKeyHalfWayOut_When_ItIsReAddedAsASuspenseInItWaits_Then_OnlyTheMotionBesideTheSuspenseEnters()
+        {
+            // Arrange
+            s_waits = false;
+            MountAtRest(HoldingAReader);
+            Remove();
+            Frame(500);
+            var reached = PartWay(Second.resolvedStyle.opacity);
+            s_enters.Clear();
+            s_waits = true;
+
+            // Act
+            ReAdd();
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(float.IsNaN(reached) ? "not part way"
+                    : _window.rootVisualElement.Q("waiting") == null ? "no fallback" : string.Join(", ", s_enters),
+                Is.EqualTo("beside"));
+        }
+
+        // A family of a Suspense, its slots 0.4 s apart.
+        [Component(Compiler = false)]
+        private static VNode FamilyOfASuspense()
+        {
+            var (label, setLabel) = Hooks.UseState("gone");
+            s_setLabel = setLabel;
+            return V.Motion(initial: "gone", animate: label, transition: new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f,
+            },
+            children: new VNode[]
+            {
+                V.Suspense(GrowingChild("waiting"), new[] { GrowingChild("a"), V.Component(Reader, key: "reader") }),
+            });
+        }
+
+        [Test]
+        public void Given_AFamilyOfASuspense_When_ItsLabelChangesAsTheSuspenseWaits_Then_TheFallbackStartsInTheFirstSlot()
+        {
+            // Arrange
+            s_waits = false;
+            MountAtRest(FamilyOfASuspense);
+            s_waits = true;
+
+            // Act
+            SetLabel("visible");
+            for (var at = 0; at < 500; at += 100) Frame(100);
+
+            // Assert — NaN where no fallback shows.
+            Assert.That(_window.rootVisualElement.Q("waiting")?.resolvedStyle.opacity ?? float.NaN,
+                Is.EqualTo(0.5f).Within(0.05f));
         }
 
         // A key whose own exit is over in a tenth of a second and its child's in two.

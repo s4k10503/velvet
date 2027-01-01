@@ -3244,7 +3244,7 @@ namespace Velvet
         // patches them, and played where the commit cancels each one's exit.
         internal sealed class PresenceReturnPlays
         {
-            private readonly Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
+            private Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
 
             internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
 
@@ -3253,6 +3253,10 @@ namespace Velvet
                 if (element == null) return null;
                 return _plays.TryGetValue(element, out var play) ? play : null;
             }
+
+            internal Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> Copy() => new(_plays);
+
+            internal void PutBack(Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> plays) => _plays = plays;
         }
 
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);

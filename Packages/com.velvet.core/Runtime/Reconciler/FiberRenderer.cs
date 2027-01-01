@@ -578,13 +578,11 @@ namespace Velvet
             // Fiber.IsRendering to determine the Render() context, so set it here.
             fiber.IsRendering = true;
             FiberAmbientStack.Push(fiber);
-            // An earlier render's captures still waiting name output this render replaces, so they are dropped, and a
-            // decision on this one reaches only its own.
-            fiber.CapturesAwaitingCommit?.Clear();
-            fiber.RenderUndecided = false;
             var retainedOutput = false;
             var retry = TakeSuspenseRetry(fiber);
             walksCommittedOutput |= WalksCommittedOutput(fiber, retry);
+            ForgetTheRenderBefore(fiber, walksCommittedOutput);
+            var counted = RendersToCount(fiber, walksCommittedOutput);
             fiber.WalkedCommittedOutput = walksCommittedOutput && deferReconcile;
 #if UNITY_EDITOR
             // Body output committed by this render, captured for the post-commit double-invoke diagnostic pass.
@@ -600,6 +598,7 @@ namespace Velvet
             // commit has not run it (a fiber a Suspense hides, where clearing would lose an effect whose deps that
             // render already promoted), so the cuts a throw out of this render and a Suspense giving it up make return to this length.
             var committedPendingInsertionCount = fiber.PendingInsertionEffects?.Count ?? 0;
+            var committedPendingLayoutCount = LayoutEffectsToKeep(fiber, walksCommittedOutput);
             var pushedOnto = PushFiber(fiber);
             // Spine-rewalk-with-bailout: an isolated re-render (a standalone entry, not a
             // nested expansion render) starts with an empty live context cursor, so reconstruct the
@@ -616,12 +615,8 @@ namespace Velvet
             {
                 using var _ = s_renderMarker.Auto();
 
-                // Clear once before the render-phase loop. The committed pending-layout length is
-                // captured just below; each discarded attempt is truncated back to it, and the settled
-                // attempt re-collects exactly the layout effects it renders. UseLayoutEffect runs
-                // synchronously in the layout-effect commit right after this returns, so the list is empty again
-                // before the next RenderAndReconcile.
-                fiber.PendingLayoutEffects?.Clear();
+                // Here rather than in the render-phase loop, for the reason at FiberBeginWork.ResetHookIndex.
+                FiberHookCommit.TruncateTo(fiber.PendingLayoutEffects, committedPendingLayoutCount);
                 // Cleared here rather than where it is read, so a fallback swapped over this fiber's tree
                 // before this render began is not read as this one's.
                 fiber.FallbackReplacedPreviousTree = false;
@@ -629,10 +624,8 @@ namespace Velvet
                 // left would discard it.
                 fiber.Reconciler?.ForgetAbortReading();
 
-                var output = OutputToReconcile(fiber, walksCommittedOutput, committedPendingInsertionCount,
+                var newTree = OutputToReconcile(fiber, walksCommittedOutput, committedPendingInsertionCount,
                     committedPendingEffectCount, deferReconcile, ownedPass != null);
-
-                var newTree = FiberErrorBoundary.OutputOf(fiber, output);
                 if (!deferReconcile) FiberErrorBoundary.UnmountForTheFallback(fiber);
                 var oldTree = fiber.PreviousTree ?? Array.Empty<VNode>();
 
@@ -676,13 +669,13 @@ namespace Velvet
                     diagnosticCommittedTree = BodyOutput(walksCommittedOutput, newTree);
 #endif
                 }
-                fiber.RenderCount++;
+                fiber.RenderCount += counted;
                 if (!deferReconcile) RecordOwnTurnEnd(fiber);
             }
             catch (Exception ex)
             {
                 fiber.PendingOldTree = null;
-                fiber.PendingLayoutEffects?.Clear();
+                FiberHookCommit.TruncateTo(fiber.PendingLayoutEffects, committedPendingLayoutCount);
                 FiberHookCommit.TruncateTo(fiber.PendingInsertionEffects, committedPendingInsertionCount);
                 // Unlike the layout list above (rebuilt every render and flushed synchronously),
                 // PendingEffects intentionally persists across renders until the deferred flush
@@ -810,6 +803,28 @@ namespace Velvet
             => retry == SuspenseRetry.WalkOnly && fiber.PreviousTree != null
                 && !fiber.RenderOwed && !FiberPendingWork.HasOwn(fiber);
 
+        // A boundary holding a catch whose fallback suspended has yet to show that fallback, so a walk of it renders the
+        // fallback.
+        private static bool ShowsItsCommittedOutput(ComponentFiber fiber, bool walksCommittedOutput)
+            => walksCommittedOutput && !fiber.CatchUnreported;
+
+        private static int RendersToCount(ComponentFiber fiber, bool walksCommittedOutput)
+            => ShowsItsCommittedOutput(fiber, walksCommittedOutput) ? 0 : 1;
+
+        // An earlier render's captures still waiting name output this render replaces, so they are dropped, and a
+        // decision on this one reaches only its own.
+        private static void ForgetTheRenderBefore(ComponentFiber fiber, bool walksCommittedOutput)
+        {
+            if (walksCommittedOutput) return;
+            fiber.CapturesAwaitingCommit?.Clear();
+            fiber.RenderUndecided = false;
+        }
+
+        // How many of the layout effects queued stay so. A walk runs no body to queue again what a render earlier in the
+        // wave queued.
+        private static int LayoutEffectsToKeep(ComponentFiber fiber, bool walksCommittedOutput)
+            => walksCommittedOutput ? fiber.PendingLayoutEffects?.Count ?? 0 : 0;
+
         // The tree the body returned, for the double-invoke diagnostic to compare against; a walk ran no body.
         private static VNode?[]? BodyOutput(bool walksCommittedOutput, VNode?[] tree)
             => walksCommittedOutput ? null : tree;
@@ -817,7 +832,15 @@ namespace Velvet
         private static VNode?[] OutputToReconcile(ComponentFiber fiber, bool walksCommittedOutput,
             int insertionBefore, int passiveBefore, bool deferReconcile, bool ownsJournal)
         {
-            if (walksCommittedOutput) return fiber.PreviousTree!;
+            if (ShowsItsCommittedOutput(fiber, walksCommittedOutput)) return fiber.PreviousTree!;
+            return FiberErrorBoundary.OutputOf(fiber, walksCommittedOutput
+                ? fiber.PreviousTree!
+                : BodysOutput(fiber, insertionBefore, passiveBefore, deferReconcile, ownsJournal));
+        }
+
+        private static VNode?[] BodysOutput(
+            ComponentFiber fiber, int insertionBefore, int passiveBefore, bool deferReconcile, bool ownsJournal)
+        {
             var rendered = FiberBeginWork.RunRenderPhaseLoop(fiber);
 
             // Before the settle promotes any staged deps: a render refused for fewer hooks must leave
