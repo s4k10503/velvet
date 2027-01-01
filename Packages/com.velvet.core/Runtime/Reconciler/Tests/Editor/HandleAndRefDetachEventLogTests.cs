@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -98,8 +97,8 @@ namespace Velvet.Tests
         {
             var (swapped, _) = EventLog.UseState("Swapped", false);
             EventLog.UseRender("P");
-            var refA = EventLog.UseRefCallback<VisualElement>("A");
-            var refB = EventLog.UseRefCallback<VisualElement>("B");
+            var refA = EventLog.UseRefCallback<object>("A");
+            var refB = EventLog.UseRefCallback<object>("B");
             return V.Div(refCallback: swapped ? refB : refA, children: new VNode[]
             {
                 V.Component(ChildOne, swapped, key: "c1"),

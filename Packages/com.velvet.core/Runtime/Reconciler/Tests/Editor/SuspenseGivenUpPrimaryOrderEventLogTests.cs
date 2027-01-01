@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -45,14 +44,14 @@ namespace Velvet.Tests
         private static VNode Row(Named props)
         {
             EventLog.UseEffects(props.Name, new object[] { props.Value });
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
         private static VNode Fallback(string name)
         {
             EventLog.UseInsertionAndLayoutEffects(name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(name));
         }
 
         [Component]

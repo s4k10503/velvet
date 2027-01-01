@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -27,7 +26,7 @@ namespace Velvet.Tests
             // The name is a dependency so that a sibling patched with another's props, rather than moved with its
             // own, re-runs its effects.
             EventLog.UseEffects(props.Name, new object[] { props.Name, props.Dep });
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
@@ -36,7 +35,7 @@ namespace Velvet.Tests
             var (dep, _) = EventLog.UseState("P", 0);
             EventLog.UseRender("P");
             EventLog.UseEffects("P", new object[] { dep });
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("P"), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("P"), children: new VNode[]
             {
                 V.Component(Leaf, new LeafProps("C1", dep), key: "c1"),
                 V.Component(Leaf, new LeafProps("C2", dep), key: "c2"),
@@ -61,7 +60,7 @@ namespace Velvet.Tests
         private static VNode Probed(Named props)
         {
             EventLog.UseEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         // Re-renders on its own state, which its effects take as a dependency.
@@ -94,7 +93,7 @@ namespace Velvet.Tests
                 V.Component(SetsItself, new Named("A"), key: "a"),
                 V.Component(SetsItselfAboveAChild, new Named("B"), key: "b"));
 
-        private static readonly System.Collections.Generic.List<VisualElement> s_holders = new();
+        private static readonly System.Collections.Generic.List<object> s_holders = new();
 
         // Records, as its insertion effect runs, whether the holder already has the element it rendered.
         [Component]
@@ -103,7 +102,7 @@ namespace Velvet.Tests
             var log = EventLog.UseLog();
             Hooks.UseInsertionEffect((Func<Action>)(() =>
             {
-                var attached = s_holders[0].Q<VisualElement>(props.Name) != null;
+                var attached = RenderedNode.Holds(s_holders[0], props.Name);
                 log.Add("ins:" + props.Name + (attached ? ":attached" : ":none"));
                 return null;
             }), Array.Empty<object>());
@@ -116,7 +115,7 @@ namespace Velvet.Tests
             var log = EventLog.UseLog();
             Hooks.UseInsertionEffect((Func<Action>)(() =>
             {
-                log.Add(s_holders[0].Q<VisualElement>("P") != null ? "ins:P:attached" : "ins:P:none");
+                log.Add(RenderedNode.Holds(s_holders[0], "P") ? "ins:P:attached" : "ins:P:none");
                 return null;
             }), Array.Empty<object>());
             return V.Fragment(
@@ -129,7 +128,7 @@ namespace Velvet.Tests
         private static VNode Holder()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
-            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            return V.Div(refCallback: (Func<object, Action>)(element =>
             {
                 s_holders.Add(element);
                 return () => s_holders.Remove(element);
@@ -142,7 +141,7 @@ namespace Velvet.Tests
         private static VNode Between()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
-            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            return V.Div(refCallback: (Func<object, Action>)(element =>
             {
                 s_holders.Add(element);
                 return () => s_holders.Remove(element);
@@ -162,7 +161,7 @@ namespace Velvet.Tests
             var log = EventLog.UseLog();
             Hooks.UseInsertionEffect((Func<Action>)(() =>
             {
-                log.Add(s_holders[0].Q<VisualElement>("old") != null ? "ins:beside-old" : "ins:old-gone");
+                log.Add(RenderedNode.Holds(s_holders[0], "old") ? "ins:beside-old" : "ins:old-gone");
                 return null;
             }), Array.Empty<object>());
             return V.Div(name: "new");
@@ -172,7 +171,7 @@ namespace Velvet.Tests
         private static VNode Replaces()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
-            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            return V.Div(refCallback: (Func<object, Action>)(element =>
             {
                 s_holders.Add(element);
                 return () => s_holders.Remove(element);
@@ -186,7 +185,7 @@ namespace Velvet.Tests
         private static VNode MountsStacked()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
-            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            return V.Div(refCallback: (Func<object, Action>)(element =>
             {
                 s_holders.Add(element);
                 return () => s_holders.Remove(element);
@@ -199,7 +198,7 @@ namespace Velvet.Tests
             var log = EventLog.UseLog();
             Hooks.UseInsertionEffect((Func<Action>)(() =>
             {
-                log.Add(s_holders[0].Q<VisualElement>("Z") != null ? "ins:Z:attached" : "ins:Z:none");
+                log.Add(RenderedNode.Holds(s_holders[0], "Z") ? "ins:Z:attached" : "ins:Z:none");
                 return null;
             }), Array.Empty<object>());
             return V.Div(name: "Z", className: "z-10");
@@ -209,14 +208,14 @@ namespace Velvet.Tests
         private static VNode StrictStacked()
             => V.Div(children: new VNode[]
             {
-                V.Div(className: "z-10", refCallback: EventLog.UseRefCallback<VisualElement>("Z")),
+                V.Div(className: "z-10", refCallback: EventLog.UseRefCallback<object>("Z")),
             });
 
         [Component]
         private static VNode StrictClipped()
             => V.Div(children: new VNode[]
             {
-                V.Div(className: "clip-path-[inset(10%)]", refCallback: EventLog.UseRefCallback<VisualElement>("K")),
+                V.Div(className: "clip-path-[inset(10%)]", refCallback: EventLog.UseRefCallback<object>("K")),
             });
 
         // Records, as its layout cleanup runs, whether the holder has the element a later sibling mounts.
@@ -227,7 +226,7 @@ namespace Velvet.Tests
             Hooks.UseLayoutEffect((Func<Action>)(() => () =>
             {
                 // The holder's ref is detached first where the whole tree unmounts.
-                if (s_holders.Count > 0) log.Add(s_holders[0].Q<VisualElement>("H") != null ? "lay-x:after" : "lay-x:before");
+                if (s_holders.Count > 0) log.Add(RenderedNode.Holds(s_holders[0], "H") ? "lay-x:after" : "lay-x:before");
             }),
                 new object[] { props.Dep });
             return V.Div();
@@ -241,7 +240,7 @@ namespace Velvet.Tests
         private static VNode UpdatesBesideAStackedMount()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
-            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            return V.Div(refCallback: (Func<object, Action>)(element =>
             {
                 s_holders.Add(element);
                 return () => s_holders.Remove(element);
@@ -261,7 +260,7 @@ namespace Velvet.Tests
             var log = EventLog.UseLog();
             Hooks.UseInsertionEffect((Func<Action>)(() =>
             {
-                log.Add(s_holders[0].Q<VisualElement>("A") != null ? "ins:A:attached" : "ins:A:none");
+                log.Add(RenderedNode.Holds(s_holders[0], "A") ? "ins:A:attached" : "ins:A:none");
                 return null;
             }), Array.Empty<object>());
             return V.Div();
@@ -271,7 +270,7 @@ namespace Velvet.Tests
         private static VNode MountsBareThenLooking()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
-            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            return V.Div(refCallback: (Func<object, Action>)(element =>
             {
                 s_holders.Add(element);
                 return () => s_holders.Remove(element);
@@ -289,7 +288,7 @@ namespace Velvet.Tests
             var a = V.Div(key: "a", name: "a");
             var b = V.Div(key: "b", name: "b");
             var c = V.Div(key: "c", name: "c");
-            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            return V.Div(refCallback: (Func<object, Action>)(element =>
             {
                 s_holders.Add(element);
                 return () => s_holders.Remove(element);
@@ -306,7 +305,7 @@ namespace Velvet.Tests
         private static VNode StrictParent()
         {
             EventLog.UseEffects("P", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("P"),
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("P"),
                 children: new VNode[] { V.Component(StrictChild, key: "c") });
         }
 
@@ -314,7 +313,7 @@ namespace Velvet.Tests
         private static VNode StrictChild()
         {
             EventLog.UseEffects("C", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("C"));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("C"));
         }
 
         [TearDown]
@@ -356,7 +355,7 @@ namespace Velvet.Tests
             mounted.DrainForTest();
 
             // Assert
-            Assert.That(string.Join(" ", s_holders[0].Children().Select(child => child.name)),
+            Assert.That(string.Join(" ", RenderedNode.RowNames(s_holders[0])),
                 Is.EqualTo("A P C1 C2 Q B"));
         }
 
@@ -451,7 +450,7 @@ namespace Velvet.Tests
             mounted.DrainForTest();
 
             // Assert
-            Assert.That(string.Join(" ", s_holders[0].Children().Select(child => child.name)),
+            Assert.That(string.Join(" ", RenderedNode.RowNames(s_holders[0])),
                 Is.EqualTo("b P c a"));
         }
 
@@ -509,7 +508,7 @@ namespace Velvet.Tests
         private static VNode ThrowerParent()
         {
             EventLog.UseEffects("M", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("M"),
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("M"),
                 children: new VNode[] { V.Component(Thrower) });
         }
 

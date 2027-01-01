@@ -8,7 +8,7 @@ namespace Velvet.Tests
     /// Pins render-phase semantics — which components render for an update and what each render sees — as one
     /// <see cref="EventLog"/> string per case, each one what React 19 logs for the same tree.
     /// </summary>
-    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.WithTheTestRenderer))]
+    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
     internal sealed class RenderPhaseEventLogTests
     {
         private readonly EventLogRenderer _renderer;

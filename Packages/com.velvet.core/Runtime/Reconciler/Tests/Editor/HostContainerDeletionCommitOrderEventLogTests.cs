@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -13,7 +12,7 @@ namespace Velvet.Tests
     [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
     internal sealed class HostContainerDeletionCommitOrderEventLogTests
     {
-        private static VisualElement s_container;
+        private static object s_container;
 
         private readonly EventLogRenderer _renderer;
 
@@ -53,11 +52,11 @@ namespace Velvet.Tests
                     : new VNode[] { stays }));
         }
 
-        private static Action HoldTheContainer(VisualElement element)
+        private static readonly Func<object, Action> s_holdTheContainer = element =>
         {
             s_container = element;
             return () => { };
-        }
+        };
 
         // Phase 1 shows the row, once the first commit has handed over the container its Portal targets.
         [Component]
@@ -66,12 +65,12 @@ namespace Velvet.Tests
             var (phase, _) = EventLog.UseState("Phase", 0);
             return V.Fragment(
                 V.Component(Updated, phase, key: "u"),
-                V.Div(refCallback: HoldTheContainer, children: new VNode[]
+                V.Div(refCallback: s_holdTheContainer, children: new VNode[]
                 {
                     phase == 1
                         ? V.Div(children: new VNode[]
                         {
-                            V.Portal(s_container, new VNode[] { V.Component(Deleted, key: "d") }, key: "p"),
+                            RenderedNode.Portal(s_container, new VNode[] { V.Component(Deleted, key: "d") }, key: "p"),
                         })
                         : null,
                 }));

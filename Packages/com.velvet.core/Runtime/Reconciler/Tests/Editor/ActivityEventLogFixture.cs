@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -57,7 +56,7 @@ namespace Velvet.Tests
         protected static VNode KeyedActivity(string? key, bool hidden, params VNode?[] children)
             => V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, children, key);
 
-        protected VisualElement CreatePortalTarget() => _renderer.CreatePortalTarget();
+        protected object CreatePortalTarget() => _renderer.CreatePortalTarget();
 
         protected void Mount(bool hidden, Func<bool, int, VNode?> content)
         {

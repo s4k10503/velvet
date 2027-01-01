@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -38,7 +37,7 @@ namespace Velvet.Tests
         private static VNode ThrowsAsItsRefDetaches(Named props)
         {
             var attach = Hooks.UseCallback(
-                (Func<VisualElement, Action>)(_ => () => props.Scene.ThrowOnceArmed("ref:" + props.Name)),
+                (Func<object, Action>)(_ => () => props.Scene.ThrowOnceArmed("ref:" + props.Name)),
                 Array.Empty<object>());
             return V.Div(refCallback: attach);
         }

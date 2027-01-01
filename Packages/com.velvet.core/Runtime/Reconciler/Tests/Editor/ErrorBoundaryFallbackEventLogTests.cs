@@ -39,7 +39,7 @@ namespace Velvet.Tests
         private static VNode Probe(Named props)
         {
             EventLog.UseInsertionAndLayoutEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         // Registers no insertion effect: the boundary takes these rows down before its fallback suspends, so their
@@ -54,7 +54,7 @@ namespace Velvet.Tests
                 log.Add("lay:X");
                 return () => log.Add("lay-x:X");
             }, Array.Empty<object>());
-            var refX = EventLog.UseRefCallback<VisualElement>("X");
+            var refX = EventLog.UseRefCallback<object>("X");
             return tick > 0 ? throw new InvalidOperationException("thrown by X") : V.Div(refCallback: refX);
         }
 
@@ -82,7 +82,7 @@ namespace Velvet.Tests
         [Component]
         private static VNode BrokenContent() => throw new InvalidOperationException("thrown by the fallback");
 
-        private static readonly Func<VisualElement, Action> s_throwingCleanup =
+        private static readonly Func<object, Action> s_throwingCleanup =
             _ => () => throw new InvalidOperationException("thrown by the ref cleanup");
 
         [Component(Compiler = false)]
@@ -168,7 +168,7 @@ namespace Velvet.Tests
         {
             var (tick, _) = EventLog.UseState("Tick", 0);
             EventLog.UseInsertionAndLayoutEffects("X", Array.Empty<object>());
-            var refX = EventLog.UseRefCallback<VisualElement>("X");
+            var refX = EventLog.UseRefCallback<object>("X");
             return tick > 0 ? throw new InvalidOperationException("thrown by X") : V.Div(refCallback: refX);
         }
 

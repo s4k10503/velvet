@@ -222,42 +222,46 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("render:W lay-x:T render:Fb caught:Guard:T"));
         }
 
-        [Component]
-        private static VNode RingedRowBesideAComponent()
+        [TestFixture]
+        internal sealed class UIToolkitOnlyTeardowns
         {
-            var (shown, _) = EventLog.UseState("Shown", true);
-            return V.Fragment(
-                shown ? V.Div(className: "ring-2", name: "card", key: "c") : null,
-                V.Component(Held, key: "h"));
-        }
-
-        // GREEN_ON_BASE(refactor): the base removes the band with the row in the walk; this pins that a removal run in the
-        // apply removes it too.
-        [Test]
-        public void Given_ARingedRowBesideAComponent_When_TheRowIsDeleted_Then_NoBandIsLeftBesideTheComponent()
-        {
-            // Arrange
-            var log = new EventLog();
-            var root = new VisualElement();
-            using var mounted = V.Mount(root, log.Provide(V.Component(RingedRowBesideAComponent)));
-            mounted.DrainForTest();
-            var hosted = RingOverlayIn(root) != null;
-
-            // Act
-            log.Setter<bool>("Shown").Invoke(false);
-            mounted.DrainForTest();
-
-            // Assert — a band that was never hosted reads as its own value, which the expected one is not
-            Assert.That(hosted ? (RingOverlayIn(root) == null ? "gone" : "stays") : "never hosted", Is.EqualTo("gone"));
-        }
-
-        private static VisualElement RingOverlayIn(VisualElement host)
-        {
-            for (var i = 0; i < host.childCount; i++)
+            [Component]
+            private static VNode RingedRowBesideAComponent()
             {
-                if (host[i].ClassListContains(RingOverlay.MarkerClass)) return host[i];
+                var (shown, _) = EventLog.UseState("Shown", true);
+                return V.Fragment(
+                    shown ? V.Div(className: "ring-2", name: "card", key: "c") : null,
+                    V.Component(Held, key: "h"));
             }
-            return null;
+
+            // GREEN_ON_BASE(refactor): the base removes the band with the row in the walk; this pins that a removal run in the
+            // apply removes it too.
+            [Test]
+            public void Given_ARingedRowBesideAComponent_When_TheRowIsDeleted_Then_NoBandIsLeftBesideTheComponent()
+            {
+                // Arrange
+                var log = new EventLog();
+                var root = new VisualElement();
+                using var mounted = V.Mount(root, log.Provide(V.Component(RingedRowBesideAComponent)));
+                mounted.DrainForTest();
+                var hosted = RingOverlayIn(root) != null;
+
+                // Act
+                log.Setter<bool>("Shown").Invoke(false);
+                mounted.DrainForTest();
+
+                // Assert — a band that was never hosted reads as its own value, which the expected one is not
+                Assert.That(hosted ? (RingOverlayIn(root) == null ? "gone" : "stays") : "never hosted", Is.EqualTo("gone"));
+            }
+
+            private static VisualElement RingOverlayIn(VisualElement host)
+            {
+                for (var i = 0; i < host.childCount; i++)
+                {
+                    if (host[i].ClassListContains(RingOverlay.MarkerClass)) return host[i];
+                }
+                return null;
+            }
         }
     }
 }

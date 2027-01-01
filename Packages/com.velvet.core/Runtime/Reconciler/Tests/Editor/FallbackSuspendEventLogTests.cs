@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -30,7 +29,7 @@ namespace Velvet.Tests
         {
             Hooks.Use(() => (gate.Source ??= new VelvetTaskCompletionSource<int>()).Task, "gate");
             EventLog.UseInsertionAndLayoutEffects("IF", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("IF"));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("IF"));
         }
 
         [Component]

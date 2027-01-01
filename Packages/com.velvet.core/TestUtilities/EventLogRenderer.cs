@@ -11,20 +11,17 @@ namespace Velvet.TestUtilities
     /// </summary>
     public abstract class EventLogRenderer
     {
-        /// <summary>The renderers the parameterised <see cref="EventLog"/> fixtures run on.</summary>
-        public static readonly EventLogRenderer[] All = { new UIToolkitRenderer() };
+        /// <summary>What a case about a UI Toolkit element runs on.</summary>
+        public static readonly EventLogRenderer UIToolkit = new UIToolkitRenderer();
 
-        /// <summary>
-        /// <see cref="All"/> and the test renderer, for a fixture that makes no Portal target and types its refs over
-        /// <see cref="object"/>.
-        /// </summary>
-        public static readonly EventLogRenderer[] WithTheTestRenderer = { All[0], new TestHostRenderer() };
+        /// <summary>The renderers the parameterised <see cref="EventLog"/> fixtures run on.</summary>
+        public static readonly EventLogRenderer[] All = { UIToolkit, new TestHostRenderer() };
 
         /// <summary>Mounts <paramref name="tree"/> into a container of its own.</summary>
         public abstract MountedEventLogTree Mount(VNode tree, MountOptions? options = null);
 
         /// <summary>A fresh container a <c>V.Portal</c> in a mounted tree can render into.</summary>
-        public abstract VisualElement CreatePortalTarget();
+        public abstract object CreatePortalTarget();
 
         private sealed class UIToolkitRenderer : EventLogRenderer
         {
@@ -33,7 +30,7 @@ namespace Velvet.TestUtilities
                     ? V.Mount(new VisualElement(), tree)
                     : V.Mount(new VisualElement(), tree, options));
 
-            public override VisualElement CreatePortalTarget() => new();
+            public override object CreatePortalTarget() => new VisualElement();
 
             public override string ToString() => "UIToolkit";
         }
@@ -44,8 +41,7 @@ namespace Velvet.TestUtilities
             public override MountedEventLogTree Mount(VNode tree, MountOptions? options = null)
                 => new DrainedTree(TestRenderer.Create(tree, options).Tree);
 
-            public override VisualElement CreatePortalTarget()
-                => throw new NotSupportedException("The test renderer's Portals go into no VisualElement.");
+            public override object CreatePortalTarget() => TestNode.Container();
 
             public override string ToString() => "TestHost";
         }

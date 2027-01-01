@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -27,7 +26,7 @@ namespace Velvet.Tests
             var (count, _) = EventLog.UseState("Count", 0);
             EventLog.UseRender(name, count);
             EventLog.UseInsertionAndLayoutEffects(name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(name));
         }
 
         [Component]

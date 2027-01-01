@@ -29,14 +29,14 @@ namespace Velvet.Tests
         private static VNode Probed(Named props)
         {
             EventLog.UseInsertionAndLayoutEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
         private static VNode DeletedParent()
         {
             EventLog.UseInsertionAndLayoutEffects("P", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("P"), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("P"), children: new VNode[]
             {
                 V.Component(Probed, new Named("C1"), key: "c1"),
                 V.Component(Probed, new Named("C2"), key: "c2"),
@@ -47,14 +47,14 @@ namespace Velvet.Tests
         private static VNode PassiveProbed(Named props)
         {
             EventLog.UseEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
         private static VNode PassiveDeletedParent()
         {
             EventLog.UseEffects("P", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("P"), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("P"), children: new VNode[]
             {
                 V.Component(PassiveProbed, new Named("C1"), key: "c1"),
                 V.Component(PassiveProbed, new Named("C2"), key: "c2"),
@@ -83,7 +83,7 @@ namespace Velvet.Tests
         {
             var (shown, _) = EventLog.UseState("Shown", true);
             EventLog.UseRender("Root");
-            var holderRef = EventLog.UseRefCallback<VisualElement>("H");
+            var holderRef = EventLog.UseRefCallback<object>("H");
             return V.Fragment(shown
                 ? V.Div(refCallback: holderRef, children: new VNode[]
                 {
@@ -178,7 +178,7 @@ namespace Velvet.Tests
             return V.Fragment(shown ? V.Component(OuterEmpty, key: "x") : null);
         }
 
-        private static VNode[] KeyedRows(string[] keys, Func<VisualElement, Action> refA, Func<VisualElement, Action> refB)
+        private static VNode[] KeyedRows(string[] keys, Func<object, Action> refA, Func<object, Action> refB)
         {
             var rows = new VNode[keys.Length];
             for (var i = 0; i < keys.Length; i++)
@@ -197,18 +197,18 @@ namespace Velvet.Tests
         {
             var (keys, _) = EventLog.UseState("Keys", new[] { "A", "B" });
             EventLog.UseRender("L");
-            var refA = EventLog.UseRefCallback<VisualElement>("A");
-            var refB = EventLog.UseRefCallback<VisualElement>("B");
+            var refA = EventLog.UseRefCallback<object>("A");
+            var refB = EventLog.UseRefCallback<object>("B");
             return V.Div(children: KeyedRows(keys, refA, refB));
         }
 
-        private sealed record Targets(VisualElement Removed, VisualElement Kept);
+        private sealed record Targets(object Removed, object Kept);
 
         [Component]
         private static VNode PortalChild(Named props)
         {
             EventLog.UseInsertionAndLayoutEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name), children: new VNode[]
             {
                 V.Component(Probed, new Named(props.Name + "C"), key: "c"),
             });
@@ -220,16 +220,16 @@ namespace Velvet.Tests
         {
             var (shown, _) = EventLog.UseState("Shown", true);
             EventLog.UseRender("Root");
-            var holderRef = EventLog.UseRefCallback<VisualElement>("O");
+            var holderRef = EventLog.UseRefCallback<object>("O");
             return V.Fragment(
                 shown
                     ? V.Div(refCallback: holderRef, children: new VNode[]
                     {
-                        V.Portal(targets.Removed, new VNode[] { V.Component(PortalChild, new Named("PC"), key: "pc") },
+                        RenderedNode.Portal(targets.Removed, new VNode[] { V.Component(PortalChild, new Named("PC"), key: "pc") },
                             key: "portal"),
                     })
                     : null,
-                V.Portal(targets.Kept, new VNode[] { V.Component(PortalChild, new Named("K"), key: "k") }, key: "kept"));
+                RenderedNode.Portal(targets.Kept, new VNode[] { V.Component(PortalChild, new Named("K"), key: "k") }, key: "kept"));
         }
 
         [Component(Compiler = false)]
@@ -331,17 +331,17 @@ namespace Velvet.Tests
                 shown ? V.Component(Probed, new Named("B"), key: "b") : null);
         }
 
-        private sealed record InnerTarget(string Name, VisualElement Target, bool Shown);
+        private sealed record InnerTarget(string Name, object Target, bool Shown);
 
         // A Portal child whose element holds a second Portal, of a list, ahead of a component.
         [Component]
         private static VNode HoldsAListPortal(InnerTarget props)
         {
             EventLog.UseInsertionAndLayoutEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name), children: new VNode[]
             {
                 props.Shown
-                    ? V.Portal(props.Target, new VNode[]
+                    ? RenderedNode.Portal(props.Target, new VNode[]
                     {
                         V.VirtualList(
                             items: new[] { "R" },
@@ -355,7 +355,7 @@ namespace Velvet.Tests
             });
         }
 
-        private sealed record PortalTargets(VisualElement Spare, VisualElement Outer, VisualElement Inner);
+        private sealed record PortalTargets(object Spare, object Outer, object Inner);
 
         // Phase 1 takes a spare Portal away and gives the outer Portal's child its own Portal, recorded after the
         // spare's went; phase 2 removes the element around the outer Portal.
@@ -363,13 +363,13 @@ namespace Velvet.Tests
         private static VNode PortalOfAListPortalInARemovedElement(PortalTargets targets)
         {
             var (phase, _) = EventLog.UseState("Phase", 0);
-            var holderRef = EventLog.UseRefCallback<VisualElement>("O");
+            var holderRef = EventLog.UseRefCallback<object>("O");
             return V.Fragment(
-                phase == 0 ? V.Portal(targets.Spare, new VNode[] { V.Div() }, key: "spare") : null,
+                phase == 0 ? RenderedNode.Portal(targets.Spare, new VNode[] { V.Div() }, key: "spare") : null,
                 phase < 2
                     ? V.Div(refCallback: holderRef, children: new VNode[]
                     {
-                        V.Portal(targets.Outer, new VNode[]
+                        RenderedNode.Portal(targets.Outer, new VNode[]
                         {
                             V.Component(HoldsAListPortal, new InnerTarget("P", targets.Inner, phase >= 1), key: "p"),
                         }, key: "outer"),
@@ -408,8 +408,8 @@ namespace Velvet.Tests
         private static VNode KeyedWrappedRows()
         {
             var (keys, _) = EventLog.UseState("WrappedKeys", new[] { "A", "B" });
-            var refA = EventLog.UseRefCallback<VisualElement>("A");
-            var refB = EventLog.UseRefCallback<VisualElement>("B");
+            var refA = EventLog.UseRefCallback<object>("A");
+            var refB = EventLog.UseRefCallback<object>("B");
             var rows = new VNode[keys.Length];
             for (var i = 0; i < keys.Length; i++)
             {
@@ -421,22 +421,22 @@ namespace Velvet.Tests
             return V.Div(children: rows);
         }
 
-        private sealed record Target(VisualElement Element);
+        private sealed record Target(object Element);
 
         // Keyed Portals into one target, each of two elements with a ref and no component, as a list's own rows.
         [Component]
         private static VNode KeyedPortals(Target target)
         {
             var (keys, _) = EventLog.UseState("PortalKeys", new[] { "A", "B" });
-            var refA1 = EventLog.UseRefCallback<VisualElement>("A1");
-            var refA2 = EventLog.UseRefCallback<VisualElement>("A2");
-            var refB1 = EventLog.UseRefCallback<VisualElement>("B1");
-            var refB2 = EventLog.UseRefCallback<VisualElement>("B2");
+            var refA1 = EventLog.UseRefCallback<object>("A1");
+            var refA2 = EventLog.UseRefCallback<object>("A2");
+            var refB1 = EventLog.UseRefCallback<object>("B1");
+            var refB2 = EventLog.UseRefCallback<object>("B2");
             var portals = new VNode[keys.Length];
             for (var i = 0; i < keys.Length; i++)
             {
                 var isA = keys[i] == "A";
-                portals[i] = V.Portal(target.Element, new VNode[]
+                portals[i] = RenderedNode.Portal(target.Element, new VNode[]
                 {
                     V.Div(refCallback: isA ? refA1 : refB1),
                     V.Div(refCallback: isA ? refA2 : refB2),
@@ -456,7 +456,7 @@ namespace Velvet.Tests
                 rows[i] = V.Div(key: keys[i], children: new VNode[]
                 {
                     V.Component(Unreffed, new Named("D" + keys[i]), key: "d"),
-                    V.Portal(target.Element, new VNode[] { V.Component(Unreffed, new Named("C" + keys[i]), key: "c") },
+                    RenderedNode.Portal(target.Element, new VNode[] { V.Component(Unreffed, new Named("C" + keys[i]), key: "c") },
                         key: "p"),
                 });
             }
@@ -469,7 +469,7 @@ namespace Velvet.Tests
         [Component]
         private static VNode RegisteredPortal()
         {
-            var holderRef = EventLog.UseRefCallback<VisualElement>("R");
+            var holderRef = EventLog.UseRefCallback<object>("R");
             return V.Div(children: new VNode[]
             {
                 V.Portal(RegisteredId, new VNode[]
@@ -481,20 +481,20 @@ namespace Velvet.Tests
 
         private sealed class RowTargets
         {
-            internal VisualElement First;
-            internal VisualElement Second;
+            internal object First;
+            internal object Second;
         }
 
         // A Portal into a registered id whose two rows each hold an element another Portal renders into.
         [Component]
         private static VNode RetargetedRows(RowTargets targets)
         {
-            var keepFirst = Hooks.UseCallback<Func<VisualElement, Action>>(element =>
+            var keepFirst = Hooks.UseCallback<Func<object, Action>>(element =>
             {
                 targets.First = element;
                 return null;
             }, Array.Empty<object>());
-            var keepSecond = Hooks.UseCallback<Func<VisualElement, Action>>(element =>
+            var keepSecond = Hooks.UseCallback<Func<object, Action>>(element =>
             {
                 targets.Second = element;
                 return null;
@@ -514,14 +514,14 @@ namespace Velvet.Tests
             return V.Fragment(
                 V.Component(RetargetedRows, targets, key: "rows"),
                 aimed
-                    ? V.Portal(targets.First, new VNode[] { V.Component(Rowless, new Named("Q1"), key: "q1") }, key: "q1")
+                    ? RenderedNode.Portal(targets.First, new VNode[] { V.Component(Rowless, new Named("Q1"), key: "q1") }, key: "q1")
                     : null,
                 aimed
-                    ? V.Portal(targets.Second, new VNode[] { V.Component(Rowless, new Named("Q2"), key: "q2") }, key: "q2")
+                    ? RenderedNode.Portal(targets.Second, new VNode[] { V.Component(Rowless, new Named("Q2"), key: "q2") }, key: "q2")
                     : null);
         }
 
-        private static VisualElement s_unlinkedByCleanup;
+        private static object s_unlinkedByCleanup;
 
         // Its layout cleanup takes the element of the child it holds out of its own, so the walk reaches the child
         // only if it read the children before that cleanup ran.
@@ -529,19 +529,19 @@ namespace Velvet.Tests
         private static VNode UnlinksItsChild()
         {
             var log = EventLog.UseLog();
-            var childRef = EventLog.UseRefCallback<VisualElement>("Z");
+            var childRef = EventLog.UseRefCallback<object>("Z");
             Hooks.UseLayoutEffect(() => () =>
             {
                 log.Add("lay-x:M");
-                s_unlinkedByCleanup?.RemoveFromHierarchy();
+                if (s_unlinkedByCleanup != null) RenderedNode.TakeOut(s_unlinkedByCleanup);
             }, Array.Empty<object>());
             return V.Div(children: new VNode[]
             {
-                V.Div(key: "z", refCallback: element =>
+                V.Div(key: "z", refCallback: (Func<object, Action>)(element =>
                 {
                     s_unlinkedByCleanup = element;
                     return childRef(element);
-                }),
+                })),
             });
         }
 

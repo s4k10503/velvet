@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -36,32 +35,32 @@ namespace Velvet.Tests
             internal VelvetTaskCompletionSource<int>? Source;
         }
 
-        private sealed record HostProps(Shape Shape, Gate Gate, VisualElement Target);
+        private sealed record HostProps(Shape Shape, Gate Gate, object Target);
 
         private sealed record ReaderProps(int Blocked, Gate Gate);
 
-        private sealed record PortalProps(VisualElement Target, bool PassiveProbes);
+        private sealed record PortalProps(object Target, bool PassiveProbes);
 
         [Component]
         private static VNode Probed(Named props)
         {
             EventLog.UseEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
         private static VNode CleanedUpInTheWalk(Named props)
         {
             EventLog.UseInsertionAndLayoutEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
         private static VNode Outer()
         {
             EventLog.UseEffects("O", Array.Empty<object>());
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refO2 = EventLog.UseRefCallback<VisualElement>("O2");
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refO2 = EventLog.UseRefCallback<object>("O2");
             return V.Div(refCallback: refO, children: new VNode[]
             {
                 V.Component(Probed, new Named("I"), key: "i"),
@@ -74,14 +73,14 @@ namespace Velvet.Tests
         {
             if (props.PassiveProbes) EventLog.UseEffects("O", Array.Empty<object>());
             else EventLog.UseInsertionAndLayoutEffects("O", Array.Empty<object>());
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refO2 = EventLog.UseRefCallback<VisualElement>("O2");
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refO2 = EventLog.UseRefCallback<object>("O2");
             VNode child = props.PassiveProbes
                 ? V.Component(Probed, new Named("PC"), key: "pc")
                 : V.Component(CleanedUpInTheWalk, new Named("PC"), key: "pc");
             return V.Div(refCallback: refO, children: new VNode[]
             {
-                V.Portal(props.Target, new[] { child }, key: "portal"),
+                RenderedNode.Portal(props.Target, new[] { child }, key: "portal"),
                 V.Div(refCallback: refO2, key: "o2"),
             });
         }
@@ -92,7 +91,7 @@ namespace Velvet.Tests
             var (count, _) = EventLog.UseState("Count", 0);
             EventLog.UseEffects("C", Array.Empty<object>());
             EventLog.UseCommit("C", count);
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("C"));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("C"));
         }
 
         [Component]

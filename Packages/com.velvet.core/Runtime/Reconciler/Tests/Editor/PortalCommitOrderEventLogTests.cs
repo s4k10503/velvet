@@ -20,7 +20,7 @@ namespace Velvet.Tests
 
         private sealed record Named(string Name);
 
-        private sealed record ParentProps(VisualElement Target, bool LastRendersNothing);
+        private sealed record ParentProps(object Target, bool LastRendersNothing);
 
         private sealed record Dep(string Name, int Value);
 
@@ -30,7 +30,7 @@ namespace Velvet.Tests
             internal int Version;
         }
 
-        private sealed record SlicedProps(VisualElement Target, Slicing Slicing);
+        private sealed record SlicedProps(object Target, Slicing Slicing);
 
         private const int SlicedRowCount = 4;
 
@@ -38,7 +38,7 @@ namespace Velvet.Tests
         private static VNode Probed(Named props)
         {
             EventLog.UseEffects(props.Name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
@@ -52,10 +52,10 @@ namespace Velvet.Tests
         private static VNode PortalParent(ParentProps props)
         {
             EventLog.UseEffects("P", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("P"), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("P"), children: new VNode[]
             {
                 V.Component(Probed, new Named("A"), key: "a"),
-                V.Portal(props.Target, new VNode[] { V.Component(Probed, new Named("PC"), key: "pc") }, key: "portal"),
+                RenderedNode.Portal(props.Target, new VNode[] { V.Component(Probed, new Named("PC"), key: "pc") }, key: "portal"),
                 props.LastRendersNothing
                     ? V.Component(Empty, new Named("N"), key: "n")
                     : V.Component(Probed, new Named("B"), key: "b"),
@@ -87,13 +87,13 @@ namespace Velvet.Tests
         [Component]
         private static VNode PortalThenSibling(ParentProps props)
             => V.Fragment(
-                V.Portal(props.Target, new VNode[] { V.Component(PortalChild, key: "child") }, key: "portal"),
+                RenderedNode.Portal(props.Target, new VNode[] { V.Component(PortalChild, key: "child") }, key: "portal"),
                 V.Component(After, key: "after"));
 
         [Component]
         private static VNode SlicedPortalHost(SlicedProps props)
             => V.Fragment(
-                V.Portal(props.Target, new VNode[]
+                RenderedNode.Portal(props.Target, new VNode[]
                 {
                     V.Div(children: new VNode[] { V.Component(SlicedRows, props.Slicing, key: "rows") }),
                 }, key: "portal"),
@@ -130,15 +130,15 @@ namespace Velvet.Tests
         private static VNode ChildRenderingAComponentThenAnElement()
         {
             EventLog.UseEffects("C1", Array.Empty<object>());
-            return V.Fragment(V.Component(Empty, new Named("E"), key: "e"), V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("D")));
+            return V.Fragment(V.Component(Empty, new Named("E"), key: "e"), V.Div(refCallback: EventLog.UseRefCallback<object>("D")));
         }
 
         [Component]
         private static VNode PortalOfAChildWithAComponentThenAnElement(ParentProps props)
-            => V.Fragment(V.Portal(props.Target,
+            => V.Fragment(RenderedNode.Portal(props.Target,
                 new VNode[] { V.Component(ChildRenderingAComponentThenAnElement, key: "c1") }, key: "portal"));
 
-        private sealed record TwoTargets(VisualElement First, VisualElement Second);
+        private sealed record TwoTargets(object First, object Second);
 
         [Component]
         private static VNode Row(Named props)
@@ -157,8 +157,8 @@ namespace Velvet.Tests
         [Component]
         private static VNode PortalOfNothingThenAPortalIntoAnotherTarget(TwoTargets targets)
             => V.Fragment(
-                V.Portal(targets.First, new VNode[] { V.Component(Empty, new Named("M"), key: "m") }, key: "first"),
-                V.Portal(targets.Second, new VNode[] { V.Component(Probed, new Named("T"), key: "t") }, key: "second"));
+                RenderedNode.Portal(targets.First, new VNode[] { V.Component(Empty, new Named("M"), key: "m") }, key: "first"),
+                RenderedNode.Portal(targets.Second, new VNode[] { V.Component(Probed, new Named("T"), key: "t") }, key: "second"));
 
         [Component]
         private static VNode VirtualRow(Named props)
@@ -171,7 +171,7 @@ namespace Velvet.Tests
         [Component]
         private static VNode VirtualListInAPortalThenSibling(ParentProps props)
             => V.Fragment(
-                V.Portal(props.Target, new VNode[]
+                RenderedNode.Portal(props.Target, new VNode[]
                 {
                     V.VirtualList(
                         items: new[] { "R" },
@@ -200,7 +200,7 @@ namespace Velvet.Tests
         {
             var (value, _) = EventLog.UseState("Gen", 0);
             return V.Fragment(
-                V.Portal(props.Target, new VNode[]
+                RenderedNode.Portal(props.Target, new VNode[]
                 {
                     V.VirtualList(
                         items: new[] { "R" },

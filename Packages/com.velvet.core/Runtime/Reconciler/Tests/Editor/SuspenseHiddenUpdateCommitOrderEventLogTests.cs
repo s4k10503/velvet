@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -32,14 +31,14 @@ namespace Velvet.Tests
         private static VNode Primary(int value)
         {
             EventLog.UseEffects("X", new object[] { value });
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("X"));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("X"));
         }
 
         [Component]
         private static VNode Fallback()
         {
             EventLog.UseInsertionAndLayoutEffects("F", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("F"));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("F"));
         }
 
         [Component]
