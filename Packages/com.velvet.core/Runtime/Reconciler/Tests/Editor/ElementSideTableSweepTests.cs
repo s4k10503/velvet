@@ -172,11 +172,14 @@ namespace Velvet.Tests
             _context.Host.Styling.TextRawText[new VisualElement()] = "b";
             _context.Host.Styling.TextRawText[last] = "c";
 
-            // Act
             _context.Host.Styling.TextRawText.Remove(_element);
 
+            // Act
+            var keys = new List<VisualElement>();
+            foreach (var key in _context.Host.Styling.TextRawText.Keys) keys.Add(key);
+
             // Assert
-            Assert.That(_context.Host.Styling.TextRawText.Keys, Does.Contain(last));
+            Assert.That(keys, Does.Contain(last));
         }
 
         // GREEN_ON_BASE(characterization): the base's tables and its record of them grow with what they hold.
