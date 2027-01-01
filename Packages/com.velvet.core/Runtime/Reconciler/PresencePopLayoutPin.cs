@@ -54,6 +54,17 @@ namespace Velvet
             static bool Holds(StyleLength length) => length.keyword == StyleKeyword.Undefined;
         }
 
+        private static bool Pins(VisualElement element) => Of(ClipPathLayoutBox.Of(element)) != null;
+
+        // Of what an exit writes on element, what its pin leaves to it: motion.dev pins with !important, over the animation.
+        internal static MotionSpringClassParser.SpringPlan LeftOf(VisualElement element, MotionSpringClassParser.SpringPlan plan)
+            => !Pins(element) ? plan
+                : MotionSpringClassParser.Keeping(plan, StyleTransitionHold.Moved.Except(null, Longhands));
+
+        internal static string[] LeftOf(VisualElement element, string[] classes)
+            => !Pins(element) ? classes
+                : System.Array.FindAll(classes, static cls => !FiberNodePatcher.LonghandsOf(new[] { cls }).Overlaps(Longhands));
+
         internal static void Pin(VisualElement anchor, Rect pinned)
         {
             anchor.style.position = Position.Absolute;

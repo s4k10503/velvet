@@ -51,6 +51,21 @@ namespace Velvet
             }
         }
 
+        // Whether nothing can tell which of parent's rows a reorder moves from the order it leaves them in: no row of a Portal
+        // or of other code stands among them, and nothing the walk recorded from firstOp on runs with some of them placed
+        // and others not.
+        internal bool ShowsOnlyTheFinalOrder(HostInstance parent, int firstOp)
+            => !_ctx.ChildLists.HoldsRowsOfOthers(parent) && !ChildListWrites.PlacesRowsAhead(_ctx.Pass, firstOp);
+
+        // Where the reorder departs from React's placements, for PortalRowOrder to go by those should a Portal bring a row
+        // later in the pass: a row React places that stays, or one it leaves that moves.
+        internal void DepartFromReact(HostInstance row, bool stays)
+        {
+            if (!_ctx.Pass.Recording) return;
+            if (stays) _ctx.Pass.LeaveInPlace(row);
+            else _ctx.Pass.MoveForFewer(row);
+        }
+
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done
         // where element is no longer parent's to remove. owner is the component whose output held element (OwnerOfARemoval),
         // and turn where the walk that lets it go began (OldSlotOccupants.TurnPlace).
@@ -98,7 +113,7 @@ namespace Velvet
         // Both lookups are by ELEMENT and are answered by the container's row model rather than by a scan of its
         // children (KeyedReorderRowReadScalingTests).
         //
-        // What a move's detach or attach throws is captured from the component that rendered the moved row, as React
+        // What a move throws is captured from the component that rendered the moved row, as React
         // captures a placement's error from above the fiber it places: rows names it where the walk expanded components
         // into one container, and the component on the stack otherwise.
         internal void Reorder(
@@ -261,6 +276,43 @@ namespace Velvet
             }
             if (!ChildListWrites.RecordPresence(owner, Apply)) write();
         }
+
+        // Whether the updates of instance wait for the pass to end. Where they do not, they are written as the walk runs, and
+        // what a parked diff holds of it is written here, ahead of them.
+        internal bool StagesUpdates(HostInstance instance)
+        {
+            if (_ctx.ChildLists.StagesPatch(instance)) return true;
+            _ctx.HeldPatches.Land(instance);
+            return false;
+        }
+
+        internal void UpdateBeforeChildren(in HostUpdate update, bool staged)
+        {
+            if (staged) ChildListWrites.RecordPatchPre(Recorded(update));
+            else _ctx.HostConfig.CommitUpdate(update, HostUpdateStep.BeforeChildren);
+        }
+
+        // The tail of an update written as the walk runs reads descendants whose updates can be recorded.
+        internal void UpdateAfterChildren(in HostUpdate update, bool staged)
+        {
+            if (staged && ChildListWrites.IsRecording)
+            {
+                ChildListWrites.RecordPatchPost(Recorded(update));
+                return;
+            }
+            _ctx.HostConfig.CommitUpdate(update, HostUpdateStep.AfterChildren);
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordPatchTail(Recorded(update));
+            else _ctx.HostConfig.CommitUpdate(update, HostUpdateStep.Tail);
+        }
+
+        internal void UpdateRows(HostInstance parent)
+        {
+            if (!_ctx.HostConfig.FollowsRows) return;
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordPatchRows(Recorded(new HostUpdate(parent, null, null)));
+            else _ctx.HostConfig.CommitChildren(parent);
+        }
+
+        private RecordedUpdate Recorded(in HostUpdate update) => new(_ctx, update, _ctx.CleanupSerial);
 
         // A walk's write to an element of the live tree waits for the recorded ops, as a React render leaves the DOM
         // alone; one to an element not in it yet is made at once. A write whose element was torn down before it

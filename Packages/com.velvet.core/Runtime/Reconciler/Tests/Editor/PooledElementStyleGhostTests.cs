@@ -218,6 +218,73 @@ namespace Velvet.Tests
             Assert.That(ghosts, Is.Empty);
         }
 
+        private static readonly (string Name, Action<IStyle> Write)[] LaidOutWrites =
+        {
+            (nameof(IStyle.alignItems), style => style.alignItems = Align.FlexEnd),
+            (nameof(IStyle.alignSelf), style => style.alignSelf = Align.FlexEnd),
+            (nameof(IStyle.borderBottomWidth), style => style.borderBottomWidth = 7f),
+            (nameof(IStyle.borderLeftWidth), style => style.borderLeftWidth = 7f),
+            (nameof(IStyle.borderRightWidth), style => style.borderRightWidth = 7f),
+            (nameof(IStyle.borderTopWidth), style => style.borderTopWidth = 7f),
+            (nameof(IStyle.display), style => style.display = DisplayStyle.None),
+            (nameof(IStyle.flexBasis), style => style.flexBasis = 70f),
+            (nameof(IStyle.flexDirection), style => style.flexDirection = FlexDirection.RowReverse),
+            (nameof(IStyle.flexGrow), style => style.flexGrow = 1f),
+            (nameof(IStyle.height), style => style.height = 70f),
+            (nameof(IStyle.left), style => style.left = 7f),
+            (nameof(IStyle.marginBottom), style => style.marginBottom = 7f),
+            (nameof(IStyle.marginLeft), style => style.marginLeft = 7f),
+            (nameof(IStyle.marginRight), style => style.marginRight = 7f),
+            (nameof(IStyle.marginTop), style => style.marginTop = 7f),
+            (nameof(IStyle.maxHeight), style => style.maxHeight = 5f),
+            (nameof(IStyle.maxWidth), style => style.maxWidth = 7f),
+            (nameof(IStyle.minHeight), style => style.minHeight = 70f),
+            (nameof(IStyle.minWidth), style => style.minWidth = 7000f),
+            (nameof(IStyle.paddingBottom), style => style.paddingBottom = 7f),
+            (nameof(IStyle.paddingLeft), style => style.paddingLeft = 7f),
+            (nameof(IStyle.paddingRight), style => style.paddingRight = 7f),
+            (nameof(IStyle.paddingTop), style => style.paddingTop = 7f),
+            (nameof(IStyle.position), style => style.position = Position.Absolute),
+            (nameof(IStyle.top), style => style.top = 7f),
+            (nameof(IStyle.width), style => style.width = 70f),
+        };
+
+        // An element with the same classes matches the same rules on its next mount, where the engine lays it out with what
+        // it was last given.
+        [Test]
+        public void Given_AShownElementWithAnInlineLayoutProperty_When_ResetAndShownAgain_Then_ItIsLaidOutAsAFreshOne()
+        {
+            // Arrange
+            using var host = new HeadlessEditorPanelHost();
+            string LaidOut(VisualElement element)
+            {
+                var child = new VisualElement();
+                child.style.width = child.style.height = 10f;
+                element.Add(child);
+                host.Root.Add(element);
+                EditorPanelTestHelpers.ForcePanelUpdate(host.Panel);
+                var style = element.resolvedStyle;
+                var at = $"{element.layout} {child.layout} {style.marginLeft} {style.marginTop} {style.marginRight} {style.marginBottom}";
+                element.RemoveFromHierarchy();
+                element.Clear();
+                return at;
+            }
+            var fresh = LaidOut(new VisualElement());
+
+            // Act
+            var ghosts = LaidOutWrites.Where(write =>
+            {
+                var element = new VisualElement();
+                write.Write(element.style);
+                LaidOut(element);
+                FiberElementPoolReset.ResetCommonState(element);
+                return LaidOut(element) != fresh;
+            }).Select(write => write.Name).ToArray();
+
+            // Assert
+            Assert.That(ghosts, Is.Empty);
+        }
+
         // Structural: a plain VisualElement through ResetCommonState. Every field probed below is also a
         // compared slot in PooledElementSurfaceResetTests, which walks widgets; what only this one holds is
         // that they are reset by the SHARED method, so moving one into all five widget helpers fails here

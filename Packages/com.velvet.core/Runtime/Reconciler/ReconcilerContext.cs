@@ -412,10 +412,10 @@ namespace Velvet
         // walk that expands nothing placed. Its slot does not say: a keyed diff moves it, and a removal shifts it.
         internal ElementSideTable<VNode> ElementNodes { get; } = new();
 
-        internal void RecordElementNode(HostInstance element, VNode? node)
+        internal void RecordElementNode(HostInstance instance, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            ElementNodes[HostConfig.NodeInstanceOf(element).Element()] = node;
+            ElementNodes[instance.Element()] = node;
         }
 
         // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
@@ -440,7 +440,7 @@ namespace Velvet
             {
                 CleanedElements[element.AsInstance()] = ++CleanupSerial;
             }
-            HeldPatches.NoteCleaned(element);
+            HeldPatches.NoteCleaned(element.AsInstance());
             _pureElementSideTables.Sweep(element);
         }
 
@@ -888,7 +888,7 @@ namespace Velvet
         // alone — see MotionAppliedClassSet). The patch path diffs the new applied set against this stored one
         // so a label change swaps the propagated classes even though the node's base ClassNames are unchanged,
         // and replays that swap as a runtime variant transition when the variant-only classes actually
-        // changed and the node declares a Transition (see FiberNodePatcher.PatchMotionPost). A pure side-table
+        // changed and the node declares a Transition (see FiberNodePatcher.PlayMotionSwap). A pure side-table
         // (bare Remove on teardown), so it is enrolled in _pureElementSideTables and cleared on element
         // cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
@@ -904,7 +904,7 @@ namespace Velvet
         // Per-Motion-element bookkeeping of the label last propagated to CHILDREN (Animate ?? ambient) —
         // independent of MotionAppliedClasses above, because a "coordinator" Motion may propagate a label to
         // descendants (for staggerChildren/delayChildren orchestration) while carrying no Variants of its own,
-        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PatchMotionPre compares the
+        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PrepareMotion compares the
         // freshly-resolved child label against this stored one to detect an ACTUAL change (not merely an
         // unrelated re-render that happens to re-propagate the same label) before establishing a fresh
         // MotionOrchestrationFrame — a re-render that keeps the same label must not re-trigger the stagger.
@@ -1123,7 +1123,7 @@ namespace Velvet
         internal List<QueuedSettle> PendingSettles { get; } = new();
 
         // The cleanup each element a recording pass has cleaned went through, by its place in the order of cleanups, so
-        // a patch op recorded before it can tell the element was cleaned since (PendingPatch.Serial).
+        // a patch op recorded before it can tell the element was cleaned since (RecordedUpdate.Outdated).
         internal Dictionary<HostInstance, int> CleanedElements { get; } = new();
         internal int CleanupSerial;
 
@@ -3028,9 +3028,10 @@ namespace Velvet
         }
 
         // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
-        // from classes are the resting pose a cancel returns to.
+        // from classes are the resting pose a cancel returns to. OnlyHeld: it lands at once but for a slot or a wait.
         internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default);
+            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default,
+            bool OnlyHeld = false);
 
         // Counts one exiting presence child's exits down and settles when the last has completed or left the
         // tree. A re-entry cancels the exits still playing and drops the wait from
@@ -3266,6 +3267,16 @@ namespace Velvet
             PresenceStates[key] = state;
             IndexPresence(key);
             return state;
+        }
+
+        internal bool HasAnEndedExitToDrop(ComponentFiber boundary)
+        {
+            if (!_presenceBoundaries.Contains(boundary)) return false;
+            foreach (var (key, state) in PresenceStates)
+            {
+                if (ReferenceEquals(key.boundary, boundary) && state.ExitComplete.Count > 0) return true;
+            }
+            return false;
         }
 
         private void IndexPresence((ComponentFiber? boundary, HostInstance parent, long presenceKey) key)

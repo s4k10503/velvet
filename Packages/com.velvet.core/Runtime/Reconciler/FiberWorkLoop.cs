@@ -1194,8 +1194,7 @@ namespace Velvet
             fiber.Reconciler?.Context.BatchScheduler.FlushOwedExternalStoreRendersWork();
             if (!fiber.IsMounted) return;
             if (fiber.Reconciler == null) return;
-            var mountPoint = fiber.MountPoint;
-            if (mountPoint.IsNone) return;
+            if (fiber.MountPoint.IsNone) return;
             if (!fiber.Reconciler.HasPendingWork) return;
             if (fiber.IsOffscreen)
             {
@@ -1220,7 +1219,7 @@ namespace Velvet
                 {
                     try
                     {
-                        completed = hidden?.Resume(fiber, mountPoint, owed) ?? ResumeSlice(fiber, mountPoint, owed);
+                        completed = hidden?.Resume(fiber, owed) ?? ResumeSlice(fiber, owed);
                     }
                     catch (FiberSuspendSignal)
                     {
@@ -1549,8 +1548,7 @@ namespace Velvet
 
         // Resumes the parked slice and, where the pass completes, settles the transition it landed and renders what that
         // settle owes, ahead of the effect commit. Returns whether the pass completed.
-        internal static bool ResumeSlice(
-            ComponentFiber fiber, HostInstance mountPoint, List<ComponentFiber> owed)
+        internal static bool ResumeSlice(ComponentFiber fiber, List<ComponentFiber> owed)
         {
             // Resume at the budget the starting lane chose so a Transition slice keeps time-slicing.
             // An inline-mount fiber commits its child-count delta incrementally across resume slices, so
@@ -1613,7 +1611,7 @@ namespace Velvet
             // reads it.
             if (fiber.Reconciler?.HasPendingWork == true)
             {
-                ScheduleNextSlice(mountPoint, fiber);
+                ScheduleNextSlice(fiber);
                 return false;
             }
             if (resumeContext.SuspendDiscardsWave) return false;
@@ -1627,10 +1625,10 @@ namespace Velvet
 
         // Kept out of ContinueReconcile, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).
-        private static void ScheduleNextSlice(HostInstance mountPoint, ComponentFiber fiber)
+        private static void ScheduleNextSlice(ComponentFiber fiber)
         {
             var host = fiber.Reconciler!.Context.HostScheduler;
-            host.Schedule(mountPoint, () => host.Run(mountPoint, fiber, ContinueReconcile));
+            host.Schedule(fiber.MountHost, () => host.Run(fiber.MountHost, fiber, ContinueReconcile));
         }
 
 

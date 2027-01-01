@@ -27,6 +27,8 @@ namespace Velvet.Tests
         {
             internal int Classified { get; private set; }
 
+            internal int Removals { get; private set; }
+
             private static Node Of(HostInstance instance) => (Node)instance.Value!;
 
             internal override int Count(HostInstance container) => Of(container).Children.Count;
@@ -52,7 +54,11 @@ namespace Velvet.Tests
 
             internal override void Remove(HostInstance parent, HostInstance child, bool own = false) => TakeOut(child);
 
-            internal override void RemoveAt(HostInstance parent, int index, bool own = false) => TakeOut(At(parent, index));
+            internal override void RemoveAt(HostInstance parent, int index, bool own = false)
+            {
+                Removals++;
+                TakeOut(At(parent, index));
+            }
 
             internal override void TakeOut(HostInstance child)
             {
@@ -116,6 +122,46 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Listed(), Is.EqualTo("a x c"));
+        }
+
+        private void MoveTheLastToTheFront(Node last)
+        {
+            ChildListWrites.BeginRecording(_pass);
+            using (ChildListWrites.QueueWrite())
+            {
+                var kind = _host.Writes.RemoveAtForMove(new(_container), 2);
+                _host.Writes.Insert(new(_container), 0, new(last), kind);
+            }
+            ChildListWrites.EndRecording(_pass);
+        }
+
+        // Answer false from IsMove and the host is asked to take the row out first.
+        [Test]
+        public void Given_ThreeRows_When_TheLastIsRecordedOutAndInAgain_Then_TheHostIsAskedForNoRemoval()
+        {
+            // Arrange
+            var rows = Fill("a", "b", "c");
+
+            // Act
+            MoveTheLastToTheFront(rows[2]);
+
+            // Assert
+            Assert.That(_host.Removals, Is.Zero);
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the row out and puts it in. Swap the two indices HostRows.Move
+        // is given and the list is b c a.
+        [Test]
+        public void Given_ThreeRows_When_TheLastIsRecordedOutAndInAgain_Then_TheHostsListHasItFirst()
+        {
+            // Arrange
+            var rows = Fill("a", "b", "c");
+
+            // Act
+            MoveTheLastToTheFront(rows[2]);
+
+            // Assert
+            Assert.That(Listed(), Is.EqualTo("c a b"));
         }
 
         // Drop the Exchange call from ApplySwap and the list keeps its order.

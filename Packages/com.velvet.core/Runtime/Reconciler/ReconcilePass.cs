@@ -15,9 +15,9 @@ namespace Velvet
     // the pass (FiberWave), and a render that would have opened it completes or drops a segment of it instead.
     internal sealed class ReconcilePass
     {
-        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence, Write, PortalEnd }
+        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, PatchRows, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence, Write, PortalEnd }
 
-        internal static bool IsPatch(OpKind kind) => kind is OpKind.PatchPre or OpKind.PatchPost or OpKind.PatchTail;
+        internal static bool IsPatch(OpKind kind) => kind is OpKind.PatchPre or OpKind.PatchPost or OpKind.PatchTail or OpKind.PatchRows;
 
         internal struct Op
         {
@@ -37,7 +37,7 @@ namespace Velvet
             // (ChildListWrites.RemovalOwner); for a patch, the component whose output the patched element is part of; for
             // a Presence, the component that renders the presence.
             internal ComponentFiber? Fiber;
-            // The index into Patches of a PatchPre, a PatchPost or a PatchTail, or into Teardowns of a Teardown.
+            // The index into Patches of a patch, or into Teardowns of a Teardown.
             internal int Index;
             internal OpKind Kind;
             internal bool ViaHierarchy;
@@ -51,14 +51,14 @@ namespace Velvet
         internal ChildListWrites Lists = LiveRows.Instance.Writes;
 
         internal readonly List<Op> Ops = new();
-        internal readonly List<PendingPatch> Patches = new();
+        internal readonly List<RecordedUpdate> Patches = new();
         internal readonly List<TurnTeardown> Teardowns = new();
         // What runs ahead of every op and held patch: the start and the end of a presence child's exit as its layoutIds
         // see it, which Framer runs in getSnapshotBeforeUpdate, and the enters an exit cancels.
         internal readonly List<Action> BeforeOps = new();
         // The held patches HeldPatches.Exchange handed this pass, in the order recorded, with the component whose render
         // they waited for and the one whose output the element is part of. They apply ahead of Ops.
-        internal readonly List<(OpKind Kind, PendingPatch Patch, ComponentFiber? Holder, ComponentFiber? Owner)> Released
+        internal readonly List<(OpKind Kind, RecordedUpdate Update, ComponentFiber? Holder, ComponentFiber? Owner)> Released
             = new();
         // Where the model holds each child a recorded write touched; null where the write took it out.
         internal readonly Dictionary<HostInstance, HostInstance> PendingParent = new();
@@ -70,13 +70,41 @@ namespace Velvet
         // in one, the outermost among those of its container (PortalRowOrder).
         internal readonly HashSet<HostInstance> Placed = new();
         internal readonly Dictionary<HostInstance, PlacementUnit> PlacedIn = new();
+        // Those of Placed that the pass has written nowhere, since the order needed no write of them.
+        internal readonly HashSet<HostInstance> LeftInPlace = new();
+        // The rows whose next write is none of React's placements.
+        private readonly HashSet<HostInstance> _movedForFewer = new();
+        // The rows a reorder leaves where React places them, or moves where React leaves them.
+        private readonly HashSet<HostInstance> _departed = new();
 
-        // False where the pass had put it there already.
+        internal bool DepartsFromReact(HostInstance row) => _departed.Contains(row);
+
+        // False where the pass has written it there already.
         internal bool Place(HostInstance row)
         {
-            if (!Placed.Add(row)) return false;
-            Span?.KeepPlaced(row);
+            if (_movedForFewer.Remove(row)) return true;
+            if (Placed.Add(row))
+            {
+                Span?.KeepPlaced(row);
+                return true;
+            }
+            if (!LeftInPlace.Remove(row)) return false;
+            Span?.KeepLeftInPlace(row);
             return true;
+        }
+
+        internal void LeaveInPlace(HostInstance row)
+        {
+            _departed.Add(row);
+            if (!Placed.Add(row)) return;
+            Span?.KeepPlaced(row);
+            LeftInPlace.Add(row);
+        }
+
+        internal void MoveForFewer(HostInstance row)
+        {
+            _departed.Add(row);
+            if (!Placed.Contains(row)) _movedForFewer.Add(row);
         }
 
         internal void PlaceIn(HostInstance row, PlacementUnit unit)
@@ -90,6 +118,9 @@ namespace Velvet
         {
             Placed.Clear();
             PlacedIn.Clear();
+            LeftInPlace.Clear();
+            _movedForFewer.Clear();
+            _departed.Clear();
         }
 
         // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in

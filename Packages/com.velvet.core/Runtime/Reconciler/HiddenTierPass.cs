@@ -37,7 +37,7 @@ namespace Velvet
         internal void Run() => Rendering(RunToTheEndOrAPark);
 
         // The resume of the render a slice left, then what was due behind it. Returns whether the pass has ended.
-        internal bool Resume(ComponentFiber fiber, HostInstance mountPoint, List<ComponentFiber> owed)
+        internal bool Resume(ComponentFiber fiber, List<ComponentFiber> owed)
         {
             _scheduler.ParkedHiddenPass = null;
             var ctx = fiber.Reconciler!.Context;
@@ -47,7 +47,7 @@ namespace Velvet
             {
                 try
                 {
-                    if (FiberWorkLoop.ResumeSlice(fiber, mountPoint, owed)) FiberWorkLoop.CommitFlushedFiber(fiber);
+                    if (FiberWorkLoop.ResumeSlice(fiber, owed)) FiberWorkLoop.CommitFlushedFiber(fiber);
                 }
                 catch (FiberSuspendSignal)
                 {
