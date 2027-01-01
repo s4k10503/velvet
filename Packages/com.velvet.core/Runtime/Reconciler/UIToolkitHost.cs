@@ -271,11 +271,11 @@ namespace Velvet
         // After the Portals' children joined their targets, whose matches they can change.
         private void RestyleSeeds()
         {
-            foreach (var seed in _ctx.TreeRestyleSeeds)
+            foreach (var seed in _ctx.Host.Styling.TreeRestyleSeeds)
             {
                 _patcher.ApplyStructuralVariants(seed);
             }
-            FiberNodePatcher.RefreshHasVariantsAbove(_ctx.TreeRestyleSeeds);
+            FiberNodePatcher.RefreshHasVariantsAbove(_ctx.Host.Styling.TreeRestyleSeeds);
         }
 
         private void EndPass(HostInstance reconciledInto)
@@ -301,7 +301,7 @@ namespace Velvet
             _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             _ctx.SyncPortalRowFamilies();
             // After the placement of the Portals' rows, which puts them onto other panels.
-            _ctx.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
+            _ctx.Host.Styling.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
         }
     }
 }

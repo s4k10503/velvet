@@ -108,7 +108,7 @@ namespace Velvet
             UnhookSources();
             foreach (var owner in _owners.Values)
             {
-                _ctx.DropStackedVariants(owner);
+                _ctx.Host.StackedVariants.DropStackedVariants(owner);
             }
         }
 

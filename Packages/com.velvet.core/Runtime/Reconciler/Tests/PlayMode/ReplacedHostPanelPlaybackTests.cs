@@ -254,7 +254,7 @@ namespace Velvet.Tests
 
         private bool RetargetPends => typeof(RelationalTreeWatch)
             .GetField("_scheduled", BindingFlags.NonPublic | BindingFlags.Instance)
-            .GetValue(Context.RelationalTreeWatch) is true or VisualElement;
+            .GetValue(Context.Host.Styling.RelationalTreeWatch) is true or VisualElement;
 
         private static void AddGroup(VisualElement parent)
         {

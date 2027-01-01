@@ -24,7 +24,7 @@ namespace Velvet.Tests
         {
             for (var i = 0; i < Unrelated; i++)
             {
-                context.GateStackedVariant(new VisualElement(), owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 0);
+                context.Host.StackedVariants.GateStackedVariant(new VisualElement(), owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 0);
             }
         }
 
@@ -33,7 +33,7 @@ namespace Velvet.Tests
         {
             var context = new ReconcilerContext();
             var owner = new object();
-            context.GateStackedVariant(target, owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 0);
+            context.Host.StackedVariants.GateStackedVariant(target, owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 0);
             OpenUnrelated(context, owner);
             return context;
         }

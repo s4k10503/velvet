@@ -107,7 +107,7 @@ namespace Velvet
             _ctx.SweepElementSideTables(element);
             // Detaching the element's stacked manipulators releases their inner-variant subscriptions (incl. a
             // stacked dark:'s process-wide VelvetTheme.DarkModeChanged), which would otherwise outlive unmount.
-            _ctx.DetachStackedVariants(element);
+            _ctx.Host.StackedVariants.DetachStackedVariants(element);
             _ctx.ReleaseElementSideTables(element, TeardownStage.Layout);
             // Before the pool return, which resets a control's own picking mode and not its internals'.
             PointerEventsScope.ReleaseTorn(element);

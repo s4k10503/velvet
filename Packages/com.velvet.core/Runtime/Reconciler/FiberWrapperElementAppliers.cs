@@ -247,7 +247,7 @@ namespace Velvet
             }
         }
 
-        // The drag channels' share of ReconcilerContext.ExpectGatePayload, for a create path that applies the drag
+        // The drag channels' share of VariantGates.ExpectGatePayload, for a create path that applies the drag
         // bindings after it resolves its paints. A patch reaches the same calls through ApplyDraggable and
         // ApplyDroppable, ahead of the passes that resolve its paints.
         internal void ExpectDragGates(VisualElement element, FiberElementProps? props)
@@ -260,7 +260,7 @@ namespace Velvet
         {
             if (settings != null)
             {
-                _ctx.ExpectGatePayload(element, V.ParseClassNames(settings.WhileDraggingClass));
+                _ctx.Host.VariantGates.ExpectGatePayload(element, V.ParseClassNames(settings.WhileDraggingClass));
             }
         }
 
@@ -268,8 +268,8 @@ namespace Velvet
         {
             if (settings != null)
             {
-                _ctx.ExpectGatePayload(element, V.ParseClassNames(settings.WhileOverClass));
-                _ctx.ExpectGatePayload(element, V.ParseClassNames(settings.WhileDragActiveClass));
+                _ctx.Host.VariantGates.ExpectGatePayload(element, V.ParseClassNames(settings.WhileOverClass));
+                _ctx.Host.VariantGates.ExpectGatePayload(element, V.ParseClassNames(settings.WhileDragActiveClass));
             }
         }
 

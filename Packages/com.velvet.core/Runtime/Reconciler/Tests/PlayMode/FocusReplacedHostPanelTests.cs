@@ -512,7 +512,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base's render of the portal into the new root watches its panel.
-        // Drop `ctx.RelationalTreeWatch.Watch(root.panel)` from PanelHostFactory.ApplyRootSetup and no one watches it.
+        // Drop `ctx.Host.Styling.RelationalTreeWatch.Watch(root.panel)` from PanelHostFactory.ApplyRootSetup and no one watches it.
         [UnityTest]
         public IEnumerator Given_ALayerHostWhosePanelWasReplaced_When_NothingPatchesThePortal_Then_ItsNewPanelIsWatchedForTreeChanges()
         {
@@ -526,7 +526,7 @@ namespace Velvet.Tests
             yield return ReplaceRoot(document);
             var root = document.rootVisualElement;
             var watched = (IDictionary)typeof(RelationalTreeWatch).GetField("_watched", BindingFlags.NonPublic | BindingFlags.Instance)
-                .GetValue(Context.RelationalTreeWatch);
+                .GetValue(Context.Host.Styling.RelationalTreeWatch);
 
             // Assert
             Assert.That(Replaced(root, oldRoot, oldPanel) && watched.Contains(root.panel), Is.True);

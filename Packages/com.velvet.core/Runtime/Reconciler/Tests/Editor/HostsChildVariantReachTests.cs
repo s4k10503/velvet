@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies how far above a reconcile target <see cref="ReconcilerContext.HostsChildVariant"/> looks for the
+    /// Specifies how far above a reconcile target <see cref="StylingState.HostsChildVariant"/> looks for the
     /// element whose child container the target is: an owner four ancestors up counts, one five up does not.
     /// </summary>
     [TestFixture]
@@ -32,8 +32,8 @@ namespace Velvet.Tests
             }
             var owner = new DeepContentOwner { Content = target };
             owner.hierarchy.Add(top);
-            ctx.ChildVariantManipulators[owner] = new StyleChildVariantManipulator(ctx, new string[0]);
-            return ctx.HostsChildVariant(target);
+            ctx.Host.Styling.ChildVariantManipulators[owner] = new StyleChildVariantManipulator(ctx, new string[0]);
+            return ctx.Host.Styling.HostsChildVariant(target);
         }
 
         // GREEN_ON_BASE(characterization): the base looks four ancestors above a reconcile target for the element whose child container it is.

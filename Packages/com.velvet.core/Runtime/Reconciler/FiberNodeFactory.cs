@@ -82,12 +82,12 @@ namespace Velvet
                     motion.Playback);
                 if (node.LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth++;
             }
-            if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth++;
+            if (HostsChildVariant(made)) _ctx.Host.Styling.ChildVariantHostDepth++;
         }
 
         internal void ExitChildren(in HostUpdate made)
         {
-            if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth--;
+            if (HostsChildVariant(made)) _ctx.Host.Styling.ChildVariantHostDepth--;
             if (made.Payload is MotionCreation { Kept: var motion })
             {
                 var node = (MotionNode)made.NewNode!;
@@ -172,7 +172,7 @@ namespace Velvet
             // lines up — has-[.class]:shadow-lg over a matching child, structural, data-/aria-,
             // supports- — and not dark: or md:, which are still off while the element is detached and
             // arrive later through attach.
-            _ctx.ExpectPlayGates(element, null);
+            _ctx.Host.VariantGates.ExpectPlayGates(element, null);
             var paintClasses = _patcher.ResolveVariantClassesOnCreate(element, classNames);
             // Skew is wrapper-less (the element's own inline rotate and scale), so it attaches before — and
             // composes with — any wrap layer below, including a user wrapElement.
@@ -377,7 +377,7 @@ namespace Velvet
             _patcher.ApplyTextEffectsOnCreate(element, classNames);
             // The element path's sequence, from the same composed source. The shadow and the ring take their
             // patch-time entries rather than ApplyShadowOnCreate / ApplyRingOnCreate.
-            _ctx.ExpectPlayGates(element, motionNode);
+            _ctx.Host.VariantGates.ExpectPlayGates(element, motionNode);
             var motionPaintClasses = _patcher.ResolveVariantClassesOnCreate(element, classNames);
             _patcher.Appliers.ApplySkewOnCreate(element, motionPaintClasses);
             _patcher.Appliers.ApplyGradientOnCreate(element, motionPaintClasses);

@@ -123,10 +123,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, Gap4Row, Gap8Row);
             var spacedByFirst = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.GapManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.GapManipulators[second].Apply());
 
             // Act
-            ctx.GapManipulators[first].Apply();
+            ctx.Host.Styling.GapManipulators[first].Apply();
 
             // Assert — the first row's own spacing rides along: with nothing tracked there, the release
             // under test never runs and the margin the second wrote survives for the wrong reason.
@@ -141,10 +141,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, Gap4Row, Gap8Row);
             var spacedByFirst = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.GapManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.GapManipulators[second].Apply());
 
             // Act
-            first.RemoveManipulator(ctx.GapManipulators[first]);
+            first.RemoveManipulator(ctx.Host.Styling.GapManipulators[first]);
 
             // Assert — as above, the first row's own spacing rides along.
             Assert.That((spacedByFirst, Inline(moving.style.marginLeft)), Is.EqualTo(("16", "32")));
@@ -164,7 +164,7 @@ namespace Velvet.Tests
             new VisualElement().Add(moving);
 
             // Act
-            ctx.GapManipulators[first].Apply();
+            ctx.Host.Styling.GapManipulators[first].Apply();
 
             // Assert — the precondition rides along, since a margin that was never written and one the
             // sweep cleared leave the same inline slot.
@@ -204,10 +204,10 @@ namespace Velvet.Tests
             var dividedByFirst = Inline(moving.style.borderRightWidth);
             first.Remove(moving);
             second.Insert(0, moving);
-            ctx.DivideManipulators[second].Apply();
+            ctx.Host.Styling.DivideManipulators[second].Apply();
 
             // Act
-            ctx.DivideManipulators[first].Apply();
+            ctx.Host.Styling.DivideManipulators[first].Apply();
 
             // Assert — the first row's own divider rides along.
             Assert.That((dividedByFirst, Inline(moving.style.borderRightWidth)), Is.EqualTo(("4", "8")));
@@ -235,7 +235,7 @@ namespace Velvet.Tests
             new VisualElement().Add(moving);
 
             // Act
-            ctx.DivideManipulators[first].Apply();
+            ctx.Host.Styling.DivideManipulators[first].Apply();
 
             // Assert — the divider it carried rides along.
             Assert.That((divided, Inline(moving.style.borderLeftWidth), Inline(moving.style.borderRightWidth)),
@@ -250,10 +250,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, Grid4, Grid8);
             var sizedByFirst = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.GridManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.GridManipulators[second].Apply());
 
             // Act
-            ctx.GridManipulators[first].Apply();
+            ctx.Host.Styling.GridManipulators[first].Apply();
 
             // Assert — the first grid's own column gap rides along.
             Assert.That((sizedByFirst, Inline(moving.style.marginLeft)), Is.EqualTo(("16", "32")));
@@ -273,7 +273,7 @@ namespace Velvet.Tests
             new VisualElement().Add(moving);
 
             // Act
-            ctx.GridManipulators[first].Apply();
+            ctx.Host.Styling.GridManipulators[first].Apply();
 
             // Assert — the precondition rides along, as above.
             Assert.That((sizedByFirst, Inline(moving.style.marginLeft)), Is.EqualTo(("16", "null")));
@@ -300,10 +300,10 @@ namespace Velvet.Tests
             var row = scope.Root[1];
             var moving = divide[1];
             var divided = Math.Max(moving.style.borderLeftWidth.value, moving.style.borderRightWidth.value);
-            ReRent(divide, row, moving, () => ctx.GapManipulators[row].Apply());
+            ReRent(divide, row, moving, () => ctx.Host.Styling.GapManipulators[row].Apply());
 
             // Act
-            ctx.DivideManipulators[divide].Apply();
+            ctx.Host.Styling.DivideManipulators[divide].Apply();
 
             // Assert — the divide row's own border rides along, since a child that never carried one and
             // one the sweep cleared leave the same inline slot.
@@ -332,7 +332,7 @@ namespace Velvet.Tests
             new VisualElement().Add(moving);
 
             // Act
-            ctx.GapManipulators[row].Apply();
+            ctx.Host.Styling.GapManipulators[row].Apply();
 
             // Assert — the trailing side is read because the non-wrap path never writes it, so a wrap pass
             // that did nothing at all could not produce the precondition.
@@ -348,10 +348,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (grid, row, moving) = TwoRows(scope, Grid4, Gap8Row);
             var sizedByGrid = Inline(moving.style.marginLeft);
-            ReRent(grid, row, moving, () => ctx.GapManipulators[row].Apply());
+            ReRent(grid, row, moving, () => ctx.Host.Styling.GapManipulators[row].Apply());
 
             // Act
-            ctx.GridManipulators[grid].Apply();
+            ctx.Host.Styling.GridManipulators[grid].Apply();
 
             // Assert — the grid's own column gap rides along.
             Assert.That((sizedByGrid, Inline(moving.style.marginLeft)), Is.EqualTo(("16", "32")));
@@ -365,10 +365,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (row, grid, moving) = TwoRows(scope, Gap4Row, Grid8);
             var spacedByRow = Inline(moving.style.marginLeft);
-            ReRent(row, grid, moving, () => ctx.GridManipulators[grid].Apply());
+            ReRent(row, grid, moving, () => ctx.Host.Styling.GridManipulators[grid].Apply());
 
             // Act
-            ctx.GapManipulators[row].Apply();
+            ctx.Host.Styling.GapManipulators[row].Apply();
 
             // Assert — the row's own spacing rides along.
             Assert.That((spacedByRow, Inline(moving.style.marginLeft)), Is.EqualTo(("16", "32")));

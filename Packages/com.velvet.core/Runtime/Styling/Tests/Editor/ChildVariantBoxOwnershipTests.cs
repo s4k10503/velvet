@@ -93,10 +93,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, MarginPayloadRow, Gap8Row);
             var fromPayload = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.GapManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.GapManipulators[second].Apply());
 
             // Act
-            ctx.ChildVariantManipulators[first].Apply();
+            ctx.Host.Styling.ChildVariantManipulators[first].Apply();
 
             // Assert — the payload's own write rides along: with nothing applied there, the turn-off under
             // test never runs and the gap survives for the wrong reason.
@@ -111,10 +111,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, MarginPayloadRow, Grid8);
             var fromPayload = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.GridManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.GridManipulators[second].Apply());
 
             // Act
-            ctx.ChildVariantManipulators[first].Apply();
+            ctx.Host.Styling.ChildVariantManipulators[first].Apply();
 
             // Assert — as above, the payload's own write rides along.
             Assert.That((fromPayload, Inline(moving.style.marginLeft)), Is.EqualTo(("2", "32")));
@@ -132,10 +132,10 @@ namespace Velvet.Tests
             var fromPayload = Inline(moving.style.borderRightWidth);
             first.Remove(moving);
             second.Insert(0, moving);
-            ctx.DivideManipulators[second].Apply();
+            ctx.Host.Styling.DivideManipulators[second].Apply();
 
             // Act
-            ctx.ChildVariantManipulators[first].Apply();
+            ctx.Host.Styling.ChildVariantManipulators[first].Apply();
 
             // Assert — as above, the payload's own write rides along.
             Assert.That((fromPayload, Inline(moving.style.borderRightWidth)), Is.EqualTo(("2", "8")));
@@ -149,10 +149,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, Gap4Row, MarginPayloadRow);
             var spacedByFirst = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.ChildVariantManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.ChildVariantManipulators[second].Apply());
 
             // Act
-            ctx.GapManipulators[first].Apply();
+            ctx.Host.Styling.GapManipulators[first].Apply();
 
             // Assert — the gap row's own spacing rides along: with nothing tracked there, the release under
             // test never runs and the payload survives for the wrong reason.
@@ -167,10 +167,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, Grid4, MarginPayloadRow);
             var sizedByFirst = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.ChildVariantManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.ChildVariantManipulators[second].Apply());
 
             // Act
-            ctx.GridManipulators[first].Apply();
+            ctx.Host.Styling.GridManipulators[first].Apply();
 
             // Assert — as above, the grid's own column gap rides along.
             Assert.That((sizedByFirst, Inline(moving.style.marginLeft)), Is.EqualTo(("16", "2")));
@@ -185,10 +185,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, Grid4, WidthPayloadRow);
             var sizedByFirst = Inline(moving.style.marginLeft);
-            ReRent(first, second, moving, () => ctx.ChildVariantManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.ChildVariantManipulators[second].Apply());
 
             // Act
-            ctx.GridManipulators[first].Apply();
+            ctx.Host.Styling.GridManipulators[first].Apply();
 
             // Assert
             Assert.That((sizedByFirst, Inline(moving.style.width)), Is.EqualTo(("16", "8")));
@@ -202,10 +202,10 @@ namespace Velvet.Tests
             var ctx = ReconcilerContextProbe.Of(scope);
             var (first, second, moving) = TwoRows(scope, Grid4, "flex flex-row [&>*]:m-[3px]");
             var sizedByFirst = FourSides(moving);
-            ReRent(first, second, moving, () => ctx.ChildVariantManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.ChildVariantManipulators[second].Apply());
 
             // Act
-            ctx.GridManipulators[first].Apply();
+            ctx.Host.Styling.GridManipulators[first].Apply();
 
             // Assert
             Assert.That((sizedByFirst, FourSides(moving)), Is.EqualTo(("16 0 0 0", "3 3 3 3")));
@@ -222,10 +222,10 @@ namespace Velvet.Tests
                 "flex flex-row [&>*]:border-[#00FF00]");
             var moving = first[0];
             var coloredByFirst = Inline(moving.style.borderTopColor);
-            ReRent(first, second, moving, () => ctx.ChildVariantManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.ChildVariantManipulators[second].Apply());
 
             // Act
-            ctx.DivideManipulators[first].Apply();
+            ctx.Host.Styling.DivideManipulators[first].Apply();
 
             // Assert — the divider's own color rides along, as it is the value a missed release would leave.
             Assert.That((coloredByFirst == "null", Inline(moving.style.borderTopColor)),
@@ -241,10 +241,10 @@ namespace Velvet.Tests
             var (first, second, _) = TwoRows(scope, Divide4Row, "flex flex-row [&>*]:border-r-[2px]");
             var moving = first[0];
             var dividedByFirst = Inline(moving.style.borderRightWidth);
-            ReRent(first, second, moving, () => ctx.ChildVariantManipulators[second].Apply());
+            ReRent(first, second, moving, () => ctx.Host.Styling.ChildVariantManipulators[second].Apply());
 
             // Act
-            ctx.DivideManipulators[first].Apply();
+            ctx.Host.Styling.DivideManipulators[first].Apply();
 
             // Assert — as above, the divide row's own border rides along.
             Assert.That((dividedByFirst, Inline(moving.style.borderRightWidth)), Is.EqualTo(("4", "2")));

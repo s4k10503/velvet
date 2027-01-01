@@ -68,14 +68,14 @@ namespace Velvet
             {
                 action(variant, state);
             }
-            if (!ctx.HasStackedVariantsOn(element))
+            if (!ctx.Host.StackedVariants.HasStackedVariantsOn(element))
             {
                 return;
             }
             var stacked = ctx.BufferPool.RentStackedVariantList();
             try
             {
-                ctx.CopyStackedVariantsOn(element, stacked);
+                ctx.Host.StackedVariants.CopyStackedVariantsOn(element, stacked);
                 foreach (var m in stacked)
                 {
                     // Read at visit time rather than at the copy: a settle earlier in this walk can close the
@@ -104,7 +104,7 @@ namespace Velvet
             {
                 kv.Value.SettleCheckedFromSource(source, value);
             }
-            ctx.ForEachStackedVariant((source, value),
+            ctx.Host.StackedVariants.ForEachStackedVariant((source, value),
                 static (stacked, edge) => stacked.SettleCheckedFromSource(edge.source, edge.value));
         }
     }

@@ -58,12 +58,12 @@ namespace Velvet
         // pass that changes nothing relational and nothing else, so no case could hold it to anything.
         internal static void RetargetAll(ReconcilerContext ctx)
         {
-            if (ctx.Host.Styling.RelationalVariantManipulators.Count == 0 && ctx.StackedVariantManipulators.Count == 0)
+            if (ctx.Host.Styling.RelationalVariantManipulators.Count == 0 && ctx.Host.StackedVariants.StackedVariantManipulators.Count == 0)
             {
                 return;
             }
             // Copied first: a retarget can light a payload, and a payload that is itself a variant adds to or
-            // removes from the stacked registry (see ReconcilerContext.CopyStackedVariantsOn).
+            // removes from the stacked registry (see StackedVariants.CopyStackedVariantsOn).
             var relational = ctx.BufferPool.RentRelationalVariantList();
             try
             {
@@ -80,7 +80,7 @@ namespace Velvet
             {
                 ctx.BufferPool.ReturnRelationalVariantList(relational);
             }
-            ctx.ForEachStackedVariant<object?>(null, static (stacked, _) => stacked.RetargetRelational());
+            ctx.Host.StackedVariants.ForEachStackedVariant<object?>(null, static (stacked, _) => stacked.RetargetRelational());
         }
 
         private readonly ReconcilerContext _ctx;
@@ -147,7 +147,7 @@ namespace Velvet
         {
             foreach (var b in _bindings)
             {
-                _ctx.DropStackedVariants(b);
+                _ctx.Host.StackedVariants.DropStackedVariants(b);
             }
         }
 
@@ -209,7 +209,7 @@ namespace Velvet
 
         // Applies (or clears) a binding's payload at the priority of its relational state. The owner passed to
         // StyleVariantPayload.Apply is the BINDING (not the manipulator): a stacked relational payload
-        // (group-hover/a:hover:bg-red) routes to ReconcilerContext.GateStackedVariant whose dedup key includes
+        // (group-hover/a:hover:bg-red) routes to StackedVariants.GateStackedVariant whose dedup key includes
         // the owner, and the per-state priority is shared across names — so two named bindings of the same
         // state + same inner leaf must use DISTINCT owners or one's exit would tear down the gate the other
         // still needs. Per-binding owners keep their nested manipulators independent.
@@ -237,7 +237,7 @@ namespace Velvet
             List<VisualElement> into, PeerSourceCache? peers = null)
         {
             into.Clear();
-            ctx.RelationalTreeWatch.Watch(element.panel);
+            ctx.Host.Styling.RelationalTreeWatch.Watch(element.panel);
             element = StyleInputBoxSurface.RelationalAnchorOf(element);
             if (isPeer)
             {

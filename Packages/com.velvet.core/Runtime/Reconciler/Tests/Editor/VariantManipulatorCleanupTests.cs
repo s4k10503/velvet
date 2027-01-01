@@ -19,7 +19,7 @@ namespace Velvet.Tests
     /// every screen that ever mounted a <c>dark:</c> element. Also covers the STACKED-variant form
     /// (<c>dark:hover:</c>, <c>hover:dark:</c>): a stacked leaf spawns a
     /// <c>StyleStackedVariantManipulator</c> the first time its outer gate opens, and that manipulator must
-    /// be detached from <see cref="ReconcilerContext.StackedVariantManipulators"/> both on element removal
+    /// be detached from <see cref="StackedVariants.StackedVariantManipulators"/> both on element removal
     /// and — for a LEVEL-based inner such as a stacked <c>dark:</c> — the instant the outer gate closes,
     /// releasing its process-wide subscription immediately rather than leaving it lingering until unmount.
     /// GWT, one assert per case.
@@ -120,7 +120,7 @@ namespace Velvet.Tests
                 out var scheduler, out var ctx);
             var leaf = _root.Q<Label>("leaf");
             VelvetTheme.IsDark = true;
-            Assume.That(ctx.StackedVariantManipulators.Keys.Any(k => k.target == leaf), Is.True,
+            Assume.That(ctx.Host.StackedVariants.StackedVariantManipulators.Keys.Any(k => k.target == leaf), Is.True,
                 "Precondition: a stacked manipulator is tracked while mounted and dark");
 
             // Act — the leaf is removed by a reconcile.
@@ -128,7 +128,7 @@ namespace Velvet.Tests
             scheduler.DrainImmediateForTest();
 
             // Assert — no stacked manipulator for the leaf remains (no leak).
-            Assert.IsFalse(ctx.StackedVariantManipulators.Keys.Any(k => k.target == leaf));
+            Assert.IsFalse(ctx.Host.StackedVariants.StackedVariantManipulators.Keys.Any(k => k.target == leaf));
         }
 
         [Test]
@@ -164,7 +164,7 @@ namespace Velvet.Tests
                 out _, out var ctx);
             var leaf = _root.Q<Label>("leaf");
             using (var evt = PointerOverEvent.GetPooled()) leaf.SimulateEvent(evt);
-            Assume.That(ctx.StackedVariantManipulators.Keys.Any(k => k.target == leaf), Is.True,
+            Assume.That(ctx.Host.StackedVariants.StackedVariantManipulators.Keys.Any(k => k.target == leaf), Is.True,
                 "Precondition: created while the outer (hover) gate is open");
 
             // Act — the outer gate closes (the element stays mounted).
@@ -174,7 +174,7 @@ namespace Velvet.Tests
             // subscription releases immediately, not left lingering until unmount. Edge-based
             // inners (hover/focus/active) instead stay attached with the gate closed — they cannot
             // re-seed a continuously-held state on re-attach (see StackedVariantBehaviorTests).
-            Assert.IsFalse(ctx.StackedVariantManipulators.Keys.Any(k => k.target == leaf));
+            Assert.IsFalse(ctx.Host.StackedVariants.StackedVariantManipulators.Keys.Any(k => k.target == leaf));
         }
     }
 

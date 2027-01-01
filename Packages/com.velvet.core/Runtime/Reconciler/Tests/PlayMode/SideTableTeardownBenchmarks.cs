@@ -44,7 +44,7 @@ namespace Velvet.Tests.Performance
             _context.Host.Styling.ChildVariantOwners[held] = null!;
             _context.Host.Styling.ChildBoxOwners[held] = null!;
             _context.Host.Styling.ChildDividerOwners[held] = null!;
-            _context.VariantGateClasses[held] = null!;
+            _context.Host.VariantGates.VariantGateClasses[held] = null!;
             _context.StackingArrivals[held] = true;
             _context.StackingParents[held] = true;
             _context.MotionInlineExits[held] = null!;

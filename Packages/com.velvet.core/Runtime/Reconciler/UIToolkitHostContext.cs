@@ -9,7 +9,9 @@ namespace Velvet
     {
         internal OccupantState Occupants { get; } = new();
         internal DragAndDropState DragAndDrop { get; } = new();
-        internal StylingState Styling { get; } = new();
+        internal StylingState Styling { get; }
+        internal StackedVariants StackedVariants { get; }
+        internal VariantGates VariantGates { get; }
         internal PaintState Paint { get; } = new();
         internal SceneState Scene { get; } = new();
         internal ElementsState Elements { get; }
@@ -19,11 +21,13 @@ namespace Velvet
         internal UIToolkitHostContext(ReconcilerContext ctx)
         {
             Elements = new ElementsState(ctx.BatchScheduler);
+            Styling = new StylingState(ctx);
+            StackedVariants = new StackedVariants(ctx);
+            VariantGates = new VariantGates(ctx);
         }
 
-        // The tables whose entries hold something on their element, in the order its teardown lets go of them. Those of
-        // ctx stand among them for their place in it.
-        internal void EnrollReleased(ReconcilerContext ctx, ElementSideTables tables)
+        // The tables whose entries hold something on their element, in the order its teardown lets go of them.
+        internal void EnrollReleased(ElementSideTables tables)
         {
             const TeardownStage variants = TeardownStage.Variants;
             EnrollManipulators(tables, Styling.GestureManipulators, variants);
@@ -34,13 +38,13 @@ namespace Velvet
             EnrollManipulators(tables, Styling.HasVariantManipulators, variants);
 
             const TeardownStage layout = TeardownStage.Layout;
-            EnrollManipulators(tables, ctx.GapManipulators, layout);
+            EnrollManipulators(tables, Styling.GapManipulators, layout);
             EnrollManipulators(tables, Styling.CompositeFlowManipulators, layout);
-            EnrollManipulators(tables, ctx.DivideManipulators, layout);
-            EnrollManipulators(tables, ctx.GridManipulators, layout);
+            EnrollManipulators(tables, Styling.DivideManipulators, layout);
+            EnrollManipulators(tables, Styling.GridManipulators, layout);
             EnrollManipulators(tables, Styling.TextBalanceManipulators, layout);
             EnrollManipulators(tables, Styling.FlexMinSizeManipulators, layout);
-            EnrollManipulators(tables, ctx.ChildVariantManipulators, layout);
+            EnrollManipulators(tables, Styling.ChildVariantManipulators, layout);
             tables.Enroll(Styling.PointerEventsScopes, layout, static (_, _, scope) => scope.Release());
 
             const TeardownStage paint = TeardownStage.Paint;
@@ -56,7 +60,7 @@ namespace Velvet
             tables.Enroll(Paint.BorderStyleBindings, paint,
                 static (_, element, binding) => BorderStyleSilhouette.Detach(element, binding));
             // Keyed by the divided child, which can leave without its container's manipulator running again.
-            tables.Enroll(ctx.DivideDashBindings, paint, static (_, element, binding) => DivideDashPainter.Detach(element, binding));
+            tables.Enroll(Styling.DivideDashBindings, paint, static (_, element, binding) => DivideDashPainter.Detach(element, binding));
             tables.Enroll(Styling.TextOverlineBindings, paint,
                 static (_, element, binding) => TextOverlineSilhouette.Detach(element, binding));
             tables.Enroll(Styling.LeadingLengthProbes, paint,
@@ -107,6 +111,88 @@ namespace Velvet
 
     internal sealed class StylingState
     {
+        internal StylingState(ReconcilerContext ctx) => RelationalTreeWatch = new RelationalTreeWatch(ctx);
+
+        // The panels this context renders onto, followed for the changes its own passes do not make.
+        public RelationalTreeWatch RelationalTreeWatch { get; }
+
+        public ElementSideTable<StyleGapManipulator> GapManipulators { get; } = new();
+        public ElementSideTable<StyleDivideManipulator> DivideManipulators { get; } = new();
+        public ElementSideTable<StyleGridManipulator> GridManipulators { get; } = new();
+
+        // Per-divided-child dashed / dotted divider paint (divide-dashed / divide-dotted), keyed by the CHILD
+        // element (not the container) — the divider is painted on the child's own generateVisualContent, since
+        // a container paints BEHIND its children. Attached / updated by StyleDivideManipulator;
+        // FiberElementCleaner detaches it per child (so a keyed-list reorder recycling one child is still
+        // caught) and Reconciler.Dispose sweeps the rest.
+        public ElementSideTable<DivideDashChildBinding> DivideDashBindings { get; } = new();
+        // [&>*]:<utility> child-combinator variant — a manipulator on the CONTAINER that applies the wrapped
+        // payload to each direct child. Mirrors GapManipulators / DivideManipulators; removed on cleanup /
+        // dispose. The per-child stacked manipulators a state-variant payload spawns live in
+        // StackedVariantManipulators (keyed by the child) and are swept with each child, not here.
+        public ElementSideTable<StyleChildVariantManipulator> ChildVariantManipulators { get; } = new();
+
+        // Above zero while the children of a container carrying a [&>*]: token are being reconciled, so that each
+        // element made or patched there is recorded for the re-sync the container's payload raises
+        // (FiberNodePatcher.RecordVariantGateSource). Nested containers raise it further; it is a superset of the
+        // direct children, which costs a record per descendant and nothing else.
+        internal int ChildVariantHostDepth;
+
+        // Raises ChildVariantHostDepth for the span of a using, when hosts says the children being reconciled
+        // belong to a container carrying a [&>*]: token.
+        internal ChildVariantHostScope OpenChildVariantHost(bool hosts) => new(this, hosts);
+
+        internal readonly struct ChildVariantHostScope : System.IDisposable
+        {
+            private readonly StylingState _styling;
+            private readonly bool _hosts;
+
+            public ChildVariantHostScope(StylingState styling, bool hosts)
+            {
+                _styling = styling;
+                _hosts = hosts;
+                if (hosts)
+                {
+                    styling.ChildVariantHostDepth++;
+                }
+            }
+
+            public void Dispose()
+            {
+                if (_hosts)
+                {
+                    _styling.ChildVariantHostDepth--;
+                }
+            }
+        }
+
+        // Whether parent, as a reconcile target, is the child container of an element that carries a manipulator.
+        internal bool HostsChildVariant(VisualElement? parent)
+        {
+            if (ChildVariantManipulators.Count == 0 || parent == null)
+            {
+                return false;
+            }
+            if (ChildVariantManipulators.ContainsKey(parent))
+            {
+                return true;
+            }
+            var owner = ChildListWrites.Above(parent);
+            for (var level = 0; owner != null && level < 4; level++, owner = ChildListWrites.Above(owner))
+            {
+                if (ChildVariantManipulators.ContainsKey(owner)
+                    && ReferenceEquals(FiberNodePatcher.GetChildContainer(owner), parent))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // What FiberNodePatcher.RestyleTreeAround was asked to re-derive while this context's pass was open, which the
+        // end of the pass does once its writes have applied (Reconciler.FinishPass).
+        internal HashSet<VisualElement> TreeRestyleSeeds { get; } = new();
+
         // Each element's own parsed text-transform, text-decoration, whitespace and leading
         // (StyleTextEffectResolver), which the cascade reads.
         public ElementSideTable<TextEffect> TextEffects { get; } = new();
@@ -240,7 +326,7 @@ namespace Velvet
         public ElementSideTable<StyleCompositeFlowManipulator> CompositeFlowManipulators { get; } = new();
 
         // The line-breaking manipulator of each text leaf whose resolved text-wrap-style is balance or pretty
-        // (StyleTextEffectResolver attaches it). Mirrors ReconcilerContext.GapManipulators / GridManipulators; removed on
+        // (StyleTextEffectResolver attaches it). Mirrors StylingState.GapManipulators / GridManipulators; removed on
         // cleanup / dispose.
         public ElementSideTable<StyleTextBalanceManipulator> TextBalanceManipulators { get; } = new();
         // The automatic minimum size of a text flex item, one per Label / Button the reconciler creates.

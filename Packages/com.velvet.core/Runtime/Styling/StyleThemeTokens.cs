@@ -411,13 +411,13 @@ namespace Velvet
         }
 
         // Takes a payload of element off under the scope it was put on under, and puts it on under the one ctx has now.
-        // toggle does either. The passes a gate token asks for (ReconcilerContext.VariantGatedReSync) wait for the end:
+        // toggle does either. The passes a gate token asks for (VariantGates.VariantGatedReSync) wait for the end:
         // run while the earlier scope is asked, they would write what the element's other classes meant in it.
         internal static void Swap(Scope before, ReconcilerContext ctx, VisualElement element, Action<bool> toggle)
         {
-            var reSync = ctx.VariantGatedReSync;
+            var reSync = ctx.Host.VariantGates.VariantGatedReSync;
             var asked = new HashSet<VisualElement>();
-            ctx.VariantGatedReSync = waiting => asked.Add(waiting);
+            ctx.Host.VariantGates.VariantGatedReSync = waiting => asked.Add(waiting);
             try
             {
                 using (Under(before, ctx, element))
@@ -428,7 +428,7 @@ namespace Velvet
             }
             finally
             {
-                ctx.VariantGatedReSync = reSync;
+                ctx.Host.VariantGates.VariantGatedReSync = reSync;
             }
             foreach (var waiting in asked)
             {

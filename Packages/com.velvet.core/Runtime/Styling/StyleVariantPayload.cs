@@ -52,11 +52,11 @@ namespace Velvet
             }
             if (gateChanged)
             {
-                ctx.VariantGatedReSync?.Invoke(control);
+                ctx.Host.VariantGates.VariantGatedReSync?.Invoke(control);
             }
             if (changedBox != null)
             {
-                ctx.VariantGatedReSync?.Invoke(changedBox);
+                ctx.Host.VariantGates.VariantGatedReSync?.Invoke(changedBox);
             }
             if (positionChanged)
             {
@@ -124,7 +124,7 @@ namespace Velvet
                 // available (the parameterless callers and the leaf-path unit tests).
                 if (ctx != null && owner != null && StyleVariantClass.IsVariant(payload))
                 {
-                    ctx.GateStackedVariant(control, owner, payload, on, priority, declaration);
+                    ctx.Host.StackedVariants.GateStackedVariant(control, owner, payload, on, priority, declaration);
                     continue;
                 }
 
@@ -371,7 +371,7 @@ namespace Velvet
         {
             var core = StyleArbitraryValueResolver.StripImportant(payload, out _);
             return ctx != null && IsVariantGateToken(core)
-                && ctx.TrackVariantGateClass(target, IsImportanceAware(core) ? payload : core,
+                && ctx.Host.VariantGates.TrackVariantGateClass(target, IsImportanceAware(core) ? payload : core,
                     priority, declaration, on);
         }
 

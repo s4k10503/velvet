@@ -284,7 +284,7 @@ namespace Velvet.Tests
             var (card, ctx) = SwapIntoVariantToken("[&>*]:font-bold");
 
             // Assert
-            Assert.That(ctx.VariantGateClasses.ContainsKey(card), Is.True);
+            Assert.That(ctx.Host.VariantGates.VariantGateClasses.ContainsKey(card), Is.True);
         }
 
         // --- presence exit and its cancel ---

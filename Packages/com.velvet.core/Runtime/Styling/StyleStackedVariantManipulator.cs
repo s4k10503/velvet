@@ -18,7 +18,7 @@ namespace Velvet
     // Applies a stacked-variant leaf payload iff BOTH the outer gate (set by the owning manipulator when its
     // own condition holds) AND this inner variant's own signal are active, implementing variant
     // stacking (dark:hover:bg-red == apply bg-red iff dark AND hovered, order-independent). One instance per
-    // (target, owner, inner-kind, leaf) lives in ReconcilerContext.StackedVariantManipulators and is torn down
+    // (target, owner, inner-kind, leaf) lives in StackedVariants.StackedVariantManipulators and is torn down
     // with the three top-level variant manipulators. It subscribes to the SAME signal source the matching
     // top-level manipulator uses, but applies nothing until the outer gate opens. The leaf itself may STILL be
     // a variant (dark:hover:focus:...): StyleVariantPayload.Apply recurses, spawning a further stacked
@@ -124,7 +124,7 @@ namespace Velvet
             (StyleVariantKind.PeerDisabled, StackedInnerSource.Relational));
 
 #pragma warning disable CS8524 // no discard arm — see the remarks on StyleVariantKind
-        // Edge-based inners survive an outer-gate close (see ReconcilerContext.GateStackedVariant):
+        // Edge-based inners survive an outer-gate close (see StackedVariants.GateStackedVariant):
         // their signals fire only on state edges, so a re-created manipulator could not re-seed a
         // continuously-held hover/focus. Level-based inners (dark, responsive, container, disabled) re-derive their truth
         // on attach and are detached on close to release their subscriptions.
