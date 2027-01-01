@@ -168,14 +168,17 @@ namespace Velvet
         internal readonly List<MountedInPass> Mounted = new();
         internal readonly List<VisualElement> Unfinished = new();
         // The containers whose live list is not the one the recorded indices counted (ChildListWrites.LiveIndex): a removal
-        // threw out of it with its row still in place, or it is one of PlacedAhead.
+        // threw out of it with its row still in place, other code changed it while the pass was parked, or it is one of
+        // PlacedAhead.
         internal readonly HashSet<VisualElement> Shifted = new();
         // How far the last removal by a recorded index was from it, where the next one's search starts: a list reversed
         // row by row is off by one more each time.
         internal int RemovalSkew;
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder), or whose ops
-        // WaveOrder.Arrange reordered (ChildListWrites.NoteWriter).
+        // WaveOrder.Arrange reordered (ChildListWrites.NoteWriter), or that other code changed while the pass was parked.
         internal readonly HashSet<VisualElement> PlacedAhead = new();
+        // The live children of each container the pass had recorded a write into, from the first park behind that write.
+        internal readonly Dictionary<VisualElement, VisualElement[]> LiveAtThePark = new();
         internal TurnPlacements Turns { get; }
 
         internal ReconcilePass() => Turns = new TurnPlacements(this);
