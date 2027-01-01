@@ -391,7 +391,6 @@ namespace Velvet
             finally
             {
                 ctx.EffectCommitDepth--;
-                StageReleasedPassiveEffects(ctx);
                 if (ordered != null) ctx.BufferPool.ReturnCommitEntryList(ordered);
             }
         }
@@ -1017,7 +1016,7 @@ namespace Velvet
             }
         }
 
-        // Runs when a layout commit ends, a throwing one included, since the commit that completes a pass is the one
+        // Runs as a layout commit ends, since the commit that completes a pass is the one
         // that takes its entries off the deferred stack. A fiber whose entry is still there keeps waiting: the
         // commit that takes it is the one whose layout effects run first.
         private static void StageReleasedPassiveEffects(ReconcilerContext ctx)
