@@ -538,7 +538,7 @@ namespace Velvet.Tests
         {
             var label = MountAndFindLabel(V.Label(className: "overline", text: "hi"));
 
-            Assert.That(_mounted.Root.Reconciler.Context.TextOverlineBindings.ContainsKey(label), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
         }
 
         [Test]
@@ -548,7 +548,7 @@ namespace Velvet.Tests
             // transform/decoration cascade onto a class-less V.Text leaf.
             var label = MountAndFindLabel(V.Div(className: "overline", V.Text("hi")));
 
-            Assert.That(_mounted.Root.Reconciler.Context.TextOverlineBindings.ContainsKey(label), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
         }
 
         [Test]
@@ -557,7 +557,7 @@ namespace Velvet.Tests
             // Tailwind emits overline after no-underline, so the plain pair ends on overline in either order.
             var label = MountAndFindLabel(V.Label(className: "overline no-underline", text: "hi"));
 
-            Assert.That(_mounted.Root.Reconciler.Context.TextOverlineBindings.ContainsKey(label), Is.True);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base resolves an important no-underline to None whichever comes first.
@@ -569,7 +569,7 @@ namespace Velvet.Tests
             // overline, which Tailwind emits after no-underline, so the important modifier decides it here.
             var label = MountAndFindLabel(V.Label(className: "overline !no-underline", text: "hi"));
 
-            Assert.That(_mounted.Root.Reconciler.Context.TextOverlineBindings.ContainsKey(label), Is.False);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.False);
         }
 
         [Test]
@@ -578,13 +578,13 @@ namespace Velvet.Tests
             Mount(V.Component(RenderOverlineToggle));
             var ctx = _mounted.Root.Reconciler.Context;
             var label = _window.rootVisualElement.Q<Label>("leaf");
-            Assume.That(ctx.TextOverlineBindings.ContainsKey(label), Is.True,
+            Assume.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True,
                 "Precondition: the overline binding attached at mount");
 
             s_setOverlineClass.Invoke("");
             ctx.BatchScheduler.DrainImmediateForTest();
 
-            Assert.That(ctx.TextOverlineBindings.ContainsKey(label), Is.False);
+            Assert.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.False);
         }
 
         [Test]
@@ -599,13 +599,13 @@ namespace Velvet.Tests
             Mount(V.Component(RenderOverlineTextPropToggle));
             var ctx = _mounted.Root.Reconciler.Context;
             var label = _window.rootVisualElement.Q<Label>("leaf");
-            Assume.That(ctx.TextOverlineBindings.ContainsKey(label), Is.True,
+            Assume.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.True,
                 "Precondition: the overline binding attached at mount");
 
             s_setOverlineText.Invoke((string)null);
             ctx.BatchScheduler.DrainImmediateForTest();
 
-            Assert.That(ctx.TextOverlineBindings.ContainsKey(label), Is.False);
+            Assert.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(label), Is.False);
         }
 
         [Test]
@@ -619,7 +619,7 @@ namespace Velvet.Tests
             var ctx = _mounted.Root.Reconciler.Context;
             var scheduler = ctx.BatchScheduler;
             var firstLabel = _window.rootVisualElement.Q<Label>("leaf");
-            Assume.That(ctx.TextOverlineBindings.ContainsKey(firstLabel), Is.True,
+            Assume.That(ctx.Host.Styling.TextOverlineBindings.ContainsKey(firstLabel), Is.True,
                 "Precondition: the first label carries an overline binding");
             s_setOverlinePoolReuseState.Invoke("hidden");
             scheduler.DrainImmediateForTest();
@@ -634,7 +634,7 @@ namespace Velvet.Tests
             var recycled = _window.rootVisualElement.Q<Label>("leaf");
             Assert.That(
                 (pooledWhileHidden, ReferenceEquals(recycled, firstLabel),
-                    ctx.TextOverlineBindings.ContainsKey(recycled)),
+                    ctx.Host.Styling.TextOverlineBindings.ContainsKey(recycled)),
                 Is.EqualTo((true, true, false)));
         }
 

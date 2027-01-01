@@ -544,17 +544,7 @@ namespace Velvet.Tests
         #region Helpers
 
         private static int GetGestureManipulatorCount(Reconciler reconciler)
-        {
-            var ctxField = typeof(Reconciler).GetField(
-                "_ctx",
-                BindingFlags.NonPublic | BindingFlags.Instance);
-            Assert.That(ctxField, Is.Not.Null, "_ctx field not found");
-            var ctx = ctxField.GetValue(reconciler);
-            var prop = ctx.GetType().GetProperty("GestureManipulators");
-            Assert.That(prop, Is.Not.Null, "GestureManipulators property not found");
-            var dict = prop.GetValue(ctx) as System.Collections.IDictionary;
-            return dict?.Count ?? 0;
-        }
+            => ReconcilerContextProbe.Of(reconciler).Host.Styling.GestureManipulators.Count;
 
         #endregion
     }

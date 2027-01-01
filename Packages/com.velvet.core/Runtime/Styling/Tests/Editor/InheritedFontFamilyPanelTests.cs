@@ -213,7 +213,7 @@ namespace Velvet.Tests
             // Assert
             var pending = (System.Collections.Generic.IReadOnlyCollection<VisualElement>)typeof(FiberFontScope)
                 .GetField("_pending", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .GetValue(_mounted.Root.Reconciler.Context.FontScope);
+                .GetValue(_mounted.Root.Reconciler.Context.Host.Styling.FontScope);
             var asset = detachedRoot.Q<Label>("target").style.unityFontDefinition.value.fontAsset;
             Assert.That((ReferenceEquals(asset, _serifBold), pending.Count), Is.EqualTo((true, 0)));
         }

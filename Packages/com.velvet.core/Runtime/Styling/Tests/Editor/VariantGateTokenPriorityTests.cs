@@ -261,7 +261,7 @@ namespace Velvet.Tests
 
             // Act — the container's post-children pass has already derived both; re-derive so the checked
             // scan runs against the placed subtree.
-            scope.Reconciler.Context.HasVariantManipulators[row].Rescan();
+            scope.Reconciler.Context.Host.Styling.HasVariantManipulators[row].Rescan();
 
             // Assert — --space-4 == 16px.
             Assert.That(row[1].style.marginLeft.value.value, Is.EqualTo(Space4));

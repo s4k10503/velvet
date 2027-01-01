@@ -118,7 +118,7 @@ namespace Velvet
                         LeadingUnit.Em => leading.Value * element.resolvedStyle.fontSize,
                         LeadingUnit.EmLength => leading.Value * e.resolvedStyle.fontSize,
                         LeadingUnit.Pixel => leading.Value,
-                        LeadingUnit.Measured => ctx.LeadingLengthProbes.TryGetValue(e, out var probe)
+                        LeadingUnit.Measured => ctx.Host.Styling.LeadingLengthProbes.TryGetValue(e, out var probe)
                             && probe.TryMeasure(out var px) ? Math.Max(0f, px) : float.NaN,
                         LeadingUnit.Normal or LeadingUnit.Inherit => float.NaN,
                         _ => throw new ArgumentOutOfRangeException(nameof(leading), leading.Unit, null),
@@ -143,7 +143,7 @@ namespace Velvet
         // rebuilds the shown string from that text, not from an already-transformed one.
         public static void CaptureRaw(ReconcilerContext ctx, VisualElement element, string raw)
         {
-            ctx.TextRawText[element] = raw ?? string.Empty;
+            ctx.Host.Styling.TextRawText[element] = raw ?? string.Empty;
         }
 
         // Captures the raw text AND immediately applies the cascade-resolved effect to this element. Used at the
@@ -159,10 +159,10 @@ namespace Velvet
         // OnTextSet's half that records, which a patch that writes the element later makes where it runs. The mark
         // belongs here rather than in CaptureRaw: an element's Text prop calls CaptureRaw DIRECTLY and never routes
         // through this method, while a TextNode reaches it only through here. Moving the mark down one call would
-        // mark every text-bearing element — see ReconcilerContext.TextNodeElements.
+        // mark every text-bearing element — see StylingState.TextNodeElements.
         public static void NoteTextSet(ReconcilerContext ctx, VisualElement element, string raw)
         {
-            ctx.TextNodeElements[element] = true;
+            ctx.Host.Styling.TextNodeElements[element] = true;
             CaptureRaw(ctx, element, raw);
         }
 
@@ -182,7 +182,7 @@ namespace Velvet
                 {
                     return;
                 }
-                ctx.TextRawText.TryGetValue(element, out var raw);
+                ctx.Host.Styling.TextRawText.TryGetValue(element, out var raw);
                 if (!ShowsPreflight(boxed, raw))
                 {
                     boxed.LineBox.Bind(ctx);
@@ -260,7 +260,7 @@ namespace Velvet
         // tracked for it. Idempotent: always transforms from the stored raw.
         private static void ApplyToElement(ReconcilerContext ctx, VisualElement element)
         {
-            if (element is TextElement te && ctx.TextRawText.TryGetValue(te, out var raw))
+            if (element is TextElement te && ctx.Host.Styling.TextRawText.TryGetValue(te, out var raw))
             {
                 var effect = ResolveEffective(ctx, te);
                 // A text element Velvet creates is shown in the preflight's line height where nothing sets one.
@@ -296,9 +296,9 @@ namespace Velvet
                 if (write != null)
                 {
                     WriteWhiteSpace(te, write.Value);
-                    ctx.TextWhitespaceOwned[te] = true;
+                    ctx.Host.Styling.TextWhitespaceOwned[te] = true;
                 }
-                else if (ctx.TextWhitespaceOwned.Remove(te))
+                else if (ctx.Host.Styling.TextWhitespaceOwned.Remove(te))
                 {
                     WriteWhiteSpace(te, StyleKeyword.Null);
                 }
@@ -330,16 +330,16 @@ namespace Velvet
                     // hint, so closing it here would mean paying an unconditional repaint on every visit to
                     // guard a combination this framework never produces; left as a documented, self-correcting
                     // gap (any OTHER later change on the element still repaints it) rather than gated.
-                    if (!ctx.TextOverlineBindings.TryGetValue(te, out var overline))
+                    if (!ctx.Host.Styling.TextOverlineBindings.TryGetValue(te, out var overline))
                     {
                         overline = TextOverlineSilhouette.Attach(ctx, te);
-                        ctx.TextOverlineBindings[te] = overline;
+                        ctx.Host.Styling.TextOverlineBindings[te] = overline;
                     }
                 }
-                else if (ctx.TextOverlineBindings.TryGetValue(te, out var overline))
+                else if (ctx.Host.Styling.TextOverlineBindings.TryGetValue(te, out var overline))
                 {
                     TextOverlineSilhouette.Detach(te, overline);
-                    ctx.TextOverlineBindings.Remove(te);
+                    ctx.Host.Styling.TextOverlineBindings.Remove(te);
                 }
             }
         }
@@ -467,11 +467,11 @@ namespace Velvet
             var wanted = carried || string.Equals(display, raw, StringComparison.Ordinal) ? null : display;
             if (wanted == null)
             {
-                ctx.TextRendered.Remove(element);
+                ctx.Host.Styling.TextRendered.Remove(element);
             }
             else
             {
-                ctx.TextRendered[element] = (raw, wanted);
+                ctx.Host.Styling.TextRendered[element] = (raw, wanted);
             }
             if (string.Equals(current, wanted, StringComparison.Ordinal))
             {
@@ -479,7 +479,7 @@ namespace Velvet
             }
             element.experimental.SetRenderedText(wanted ?? raw);
             element.MarkDirtyText();
-            if (ctx.FlexMinSizeManipulators.TryGetValue(element, out var minSize))
+            if (ctx.Host.Styling.FlexMinSizeManipulators.TryGetValue(element, out var minSize))
             {
                 minSize.Rederive();
             }
@@ -503,7 +503,7 @@ namespace Velvet
         // The string handed to the engine for this text, or null when none was or it was made from another text.
         private static string? ShownFor(ReconcilerContext ctx, TextElement element, string raw)
         {
-            if (!ctx.TextRendered.TryGetValue(element, out var entry))
+            if (!ctx.Host.Styling.TextRendered.TryGetValue(element, out var entry))
             {
                 return null;
             }
@@ -624,7 +624,7 @@ namespace Velvet
         // the expression, and is left unresolved, which writes no tag, until there is one.
         private static LeadingValue ResolveLength(ReconcilerContext ctx, LeadingValue leading, VisualElement owner)
         {
-            if (!ctx.LeadingLengthProbes.TryGetValue(owner, out var probe))
+            if (!ctx.Host.Styling.LeadingLengthProbes.TryGetValue(owner, out var probe))
             {
                 return leading;
             }
@@ -644,13 +644,13 @@ namespace Velvet
         // takes it off one whose no longer does. Null when the leaf has none.
         private static StyleTextBalanceManipulator? SyncBalance(ReconcilerContext ctx, TextElement element, TextWrapStyle style)
         {
-            ctx.TextBalanceManipulators.TryGetValue(element, out var existing);
+            ctx.Host.Styling.TextBalanceManipulators.TryGetValue(element, out var existing);
             if (style == TextWrapStyle.None)
             {
                 if (existing != null)
                 {
                     element.RemoveManipulator(existing);
-                    ctx.TextBalanceManipulators.Remove(element);
+                    ctx.Host.Styling.TextBalanceManipulators.Remove(element);
                 }
                 return null;
             }
@@ -660,7 +660,7 @@ namespace Velvet
                 return existing;
             }
             var created = new StyleTextBalanceManipulator(ctx, style);
-            ctx.TextBalanceManipulators[element] = created;
+            ctx.Host.Styling.TextBalanceManipulators[element] = created;
             element.AddManipulator(created);
             return created;
         }

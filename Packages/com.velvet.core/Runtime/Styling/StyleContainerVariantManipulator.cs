@@ -26,7 +26,7 @@ namespace Velvet
     // of the container each one asks for: the nearest ancestor marked @container, or for a named query the
     // nearest marked @container/<name> (StyleResponsiveScope.ResolveContainer). A query with no container above
     // it matches nothing. Mirrors StyleConditionalVariantManipulator's lifecycle (tracked in
-    // ReconcilerContext.ContainerVariantManipulators, removed on cleanup / dispose), except that it watches one
+    // StylingState.ContainerVariantManipulators, removed on cleanup / dispose), except that it watches one
     // width source per container name rather than one for the element, and re-resolves each of them when a
     // reconcile toggles a container marker (StyleResponsiveScope.ScopesChanged).
     internal sealed class StyleContainerVariantManipulator : Manipulator

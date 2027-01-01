@@ -123,7 +123,7 @@ namespace Velvet.Tests
             // The live StyleVariantManipulator the reconciler attached to a mounted element, fetched from the
             // context tracking map so direct-API edges (UpdatePayloads / manipulator removal) can be driven.
             private StyleVariantManipulator ManipulatorOf(VisualElement element)
-                => _mounted.Root.Reconciler.Context.VariantManipulators[element];
+                => _mounted.Root.Reconciler.Context.Host.Styling.VariantManipulators[element];
 
             [Test]
             public void Given_APressedLeaf_When_ThePointerIsCancelled_Then_TheActivePayloadIsRemoved()
