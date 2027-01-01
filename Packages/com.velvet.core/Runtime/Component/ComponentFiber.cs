@@ -312,7 +312,8 @@ namespace Velvet
         // The hidden primary element whose Suspense made this fiber offscreen because the fiber is mounted inside
         // it, rather than because that Suspense's own walk mounted it; null otherwise. GeneralPathReconciler's
         // SetPrimaryHidden reveals the fiber only with that element, so an enclosing Suspense revealing leaves a
-        // nested one's fibers hidden.
+        // nested one's fibers hidden. Recorded as the node's own instance: a clip-path-* class that comes or goes
+        // meanwhile changes the row that holds it.
         internal HostInstance HiddenUnder
         {
             get => _hiddenUnder;

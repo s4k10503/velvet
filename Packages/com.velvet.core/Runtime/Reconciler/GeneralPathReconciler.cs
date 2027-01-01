@@ -2571,11 +2571,10 @@ namespace Velvet
                     // FiberRenderer.NotifyAsyncResourceCompleted routes a resolved read by it between passes.
                     if (fiber.IsOffscreen && (fiber.HiddenUnder.IsNone || IsAtOrUnder(fiber.HiddenUnder, roots))) continue;
                     var wasOffscreen = fiber.IsOffscreen;
-                    SetOffscreen(commit, fiber, true, HolderFor(fiber, placeholder, roots), boundaryFiber);
+                    SetOffscreen(commit, fiber, true, _ctx.HostConfig.NodeInstanceOf(HolderFor(fiber, placeholder, roots)), boundaryFiber);
                     if (!wasOffscreen) AddOffscreenChange(commit, fiber, hidden: true);
                 }
-                else if (roots.Contains(fiber.HiddenUnder)
-                    && (!walk.ActivityRows.Contains(fiber.HiddenUnder) || ReferenceEquals(fiber.OffscreenUnder, boundaryFiber)))
+                else if (IsRevealedWith(fiber, roots, walk, boundaryFiber))
                 {
                     SetOffscreen(commit, fiber, false, hiddenUnder: default, offscreenUnder: null);
                     AddOffscreenChange(commit, fiber, hidden: false);
@@ -2735,6 +2734,15 @@ namespace Velvet
         {
             var holder = HolderOf(fiber.MountHost, roots);
             return holder.IsNone && !placeholder.IsNone ? HolderOf(placeholder, roots) : holder;
+        }
+
+        private bool IsRevealedWith(
+            ComponentFiber fiber, HashSet<HostInstance> roots, InlineWalk walk, ComponentFiber? boundaryFiber)
+        {
+            if (fiber.HiddenUnder.IsNone) return false;
+            var row = _ctx.HostConfig.SlotOwnerOf(_ctx.HostConfig.RowOf(fiber.HiddenUnder));
+            return roots.Contains(row)
+                && (!walk.ActivityRows.Contains(row) || ReferenceEquals(fiber.OffscreenUnder, boundaryFiber));
         }
 
         private static void SetOffscreen(GeneralCommitState commit, ComponentFiber fiber, bool offscreen,

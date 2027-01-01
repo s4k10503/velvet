@@ -232,7 +232,7 @@ namespace Velvet
             ReleaseAppended(placeholder, ctx);
             if (order == PanelFocusOrder.Chained && hostRoot != null)
             {
-                placeholder.style.display = DisplayStyle.Flex;
+                SuspenseHiddenElements.Write(placeholder, DisplayStyle.Flex);
                 placeholder.style.position = Position.Absolute;
                 placeholder.style.width = 0f;
                 placeholder.style.height = 0f;
@@ -249,7 +249,7 @@ namespace Velvet
             }
             if (ctx.ChainedPlaceholders.Remove(placeholder))
             {
-                placeholder.style.display = DisplayStyle.None;
+                SuspenseHiddenElements.Write(placeholder, DisplayStyle.None);
                 placeholder.style.position = StyleKeyword.Null;
                 placeholder.style.width = StyleKeyword.Null;
                 placeholder.style.height = StyleKeyword.Null;
