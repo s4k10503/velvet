@@ -94,7 +94,7 @@ namespace Velvet.Tests
 
         [Component(Compiler = false)]
         private static VNode DeferringHost()
-            => V.Div(children: V.Activity(ActivityMode.Hidden, new VNode[] { V.Component(DefersItsRows, key: "hidden") }));
+            => V.Div(children: new VNode[] { V.Activity(ActivityMode.Hidden, new VNode[] { V.Component(DefersItsRows, key: "hidden") }) });
 
         [Component(Compiler = false)]
         private static VNode DefersItsRows()
@@ -105,7 +105,7 @@ namespace Velvet.Tests
             var rows = new VNode[Rows];
             for (var i = 0; i < Rows; i++)
             {
-                rows[i] = V.Div(key: "row" + i, children: deferred == 0 ? V.Div() : V.Component(RowThatDefers, i, key: "row"));
+                rows[i] = V.Div(key: "row" + i, children: new VNode[] { deferred == 0 ? V.Div() : V.Component(RowThatDefers, i, key: "row") });
             }
             return V.Fragment(rows);
         }

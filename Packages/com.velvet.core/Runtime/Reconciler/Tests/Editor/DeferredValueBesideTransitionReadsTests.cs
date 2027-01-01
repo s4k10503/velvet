@@ -22,6 +22,7 @@ namespace Velvet.Tests
         private const int DrainsPerEvent = 4;
 
         private static readonly SortedDictionary<string, VelvetTaskCompletionSource<int>> s_reads = new(StringComparer.Ordinal);
+        private static readonly HashSet<VelvetTaskCompletionSource<int>> s_settled = new();
         private static readonly Dictionary<string, StateUpdater<string>> s_set = new();
         private static TransitionStarter s_start;
         private static char s_mode;
@@ -34,6 +35,7 @@ namespace Velvet.Tests
             _strictMode = FiberStrictMode.Enabled;
             FiberStrictMode.Enabled = false;
             s_reads.Clear();
+            s_settled.Clear();
             s_set.Clear();
         }
 
@@ -69,7 +71,7 @@ namespace Velvet.Tests
         private static VNode ListOrPanel(string deferred, string tab)
         {
             var (key, beside) = char.ToLowerInvariant(s_mode) is 'm' or 'u' ? (tab, deferred) : (deferred, tab);
-            return V.Div(children: key == "none" ? V.Label(text: "list:" + beside) : V.Component(Panel, (key, beside)));
+            return V.Div(children: new VNode[] { key == "none" ? V.Label(text: "list:" + beside) : V.Component(Panel, (key, beside)) });
         }
 
         [Component(Compiler = false)]
@@ -133,8 +135,11 @@ namespace Velvet.Tests
         {
             if (part is "!" or "?")
             {
-                var waiting = s_reads.Values.Where(static read => !read.Task.IsCompleted).ToList();
-                if (waiting.Count > 0) waiting[part == "!" ? 0 : waiting.Count - 1].TrySetResult(1);
+                var waiting = s_reads.Values.Except(s_settled).ToList();
+                if (waiting.Count == 0) return;
+                var settled = waiting[part == "!" ? 0 : waiting.Count - 1];
+                s_settled.Add(settled);
+                settled.TrySetResult(1);
                 return;
             }
             var inTransition = part[0] == 'T';

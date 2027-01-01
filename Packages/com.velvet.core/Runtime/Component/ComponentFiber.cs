@@ -441,8 +441,7 @@ namespace Velvet
             if (existing != null && WaitsForALaterRender(existing, renderLane)
                 && existing.Status == FiberAsyncResourceStatus.Pending)
             {
-                if (stashed != null && stashed.IsWantedBeside(existing.WantedIn)) SetAside(index, stashed, replaced: false);
-                else Replace(index, stashed);
+                GiveUpTheStash(index, stashed, existing);
                 stashed = existing;
             }
             else
@@ -463,6 +462,12 @@ namespace Velvet
             return restored;
         }
 
+        // A slot has one stash, so a resource another lane wants makes room for the later one.
+        private void GiveUpTheStash(int index, IFiberAsyncResource? stashed, IFiberAsyncResource later)
+        {
+            if (stashed != null) SetAside(index, stashed, replaced: !stashed.IsWantedBeside(later.WantedIn));
+        }
+
         private void Replace(int index, IFiberAsyncResource? resource)
         {
             if (resource != null) SetAside(index, resource, replaced: true);
@@ -479,7 +484,7 @@ namespace Velvet
         private void DisposeSetAside(int index, FiberUpdatePriority renderLane)
         {
             var lanes = FiberLane.BackgroundLanesOf(renderLane);
-            if (_stashedAsync != null && _stashedAsync.TryGetValue(index, out var stashed)) stashed.LetGo(lanes);
+            _stashedAsync?.GetValueOrDefault(index)?.LetGo(lanes);
             _setAsideAsync?.RemoveAll(aside =>
             {
                 if (aside.Index != index || (!aside.Resource.LetGo(lanes) && !aside.Replaced)) return false;
