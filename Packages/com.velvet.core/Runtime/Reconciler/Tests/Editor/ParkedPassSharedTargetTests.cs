@@ -61,18 +61,18 @@ namespace Velvet.Tests
                 _committed = _next;
             }
 
-            // The Portal and a child that suspends for good stand in a Suspense.
-            internal void RenderSuspended(string letters, VisualElement target)
+            // The Portal stands in a Suspense, with a child that suspends for good where suspends is set.
+            internal void RenderInSuspense(string letters, VisualElement target, bool suspends)
             {
                 _letters = "";
                 _next = new VNode[]
                 {
                     V.Div(key: "box", children: new VNode[]
                     {
-                        V.Suspense(fallback: V.Label(), children: new VNode[]
+                        V.Suspense(fallback: V.Label(), children: new VNode?[]
                         {
                             V.Portal(target, children: letters.Select(letter => (VNode)V.Label(name: letter.ToString())).ToArray()),
-                            V.Component(Reader),
+                            suspends ? V.Component(Reader) : null,
                         }),
                     }),
                     V.Div(key: "1"), V.Div(key: "2"), V.Div(key: "3"),
@@ -113,8 +113,8 @@ namespace Velvet.Tests
         private static string Shown(VisualElement target) => string.Concat(target.Children().Select(child => child.name));
 
         // "A=ab" starts a render of root A with those rows and parks it, giving up one parked before, "A%ab" one whose rows
-        // have no keys and "A?ab" one that suspends around its Portal, "A!" finishes it and "A~" unmounts the root. "m@1" has other code put the child of that name at the
-        // index, or take it out for "m@-", and "a>" has it move that row into an element of its own. Gives the children after
+        // have no keys, "A+ab" one with a Suspense around its Portal and "A?ab" one where that suspends, "A!" finishes it
+        // and "A~" unmounts the root. "m@1" has other code put the child of that name at the index, or take it out for "m@-", and "a>" has it move that row into an element of its own. Gives the children after
         // all but the renders. The element is one of its own, or the one root A renders its rows in.
         internal static string Play(string script, bool ontoRootA, VisualElement panel)
         {
@@ -133,9 +133,9 @@ namespace Velvet.Tests
                     root.Render(part.Substring(2).Replace("_", ""), part[1] == '=', ontoRootA && root == a ? null : target);
                     continue;
                 }
-                if (part[1] == '?')
+                if (part[1] is '?' or '+')
                 {
-                    root.RenderSuspended(part.Substring(2), target!);
+                    root.RenderInSuspense(part.Substring(2), target!, suspends: part[1] == '?');
                     continue;
                 }
                 var recreated = "";
@@ -200,6 +200,12 @@ namespace Velvet.Tests
         [TestCase("A%ab A! B=pq B! A%cab B=pqr A! B!", true, "ab,abpq,capqb,capqbr")]
         [TestCase("A=pq A! A=pqr m@0 B?x B! A! A=q A!", true, "pq,mpq,mpq,mpqr,mq")]
         [TestCase("A%pq A! A%pqr m@0 B?x B! A! A%q A!", true, "pq,mpq,mpq,mpqr,mq")]
+        [TestCase("A=pq A! B+x B! A=pqr m@0 B?xy B! A! A=q A!", false, "pq,pqx,mpqx,mpqx,mpqxr,mqx")]
+        [TestCase("A=pq A! B+x B! A=pqr m@0 B?xy B! A! A=q A!", true, "pq,pqx,mpqx,mpqx,mpqxr,mqx")]
+        [TestCase("A=ab A! B=p B! A=abc a@9 B=pq B~ A!", false, "ab,abp,bpa,ba,bac")]
+        [TestCase("A=ab A! B=p B! A=abc a@9 B=pq B~ A!", true, "ab,abp,bpa,ba,bac")]
+        [TestCase("B=pq B! B=pqr A=ab A! B=pq B!", false, "pq,pqab,pqab")]
+        [TestCase("B=pq B! B=pqr A=ab/c A! B!", false, "pq,pqabc,pqabcr")]
         public void Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(
             string script, bool ontoRootA, string expected)
         {

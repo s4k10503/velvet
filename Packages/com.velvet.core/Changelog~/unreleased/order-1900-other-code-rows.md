@@ -7,9 +7,9 @@
   the children that element, or a Portal on it, gained later, which React puts at the end.
 - The children of `V.Custom<T>` stand behind what `T`'s constructor put into itself. Before, they stood ahead of it: a
   `V.Custom<Toggle>` showed its children in front of its check mark.
-- A time-sliced render that is paused while other code adds, moves or takes out children of an element it is rendering,
-  a Portal's target among them, ends with its own children in React's order. Before, one could end up in the wrong
-  place, stay on screen after the render that removed it, or make the render throw.
+- A time-sliced render that goes on after other code added, moved or took out children of an element it is rendering, a
+  Portal's target among them, ends with its own children in React's order. Before, one could end up in the wrong place,
+  stay on screen after the render that removed it, or make the render throw.
 - Two mounted trees that render into one element, through a Portal each or a Portal and the element's own children, keep
   their children where a time-sliced render of one ends while one of the other is paused.
 - A label or other pooled element that other code moves into an element of its own while a paused render is removing it

@@ -1091,8 +1091,9 @@ namespace Velvet
             PruneIfEmpty(container);
         }
 
-        // Each row recorded into the container goes ahead of the one held has behind it, as React inserts a row ahead of its
-        // next sibling: past what other code put there, and past what the pass given up moved there.
+        // Each row recorded into the container goes ahead of the one of its own list held has behind it, as React inserts a
+        // row ahead of its next sibling: past what other code or another root put there, and past what the pass given up
+        // moved there. One with none goes to the end, in the order of held.
         private static void PutBackWhatOthersRecorded(
             VisualElement container, ContainerRows rows, VisualElement[] held, ReconcilePass givenUp)
         {
@@ -1107,17 +1108,19 @@ namespace Velvet
                     rows.Remove(row);
                 }
             }
-            VisualElement? behind = null;
+            var behind = new Dictionary<VisualElement, VisualElement>();
+            VisualElement? atTheEnd = null;
             for (var i = held.Length - 1; i >= 0; i--)
             {
                 var row = held[i];
+                var list = PortalOf(row) ?? container;
                 if (recorded.Contains(row))
                 {
-                    var at = behind != null ? rows.PhysicalIndexOf(behind) : rows.ToPhysical(int.MaxValue);
-                    rows.Insert(at, row, ClassifyIn(container, row));
+                    if (!behind.TryGetValue(list, out var ahead)) (ahead, atTheEnd) = (atTheEnd, row);
+                    rows.Insert(ahead != null ? rows.PhysicalIndexOf(ahead) : rows.ToPhysical(int.MaxValue), row, ClassifyIn(container, row));
                 }
                 else if (!rows.Contains(row) || IsOfOtherCode(row) || givenUp.Placed.Contains(row)) continue;
-                behind = row;
+                behind[list] = row;
             }
         }
 
