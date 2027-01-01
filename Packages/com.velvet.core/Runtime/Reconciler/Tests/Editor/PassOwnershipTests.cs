@@ -374,7 +374,7 @@ namespace Velvet.Tests
             var child = new VisualElement();
 
             // Act
-            _first.Context.HostCommit.Insert(parent, 0, child);
+            _first.Context.HostCommit.Insert(parent.AsInstance(), 0, child.AsInstance());
 
             // Assert
             Assert.That(parent.childCount, Is.EqualTo(1));

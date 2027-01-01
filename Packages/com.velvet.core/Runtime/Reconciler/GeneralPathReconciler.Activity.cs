@@ -177,11 +177,11 @@ namespace Velvet
         private static bool IsHiddenByASuspenseIn(ComponentFiber activity, ComponentFiber fiber)
             => fiber is { IsOffscreen: true, OffscreenUnder: { } boundary } && BoundaryRemounts.IsAtOrBelow(boundary, activity);
 
-        private VisualElement RowAt(GeneralCommitState commit, int index)
+        private HostInstance RowAt(GeneralCommitState commit, int index)
         {
             // CommitLeaf records an element for every leaf it commits.
-            var row = commit.NewElements[index].element!;
-            return _ctx.ZLayerPlaceholders.TryGetValue(row, out var relocated) ? relocated : row;
+            var row = commit.NewElements[index].element;
+            return _ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var relocated) ? relocated.AsInstance() : row;
         }
 
         private void HideActivityRows(InlineWalk walk, int from, int to)
@@ -192,23 +192,23 @@ namespace Velvet
             {
                 var row = RowAt(commit, i);
                 walk.ActivityRows.Add(row);
-                var staysHidden = SuspenseHiddenElements.IsHiddenInTheWalk(row)
-                    && commit.DisplayChanges?.Exists(change => ReferenceEquals(change.Element, row)) != true;
+                var staysHidden = SuspenseHiddenElements.IsHiddenInTheWalk(row.Element())
+                    && commit.DisplayChanges?.Exists(change => change.Element == row) != true;
                 if (staysHidden) walk.HiddenPrimaryElements.Add(row);
                 else AddWithPortalChildren(row, i, commit, walk, hidden: true, portals);
             }
         }
 
         // For a row of a sliced pass, which HideActivityRows takes from no walk.
-        internal void HideNewRow(VisualElement? container, VisualElement row)
+        internal void HideNewRow(HostInstance container, VisualElement row)
         {
             if (!HidesRowsIn(container)) return;
             if (_ctx.ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
-            var changes = new List<(int Row, VisualElement Element, bool Hidden)>();
-            foreach (var element in WithPortalChildren(row, hidden: true, new PortalsUnder(_ctx)))
+            var changes = new List<(int Row, HostInstance Element, bool Hidden)>();
+            foreach (var element in WithPortalChildren(row.AsInstance(), hidden: true, new PortalsUnder(_ctx)))
             {
                 changes.Add((0, element, true));
-                _ctx.Pass.HidesDecided[element] = true;
+                _ctx.Pass.HidesDecided[element.Element()] = true;
             }
             if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(() => _ctx.HostCommit.ApplyOffscreenChanges(changes, null));
             else _ctx.HostCommit.ApplyOffscreenChanges(changes, null);
@@ -231,26 +231,21 @@ namespace Velvet
         }
 
         // Whether the rows of the walk's container are the outermost ones of a hidden V.Activity.
-        internal bool HidesRowsIn(VisualElement? container)
+        internal bool HidesRowsIn(HostInstance container)
         {
             if (!_ctx.MayHideAnActivity || _ctx.FiberStack.Current is not { } owner) return false;
-            if (_ctx.PortalChildKeyScopeHere is { } placeholder && IsTargetOf(placeholder, container)) return HiddenActivities.Hide(owner);
-            for (var fiber = owner; fiber != null && ReferenceEquals(fiber.MountPoint, container); fiber = fiber.Parent)
+            if (container.Value is PortalContainer) return HiddenActivities.Hide(owner);
+            for (var fiber = owner; fiber != null && fiber.MountPoint == container; fiber = fiber.Parent)
             {
                 if (fiber.ActivityHidden) return true;
-                if (fiber.OwningPortalPlaceholder is { } portal && IsTargetOf(portal, container)
-                    && !ReferenceEquals(fiber.Parent?.OwningPortalPlaceholder, portal)) return HiddenActivities.Hide(fiber);
             }
             return false;
         }
 
-        private bool IsTargetOf(VisualElement placeholder, VisualElement? container)
-            => _ctx.PortalState.TryGetValue(placeholder, out var portal) && ReferenceEquals(portal.Target, container);
-
         // Of a reveal of root: whether the Portal whose children it would show is declared in an element that stays hidden.
-        private static bool StaysHiddenBelow(VisualElement placeholder, VisualElement root)
+        private static bool StaysHiddenBelow(HostInstance placeholder, HostInstance root)
         {
-            for (var at = placeholder; at != null && !ReferenceEquals(at, root); at = ChildListWrites.ParentOf(at))
+            for (var at = placeholder.ElementOrNull(); at != null && !ReferenceEquals(at, root.Value); at = ChildListWrites.ParentOf(at))
             {
                 if (SuspenseHiddenElements.IsHiddenInTheWalk(at)) return true;
             }

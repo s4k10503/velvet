@@ -381,8 +381,8 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_container, Array.Empty<VNode>(), Holder(target, "a"));
             var mounted = target.childCount;
             var ctx = _reconciler.Context;
-            var deletion = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), _container, slotStart: 0, occupants: null);
-            deletion.AddRemovedRow(0, _container[0], owner: null);
+            var deletion = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), _container.AsInstance(), slotStart: 0, occupants: null);
+            deletion.AddRemovedRow(0, _container[0].AsInstance(), owner: null);
             var pass = new ReconcilePass();
             ChildListWrites.BeginRecording(pass);
             deletion.BuildPlan(new List<ComponentFiber>(), new HashSet<ComponentFiber>(), oldLength: 1);
@@ -644,7 +644,7 @@ namespace Velvet.Tests
             var beside = -1;
             for (var i = 0; i < holder.hierarchy.childCount; i++)
             {
-                if (_reconciler.Context.PortalState.ContainsKey(holder.hierarchy[i])) beside = i;
+                if (_reconciler.Context.PortalState.ContainsKey(holder.hierarchy[i].AsInstance())) beside = i;
             }
             return beside >= 0 && (relocatedFirst ? relocated > beside : relocated < beside);
         }

@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -52,7 +51,7 @@ namespace Velvet
         private readonly ClearablePool<Dictionary<ChildKey, (int index, VNode? node)>> _oldKeyMapPool = new(m => m.Clear());
         private readonly ClearablePool<HashSet<ChildKey>> _usedKeysPool = new(s => s.Clear());
         private readonly ClearablePool<HashSet<ChildKey>> _replacedKeysPool = new(s => s.Clear());
-        private readonly ClearablePool<List<(VisualElement? element, bool isExisting)>> _newElementsPool = new(l => l.Clear());
+        private readonly ClearablePool<List<(HostInstance element, bool isExisting)>> _newElementsPool = new(l => l.Clear());
 
         public Dictionary<ChildKey, (int index, VNode? node)> RentOldKeyMap() => _oldKeyMapPool.Rent();
         public void Return(Dictionary<ChildKey, (int index, VNode? node)> map) => _oldKeyMapPool.Return(map);
@@ -63,8 +62,8 @@ namespace Velvet
         public HashSet<ChildKey> RentReplacedKeySet() => _replacedKeysPool.Rent();
         public void ReturnReplacedKeySet(HashSet<ChildKey> set) => _replacedKeysPool.Return(set);
 
-        public List<(VisualElement? element, bool isExisting)> RentElementList() => _newElementsPool.Rent();
-        public void Return(List<(VisualElement? element, bool isExisting)> list) => _newElementsPool.Return(list);
+        public List<(HostInstance element, bool isExisting)> RentElementList() => _newElementsPool.Rent();
+        public void Return(List<(HostInstance element, bool isExisting)> list) => _newElementsPool.Return(list);
 
         #endregion
 
@@ -155,9 +154,9 @@ namespace Velvet
         public Dictionary<TurnKey, TurnAnchor> RentAnchorTable() => _anchorTablePool.Rent();
         public void ReturnAnchorTable(Dictionary<TurnKey, TurnAnchor> table) => _anchorTablePool.Return(table);
 
-        private readonly ClearablePool<Dictionary<TurnKey, long>> _turnParentTablePool = new(t => t.Clear());
-        public Dictionary<TurnKey, long> RentTurnParentTable() => _turnParentTablePool.Rent();
-        public void ReturnTurnParentTable(Dictionary<TurnKey, long> table) => _turnParentTablePool.Return(table);
+        private readonly ClearablePool<Dictionary<TurnKey, GeneralPathReconciler.OldConstruct>> _turnParentTablePool = new(t => t.Clear());
+        public Dictionary<TurnKey, GeneralPathReconciler.OldConstruct> RentTurnParentTable() => _turnParentTablePool.Rent();
+        public void ReturnTurnParentTable(Dictionary<TurnKey, GeneralPathReconciler.OldConstruct> table) => _turnParentTablePool.Return(table);
 
         private readonly ClearablePool<Dictionary<TurnAnchor, DeletionCommit>> _groupTablePool = new(t => t.Clear());
         public Dictionary<TurnAnchor, DeletionCommit> RentGroupTable() => _groupTablePool.Rent();
@@ -257,7 +256,7 @@ namespace Velvet
 
         #endregion
 
-        #region LIS computation — List<int> / HashSet<int>
+        #region ChildElementPlacement — List<int> / HashSet<int>
 
         private readonly ClearablePool<List<int>> _intListPool = new(l => l.Clear());
         private readonly ClearablePool<HashSet<int>> _intSetPool = new(s => s.Clear());
@@ -283,17 +282,17 @@ namespace Velvet
 
         #endregion
 
-        #region LIS computation — Dictionary<VisualElement, int>
+        #region ChildElementPlacement — Dictionary<VisualElement, int>
 
-        private readonly ClearablePool<Dictionary<VisualElement, int>> _elementIndexMapPool = new(m => m.Clear());
+        private readonly ClearablePool<Dictionary<HostInstance, int>> _elementIndexMapPool = new(m => m.Clear());
 
-        public Dictionary<VisualElement, int> RentElementIndexMap() => _elementIndexMapPool.Rent();
-        public void ReturnElementIndexMap(Dictionary<VisualElement, int> map) => _elementIndexMapPool.Return(map);
+        public Dictionary<HostInstance, int> RentElementIndexMap() => _elementIndexMapPool.Rent();
+        public void ReturnElementIndexMap(Dictionary<HostInstance, int> map) => _elementIndexMapPool.Return(map);
 
-        private readonly ClearablePool<List<VisualElement?>> _rowReadPool = new(l => l.Clear());
+        private readonly ClearablePool<List<HostInstance>> _rowReadPool = new(l => l.Clear());
 
-        public List<VisualElement?> RentRowRead() => _rowReadPool.Rent();
-        public void ReturnRowRead(List<VisualElement?> list) => _rowReadPool.Return(list);
+        public List<HostInstance> RentRowRead() => _rowReadPool.Rent();
+        public void ReturnRowRead(List<HostInstance> list) => _rowReadPool.Return(list);
 
         #endregion
     }

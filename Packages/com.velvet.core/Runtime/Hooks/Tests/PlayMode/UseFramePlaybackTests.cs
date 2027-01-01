@@ -134,14 +134,13 @@ namespace Velvet.Tests
             s_setRemoved = setSwapped;
             var counting = V.Component(CountingHost, key: "cnt");
             var spacer = V.Div(key: "sp", className: "w-[1px] h-[1px]");
-            // The keyed diff's LIS-based placement leaves whichever element is first in the OLD order
-            // as the anchor that is never actually detached — "counting" starts second and moves to
-            // first so this reorder genuinely detaches/re-attaches UseFrame's host.
+            // Of two that swap, the one that was first is the one moved: the swap back moves "counting".
             return V.Div(className: "flex-col", children: swapped
                 ? new VNode[] { counting, spacer }
                 : new VNode[] { spacer, counting });
         }
 
+        // GREEN_ON_BASE(characterization): the base also keeps the tick of a host its reorder moves.
         [UnityTest]
         public IEnumerator Given_AKeyedReorder_When_TheHostMoves_Then_TheCallbackKeepsTicking()
         {
@@ -153,9 +152,11 @@ namespace Velvet.Tests
             _mounted = V.Mount(root, V.Component(ReorderFrameHost, key: "root"));
             yield return WaitRealtime(0.3);
             Assume.That(s_calls, Is.GreaterThan(0), "Precondition: the hook ticked before the reorder");
+            s_setRemoved.Invoke(true);
+            yield return null;
 
             // Act
-            s_setRemoved.Invoke(true);
+            s_setRemoved.Invoke(false);
             yield return null;
             yield return null;
             var callsAfterMove = s_calls;

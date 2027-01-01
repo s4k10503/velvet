@@ -153,14 +153,14 @@ namespace Velvet
             if (component != null && IsAtOrBelow(component, run.Root)) return placed.Recorded > run.FirstRecorded;
             if (component != null && op.Kind is ReconcilePass.OpKind.FiberBegin or ReconcilePass.OpKind.FiberEnd
                 && IsAtOrBelow(run.Root, op.Fiber!)) return op.Kind == ReconcilePass.OpKind.FiberEnd;
-            if (PlaceOf(pass, tree, op, out var atEnd) is not { } place) return null;
-            return tree.PlaceOf(run.Root, out var behindLast) is { } start
-                ? tree.PlaceComesAfterWhereJoined(place, atEnd, start, behindLast)
-                : null;
+            var place = PlaceOf(pass, tree, op, out var atEnd);
+            if (place.IsNone) return null;
+            var start = tree.PlaceOf(run.Root, out var behindLast);
+            return start.IsNone ? null : tree.PlaceComesAfterWhereJoined(place, atEnd, start, behindLast);
         }
 
         // Where the walk of the tree reaches what the op does: in front of the element, or with atEnd behind its last child.
-        private static VisualElement? PlaceOf(
+        private static HostInstance PlaceOf(
             ReconcilePass pass, LogicalElementTree tree, in ReconcilePass.Op op, out bool atEnd)
         {
             atEnd = false;
@@ -171,27 +171,27 @@ namespace Velvet
                     return tree.PlaceOf(op.Fiber!, out atEnd);
                 case ReconcilePass.OpKind.FiberBegin:
                 case ReconcilePass.OpKind.Realign:
-                    return op.Container;
+                    return op.Container.AsInstance();
                 case ReconcilePass.OpKind.PatchPre:
-                    return pass.Patches[op.Index].Element;
+                    return pass.Patches[op.Index].Element.AsInstance();
             }
             atEnd = true;
             switch (op.Kind)
             {
                 case ReconcilePass.OpKind.PatchPost:
                 case ReconcilePass.OpKind.PatchTail:
-                    return pass.Patches[op.Index].Element;
+                    return pass.Patches[op.Index].Element.AsInstance();
                 case ReconcilePass.OpKind.RefDetach:
                 case ReconcilePass.OpKind.PortalEnd:
-                    return op.Child;
+                    return op.Child.AsInstance();
                 case ReconcilePass.OpKind.Insert:
                 case ReconcilePass.OpKind.Swap:
-                    return tree.ParentOf(op.Child) ?? op.Container;
+                    return tree.ParentOf(op.Child.AsInstance()).Or(op.Container.AsInstance());
                 case ReconcilePass.OpKind.RemoveAt:
                 case ReconcilePass.OpKind.RemoveChild:
-                    return op.Container;
+                    return op.Container.AsInstance();
                 default:
-                    return null;
+                    return default;
             }
         }
 

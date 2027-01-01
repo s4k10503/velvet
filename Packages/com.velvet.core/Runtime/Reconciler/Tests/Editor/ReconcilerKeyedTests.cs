@@ -18,8 +18,8 @@ namespace Velvet.Tests
     /// the old tree is removed.</item>
     /// <item>A key whose element type changed is replaced; sibling keys whose type is unchanged keep
     /// their instances and are patched.</item>
-    /// <item>A reorder is achieved with the minimum number of DOM moves: the longest increasing
-    /// subsequence of retained elements acts as unmoved anchors and only the remaining elements move.
+    /// <item>A reorder leaves each retained element that no element ahead of it stood behind where it is, and moves
+    /// the others.
     /// An already-sorted list performs no move and reuses every instance.</item>
     /// <item>Reconciliation runs a head linear scan that stops at the first key mismatch, then resolves
     /// the remainder by map lookup plus the anchor-preserving reorder; a head reorder that breaks the
@@ -142,14 +142,13 @@ namespace Velvet.Tests
             Assert.That(LabelTexts(), Is.EqualTo(new[] { "C", "A", "B" }));
         }
 
+        // GREEN_ON_BASE(characterization): the base also ends in this order.
         [Test]
-        public void Given_KeyedList_When_RotatedSoLisBlockMovesToFront_Then_OrderIsCorrect()
+        public void Given_KeyedList_When_RotatedSoTheOrderedBlockMovesToFront_Then_OrderIsCorrect()
         {
-            // A rotation whose retained LIS is the whole BLOCK [k0..k3] sitting at the FRONT of the live DOM
-            // while the new order wants it at the BACK. The anchors therefore occupy the wrong absolute slots,
-            // so an absolute-index reorder (parent.Insert(slotStart + i, e)) drops the two moved elements among
-            // the anchors and swaps a neighbouring pair (k3/k4). The insertBefore-relative reorder anchors each
-            // move on the already-placed next sibling, so it is correct regardless of where the anchors are.
+            // The block [k0..k3] stays, at the BACK of the live DOM while the new order wants it at the FRONT, so an
+            // absolute-index reorder (parent.Insert(slotStart + i, e)) drops the two moved elements among its rows and
+            // swaps a neighbouring pair (k3/k4).
             // Arrange — establish the live DOM as [4,5,0,1,2,3].
             var domOrder = new VNode[]
             {
@@ -339,12 +338,13 @@ namespace Velvet.Tests
                 "The key whose type is unchanged keeps its instance and is patched");
         }
 
-        #region LIS minimal-move reorder
+        #region Reorder
 
+        // GREEN_ON_BASE(characterization): the base also ends in this order.
         [Test]
-        public void Given_OddEvenInterleave_When_Reordered_Then_LisAnchorsReachTargetOrder()
+        public void Given_OddEvenInterleave_When_Reordered_Then_ReachesTargetOrder()
         {
-            // Arrange — [A,B,C,D,E] -> [B,D,A,C,E]; LIS {A,C,E} anchors, only B,D move
+            // Arrange — [A,B,C,D,E] -> [B,D,A,C,E]; B, D and E stay, A and C move
             var oldTree = Keyed("A", "B", "C", "D", "E");
             var newTree = Keyed("B", "D", "A", "C", "E");
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
@@ -359,7 +359,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_FullReverse_When_Reordered_Then_ReachesReversedOrder()
         {
-            // Arrange — [A,B,C,D] -> [D,C,B,A]; LIS {A} anchors, the rest move
+            // Arrange — [A,B,C,D] -> [D,C,B,A]; D stays, the rest move
             var oldTree = Keyed("A", "B", "C", "D");
             var newTree = Keyed("D", "C", "B", "A");
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
@@ -374,7 +374,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_HeadMovesToTail_When_Reordered_Then_TailAnchorsHoldAndHeadMoves()
         {
-            // Arrange — [A,B,C,D,E] -> [B,C,D,E,A]; LIS {B,C,D,E} anchors, only A moves
+            // Arrange — [A,B,C,D,E] -> [B,C,D,E,A]; only A moves
             var oldTree = Keyed("A", "B", "C", "D", "E");
             var newTree = Keyed("B", "C", "D", "E", "A");
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
@@ -386,10 +386,11 @@ namespace Velvet.Tests
             Assert.That(LabelTexts(), Is.EqualTo(new[] { "B", "C", "D", "E", "A" }));
         }
 
+        // GREEN_ON_BASE(characterization): the base also ends in this order.
         [Test]
-        public void Given_TailMovesToHead_When_Reordered_Then_HeadAnchorsHoldAndTailMoves()
+        public void Given_TailMovesToHead_When_Reordered_Then_ReachesTheRotatedOrder()
         {
-            // Arrange — [A,B,C,D,E] -> [E,A,B,C,D]; LIS {A,B,C,D} anchors, only E moves
+            // Arrange — [A,B,C,D,E] -> [E,A,B,C,D]; E stays, the rest move
             var oldTree = Keyed("A", "B", "C", "D", "E");
             var newTree = Keyed("E", "A", "B", "C", "D");
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
@@ -404,7 +405,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_ReorderWithAddAndRemove_When_Reconciled_Then_StableAnchorsPreserveOrder()
         {
-            // Arrange — [A,B,C,D] -> [C,E,A,B]; remove D, add E, LIS {A,B} anchors
+            // Arrange — [A,B,C,D] -> [C,E,A,B]; remove D, add E, C stays
             var oldTree = Keyed("A", "B", "C", "D");
             var newTree = Keyed("C", "E", "A", "B");
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
@@ -419,7 +420,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_AlreadySortedKeys_When_Reconciled_Then_EveryInstanceReused()
         {
-            // Arrange — [A,B,C,D,E] -> same order with new text; LIS spans all, zero moves
+            // Arrange — [A,B,C,D,E] -> same order with new text; zero moves
             var oldTree = Keyed("A", "B", "C", "D", "E");
             var newTree = new VNode[]
             {
@@ -443,7 +444,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_HeadReorderBreaksLinearScan_When_Reconciled_Then_SortedTailAnchorsAndOnlyHeadMoves()
         {
-            // Arrange — [Z,A,B,C] -> [A,B,C,Z]; the head mismatch breaks Pass 1, LIS {A,B,C} anchors
+            // Arrange — [Z,A,B,C] -> [A,B,C,Z]; the head mismatch breaks Pass 1, and A, B and C stay
             var oldTree = new VNode[]
             {
                 V.Label(text: "Z", key: "z"),
@@ -730,12 +731,12 @@ namespace Velvet.Tests
     /// Specifies the keyed-diff suffix-trim prepass: the symmetric counterpart to the existing head linear
     /// scan. When the tail of the old and new child lists matches (key-equal and patch-compatible) and the
     /// middle that remains after trimming both ends collapses to a single contiguous insert or remove, the
-    /// Pass-2 map build + LIS reorder is skipped entirely — the headline case being a pure prepend.
+    /// Pass-2 map build and reorder is skipped entirely — the headline case being a pure prepend.
     ///
     /// Two contracts are pinned: (1) ORACLE — the final child order equals the new key order for every edit
     /// shape (append / prepend / interior insert / interior remove / head remove / swap / rotation / reverse),
     /// including unkeyed and duplicate-key lists, so the prepass can never reorder differently from the
-    /// pure-LIS path it short-circuits; and (2) the prepass actually fires — a pure prepend rents NO Pass-2
+    /// remainder path it short-circuits; and (2) the prepass actually fires — a pure prepend rents NO Pass-2
     /// buffer (observed via reflection on the pooled <c>oldKeyMap</c>), while a rotation still does.
     /// </summary>
     [TestFixture]
@@ -756,7 +757,7 @@ namespace Velvet.Tests
         }
 
         // Final-order oracle: across every edit shape, the reconciled DOM order must equal the new key order —
-        // the property the suffix-trim prepass must preserve relative to the pure-LIS path.
+        // the property the suffix-trim prepass must preserve relative to the remainder path.
         private static IEnumerable<TestCaseData> OrderOracleCases()
         {
             TestCaseData C(string name, string[] from, string[] to) =>
@@ -833,6 +834,7 @@ namespace Velvet.Tests
             return (int)stack.GetType().GetProperty("Count").GetValue(stack);
         }
 
+        // GREEN_ON_BASE(characterization): the base rents the map for the same shapes.
         [Test]
         public void Given_PurePrepend_When_Reconciled_Then_NoPass2BufferIsRented()
         {
@@ -846,7 +848,7 @@ namespace Velvet.Tests
 
             // Assert — the suffix-trim prepass short-circuited Pass 2, so no oldKeyMap was rented.
             Assert.That(PooledOldKeyMapCount(Reconciler), Is.EqualTo(0),
-                "A pure prepend must skip the Pass-2 map build + LIS (no oldKeyMap rented)");
+                "A pure prepend must skip the Pass-2 map build and reorder (no oldKeyMap rented)");
         }
 
         [Test]
@@ -973,6 +975,7 @@ namespace Velvet.Tests
             Assert.That((Root.childCount, ReferenceEquals(Root.ElementAt(2), tail)), Is.EqualTo((3, false)));
         }
 
+        // GREEN_ON_BASE(characterization): the base rents the map for the same shapes.
         [Test]
         public void Given_Rotation_When_Reconciled_Then_Pass2BufferIsRented()
         {
@@ -981,12 +984,12 @@ namespace Velvet.Tests
             Assume.That(PooledOldKeyMapCount(Reconciler), Is.EqualTo(0),
                 "Precondition: the initial mount rented no Pass-2 buffer");
 
-            // Act — a rotation genuinely needs the LIS reorder, so it must fall through to Pass 2.
+            // Act — a rotation genuinely needs the reorder, so it must fall through to Pass 2.
             Reconciler.Reconcile(Root, Tree("a", "b", "c", "d"), Tree("d", "a", "b", "c"));
 
             // Assert — Pass 2 ran, renting (and returning) exactly one oldKeyMap.
             Assert.That(PooledOldKeyMapCount(Reconciler), Is.EqualTo(1),
-                "A rotation must fall through to the Pass-2 map build + LIS (oldKeyMap rented)");
+                "A rotation must fall through to the Pass-2 map build and reorder (oldKeyMap rented)");
         }
     }
 }

@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -38,7 +37,7 @@ namespace Velvet
         internal void Run() => Rendering(RunToTheEndOrAPark);
 
         // The resume of the render a slice left, then what was due behind it. Returns whether the pass has ended.
-        internal bool Resume(ComponentFiber fiber, VisualElement mountPoint, List<ComponentFiber> owed)
+        internal bool Resume(ComponentFiber fiber, HostInstance mountPoint, List<ComponentFiber> owed)
         {
             _scheduler.ParkedHiddenPass = null;
             var ctx = fiber.Reconciler!.Context;
@@ -172,7 +171,7 @@ namespace Velvet
             ctx.ActivityGivenUp = part.Activity;
             try
             {
-                part.Span.GiveUp(new HashSet<VisualElement>(), boundary: null);
+                part.Span.GiveUp(new HashSet<HostInstance>(), boundary: null);
             }
             finally
             {
@@ -226,7 +225,7 @@ namespace Velvet
                 part.Reads.AddRange(stoppedAt);
                 return;
             }
-            own.GiveUp(new HashSet<VisualElement>(), boundary: null);
+            own.GiveUp(new HashSet<HostInstance>(), boundary: null);
             Action retry = () =>
             {
                 if (fiber is { IsDisposed: false, IsMounted: true, LaneQueue: { Count: 0 } }) FiberWorkLoop.Enrol(fiber, FiberUpdatePriority.Normal);

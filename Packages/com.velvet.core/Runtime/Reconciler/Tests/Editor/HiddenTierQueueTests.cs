@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 
 namespace Velvet.Tests
 {
@@ -29,7 +28,7 @@ namespace Velvet.Tests
             _log = new List<string>();
             _otherWork = false;
             _whileRendering = static () => { };
-            _queue = Queue(new VisualElement());
+            _queue = Queue(new HostInstance(new object()));
         }
 
         [Test]
@@ -136,7 +135,7 @@ namespace Velvet.Tests
         public void Given_NoAnchor_When_AFiberIsQueuedAndTheTierDrained_Then_ItRendersWithoutARegistration()
         {
             // Arrange
-            _queue = Queue(anchor: null);
+            _queue = Queue(anchor: default);
             _queue.Enqueue(_a);
 
             // Act
@@ -148,7 +147,7 @@ namespace Velvet.Tests
 
         private string Log => string.Join(", ", _log);
 
-        private HiddenTierQueue Queue(VisualElement? anchor) => new(_host, anchor, () => _otherWork, due =>
+        private HiddenTierQueue Queue(HostInstance anchor) => new(_host, anchor, () => _otherWork, due =>
         {
             _log.Add(string.Join("+", due.Select(fiber => ReferenceEquals(fiber, _a) ? "a" : "b")));
             _whileRendering();
@@ -166,21 +165,21 @@ namespace Velvet.Tests
                 return due.Count;
             }
 
-            public void Schedule(VisualElement? on, Action callback) => _next.Add(callback);
+            public void Schedule(HostInstance on, Action callback) => _next.Add(callback);
 
             public int CurrentPass => 0;
 
-            public HostPass Enter(VisualElement? on) => default;
+            public HostPass Enter(HostInstance on) => default;
 
             public void Exit(HostPass outer)
             {
             }
 
-            public void Run<T>(VisualElement? on, T state, Action<T> body) => body(state);
+            public void Run<T>(HostInstance on, T state, Action<T> body) => body(state);
 
-            public bool InPassOf(VisualElement? on) => false;
+            public bool InPassOf(HostInstance on) => false;
 
-            public bool RunsAlongside(VisualElement? on, VisualElement? beside) => true;
+            public bool RunsAlongside(HostInstance on, HostInstance beside) => true;
         }
     }
 }

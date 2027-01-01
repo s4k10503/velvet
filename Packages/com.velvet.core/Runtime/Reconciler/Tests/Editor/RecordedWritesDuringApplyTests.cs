@@ -42,7 +42,7 @@ namespace Velvet.Tests
                 seen = parent.childCount;
             });
             ChildListWrites.BeginRecording(_reconciler.Context.Pass);
-            _reconciler.Context.HostCommit.Remove(parent, first);
+            _reconciler.Context.HostCommit.Remove(parent.AsInstance(), first.AsInstance());
             ChildListWrites.EndRecording(_reconciler.Context.Pass);
             return seen;
         }

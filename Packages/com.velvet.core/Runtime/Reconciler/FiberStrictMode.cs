@@ -323,14 +323,14 @@ namespace Velvet
         {
             if (node is ComponentFiber fiber)
             {
-                return fiber.MountPoint is { } mount && _created.TryGetValue(mount, out var renderer)
+                return tree.RowParentOf(fiber).ElementOrNull() is { } mount && _created.TryGetValue(mount, out var renderer)
                     && ReferenceEquals(renderer, fiber.Parent)
                     ? mount
                     : fiber.Parent;
             }
             var element = (VisualElement)node;
             _created.TryGetValue(element, out var owner);
-            return tree.ParentOf(element) is { } parent && _created.TryGetValue(parent, out var above)
+            return tree.ParentOf(element.AsInstance()).ElementOrNull() is { } parent && _created.TryGetValue(parent, out var above)
                 && ReferenceEquals(above, owner)
                 ? parent
                 : owner;
@@ -387,7 +387,7 @@ namespace Velvet
             {
                 if (element != null)
                 {
-                    if (ctx.TakeRefDown(element) is { } taken) refs[element] = taken;
+                    if (ctx.TakeRefDown(element.AsInstance()) is { } taken) refs[element] = taken;
                 }
                 else if (IsShown(fiber!))
                 {
@@ -403,7 +403,7 @@ namespace Velvet
             {
                 if (element != null)
                 {
-                    if (refs.TryGetValue(element, out var taken)) ctx.PutRefBack(element, taken.Callback, taken.Owner);
+                    if (refs.TryGetValue(element, out var taken)) ctx.PutRefBack(element.AsInstance(), taken.Callback, taken.Owner);
                 }
                 else if (IsShown(fiber!))
                 {

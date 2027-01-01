@@ -25,7 +25,7 @@ namespace Velvet
         // Lays out the panels a read by the fiber's layout effects or handles can reach.
         internal static void LayOutFor(ReconcilerContext ctx, ComponentFiber fiber)
             // MUTANT_SURVIVES(unreachable): the flag is read only in LayOut's catch, which no panel the suite mounts reaches.
-            => LayOut(ctx, fiber.MountPoint?.panel, fiber, ownerIsLifecycle: true);
+            => LayOut(ctx, fiber.MountHost.ElementOrNull()?.panel, fiber, ownerIsLifecycle: true);
 
         // Lays out the panels a callback ref attached to element, rendered by owner, can read.
         internal static void LayOutFor(ReconcilerContext ctx, VisualElement element, ComponentFiber? owner)
@@ -110,7 +110,7 @@ namespace Velvet
         // panel is laid out where a fiber or a ref inside it reads, through that fiber's or element's own panel.
         private static void LayOutContextPanels(ReconcilerContext ctx)
         {
-            EnsureLaidOut(ctx.BatchScheduler.Anchor?.panel);
+            EnsureLaidOut(ctx.BatchScheduler.Anchor.ElementOrNull()?.panel);
             foreach (var host in ctx.LayerHosts.Values) EnsureLaidOut(PanelOf(host));
             foreach (var host in ctx.WorldSpaceBindings.Values) EnsureLaidOut(PanelOf(host));
         }

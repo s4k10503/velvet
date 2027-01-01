@@ -58,7 +58,7 @@ namespace Velvet
         public uint? OutlineVersion;
         public EventCallback<GeometryChangedEvent>? OnGeometry;
         public EventCallback<AttachToPanelEvent>? OnAttach;
-        public IVisualElementScheduledItem? StateTick;
+        public ElementPoll? StatePoll;
 
         public RingBinding(VisualElement overlay, VisualElement ringElement, VisualElement offsetElement,
             VisualElement outlineOverlay, VisualElement outlineElement)
@@ -200,11 +200,10 @@ namespace Velvet
             binding.OnAttach = _ => Place(element, binding);
             element.RegisterCallback(binding.OnAttach);
 
-            // The bands sample their element's resolved state once per frame, which carries an animated value
+            // The bands sample their element's resolved state while the panel changes, which carries an animated value
             // onto them as well as the one Place copies, and re-place the outline, whose host an ancestor's
-            // change can move without telling the element. Scheduled on the element, so it pauses while the
-            // element is off a panel.
-            binding.StateTick = element.schedule.Execute(() =>
+            // change can move without telling the element.
+            binding.StatePoll = new ElementPoll(element, () =>
             {
                 if (Differs(Measure(element, binding.Declared), binding.Spec))
                 {
@@ -213,7 +212,8 @@ namespace Velvet
                 }
                 OutlineHosting.Place(element, binding, force: false);
                 SyncElementState(element, binding);
-            }).Every(StyleAnimateDriver.TickMs);
+            }, everyMs: 0, onChange: true);
+            binding.StatePoll.Start();
 
             s_byElement.AddOrUpdate(element, binding);
             Place(element, binding);
@@ -311,7 +311,7 @@ namespace Velvet
             {
                 element.UnregisterCallback(binding.OnAttach);
             }
-            binding.StateTick?.Pause();
+            binding.StatePoll?.Stop();
             // The overlays live in the element's PARENT and in the outline's host rather than in its own subtree,
             // so they do not leave with it — a detach that skipped this would strand a live band.
             ChildListWrites.RemoveFromHierarchy(binding.Overlay);

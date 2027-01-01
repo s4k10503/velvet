@@ -32,8 +32,8 @@ namespace Velvet.Tests
             internal void PlaceAndTakeDown(List<VisualElement> rows, List<ComponentFiber> fibers)
             {
                 Ctx = _context;
-                for (var i = 0; i < rows.Count; i++) PlaceAt(rows[i], fibers[i]);
-                for (var i = 0; i < rows.Count; i++) TakeDownStartingAt(rows[i]);
+                for (var i = 0; i < rows.Count; i++) PlaceAt(rows[i].AsInstance(), fibers[i]);
+                for (var i = 0; i < rows.Count; i++) TakeDownStartingAt(rows[i].AsInstance());
                 RunPlan();
                 Clear();
             }
@@ -42,11 +42,11 @@ namespace Velvet.Tests
             {
             }
 
-            protected override void TakeDown(VisualElement element)
+            protected override void TakeDown(HostInstance element)
             {
             }
 
-            protected override bool IsRoot(VisualElement element) => false;
+            protected override bool IsRoot(HostInstance element) => false;
         }
 
         [TestCase(false)]
@@ -86,8 +86,8 @@ namespace Velvet.Tests
                 var plan = DeletionPlan.Rent();
                 for (var i = 0; i < rows.Count; i++)
                 {
-                    plan.Roots[rows[i]] = new DeletionPlan.PlannedRoot(null, rows[i]);
-                    plan.Steps.Add(new PreOrderTeardown.Step { Element = rows[i] });
+                    plan.Roots[rows[i].AsInstance()] = new DeletionPlan.PlannedRoot(null, rows[i].AsInstance());
+                    plan.Steps.Add(new PreOrderTeardown.Step { Element = rows[i].AsInstance() });
                 }
                 plan.Release();
             };

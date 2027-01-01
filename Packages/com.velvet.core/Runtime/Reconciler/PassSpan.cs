@@ -18,6 +18,8 @@ namespace Velvet
         private readonly List<(IWalkLog Log, object Held)> _logsBefore = new();
         private readonly Dictionary<VisualElement, (VisualElement[]? Rows, int? Marked)> _rows = new();
         private readonly Dictionary<VisualElement, (bool Had, VisualElement? Parent)> _parents = new();
+        private readonly HashSet<VisualElement> _placed = new();
+        private readonly Dictionary<VisualElement, PlacementUnit?> _units = new();
         private readonly Dictionary<VisualElement, bool> _hidesBefore;
         private readonly HashSet<VisualElement> _realignedBefore;
         private readonly int _ops, _patches, _teardowns, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
@@ -66,6 +68,10 @@ namespace Velvet
 
         internal void KeepParent(VisualElement child, bool had, VisualElement? parent) => _parents.TryAdd(child, (had, parent));
 
+        internal void KeepPlaced(VisualElement row) => _placed.Add(row);
+
+        internal void KeepUnit(VisualElement row, PlacementUnit? unit) => _units.TryAdd(row, unit);
+
         internal void Keep()
         {
             _pass.Span = _enclosing;
@@ -73,6 +79,8 @@ namespace Velvet
             {
                 foreach (var (container, before) in _rows) _enclosing._rows.TryAdd(container, before);
                 foreach (var (child, before) in _parents) _enclosing._parents.TryAdd(child, before);
+                _enclosing._placed.UnionWith(_placed);
+                foreach (var (row, before) in _units) _enclosing._units.TryAdd(row, before);
             }
             _keptBefore.UnionWith(_pass.Kept);
             _pass.Kept = _keptBefore;
@@ -82,7 +90,7 @@ namespace Velvet
 
         // created holds the elements the walk made for the primary and recorded no insert of. boundary renders the
         // Suspense, which a read carried from a component mounted here retries.
-        internal void GiveUp(HashSet<VisualElement> created, ComponentFiber? boundary)
+        internal void GiveUp(HashSet<HostInstance> created, ComponentFiber? boundary)
         {
             List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> lanes;
             var asked = new List<ComponentFiber>();
@@ -114,7 +122,7 @@ namespace Velvet
             }
         }
 
-        private void ForgetWhatWaited(HashSet<VisualElement> created)
+        private void ForgetWhatWaited(HashSet<HostInstance> created)
         {
             while (_ctx.DeferredInlineLayoutEffectFibers.Count > _layoutFibers) _ctx.DeferredInlineLayoutEffectFibers.Pop();
             CutTo(_ctx.PendingDrainLayoutEffects, _drainFibers);
@@ -123,7 +131,7 @@ namespace Velvet
             CutTo(_ctx.PendingSettles, _settles);
             for (var i = _portals; i < _ctx.PendingPortalMounts.Count; i++)
             {
-                _ctx.PendingHostPlaceholders.Remove(_ctx.PendingPortalMounts[i].Placeholder);
+                _ctx.PendingHostPlaceholders.Remove(_ctx.PendingPortalMounts[i].Placeholder.Element());
             }
             CutTo(_ctx.PendingPortalMounts, _portals);
             // Ahead of the release, which returns to the pools what the span created.
@@ -132,11 +140,11 @@ namespace Velvet
             for (var i = 0; i < _poolReturns; i++) _ctx.PendingPoolReturns.Enqueue(returns[i]);
             for (var i = _unfinished; i < _pass.Unfinished.Count; i++)
             {
-                if (_pass.Unfinished[i].hierarchy.parent == null) created.Add(_pass.Unfinished[i]);
+                if (_pass.Unfinished[i].hierarchy.parent == null) created.Add(_pass.Unfinished[i].AsInstance());
             }
         }
 
-        private void TakeBackTheOps(HashSet<VisualElement> created)
+        private void TakeBackTheOps(HashSet<HostInstance> created)
         {
             ChildListWrites.CollectCreatedSince(_pass, _ops, created);
             CutTo(_pass.Ops, _ops);
@@ -152,6 +160,12 @@ namespace Velvet
                 if (had) _pass.PendingParent[child] = parent;
                 else _pass.PendingParent.Remove(child);
             }
+            _pass.Placed.ExceptWith(_placed);
+            foreach (var (row, unit) in _units)
+            {
+                if (unit != null) _pass.PlacedIn[row] = unit;
+                else _pass.PlacedIn.Remove(row);
+            }
             foreach (var (container, (rows, marked)) in _rows) ChildListWrites.PutBackRows(_pass, container, rows, marked);
             _pass.HidesDecided.Clear();
             foreach (var (element, hidden) in _hidesBefore) _pass.HidesDecided[element] = hidden;
@@ -159,13 +173,13 @@ namespace Velvet
             _pass.Realigned.UnionWith(_realignedBefore);
             foreach (var element in created)
             {
-                _ctx.PendingZLayerResorts.Remove(element);
-                _ctx.TreeRestyleSeeds.Remove(element);
+                _ctx.PendingZLayerResorts.Remove(element.Element());
+                _ctx.TreeRestyleSeeds.Remove(element.Element());
             }
         }
 
         // With nothing recording, as a discarded pass releases what it created: what these write is their own.
-        private void Release(HashSet<VisualElement> created, List<MountedInPass> mounted)
+        private void Release(HashSet<HostInstance> created, List<MountedInPass> mounted)
         {
             ChildListWrites.Suspend(_pass);
             try

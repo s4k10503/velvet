@@ -313,7 +313,7 @@ namespace Velvet
         // it, rather than because that Suspense's own walk mounted it; null otherwise. GeneralPathReconciler's
         // SetPrimaryHidden reveals the fiber only with that element, so an enclosing Suspense revealing leaves a
         // nested one's fibers hidden.
-        internal UnityEngine.UIElements.VisualElement? HiddenUnder
+        internal HostInstance HiddenUnder
         {
             get => _hiddenUnder;
             set
@@ -323,7 +323,7 @@ namespace Velvet
             }
         }
 
-        private UnityEngine.UIElements.VisualElement? _hiddenUnder;
+        private HostInstance _hiddenUnder;
 
         // The fiber rendering the Suspense that keeps this fiber offscreen; null while it is shown, and under a
         // Suspense no component renders. FiberRenderer.NotifyAsyncResourceCompleted takes it as the Suspense this
@@ -1097,14 +1097,17 @@ namespace Velvet
         internal DetachedMountContext? DetachedMountContext { get; set; }
 
         /// <summary>
-        /// The VisualElement into which this fiber's rendered output is committed as children.
-        /// In wrapper-mounted mode this is a dedicated wrapper VE owned by the fiber; in
-        /// inline-mounted mode (<see cref="IsInlineMounted"/>=true) it is a parent VE shared with
+        /// The host instance into which this fiber's rendered output is committed as children.
+        /// In wrapper-mounted mode this is a dedicated wrapper owned by the fiber; in
+        /// inline-mounted mode (<see cref="IsInlineMounted"/>=true) it is a parent shared with
         /// sibling fibers, with the sub-range
         /// <c>[<see cref="MountSlotStart"/>, <see cref="MountSlotStart"/> + <see cref="MountSlotCount"/>)</c>
         /// owned by this fiber.
         /// </summary>
-        internal UnityEngine.UIElements.VisualElement? MountPoint { get; set; }
+        internal HostInstance MountPoint { get; set; }
+
+        // The instance on screen the rows are children of, which for a Portal's rows is its target.
+        internal HostInstance MountHost => ChildListWrites.HostOf(MountPoint.ElementOrNull()).AsInstance();
 
         /// <summary>
         /// Absolute starting index in <see cref="MountPoint"/>.children at which this fiber's
@@ -1156,18 +1159,15 @@ namespace Velvet
 
         /// <summary>
         /// The Portal placeholder whose children reconcile last reached this fiber, or null for one
-        /// reached outside any Portal. A Portal's top-level Component child mounts inline with the portal
-        /// TARGET as its <see cref="MountPoint"/>, so it is a sibling of the elements a portal teardown
-        /// removes rather than a descendant of any of them; this is what tells the teardown which of the
-        /// several Portals sharing that target the fiber belongs to.
-        /// It is stamped rather than read off <see cref="MountSlotStart"/> because a fiber holding no rows can
-        /// start at the seam between two neighbouring Portals' ranges, where either could hold it.
+        /// reached outside any Portal. A Portal's top-level Component child mounts inline on the Portal's
+        /// container, so it is a sibling of the elements a portal teardown removes rather than a descendant of
+        /// any of them.
         /// Rewritten whenever a reconcile reaches the fiber rather than at creation only, so it names the
         /// Portal of the last reconcile to reach it; a fiber the teardown must reach that carries none is
         /// reached instead through the parent index (ComponentRegistry.DisposeInlineFibersOwnedByPortal owns
         /// which is which).
         /// </summary>
-        internal UnityEngine.UIElements.VisualElement? OwningPortalPlaceholder { get; set; }
+        internal HostInstance OwningPortalPlaceholder { get; set; }
 
         // The presence and key of the AnimatePresence child this fiber was last expanded inside. A presence this
         // fiber, or a fiber below it, first mounts in a render of its own has no emission of that child around

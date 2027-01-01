@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -13,16 +12,16 @@ namespace Velvet
         // An instance per Apply on the stack, so a cleanup that commits another walk takes an instance of its own.
         private static readonly Stack<SuspenseOffscreenCommit> s_pool = new();
 
-        private readonly Dictionary<VisualElement, int> _lastEntry = new();
-        private readonly List<VisualElement> _hidden = new();
-        private readonly HashSet<VisualElement> _hiddenSet = new();
+        private readonly Dictionary<HostInstance, int> _lastEntry = new();
+        private readonly List<HostInstance> _hidden = new();
+        private readonly HashSet<HostInstance> _hiddenSet = new();
         private readonly List<ComponentFiber> _hiddenFibers = new();
         private readonly HashSet<ComponentFiber> _hiding = new();
         private readonly List<(ComponentFiber Fiber, bool Hidden)> _afterTheWalk = new();
-        private VisualElement? _root;
+        private HostInstance _root;
 
         internal static void Apply(ReconcilerContext ctx,
-            List<(int Row, VisualElement Element, bool Hidden)>? displayChanges,
+            List<(int Row, HostInstance Element, bool Hidden)>? displayChanges,
             List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges)
         {
             if (displayChanges == null && offscreenChanges == null) return;
@@ -39,7 +38,7 @@ namespace Velvet
             }
         }
 
-        private void Run(List<(int Row, VisualElement Element, bool Hidden)>? displayChanges,
+        private void Run(List<(int Row, HostInstance Element, bool Hidden)>? displayChanges,
             List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges)
         {
             // An element ends as its last entry leaves it: a Suspense of the walk can reveal an element that the
@@ -53,7 +52,7 @@ namespace Velvet
                     if (!hidden || _lastEntry[element] != i) continue;
                     _hidden.Add(element);
                     _hiddenSet.Add(element);
-                    SuspenseHiddenElements.HoldForHide(element);
+                    SuspenseHiddenElements.HoldForHide(element.Element());
                 }
             }
             // The walk takes a fiber's first hide out of the list's order, so what the list holds for that fiber
@@ -78,7 +77,7 @@ namespace Velvet
                 }
             }
             Disappear();
-            foreach (var element in _hidden) SuspenseHiddenElements.HideHeld(element);
+            foreach (var element in _hidden) SuspenseHiddenElements.HideHeld(element.Element());
             if (_hidden.Count > 0 && Ctx.MayHideAnActivity) Ctx.SettleExitsHiddenByActivities();
             // After the hides: a reveal attaches the refs below it short of an element a Suspense hides, and the walk
             // has just taken those of the elements hidden here off.
@@ -88,9 +87,9 @@ namespace Velvet
                 {
                     var (_, element, hidden) = displayChanges[i];
                     if (hidden || _lastEntry[element] != i) continue;
-                    SuspenseHiddenElements.Reveal(element);
+                    SuspenseHiddenElements.Reveal(element.Element());
                     Ctx.AttachRefsHiddenUnder(element);
-                    ActivityMotions.Show(Ctx, element);
+                    ActivityMotions.Show(Ctx, element.Element());
                 }
                 FocusScopeDriver.FireDeferredAutoFocus(Ctx);
             }
@@ -113,7 +112,7 @@ namespace Velvet
                 _root = root;
                 // Not a root that a commit nested in a cleanup above hid or returned to the pool, which drops its hold:
                 // that commit decided later.
-                if (SuspenseHiddenElements.IsHeldForHide(root)) Visit(root);
+                if (SuspenseHiddenElements.IsHeldForHide(root.Element())) Visit(root);
             }
             // A fiber taken down above returns at once.
             foreach (var fiber in _hiddenFibers) FiberEffects.HideLayoutEffects(fiber);
@@ -125,19 +124,19 @@ namespace Velvet
 
         protected override void TakeDown(ComponentFiber fiber) => FiberEffects.HideLayoutEffects(fiber);
 
-        protected override void TakeDown(VisualElement element)
+        protected override void TakeDown(HostInstance element)
         {
-            ActivityMotions.Hold(Ctx, element);
-            DndActivityDriver.Hide(element, Ctx);
+            ActivityMotions.Hold(Ctx, element.Element());
+            DndActivityDriver.Hide(element.Element(), Ctx);
             Ctx.DetachRefWhileHidden(element);
         }
 
-        protected override bool IsRoot(VisualElement element) => _hiddenSet.Contains(element);
+        protected override bool IsRoot(HostInstance element) => _hiddenSet.Contains(element);
 
         // Where a commit nested in a cleanup the walk ran took the root's hold, the rest of the root is left to it, as
         // Disappear leaves a root whose hold such a commit took before the walk got there: what the walk has still to
         // reach can be back in the pool, or rented again for an element that commit mounted.
-        protected override bool WalksOn() => SuspenseHiddenElements.IsHeldForHide(_root!);
+        protected override bool WalksOn() => SuspenseHiddenElements.IsHeldForHide(_root.Element());
 
         protected override void Clear()
         {
@@ -149,7 +148,7 @@ namespace Velvet
             _hiding.Clear();
             _afterTheWalk.Clear();
             // MUTANT_SURVIVES(equivalent): Disappear writes the root ahead of every Visit that reads it.
-            _root = null;
+            _root = default;
         }
     }
 }

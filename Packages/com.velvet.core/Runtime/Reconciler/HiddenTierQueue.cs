@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -10,14 +9,14 @@ namespace Velvet
     internal sealed class HiddenTierQueue
     {
         private readonly IHostScheduler _host;
-        private readonly VisualElement? _anchor;
+        private readonly HostInstance _anchor;
         private readonly Func<bool> _otherTiersHoldWork;
         private readonly Action<List<ComponentFiber>> _render;
         private List<ComponentFiber> _queued = new();
         private bool _registered;
         private bool _putOff;
 
-        internal HiddenTierQueue(IHostScheduler host, VisualElement? anchor, Func<bool> otherTiersHoldWork,
+        internal HiddenTierQueue(IHostScheduler host, HostInstance anchor, Func<bool> otherTiersHoldWork,
             Action<List<ComponentFiber>> render)
         {
             _host = host;
@@ -61,7 +60,7 @@ namespace Velvet
 
         private void Register()
         {
-            if (_registered || _anchor == null) return;
+            if (_registered || _anchor.IsNone) return;
             _registered = true;
             _host.Schedule(_anchor, () =>
             {

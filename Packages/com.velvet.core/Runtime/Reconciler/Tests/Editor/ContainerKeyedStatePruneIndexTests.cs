@@ -25,8 +25,8 @@ namespace Velvet.Tests
         private static (bool Indexed, bool Names) IndexNames(ReconcilerContext ctx, string field, VisualElement element)
         {
             var index = typeof(ReconcilerContext).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(ctx)
-                as HashSet<VisualElement>;
-            return (index != null, index != null && index.Contains(element));
+                as HashSet<HostInstance>;
+            return (index != null, index != null && index.Contains(element.AsInstance()));
         }
 
         // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
@@ -38,13 +38,13 @@ namespace Velvet.Tests
             var ctx = new ReconcilerContext();
             var boundary = new ComponentFiber();
             var container = new VisualElement();
-            ctx.SetSuspenseFallbackShown(boundary, container, null, 1, s_record);
+            ctx.SetSuspenseFallbackShown(boundary, container.AsInstance(), default, 1, s_record);
 
             // Act
-            ctx.PruneSuspenseContainerState(container);
+            ctx.PruneSuspenseContainerState(container.AsInstance());
 
             // Assert
-            Assert.That(ctx.SuspenseRecordAt(boundary, container, null, 1), Is.Null);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container.AsInstance(), default, 1), Is.Null);
         }
 
         // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
@@ -55,13 +55,13 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var container = new VisualElement();
-            ctx.SetSuspenseFallbackShown(null, container, null, 1, s_record);
+            ctx.SetSuspenseFallbackShown(null, container.AsInstance(), default, 1, s_record);
 
             // Act
-            ctx.PruneSuspenseContainerState(container);
+            ctx.PruneSuspenseContainerState(container.AsInstance());
 
             // Assert
-            Assert.That(ctx.SuspenseRecordAt(null, container, null, 1), Is.Null);
+            Assert.That(ctx.SuspenseRecordAt(null, container.AsInstance(), default, 1), Is.Null);
         }
 
         // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
@@ -74,13 +74,13 @@ namespace Velvet.Tests
             var boundary = new ComponentFiber();
             var container = new VisualElement();
             var scope = new VisualElement();
-            ctx.SetSuspenseFallbackShown(boundary, container, scope, 1, s_record);
+            ctx.SetSuspenseFallbackShown(boundary, container.AsInstance(), scope.AsInstance(), 1, s_record);
 
             // Act
-            ctx.PruneSuspenseContainerState(scope);
+            ctx.PruneSuspenseContainerState(scope.AsInstance());
 
             // Assert
-            Assert.That(ctx.SuspenseRecordAt(boundary, container, scope, 1), Is.Null);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container.AsInstance(), scope.AsInstance(), 1), Is.Null);
         }
 
         // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
@@ -92,13 +92,13 @@ namespace Velvet.Tests
             var ctx = new ReconcilerContext();
             var boundary = new ComponentFiber();
             var container = new VisualElement();
-            ctx.SetSuspenseFallbackShown(boundary, container, null, 1, s_record);
+            ctx.SetSuspenseFallbackShown(boundary, container.AsInstance(), default, 1, s_record);
 
             // Act
-            ctx.PruneSuspenseContainerState(new VisualElement());
+            ctx.PruneSuspenseContainerState(new VisualElement().AsInstance());
 
             // Assert
-            Assert.That(ctx.SuspenseRecordAt(boundary, container, null, 1), Is.Not.Null);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container.AsInstance(), default, 1), Is.Not.Null);
         }
 
         [Test]
@@ -107,10 +107,10 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var container = new VisualElement();
-            ctx.SetSuspenseFallbackShown(new ComponentFiber(), container, null, 1, s_record);
+            ctx.SetSuspenseFallbackShown(new ComponentFiber(), container.AsInstance(), default, 1, s_record);
 
             // Act
-            ctx.PruneSuspenseContainerState(container);
+            ctx.PruneSuspenseContainerState(container.AsInstance());
 
             // Assert
             Assert.That(IndexNames(ctx, "_suspenseContainers", container), Is.EqualTo((true, false)));
@@ -125,16 +125,16 @@ namespace Velvet.Tests
             var ctx = new ReconcilerContext();
             var boundary = new ComponentFiber();
             var container = new VisualElement();
-            ctx.SetSuspenseFallbackShown(boundary, container, null, 1, s_record);
+            ctx.SetSuspenseFallbackShown(boundary, container.AsInstance(), default, 1, s_record);
             var before = ctx.RecordsOf(boundary);
-            ctx.PruneSuspenseContainerState(container);
+            ctx.PruneSuspenseContainerState(container.AsInstance());
             ctx.RestoreRecordsOf(boundary, before);
 
             // Act
-            ctx.PruneSuspenseContainerState(container);
+            ctx.PruneSuspenseContainerState(container.AsInstance());
 
             // Assert
-            Assert.That(ctx.SuspenseRecordAt(boundary, container, null, 1), Is.Null);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container.AsInstance(), default, 1), Is.Null);
         }
 
         [Test]
@@ -143,10 +143,10 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var parent = new VisualElement();
-            ctx.RegisterPresenceState((new ComponentFiber(), parent, 1L));
+            ctx.RegisterPresenceState((new ComponentFiber(), parent.AsInstance(), 1L));
 
             // Act
-            ctx.PrunePresenceParentElementState(parent);
+            ctx.PrunePresenceParentElementState(parent.AsInstance());
 
             // Assert
             Assert.That(ctx.PresenceStates.Count, Is.EqualTo(0));
@@ -158,7 +158,7 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var boundary = new ComponentFiber();
-            ctx.RegisterPresenceState((boundary, new VisualElement(), 1L));
+            ctx.RegisterPresenceState((boundary, new VisualElement().AsInstance(), 1L));
 
             // Act
             ctx.PrunePresenceBoundaryState(boundary);
@@ -173,11 +173,11 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var placeholder = new VisualElement();
-            var state = ctx.RegisterPresenceState((new ComponentFiber(), new VisualElement(), 1L));
-            ctx.SetPresenceOwningPortal(state, placeholder);
+            var state = ctx.RegisterPresenceState((new ComponentFiber(), new VisualElement().AsInstance(), 1L));
+            ctx.SetPresenceOwningPortal(state, placeholder.AsInstance());
 
             // Act
-            ctx.PrunePresencePortalState(placeholder);
+            ctx.PrunePresencePortalState(placeholder.AsInstance());
 
             // Assert
             Assert.That(ctx.PresenceStates.Count, Is.EqualTo(0));
@@ -188,10 +188,10 @@ namespace Velvet.Tests
         {
             // Arrange
             var ctx = new ReconcilerContext();
-            ctx.RegisterPresenceState((new ComponentFiber(), new VisualElement(), 1L));
+            ctx.RegisterPresenceState((new ComponentFiber(), new VisualElement().AsInstance(), 1L));
 
             // Act
-            ctx.PrunePresenceParentElementState(new VisualElement());
+            ctx.PrunePresenceParentElementState(new VisualElement().AsInstance());
 
             // Assert
             Assert.That(ctx.PresenceStates.Count, Is.EqualTo(1));
@@ -204,12 +204,12 @@ namespace Velvet.Tests
             var ctx = new ReconcilerContext();
             var parent = new VisualElement();
             var boundary = new ComponentFiber();
-            ctx.RegisterPresenceState((boundary, parent, 1L));
+            ctx.RegisterPresenceState((boundary, parent.AsInstance(), 1L));
             ctx.PrunePresenceBoundaryState(boundary);
-            ctx.RegisterPresenceState((new ComponentFiber(), parent, 2L));
+            ctx.RegisterPresenceState((new ComponentFiber(), parent.AsInstance(), 2L));
 
             // Act
-            ctx.PrunePresenceParentElementState(parent);
+            ctx.PrunePresenceParentElementState(parent.AsInstance());
 
             // Assert
             Assert.That(ctx.PresenceStates.Count, Is.EqualTo(0));
@@ -221,10 +221,10 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var parent = new VisualElement();
-            ctx.RegisterPresenceState((new ComponentFiber(), parent, 1L));
+            ctx.RegisterPresenceState((new ComponentFiber(), parent.AsInstance(), 1L));
 
             // Act
-            ctx.PrunePresenceParentElementState(parent);
+            ctx.PrunePresenceParentElementState(parent.AsInstance());
 
             // Assert
             Assert.That(IndexNames(ctx, "_presenceParents", parent), Is.EqualTo((true, false)));

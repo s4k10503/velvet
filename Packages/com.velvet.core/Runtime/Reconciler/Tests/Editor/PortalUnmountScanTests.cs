@@ -12,9 +12,9 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies that an update removing many sibling Portals costs the same per Portal from one count of them to the
     /// next, read as counts over that update at three counts: how often the target the Portals share is read, how often
-    /// the Portals' rows are looked up, how often the recorded ranges are, and how often the slots of the components the
-    /// Portals hold are written. A cost per Portal that grows with the count
-    /// shows as a difference between consecutive counts that grows too.
+    /// the Portals' rows are looked up, and how often the Portals' records are. A cost per Portal that grows with the count
+    /// shows as a difference between consecutive counts that grows too. And that it writes the slots of no component the
+    /// Portals hold.
     /// </summary>
     [TestFixture]
     internal sealed class PortalUnmountScanTests
@@ -54,16 +54,16 @@ namespace Velvet.Tests
             public override bool Equals(object obj) => ReferenceEquals(this, obj);
         }
 
-        private sealed class CountedLookups<T> : IEqualityComparer<T> where T : class
+        private sealed class CountedLookups<T> : IEqualityComparer<T>
         {
             public int Hashes;
 
-            public bool Equals(T x, T y) => ReferenceEquals(x, y);
+            public bool Equals(T x, T y) => EqualityComparer<T>.Default.Equals(x, y);
 
             public int GetHashCode(T obj)
             {
                 Hashes++;
-                return RuntimeHelpers.GetHashCode(obj);
+                return EqualityComparer<T>.Default.GetHashCode(obj);
             }
         }
 
@@ -116,18 +116,17 @@ namespace Velvet.Tests
             return V.Div(children: children);
         }
 
-        // Beside a component, as in SiblingPortalsBesideAComponent.
+        // With no component beside the Portals the flat diff removes them one at a time.
         [Component(Compiler = false)]
-        private static VNode SiblingPortalsHoldingAComponent()
+        private static VNode SiblingPortalsHoldingAComponentAlone()
         {
             var (count, setCount) = Hooks.UseState(s_initial);
             s_setCount = setCount;
-            var portals = new VNode[count + 1];
+            var portals = new VNode[count];
             for (var i = 0; i < count; i++)
             {
                 portals[i] = V.Portal(s_target, children: new VNode[] { V.Component(Child, key: "c") }, key: "p" + i);
             }
-            portals[count] = V.Component(Child, key: "beside");
             return V.Div(children: portals);
         }
 
@@ -148,6 +147,19 @@ namespace Velvet.Tests
                 });
             }
             return V.Div(children: elements);
+        }
+
+        // No Portal: the update takes out the row the component stands behind.
+        [Component(Compiler = false)]
+        private static VNode ComponentBehindARow()
+        {
+            var (count, setCount) = Hooks.UseState(s_initial);
+            s_setCount = setCount;
+            return V.Div(children: new VNode[]
+            {
+                count > 0 ? V.Label(text: "r", key: "r") : null,
+                V.Component(Child, key: "c"),
+            });
         }
 
         [Component(Compiler = false)]
@@ -179,6 +191,10 @@ namespace Velvet.Tests
         {
             s_initial = count;
             s_target = target;
+            // A pooled deletion's tables hash a lookup only once an entry has been put in them, so each count starts with no
+            // instance that another one, or another fixture, left.
+            EmptyPool<DeletionCommit>();
+            EmptyPool<DeletionPlan>();
             using var mounted = V.Mount(new VisualElement(), V.Component(host));
             mounted.DrainForTest();
             arrange(mounted);
@@ -186,6 +202,12 @@ namespace Velvet.Tests
             s_setCount.Invoke(0);
             mounted.DrainForTest();
             return read() - before;
+        }
+
+        private static void EmptyPool<T>()
+        {
+            var pool = typeof(T).GetField("s_pool", BindingFlags.Static | BindingFlags.NonPublic);
+            ((Stack<T>)pool.GetValue(null)).Clear();
         }
 
         private static int TargetReadsWhileUnmounting(int count)
@@ -203,23 +225,27 @@ namespace Velvet.Tests
         private static int RowLookupsInElementsOfTheirOwnWhileUnmounting(int count)
             => CountedWhileUnmounting(PortalsInElementsOfTheirOwn, count, new VisualElement(), () => s_rowHashes, _ => { });
 
-        // The recorded ranges are read through a table keyed by placeholder.
-        private static int RangeLookupsWhileUnmounting(int count)
+        // The Portals' records are read through a table keyed by placeholder.
+        private static int RecordLookupsWhileUnmounting(int count)
         {
-            var lookups = new CountedLookups<VisualElement>();
+            var lookups = new CountedLookups<HostInstance>();
             var swapped = false;
             var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes,
-                mounted => swapped = Swap(mounted.Root.Reconciler.Context.PortalState.Stored, "_map", lookups));
+                mounted => swapped = Swap(mounted.Root.Reconciler.Context.PortalState, "_map", lookups));
             return swapped ? counted : -1;
         }
 
         // Each write of a component's slots looks the component up in the journal's table of them.
-        private static int SlotWritesWhileUnmounting(int count)
+        private static int SlotWritesWhileUnmounting(Func<VNode> host, int count)
         {
             var lookups = new CountedLookups<ComponentFiber>();
             var swapped = false;
-            var counted = CountedWhileUnmounting(SiblingPortalsHoldingAComponent, count, new VisualElement(), () => lookups.Hashes,
-                mounted => swapped = Swap(JournalWrites(mounted), "Slots", lookups));
+            var counted = CountedWhileUnmounting(host, count, new VisualElement(), () => lookups.Hashes, mounted =>
+            {
+                swapped = Swap(JournalWrites(mounted), "Slots", lookups);
+                // The journal then records the writes made while the pass applies too.
+                mounted.Root.Reconciler.Context.Pass.Journal.NotePark();
+            });
             return swapped ? counted : -1;
         }
 
@@ -237,9 +263,13 @@ namespace Velvet.Tests
 
         // Puts a table counting its lookups in place of the one owner's private field holds, entries and all; false where
         // there is no owner or it has no such field.
-        private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups) where T : class
+        private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups)
         {
-            var field = owner?.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo field = null;
+            for (var type = owner?.GetType(); type != null && field == null; type = type.BaseType)
+            {
+                field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            }
             if (field == null) return false;
             var table = (IDictionary)Activator.CreateInstance(field.FieldType, lookups);
             foreach (DictionaryEntry entry in (IDictionary)field.GetValue(owner)) table.Add(entry.Key, entry.Value);
@@ -258,7 +288,7 @@ namespace Velvet.Tests
             return second > first ? third - second - (second - first) : int.MinValue;
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base reads the target as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -272,7 +302,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base looks the rows up as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -286,7 +316,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base looks the rows up as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsUnderAnElementWithARef_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -300,12 +330,11 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
-        public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheRangesAreLookedUpAsOftenPerPortalAtThreeCounts()
+        public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheirRecordsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
             // Arrange
-            Func<int, int> lookups = RangeLookupsWhileUnmounting;
+            Func<int, int> lookups = RecordLookupsWhileUnmounting;
 
             // Act
             var growth = GrowthOfTheGrowth(lookups);
@@ -314,20 +343,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        [Test]
-        public void Given_SiblingPortalsHoldingAComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheComponentsSlotsAreWrittenAsOftenPerPortalAtThreeCounts()
-        {
-            // Arrange
-            Func<int, int> writes = SlotWritesWhileUnmounting;
-
-            // Act
-            var growth = GrowthOfTheGrowth(writes);
-
-            // Assert
-            Assert.That(growth, Is.EqualTo(0));
-        }
-
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsHoldingAnEmptyComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -341,7 +357,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_PortalsInElementsOfTheirOwn_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -353,6 +369,51 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(growth, Is.EqualTo(0));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds each Portal's components in a container of the Portal's own, and
+        // this pins that no other Portal's removal moves them; red where they are held on the target they share.
+        [Test]
+        public void Given_SiblingPortalsHoldingAComponentEach_When_AnUpdateRemovesThemAll_Then_NoComponentsSlotsAreWritten()
+        {
+            // Arrange
+            Func<VNode> host = SiblingPortalsHoldingAComponentAlone;
+
+            // Act
+            var writes = SlotWritesWhileUnmounting(host, 3 * Step);
+
+            // Assert
+            Assert.That(writes, Is.EqualTo(0));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds each Portal's components in a container of the Portal's own, and
+        // this pins that no other Portal's removal moves them; red where they are held on the target they share.
+        [Test]
+        public void Given_PortalsInElementsOfTheirOwn_When_AnUpdateRemovesThemAll_Then_NoComponentsSlotsAreWritten()
+        {
+            // Arrange
+            Func<VNode> host = PortalsInElementsOfTheirOwn;
+
+            // Act
+            var writes = SlotWritesWhileUnmounting(host, 3 * Step);
+
+            // Assert
+            Assert.That(writes, Is.EqualTo(0));
+        }
+
+        // GREEN_ON_BASE(characterization): the two cases above read zero, and this pins that the count they read moves when
+        // a component's slots are written; red where FiberPassJournal.RecordSlots records nothing.
+        [Test]
+        public void Given_AComponentBehindARow_When_AnUpdateRemovesTheRow_Then_ItsSlotsAreWritten()
+        {
+            // Arrange
+            Func<VNode> host = ComponentBehindARow;
+
+            // Act
+            var writes = SlotWritesWhileUnmounting(host, 1);
+
+            // Assert
+            Assert.That(writes, Is.GreaterThan(0));
         }
     }
 }

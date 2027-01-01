@@ -73,7 +73,7 @@ namespace Velvet.TestUtilities
                 Add($"{label} slots", () => $"{fiber.MountSlotStart},{fiber.MountSlotCount}");
                 Add($"{label} previous tree", () => fiber.PreviousTree);
                 Add($"{label} pending old tree", () => fiber.PendingOldTree);
-                Add($"{label} owning portal", () => fiber.OwningPortalPlaceholder);
+                Add($"{label} owning portal", () => fiber.OwningPortalPlaceholder.Value);
                 Add($"{label} boundary state", () => FiberBoundaryState.Of(fiber));
             }
             foreach (var (container, tenancy) in ComponentRegistryProbe.Tenancies(registry))
@@ -203,7 +203,7 @@ namespace Velvet.TestUtilities
             var tenancies = new List<(VisualElement, InlineTenancy)>();
             foreach (DictionaryEntry entry in (IDictionary)Field(registry, "_tenancies"))
             {
-                tenancies.Add(((VisualElement)entry.Key, (InlineTenancy)entry.Value!));
+                tenancies.Add((((HostInstance)entry.Key).Element(), (InlineTenancy)entry.Value!));
             }
             return tenancies;
         }

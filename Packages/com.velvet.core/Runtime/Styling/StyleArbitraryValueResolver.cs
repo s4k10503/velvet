@@ -3338,7 +3338,8 @@ namespace Velvet
         internal static bool DeclaresOwn(VisualElement element, HeldSlot slot)
         {
             var longhand = HeldSlotGroups.LonghandOf(slot);
-            foreach (var cls in element.GetClasses())
+            // As a list, whose enumerator is not boxed: a dashed divider asks this on each read of its colour.
+            foreach (var cls in element.GetClasses() as List<string> ?? new List<string>(element.GetClasses()))
             {
                 if (!StyleUtilityProperties.TryGet(cls, out var rule))
                 {

@@ -184,7 +184,7 @@ namespace Velvet.Tests
             var label = new Label("x");
             parent.Add(label);
             ChildListWrites.BeginRecording(_reconciler.Context.Pass);
-            owner.Context.HostCommit.Remove(parent, label);
+            owner.Context.HostCommit.Remove(parent.AsInstance(), label.AsInstance());
 
             // Act
             owner.Dispose();

@@ -775,9 +775,9 @@ namespace Velvet
         // (RenderCommitAllocationTests).
         private static void ScheduleStandaloneFlush(ComponentFiber fiber)
         {
-            // MUTANT_SURVIVES(equivalent, equality): the only caller is the branch of ScheduleFlush that a fiber with no Reconciler takes, and the FlushState scheduled below returns at FlushFiber's IsMounted check for it (Mount runs only on a fiber just created, so it is never mounted again), so scheduling it or not changes nothing; Schedule also does nothing for a null MountPoint.
-            if (fiber.MountPoint == null) return;
-            HostSchedulers.For(fiber).Schedule(fiber.MountPoint, () => FlushState(fiber));
+            // MUTANT_SURVIVES(equivalent, equality): the only caller is the branch of ScheduleFlush that a fiber with no Reconciler takes, and the FlushState scheduled below returns at FlushFiber's IsMounted check for it (Mount runs only on a fiber just created, so it is never mounted again), so scheduling it or not changes nothing; Schedule also does nothing where MountPoint is none.
+            if (fiber.MountPoint.IsNone) return;
+            HostSchedulers.For(fiber).Schedule(fiber.MountHost, () => FlushState(fiber));
         }
 
         // Flushes the dirty state and runs RenderAndReconcile + the layout-effect commit.
@@ -1074,7 +1074,7 @@ namespace Velvet
             // re-rendering an enclosing has- element; re-derive the registered has- elements now that the
             // DOM mutations are committed so a has- ancestor that did not itself reconcile is not left stale.
             // Scoped to this flush's region (the fiber's MountPoint subtree) — see RefreshHasVariants.
-            FiberWave.RefreshHasVariants(fiber.Reconciler?.Context, fiber.MountPoint);
+            FiberWave.RefreshHasVariants(fiber.Reconciler?.Context, fiber.MountHost);
         }
 
         // Renders the flushed fiber and, where its pass completed, settles the transition it landed and renders what
@@ -1139,8 +1139,8 @@ namespace Velvet
         // the root fiber resolve to the same VE-root; a detached host resolves to a different one.
         private static bool IsHostDetachedFromRoot(ComponentFiber fiber)
         {
-            var host = fiber.MountPoint;
-            if (host == null) return false;
+            var host = fiber.MountHost;
+            if (host.IsNone) return false;
 
             // Walk to the nearest MOUNT ROOT: the app root (Parent == null) or a detached-mount top (a Portal's
             // drained children / a VirtualList's controller items, which legitimately mount into a SEPARATE
@@ -1151,10 +1151,10 @@ namespace Velvet
             {
                 mountRoot = mountRoot.Parent;
             }
-            var rootHost = mountRoot.MountPoint;
-            if (rootHost == null) return false;
+            var rootHost = mountRoot.MountHost;
+            if (rootHost.IsNone) return false;
 
-            return VeRoot(host) != VeRoot(rootHost);
+            return VeRoot(host.Element()) != VeRoot(rootHost.Element());
         }
 
         private static UnityEngine.UIElements.VisualElement VeRoot(UnityEngine.UIElements.VisualElement ve)
@@ -1188,7 +1188,7 @@ namespace Velvet
             if (!fiber.IsMounted) return;
             if (fiber.Reconciler == null) return;
             var mountPoint = fiber.MountPoint;
-            if (mountPoint == null) return;
+            if (mountPoint.IsNone) return;
             if (!fiber.Reconciler.HasPendingWork) return;
             if (fiber.IsOffscreen)
             {
@@ -1234,7 +1234,7 @@ namespace Velvet
                         // time-sliced flush that toggled a descendant's class / controlled value reflects on a
                         // has- ancestor that did not itself reconcile. Scoped to this flush's region (the fiber's
                         // MountPoint subtree) — see RefreshHasVariants.
-                        FiberWave.RefreshHasVariants(resumeContext, fiber.MountPoint);
+                        FiberWave.RefreshHasVariants(resumeContext, fiber.MountHost);
                     }
                 }
                 finally
@@ -1443,7 +1443,7 @@ namespace Velvet
             context.DeferredInlineLayoutEffectFibers.Clear();
             context.PendingDrainLayoutEffects.Clear();
             context.PendingZLayerResorts.Clear();
-            var created = new HashSet<UnityEngine.UIElements.VisualElement>();
+            var created = new HashSet<HostInstance>();
             foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
             created.UnionWith(ChildListWrites.Abandon(pass));
             context.ParkedRenders.Clear();
@@ -1527,7 +1527,7 @@ namespace Velvet
         // Resumes the parked slice and, where the pass completes, settles the transition it landed and renders what that
         // settle owes, ahead of the effect commit. Returns whether the pass completed.
         internal static bool ResumeSlice(
-            ComponentFiber fiber, UnityEngine.UIElements.VisualElement mountPoint, List<ComponentFiber> owed)
+            ComponentFiber fiber, HostInstance mountPoint, List<ComponentFiber> owed)
         {
             // Resume at the budget the starting lane chose so a Transition slice keeps time-slicing.
             // An inline-mount fiber commits its child-count delta incrementally across resume slices, so
@@ -1569,7 +1569,6 @@ namespace Velvet
                     // would otherwise leak its own +-1 into this fiber's delta exactly like
                     // FiberCommitWork.ReconcileOwnRows's own measurement — see
                     // LogicalMountPointChildCount.
-                    resumeContext.HostCommit.CatchUpWithTarget(fiber);
                     var slice = new FiberCommitWork.RowCountWindow(fiber);
                     fiber.Reconciler.ContinueReconcileWork(ResumeBudget(fiber));
                     resumeContext.HostCommit.CloseRows(fiber, slice);
@@ -1609,7 +1608,7 @@ namespace Velvet
 
         // Kept out of ContinueReconcile, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).
-        private static void ScheduleNextSlice(UnityEngine.UIElements.VisualElement mountPoint, ComponentFiber fiber)
+        private static void ScheduleNextSlice(HostInstance mountPoint, ComponentFiber fiber)
         {
             var host = HostSchedulers.For(fiber);
             host.Schedule(mountPoint, () => host.Run(mountPoint, fiber, ContinueReconcile));

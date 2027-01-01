@@ -88,7 +88,7 @@ namespace Velvet
             {
                 foreach (var info in _ctx.PortalState.Values)
                 {
-                    Need(info.Target?.panel);
+                    Need(info.Target.ElementOrNull()?.panel);
                 }
             }
             if (_askedSinceSync.Count > 0)

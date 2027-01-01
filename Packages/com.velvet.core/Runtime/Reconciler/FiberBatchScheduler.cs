@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -142,7 +141,7 @@ namespace Velvet
         // descendant's MountPoint can detach from the panel before the next frame, which stops a
         // scheduled item registered on it and would strand still-mounted fibers that joined the same
         // batch; the root mount element outlives every descendant in the tree.
-        private VisualElement? _anchor;
+        private HostInstance _anchor;
 
         // Number of callbacks either tier registered with the panel scheduler since construction, however many
         // fibers each one serves. Exposed for tests that assert coalescing; not used by production.
@@ -185,7 +184,7 @@ namespace Velvet
 
         // Records the tree-stable element on which drain callbacks are registered. Called once when the
         // root fiber that owns this context mounts.
-        internal void SetAnchor(VisualElement anchor)
+        internal void SetAnchor(HostInstance anchor)
         {
             _anchor = anchor;
             _hidden = new HiddenTierQueue(Host, anchor, OtherTiersHoldWork, RenderHidden);
@@ -252,7 +251,7 @@ namespace Velvet
 
         // Also hosts the passive-effect drain (FiberEffects.ScheduleRunEffects): that callback serves the
         // whole context too, so it needs the same tree stability the tier drains do.
-        internal VisualElement? Anchor => _anchor;
+        internal HostInstance Anchor => _anchor;
 
         // Registers a probe reporting whether a reconcile pass is currently on the stack. Called once by the
         // owning Reconciler so FlushImmediate can block a synchronous discrete-event flush during
@@ -280,7 +279,7 @@ namespace Velvet
         // (Normal / Urgent priority) and registers the single shared drain callback if not already pending.
         internal void ScheduleImmediate(ComponentFiber fiber)
         {
-            if (fiber?.MountPoint == null) return;
+            if (fiber == null || fiber.MountPoint.IsNone) return;
             // Monotonic mid-drain intake marker for the delayed drain's boundary pass: a net count
             // comparison would be masked when the drain's own commits also REMOVED entries (an
             // unmount, a subsume) or when the write dedups onto a fiber already queued.
@@ -332,7 +331,7 @@ namespace Velvet
 
         private void ArmImmediateDrain()
         {
-            if (_immediateScheduled || _anchor == null) return;
+            if (_immediateScheduled || _anchor.IsNone) return;
             _immediateScheduled = true;
             ScheduledCallbackCount++;
             Host.Schedule(_anchor, _runImmediateCallback);
@@ -368,7 +367,7 @@ namespace Velvet
         // time. The drain commits that urgent update ahead of the entries it takes (DrainDelayedTierWork).
         internal void ScheduleDelayed(ComponentFiber fiber)
         {
-            if (fiber?.MountPoint == null) return;
+            if (fiber == null || fiber.MountPoint.IsNone) return;
             var admission = EarliestHeldWith(fiber) ?? (Host.InPassOf(_anchor) ? AdmissionForNextPass() : Unadmitted());
             if (_delayedEntries.TryAdd(fiber, admission)) _delayedOrder.Add(fiber);
             else _delayedEntries[fiber] = admission;
@@ -474,7 +473,7 @@ namespace Velvet
             _parked.RemoveAll(static fiber => !fiber.IsMounted || fiber.Reconciler?.HasPendingWork != true);
             foreach (var fiber in _parked)
             {
-                if (!fiber.IsOffscreen && Host.RunsAlongside(fiber.MountPoint, _anchor)) return true;
+                if (!fiber.IsOffscreen && Host.RunsAlongside(fiber.MountHost, _anchor)) return true;
             }
             return false;
         }
@@ -514,7 +513,7 @@ namespace Velvet
 
         private void Register(Action callback)
         {
-            if (_anchor == null) return;
+            if (_anchor.IsNone) return;
             ScheduledCallbackCount++;
             Host.Schedule(_anchor, callback);
         }
@@ -526,7 +525,7 @@ namespace Velvet
         internal void RunInNextFrame(Action run, bool droppable)
         {
             var anchor = _anchor;
-            if (anchor == null) return;
+            if (anchor.IsNone) return;
             if (droppable && _consecutiveThrowingDrains >= ConsecutiveThrowingDrainLimit) return;
             var handOn = new HandOn(this, run, droppable, _handOnGeneration);
             var host = Host;
@@ -1128,7 +1127,7 @@ namespace Velvet
         {
             var place = tree.PlaceOf(fiber, out var behindLast);
             var otherPlace = tree.PlaceOf(other, out var otherBehindLast);
-            return place != null && otherPlace != null
+            return !place.IsNone && !otherPlace.IsNone
                 && tree.PlaceComesAfter(place, behindLast, otherPlace, otherBehindLast);
         }
 
@@ -1235,7 +1234,7 @@ namespace Velvet
             _externalStoreRenderQueued = false;
             _immediateScheduled = false;
             _hidden = null;
-            _anchor = null;
+            _anchor = default;
             _onDrainBegin = null;
             _onDrainEnd = null;
             IsDisposed = true;

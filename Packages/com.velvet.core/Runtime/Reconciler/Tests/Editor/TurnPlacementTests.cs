@@ -370,9 +370,7 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base places the outer Portal's rows ahead of the inner's. Having
-        // ChildReconciler.ReadyToPlace finish no Portal queued ahead reddens it: the inner then keeps a range that starts
-        // ahead of the outer's last row, which goes in its row's place.
+        // GREEN_ON_BASE(characterization): the base leaves the outer Portal's rows as well.
         [Test]
         public void Given_APortalInsideAnotherOnOneTarget_When_TheInnersRowIsRemoved_Then_TheOutersRowsStay()
         {
