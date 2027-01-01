@@ -178,6 +178,8 @@ namespace Velvet.Tests
         {
             for (var i = 0; i < 3; i++)
             {
+                // A presence lets go of a row with no exit to play from the effects of the render that removed it.
+                _mounted.FlushStateForTest();
                 ForcePanelUpdate(_window.rootVisualElement.panel);
                 EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
             }
@@ -193,7 +195,7 @@ namespace Velvet.Tests
                 var row = root.Q(letter.ToString());
                 var (at, style) = (row.worldBound, row.resolvedStyle);
                 return $"{letter} {at.x:0} {at.y:0} {at.width:0} {at.height:0} opacity {style.opacity:0.00}"
-                    + $" margin {style.marginLeft:0} {style.marginTop:0} {style.marginRight:0} {style.marginBottom:0}"
+                    + $" margin {style.marginLeft:0} {style.marginTop:0} {style.marginRight:0} {style.marginBottom:0} of {row.style.marginLeft} {row.style.marginTop}"
                     + $" border {style.borderTopWidth:0} {style.borderBottomWidth:0} picks {root.panel.Pick(at.center)?.name}";
             }));
         }

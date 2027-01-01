@@ -1870,6 +1870,7 @@ namespace Velvet
             }
             catch (Exception exception)
             {
+                ReadAgainWhereTheMoveThrew(container);
                 if (!FileOpFailure(pass, pass.Ops[first], exception))
                 {
                     failure ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
@@ -1894,11 +1895,18 @@ namespace Velvet
             }
             catch (Exception exception)
             {
+                ReadAgainWhereTheMoveThrew(pass.Ops[insertion].Container);
                 if (!FileOpFailure(pass, pass.Ops[removal], exception))
                 {
                     first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
             }
+        }
+
+        // A row whose move threw can stand where it was, and the model holds it where the move was to put it.
+        private static void ReadAgainWhereTheMoveThrew(VisualElement container)
+        {
+            if (s_rows.TryGetValue(container, out var rows)) rows.Stale = true;
         }
 
         // One sort costs what the renderer spends on every child of the container, moved or not, and a move what it spends
