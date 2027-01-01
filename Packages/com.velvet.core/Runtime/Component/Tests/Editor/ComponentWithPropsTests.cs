@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -25,15 +24,13 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class ComponentWithPropsTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetState();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialProps_When_FirstRender_Then_ChildObservesPropValue()
         {
@@ -42,12 +39,13 @@ namespace Velvet.Tests
             s_parentStore = store;
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "p"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "p"));
 
             // Assert
             Assert.AreEqual(42, s_lastValue, "The first render delivers the parent's prop value to the child");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialProps_When_FirstRender_Then_ChildRendersExactlyOnce()
         {
@@ -56,46 +54,47 @@ namespace Velvet.Tests
             s_parentStore = store;
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "p"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "p"));
 
             // Assert
             Assert.AreEqual(1, s_renderCount, "The child renders exactly once on the first mount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ParentRerendersWithDifferentProps_Then_ChildObservesNewValue()
         {
             // Arrange
             using var store = new PropsStore(new CounterProps(Value: 1, OnIncrement: null));
             s_parentStore = store;
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "p"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "p"));
             Assume.That(s_lastValue, Is.EqualTo(1), "Precondition: the initial prop value reached the child");
 
             // Act
-            store.SetValue(new CounterProps(Value: 99, OnIncrement: null));
-            mounted.FlushStateForTest();
+            mounted.Act(() => store.SetValue(new CounterProps(Value: 99, OnIncrement: null)));
 
             // Assert
             Assert.AreEqual(99, s_lastValue, "A parent re-render with a different prop propagates the new value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ParentRerendersWithDifferentProps_Then_ChildReRendersExactlyOnce()
         {
             // Arrange
             using var store = new PropsStore(new CounterProps(Value: 1, OnIncrement: null));
             s_parentStore = store;
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "p"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "p"));
             Assume.That(s_renderCount, Is.EqualTo(1), "Precondition: the child rendered once on mount");
 
             // Act
-            store.SetValue(new CounterProps(Value: 99, OnIncrement: null));
-            mounted.FlushStateForTest();
+            mounted.Act(() => store.SetValue(new CounterProps(Value: 99, OnIncrement: null)));
 
             // Assert
             Assert.AreEqual(2, s_renderCount, "A parent re-render with a different prop re-renders the child once");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MemoizedChild_When_ParentRerendersWithShallowEqualProps_Then_ChildDoesNotReRender()
         {
@@ -103,17 +102,17 @@ namespace Velvet.Tests
             Action<int> handler = _ => { };
             using var store = new PropsStore(new CounterProps(Value: 5, OnIncrement: handler));
             s_parentStore = store;
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "p"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "p"));
             Assume.That(s_renderCount, Is.EqualTo(1), "Precondition: the child rendered once on mount");
 
             // Act — same Value and same OnIncrement identity yields shallow-equal props
-            store.SetValue(new CounterProps(Value: 5, OnIncrement: handler));
-            mounted.FlushStateForTest();
+            mounted.Act(() => store.SetValue(new CounterProps(Value: 5, OnIncrement: handler)));
 
             // Assert
             Assert.AreEqual(1, s_renderCount, "A memoized child bails the parent-driven re-render when props are shallow-equal");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_StableDependencies_When_PropsRenderRepeats_Then_UseCallbackReturnsSameDelegate()
         {
@@ -121,17 +120,17 @@ namespace Velvet.Tests
             Action<int> handler = _ => { };
             using var store = new PropsStore(new CounterProps(Value: 5, OnIncrement: handler));
             s_parentStore = store;
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "p"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "p"));
             var firstCallback = s_lastCallback;
 
             // Act — re-issuing shallow-equal props keeps the UseCallback dependencies (Value, OnIncrement) unchanged
-            store.SetValue(new CounterProps(Value: 5, OnIncrement: handler));
-            mounted.FlushStateForTest();
+            mounted.Act(() => store.SetValue(new CounterProps(Value: 5, OnIncrement: handler)));
 
             // Assert
             Assert.AreSame(firstCallback, s_lastCallback, "UseCallback returns the same delegate while its dependencies are unchanged");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDependency_When_PropsRenderRepeats_Then_UseCallbackRebuilds()
         {
@@ -139,12 +138,11 @@ namespace Velvet.Tests
             Action<int> handler = _ => { };
             using var store = new PropsStore(new CounterProps(Value: 1, OnIncrement: handler));
             s_parentStore = store;
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "p"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "p"));
             var firstCallback = s_lastCallback;
 
             // Act — changing Value invalidates the UseCallback dependency
-            store.SetValue(new CounterProps(Value: 2, OnIncrement: handler));
-            mounted.FlushStateForTest();
+            mounted.Act(() => store.SetValue(new CounterProps(Value: 2, OnIncrement: handler)));
 
             // Assert
             Assert.AreNotSame(firstCallback, s_lastCallback, "UseCallback rebuilds when one of its dependencies changes");

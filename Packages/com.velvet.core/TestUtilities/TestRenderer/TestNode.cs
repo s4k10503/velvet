@@ -57,6 +57,24 @@ namespace Velvet.TestUtilities.Rendering
             }
         }
 
+        /// <summary>
+        /// Every text below this in order, joined by <paramref name="separator"/>, without what a Suspense keeps hidden
+        /// and without what stands in a Portal's target.
+        /// </summary>
+        internal string DisplayedTexts(string separator)
+        {
+            var texts = new List<string>();
+            CollectDisplayedTexts(texts);
+            return string.Join(separator, texts);
+        }
+
+        private void CollectDisplayedTexts(List<string> texts)
+        {
+            if (Hidden) return;
+            if (Text != null) texts.Add(Text);
+            foreach (var row in Rows) row.CollectDisplayedTexts(texts);
+        }
+
         /// <summary>What the recorder calls this: its name, or its type where it has none.</summary>
         internal string Label => (Node as BaseElementNode)?.Name ?? _type;
 

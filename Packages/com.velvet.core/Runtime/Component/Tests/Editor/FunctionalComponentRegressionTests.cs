@@ -1,7 +1,7 @@
 using System;
 using NUnit.Framework;
 using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -18,17 +18,12 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Each test
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Each test
     /// resets the static fields of the component it exercises in its Arrange step.
     /// </remarks>
     [TestFixture]
     internal sealed class FunctionalComponentRegressionTests
     {
-        private VisualElement _root;
-
-        [SetUp]
-        public void SetUp() => _root = new VisualElement();
-
         #region Counter component (UseState persistence)
 
         private static int s_renderCount;
@@ -52,6 +47,7 @@ namespace Velvet.Tests
             s_setter = null;
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_FirstRender_Then_ReturnsInitialValue()
         {
@@ -59,56 +55,55 @@ namespace Velvet.Tests
             ResetCounter();
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
 
             // Assert
             Assert.That(s_lastValue, Is.EqualTo(0), "The first render returns the initial value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvoked_Then_NextRenderReturnsUpdatedValue()
         {
             // Arrange
             ResetCounter();
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
 
             // Act
-            s_setter(42);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_setter(42));
 
             // Assert
             Assert.That(s_lastValue, Is.EqualTo(42), "The slot retains its value and returns the setter's value on re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvokedTwice_Then_SecondValueIsRetainedAcrossRenders()
         {
             // Arrange
             ResetCounter();
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
-            s_setter(42);
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
+            mounted.Act(() => s_setter(42));
             Assume.That(s_lastValue, Is.EqualTo(42), "Precondition: the first update took effect");
 
             // Act
-            s_setter(100);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_setter(100));
 
             // Assert
             Assert.That(s_lastValue, Is.EqualTo(100), "The slot identity is preserved, so a later setter value is retained");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvoked_Then_ReRendersExactlyOnce()
         {
             // Arrange
             ResetCounter();
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
             Assume.That(s_renderCount, Is.EqualTo(1), "Precondition: the first render ran once");
 
             // Act
-            s_setter(42);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_setter(42));
 
             // Assert
             Assert.That(s_renderCount, Is.EqualTo(2), "Each setter call drives exactly one re-render");
@@ -132,6 +127,7 @@ namespace Velvet.Tests
             return V.Label(text: "effect");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ComponentWithLayoutEffect_When_Mounted_Then_EffectRunsOnce()
         {
@@ -140,19 +136,20 @@ namespace Velvet.Tests
             s_effectCleanupCount = 0;
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(EffectRender, key: "effect"));
+            using var mounted = TestRenderer.Create(V.Component(EffectRender, key: "effect"));
 
             // Assert
             Assert.That(s_effectRunCount, Is.EqualTo(1), "UseLayoutEffect with empty deps runs once at mount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponentWithLayoutEffect_When_Unmounted_Then_CleanupRunsOnce()
         {
             // Arrange
             s_effectRunCount = 0;
             s_effectCleanupCount = 0;
-            var mounted = V.Mount(_root, V.Component(EffectRender, key: "effect"));
+            var mounted = TestRenderer.Create(V.Component(EffectRender, key: "effect"));
             Assume.That(s_effectCleanupCount, Is.EqualTo(0), "Precondition: cleanup has not run before unmount");
 
             // Act
@@ -177,48 +174,51 @@ namespace Velvet.Tests
             return V.Label(text: s_capturedRef.Current!.Value.ToString());
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_ReturnsSameRefInstance()
         {
             // Arrange
             s_capturedRef = null;
-            using var mounted = V.Mount(_root, V.Component(RefRender, key: "ref"));
+            using var mounted = TestRenderer.Create(V.Component(RefRender, key: "ref"));
             var firstRef = s_capturedRef;
             Assume.That(firstRef, Is.Not.Null, "Precondition: the first render produced a ref");
 
             // Act
-            mounted.FlushStateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_capturedRef, Is.SameAs(firstRef), "UseRef returns the same instance across re-renders of one mount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstMountDisposed_When_RemountedAtSameKey_Then_UsesADifferentRefInstance()
         {
             // Arrange
             s_capturedRef = null;
-            var first = V.Mount(_root, V.Component(RefRender, key: "ref"));
+            var first = TestRenderer.Create(V.Component(RefRender, key: "ref"));
             var firstRef = s_capturedRef;
             first.Dispose();
 
             // Act
-            using var second = V.Mount(_root, V.Component(RefRender, key: "ref"));
+            using var second = TestRenderer.Create(V.Component(RefRender, key: "ref"));
 
             // Assert
             Assert.That(s_capturedRef, Is.Not.SameAs(firstRef), "A fresh mount uses a different fiber and a different ref instance");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstMountDisposed_When_RemountedAtSameKey_Then_InitializerRunsAgain()
         {
             // Arrange
             s_capturedRef = null;
-            var first = V.Mount(_root, V.Component(RefRender, key: "ref"));
+            var first = TestRenderer.Create(V.Component(RefRender, key: "ref"));
             first.Dispose();
 
             // Act
-            using var second = V.Mount(_root, V.Component(RefRender, key: "ref"));
+            using var second = TestRenderer.Create(V.Component(RefRender, key: "ref"));
 
             // Assert
             Assert.That(s_capturedRef!.Current!.Value, Is.EqualTo(7), "The fresh mount re-runs the initializer, producing the initial value");

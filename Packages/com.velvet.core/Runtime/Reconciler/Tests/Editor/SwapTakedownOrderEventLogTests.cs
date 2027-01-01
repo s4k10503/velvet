@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -38,7 +37,7 @@ namespace Velvet.Tests
         private static VNode ThrowsAsItsRefDetaches(Named props)
         {
             var attach = Hooks.UseCallback(
-                (Func<VisualElement, Action>)(_ => () => props.Scene.ThrowOnceArmed("ref:" + props.Name)),
+                (Func<object, Action>)(_ => () => props.Scene.ThrowOnceArmed("ref:" + props.Name)),
                 Array.Empty<object>());
             return V.Div(refCallback: attach);
         }
@@ -110,6 +109,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base reports what a deletion throws in this order as well.
         // Having CommitErrors.TakeHeld put the later of two captures of one place first reddens it.
+        // Both renderers pass it.
         [Test]
         public void Given_ABoundaryOverChildrenThatThrowAsTheyAreRemoved_When_AChildsRenderThrows_Then_TheirErrorsAreReportedInTheOrderTheDeletionReachesThem()
         {
@@ -127,6 +127,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base reports these in this order as well.
         // Having BoundaryRemounts.GiveUp and HiddenFiber.Undo put nothing back reddens it.
+        // Both renderers pass it.
         [Test]
         public void Given_ABoundaryOverChildrenThatThrowAsTheyAreRemoved_When_ItsFallbackSuspendsWithNoSuspenseAbove_Then_TheRetryReportsTheirErrorsInTheSameOrder()
         {
@@ -144,6 +145,7 @@ namespace Velvet.Tests
 
         // The hide detaches the refs and runs the layout cleanups, so the retry has those errors to show the fallback for
         // and never renders the child that threw.
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ABoundaryUnderASuspenseOverChildrenThatThrowAsTheyAreHidden_When_AChildsRenderThrowsAndTheFallbackSuspends_Then_TheRevealReportsTheHidesErrors()
         {
@@ -160,6 +162,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base reports these in this order as well.
         // Having BoundaryRemounts.GiveUp and HiddenFiber.Undo put nothing back reddens it.
+        // Both renderers pass it.
         [Test]
         public void Given_ABoundaryUnderASuspenseOverChildrenThatThrowAsTheyAreHidden_When_ALayoutEffectThrowsAndTheFallbackSuspends_Then_TheRevealReportsThatErrorAheadOfTheHides()
         {

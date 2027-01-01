@@ -1,6 +1,6 @@
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -22,19 +22,16 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. An urgent
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. An urgent
     /// re-render is induced by firing a sibling UseState setter so the deferred-value hook re-evaluates under the
     /// changed input. Per-region static fields are reset together in <see cref="SetUp"/> via <c>Reset{Region}()</c>.
     /// </remarks>
     [TestFixture]
     internal sealed class UseDeferredValueTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetDeferred();
             ResetInitialValue();
             ResetProp();
@@ -42,6 +39,7 @@ namespace Velvet.Tests
             ResetFresh();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstRender_When_Mounted_Then_ReturnsInputValueAsIs()
         {
@@ -49,153 +47,160 @@ namespace Velvet.Tests
             s_deferredInput = "alpha";
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(DeferredRender, key: "deferred-init"));
+            using var mounted = TestRenderer.Create(V.Component(DeferredRender, key: "deferred-init"));
 
             // Assert
             Assert.That(s_deferredObserved, Is.EqualTo("alpha"), "The first render returns the input value as-is");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_CommittedValue_When_UrgentReRenderCarriesNewInput_Then_ReturnsPreviousValue()
         {
             // Arrange
             s_deferredInput = "alpha";
-            using var mounted = V.Mount(_root, V.Component(DeferredRender, key: "deferred-defer"));
+            using var mounted = TestRenderer.Create(V.Component(DeferredRender, key: "deferred-defer"));
             Assume.That(s_deferredObserved, Is.EqualTo("alpha"), "Precondition: the committed value is alpha");
 
             // Act — change the input and fire an urgent re-render on the Normal lane
             s_deferredInput = "beta";
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Step();
 
             // Assert
             Assert.That(s_deferredObserved, Is.EqualTo("alpha"),
                 "An urgent re-render returns the previous value while the new value is pending on the transition lane");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_PendingValue_When_TransitionFlushed_Then_CommitsPendingValue()
         {
             // Arrange
             s_deferredInput = "alpha";
-            using var mounted = V.Mount(_root, V.Component(DeferredRender, key: "deferred-flush"));
+            using var mounted = TestRenderer.Create(V.Component(DeferredRender, key: "deferred-flush"));
             s_deferredInput = "beta";
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Step();
             Assume.That(s_deferredObserved, Is.EqualTo("alpha"), "Precondition: beta is pending, alpha is committed");
 
             // Act — flush the transition lane
-            mounted.FlushStateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_deferredObserved, Is.EqualTo("beta"),
                 "The transition flush commits the pending value and returns the new value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnchangedInput_When_UrgentReRender_Then_ReturnsCurrentValue()
         {
             // Arrange
             s_deferredInput = "alpha";
-            using var mounted = V.Mount(_root, V.Component(DeferredRender, key: "deferred-same"));
+            using var mounted = TestRenderer.Create(V.Component(DeferredRender, key: "deferred-same"));
 
             // Act — re-render without changing the input
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_deferredObserved, Is.EqualTo("alpha"), "An unchanged input returns the current value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnchangedInput_When_UrgentReRender_Then_NoTransitionRenderScheduled()
         {
             // Arrange
             s_deferredInput = "alpha";
-            using var mounted = V.Mount(_root, V.Component(DeferredRender, key: "deferred-same-count"));
+            using var mounted = TestRenderer.Create(V.Component(DeferredRender, key: "deferred-same-count"));
             var renderCountBefore = s_deferredRenderCount;
 
             // Act — re-render without changing the input
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act();
 
             // Assert — only the single urgent re-render is counted; no extra transition render
             Assert.That(s_deferredRenderCount - renderCountBefore, Is.EqualTo(1),
                 "An unchanged input schedules no transition lane and produces no extra render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_PendingValue_When_AnUnrelatedUrgentReRenderPrecedesTheTransitionFlush_Then_StillReturnsPreviousValue()
         {
             // Arrange — beta is pending on the transition lane while alpha stays committed
             s_deferredInput = "alpha";
-            using var mounted = V.Mount(_root, V.Component(DeferredRender, key: "deferred-interleave"));
+            using var mounted = TestRenderer.Create(V.Component(DeferredRender, key: "deferred-interleave"));
             s_deferredInput = "beta";
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Step();
             Assume.That(s_deferredObserved, Is.EqualTo("alpha"), "Precondition: beta is pending, alpha is committed");
 
             // Act — a sibling state change re-renders on the Normal lane, which drains ahead of the
             // still-queued transition lane, with the deferred input unchanged at beta
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            FiberWorkLoop.FlushState(s_deferredFiber);
 
             // Assert
             Assert.That(s_deferredObserved, Is.EqualTo("alpha"),
                 "A re-render that is not the transition flush leaves the pending value deferred");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InputRevertedToCommitted_When_ChangedAgain_Then_DefersInsteadOfCommittingImmediately()
         {
             // Arrange — alpha is committed, then beta is deferred so a pending value exists
             s_deferredInput = "alpha";
-            using var mounted = V.Mount(_root, V.Component(DeferredRender, key: "deferred-osc"));
+            using var mounted = TestRenderer.Create(V.Component(DeferredRender, key: "deferred-osc"));
             s_deferredInput = "beta";
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Step();
             Assume.That(s_deferredObserved, Is.EqualTo("alpha"), "Precondition: beta is pending, alpha is committed");
 
             // Revert the input to the committed alpha, which clears the pending beta
             s_deferredInput = "alpha";
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            FiberWorkLoop.FlushState(s_deferredFiber);
             Assume.That(s_deferredObserved, Is.EqualTo("alpha"), "Precondition: the input matches the committed value");
 
             // Act — change the input to beta again
             s_deferredInput = "beta";
             s_deferredForceSetter.Invoke(s_deferredForceValue + 1);
-            mounted.FlushStateForTest();
+            FiberWorkLoop.FlushState(s_deferredFiber);
 
             // Assert — with the stale pending cleared, beta defers again rather than committing immediately
             Assert.That(s_deferredObserved, Is.EqualTo("alpha"),
                 "Reverting the input clears the pending value, so a later change defers again");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ADeferredProp_When_TheParentReRendersAndTheTransitionLaneDrains_Then_ItCommitsTheNewValue()
         {
             // Arrange — the deferred input arrives as a prop, so the child re-renders through the parent's
             // inline expansion rather than through a flush of its own
-            using var mounted = V.Mount(_root, V.Component(PropParentRender, key: "prop-parent"));
+            using var mounted = TestRenderer.Create(V.Component(PropParentRender, key: "prop-parent"));
             Assume.That(s_propObserved, Is.EqualTo("alpha"), "Precondition: the child committed the mount value");
 
             // Act — the parent's state change re-renders the child with the new prop, then the transition
             // lane the child queued during that render drains
             s_propSetQuery.Invoke("beta");
-            mounted.FlushStateForTest();
-            mounted.FlushStateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_propObserved, Is.EqualTo("beta"),
                 "A transition lane queued during a subsuming parent render survives to commit the deferred value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ADeferredProp_When_TwoParentRendersPrecedeTheLaneDraining_Then_ItStillCommitsTheLatestValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(PropParentRender, key: "prop-parent"));
+            using var mounted = TestRenderer.Create(V.Component(PropParentRender, key: "prop-parent"));
             Assume.That(s_propObserved, Is.EqualTo("alpha"), "Precondition: the child committed the mount value");
 
             // Act — only the parent flushes, so the child's transition lane is still queued when the second
@@ -204,13 +209,14 @@ namespace Velvet.Tests
             FiberWorkLoop.FlushState(s_propParentFiber);
             s_propSetQuery.Invoke("gamma");
             FiberWorkLoop.FlushState(s_propParentFiber);
-            mounted.FlushStateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_propObserved, Is.EqualTo("gamma"),
                 "A coalesced re-request survives the settle, so the lane is still there to commit on");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValueDifferentFromValue_When_FirstRender_Then_ReturnsInitialValue()
         {
@@ -218,13 +224,14 @@ namespace Velvet.Tests
             s_initialValueInput = "beta";
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(InitialValueDeferredRender, key: "deferred-initial"));
+            using var mounted = TestRenderer.Create(V.Component(InitialValueDeferredRender, key: "deferred-initial"));
 
             // Assert
             Assert.That(s_initialValueObserved, Is.EqualTo("seed"),
                 "The initialValue overload returns initialValue on the first render, not the live value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AFiberUnmounted_When_ItIsMountedAgain_Then_TheInitialValueOverloadReturnsItsInitialValueAgain()
         {
@@ -235,7 +242,7 @@ namespace Velvet.Tests
             // decides nothing.
             s_initialValueInput = "beta";
             var fiber = FiberRenderer.CreateRoot(InitialValueDeferredRender);
-            FiberRenderer.Mount(fiber, _root);
+            TestRenderer.MountRoot(fiber);
             FiberWorkLoop.FlushState(fiber);
             Assume.That(s_initialValueObserved, Is.EqualTo("beta"),
                 "Precondition: the transition committed, so the slot no longer holds initialValue");
@@ -243,7 +250,7 @@ namespace Velvet.Tests
             FiberRenderer.Unmount(fiber);
 
             // Act
-            FiberRenderer.Mount(fiber, _root);
+            TestRenderer.MountRoot(fiber);
 
             // Assert — the render count rides along because the observed value survives the unmount, so a
             // remount that rendered nothing at all would report the first mount's answer as its own.
@@ -252,22 +259,24 @@ namespace Velvet.Tests
                 "A remount is a first render, so the initialValue overload returns initialValue again");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValueDifferentFromValue_When_TransitionFlushed_Then_DefersTowardValue()
         {
             // Arrange
             s_initialValueInput = "beta";
-            using var mounted = V.Mount(_root, V.Component(InitialValueDeferredRender, key: "deferred-initial-flush"));
+            using var mounted = TestRenderer.Create(V.Component(InitialValueDeferredRender, key: "deferred-initial-flush"));
             Assume.That(s_initialValueObserved, Is.EqualTo("seed"), "Precondition: the first render committed initialValue");
 
             // Act — flush the scheduled transition lane
-            mounted.FlushStateForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_initialValueObserved, Is.EqualTo("beta"),
                 "The transition flush commits the deferred value toward the live value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValueEqualToValue_When_FirstRender_Then_CommitsValueWithNoTransition()
         {
@@ -275,24 +284,25 @@ namespace Velvet.Tests
             s_initialValueInput = "seed";
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(InitialValueDeferredRender, key: "deferred-initial-eq"));
+            using var mounted = TestRenderer.Create(V.Component(InitialValueDeferredRender, key: "deferred-initial-eq"));
 
             // Assert — no transition lane is scheduled, so the first render is the only render
             Assert.That(s_initialValueRenderCount, Is.EqualTo(1),
                 "When initialValue equals value, the first render commits value with no transition");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnInputBuiltAfreshOnEveryRender_When_TheTransitionLaneDrains_Then_ItCommitsThatRendersInput()
         {
             // Arrange — the urgent render that sees the new count queues the box it was handed, and the
             // transition render is handed a different box holding the same count
-            using var mounted = V.Mount(_root, V.Component(FreshInputRender, key: "fresh-input"));
+            using var mounted = TestRenderer.Create(V.Component(FreshInputRender, key: "fresh-input"));
             s_freshSetCount.Invoke(1);
             FiberWorkLoop.FlushState(s_freshFiber);
 
             // Act
-            FiberWorkLoop.FlushState(s_freshFiber);
+            mounted.Act();
 
             // Assert
             Assert.That(s_freshObserved, Is.EqualTo(1),
@@ -336,6 +346,7 @@ namespace Velvet.Tests
         private static string s_deferredInput;
         private static string s_deferredObserved;
         private static int s_deferredRenderCount;
+        private static ComponentFiber s_deferredFiber;
         private static System.Action<int> s_deferredForceSetter;
         private static int s_deferredForceValue;
 
@@ -344,6 +355,7 @@ namespace Velvet.Tests
             s_deferredInput = null;
             s_deferredObserved = null;
             s_deferredRenderCount = 0;
+            s_deferredFiber = null;
             s_deferredForceSetter = null;
             s_deferredForceValue = 0;
         }
@@ -352,6 +364,7 @@ namespace Velvet.Tests
         private static VNode DeferredRender()
         {
             s_deferredRenderCount++;
+            s_deferredFiber = FiberAmbientStack.Current;
             // Tick state used to trigger an urgent re-render
             var (tick, setTick) = Hooks.UseState(0);
             s_deferredForceValue = tick;
@@ -365,11 +378,12 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(refactor): only how beta is left pending changed, since a Transition-lane render now commits it.
         // The immediate drain after the call renders the pending state on the head and finds the tier empty on
         // the base, where the transition lane stays queued for the flush that parks.
+        // The test renderer passes it too.
         [Test]
         public void Given_APendingValueUnderAParkedTransitionSlice_When_TheSliceResumes_Then_ItCommitsTheDeferredValue()
         {
             // Arrange — one urgent render leaves beta pending on the child; a transition render would commit it
-            using var mounted = V.Mount(_root, V.Component(SlicedParentRender, key: "sliced-parent"));
+            using var mounted = TestRenderer.Create(V.Component(SlicedParentRender, key: "sliced-parent"));
             var parent = s_slicedFiber;
             // Only the parent flushes: a whole-tree flush would drain the child's own transition lane too,
             // committing beta before the parked slice this case is about ever runs
@@ -380,14 +394,15 @@ namespace Velvet.Tests
             // Act — a second transition render parks on its first slice, so the child is reached only by the
             // resume rather than by the flush's own render
             s_slicedStart.Invoke(() => s_slicedSetTick.Invoke(1));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            parent.FlushStateWithTinyBudgetForTest();
-            var parked = parent.HasPendingReconcileWorkForTest();
-            parent.DrainTimeSlicedReconcileForTest();
+            mounted.Tree.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Host.Passes.AsksPerSlice = 1;
+            FiberWorkLoop.FlushState(parent);
+            var observedAtThePark = parent.HasPendingReconcileWorkForTest() ? s_slicedObserved : "no park";
+            while (parent.HasPendingReconcileWorkForTest()) FiberWorkLoop.ContinueReconcile(parent);
 
             // Assert — the park travels with the assertion: without one the child is expanded by the flush's
             // own render, where the marker is set for a reason this case does not pin
-            Assert.That((parked, s_slicedObserved), Is.EqualTo((true, "beta")),
+            Assert.That(observedAtThePark + " " + s_slicedObserved, Is.EqualTo("alpha beta"),
                 "A resumed slice answers the deferred-commit question the same way the flush that parked it did");
         }
 

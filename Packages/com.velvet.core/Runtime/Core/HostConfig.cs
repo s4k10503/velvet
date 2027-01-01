@@ -60,6 +60,9 @@ namespace Velvet
 
         // In the render: a new or reset instance for node, with its own properties and no children, rendered by owner. A
         // node that shows its children elsewhere, or holds nothing but a list row's, is made an instance to stand for it.
+        // A host reads an element's Key, ElementType, Name, ClassNames, Props and Events, and a text's Text, here and in an
+        // update. Children and HostRef are the core's, which hands the host what comes of them. What MotionNode adds
+        // to an element, and an ElementNode's Styles, OnCreated and WrapElement, are the UI Toolkit host's.
         internal abstract HostUpdate CreateInstance(VNode node, ComponentFiber? owner);
 
         // In the render, once the children of a new instance are in and its ref is queued: the writes that read them, and

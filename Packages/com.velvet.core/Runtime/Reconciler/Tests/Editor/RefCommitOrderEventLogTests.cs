@@ -26,7 +26,7 @@ namespace Velvet.Tests
             return V.Div(children: new VNode[]
             {
                 V.Label(text: "text" + value, className: value == 0 ? "p-1" : "p-2", name: "label" + value,
-                    refCallback: EventLog.UseRefCallback<VisualElement>("H")),
+                    refCallback: EventLog.UseRefCallback<object>("H")),
             });
         }
 
@@ -48,8 +48,8 @@ namespace Velvet.Tests
             var (swapped, _) = EventLog.UseState("Swapped", false);
             EventLog.UseRender("P");
             EventLog.UseEffects("P", new object[] { swapped });
-            var refA = EventLog.UseRefCallback<VisualElement>("A");
-            var refB = EventLog.UseRefCallback<VisualElement>("B");
+            var refA = EventLog.UseRefCallback<object>("A");
+            var refB = EventLog.UseRefCallback<object>("B");
             return V.Div(children: new VNode[]
             {
                 V.Component(LaysOut, swapped, key: "s"),
@@ -63,11 +63,12 @@ namespace Velvet.Tests
             var (label, _) = EventLog.UseState("Label", false);
             EventLog.UseRender("P");
             EventLog.UseEffects("P", new object[] { label });
-            var refR = EventLog.UseRefCallback<VisualElement>("R");
+            var refR = EventLog.UseRefCallback<object>("R");
             return V.Div(children: new VNode[] { label ? V.Label(text: "r", refCallback: refR) : V.Div(refCallback: refR) });
         }
 
         // GREEN_ON_BASE(characterization): the base patches the label in place, so its stable ref never cycles.
+        // Both renderers pass it.
         [Test]
         public void Given_AnElementWithAStableRefCallback_When_ItsTextClassesAndNameChange_Then_NoRefDetachOrAttachIsLogged()
         {
@@ -86,6 +87,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the old ref first and attaches the new one in post-order.
+        // Both renderers pass it.
         [Test]
         public void Given_AnElementAfterASiblingComponent_When_ItsRefCallbackIsSwapped_Then_TheOldDetachesAheadOfTheOwnersInsertionEffectAndTheNewAttachesBetweenTheirLayoutSetups()
         {
@@ -105,6 +107,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the replaced element's ref before the new one attaches.
+        // Both renderers pass it.
         [Test]
         public void Given_ARefdElement_When_ItsTypeChanges_Then_TheOldInstanceDetachesBeforeTheNewOneAttaches()
         {
@@ -141,13 +144,13 @@ namespace Velvet.Tests
             var version = slicing.Version;
             var oldRefs = new[]
             {
-                EventLog.UseRefCallback<VisualElement>("A0"), EventLog.UseRefCallback<VisualElement>("A1"),
-                EventLog.UseRefCallback<VisualElement>("A2"), EventLog.UseRefCallback<VisualElement>("A3"),
+                EventLog.UseRefCallback<object>("A0"), EventLog.UseRefCallback<object>("A1"),
+                EventLog.UseRefCallback<object>("A2"), EventLog.UseRefCallback<object>("A3"),
             };
             var newRefs = new[]
             {
-                EventLog.UseRefCallback<VisualElement>("B0"), EventLog.UseRefCallback<VisualElement>("B1"),
-                EventLog.UseRefCallback<VisualElement>("B2"), EventLog.UseRefCallback<VisualElement>("B3"),
+                EventLog.UseRefCallback<object>("B0"), EventLog.UseRefCallback<object>("B1"),
+                EventLog.UseRefCallback<object>("B2"), EventLog.UseRefCallback<object>("B3"),
             };
             var rows = new VNode[oldRefs.Length];
             for (var i = 0; i < rows.Length; i++)
@@ -162,6 +165,7 @@ namespace Velvet.Tests
         internal sealed class UIToolkitOnlyRefs
         {
             // GREEN_ON_BASE(characterization): the base holds a parked pass's ref cleanups and setups until it completes.
+            // It stays on UI Toolkit.
             [Test]
             public void Given_ATimeSlicedTransitionSwappingRowRefs_When_ItsFirstSliceParks_Then_NoRefDetachesOrAttachesUntilItsLastSliceCompletes()
             {

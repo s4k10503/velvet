@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -27,7 +26,7 @@ namespace Velvet.Tests
             var (count, _) = EventLog.UseState("Count", 0);
             EventLog.UseRender(name, count);
             EventLog.UseInsertionAndLayoutEffects(name, Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(name));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(name));
         }
 
         [Component]
@@ -68,6 +67,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base mounts a child whose key changed afresh, after the old one's teardown.
         // Have FiberKeying.ResolveInlineRegistryPositionKey take every component as unkeyed and the log reads
         // `render:P render:b=1`.
+        // Both renderers pass it.
         [Test]
         public void Given_AStatefulChildWithARef_When_ItsKeyChanges_Then_TheOldIsTakenDownBeforeTheNewSetsUpFromItsInitialState()
         {
@@ -86,6 +86,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base mounts a component of another type afresh in the slot it takes over.
         // Have ComponentRegistry.GetOrCreateCore give First and Second one identity and the log reads
         // `render:P render:B=1 ref:A`.
+        // Both renderers pass it.
         [Test]
         public void Given_ASlotHoldingAStatefulComponent_When_ItRendersAnotherComponentThere_Then_TheOldIsTakenDownBeforeTheNewSetsUpFromItsInitialState()
         {

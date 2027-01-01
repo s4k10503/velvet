@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -28,12 +27,9 @@ namespace Velvet.Tests
         private static ToggleStore s_store;
         private static readonly List<string> s_log = new();
 
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             s_store = null;
             s_log.Clear();
         }
@@ -63,20 +59,19 @@ namespace Velvet.Tests
                 : Array.Empty<VNode>());
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NestedInlineComponentsAreOrphanedTogether_When_CleanupsRun_Then_TheParentCleansUpBeforeTheChild()
         {
             // Arrange — a mounted parent→child inline chain with one layout-effect cleanup each.
             using var store = new ToggleStore();
             s_store = store;
-            using var mounted = V.Mount(_root, V.Component(OrderProbeRoot, key: "probe-root"));
-            var scheduler = mounted.Root.Reconciler.Context.BatchScheduler;
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(OrderProbeRoot, key: "probe-root"));
+            mounted.Act();
             Assume.That(s_log, Is.Empty, "Precondition: no cleanup has run while mounted");
 
             // Act — orphan the whole chain in one reconcile.
-            store.Set(false);
-            scheduler.DrainImmediateForTest();
+            mounted.Act(() => store.Set(false));
 
             // Assert
             Assert.That(s_log, Is.EqualTo(new[] { "cleanup:Outer", "cleanup:Inner" }));

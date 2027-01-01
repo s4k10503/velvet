@@ -307,8 +307,7 @@ namespace Velvet.Tests
         private static void TransitionTo(MountedTree mounted, int tick)
         {
             s_start.Invoke(() => s_setHostTick.Invoke(tick));
-            // One flush renders only the isPending render; the transition's write takes a second, as SuspenseTransitionTests'
-            // FlushTwice has it.
+            // One flush renders only the isPending render; the transition's write takes a second.
             mounted.FlushStateForTest();
             mounted.FlushStateForTest();
         }

@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -98,8 +97,8 @@ namespace Velvet.Tests
         {
             var (swapped, _) = EventLog.UseState("Swapped", false);
             EventLog.UseRender("P");
-            var refA = EventLog.UseRefCallback<VisualElement>("A");
-            var refB = EventLog.UseRefCallback<VisualElement>("B");
+            var refA = EventLog.UseRefCallback<object>("A");
+            var refB = EventLog.UseRefCallback<object>("B");
             return V.Div(refCallback: swapped ? refB : refA, children: new VNode[]
             {
                 V.Component(ChildOne, swapped, key: "c1"),
@@ -107,6 +106,7 @@ namespace Velvet.Tests
             });
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ALayoutEffectThenAHandleThenALayoutEffect_When_ItMounts_Then_TheHandleSetsUpBetweenThem()
         {
@@ -121,6 +121,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("render:H lay:A handle:H lay:B"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_ALayoutEffectThenAHandleThenALayoutEffect_When_ItRerenders_Then_TheHandleSetsUpBetweenThemAfterTheCleanups()
         {
@@ -140,6 +141,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base runs every handle ahead of the layout setups, which is also React's
         // order when the handle is declared first. Running every handle after the fiber's layout setups turns it red.
+        // Both renderers pass it.
         [Test]
         public void Given_AHandleDeclaredBeforeEveryLayoutEffect_When_ItMounts_Then_TheHandleSetsUpFirst()
         {
@@ -154,6 +156,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("handle:H lay:A"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AHandleDeclaredAfterEveryLayoutEffect_When_ItMounts_Then_TheHandleSetsUpLast()
         {
@@ -168,6 +171,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("lay:A handle:H"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on both renderers.
         [Test]
         public void Given_AHostWithChildComponents_When_ItsRefCallbackIsReplaced_Then_TheOldDetachesAfterTheChildrensCleanups()
         {

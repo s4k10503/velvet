@@ -5,8 +5,7 @@ using System.Reflection;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -457,15 +456,15 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base keys the label on the field it reads off the state object.
         // An equal object then keeps the label, and reading `==` as `!=` where `ReadLocal` decides whether to read a
         // member keys the label on the object instead.
+        // The test renderer passes it too.
         [Test]
         public void Given_AStateObjectsField_When_AnEqualObjectIsSet_Then_TheLabelReadingTheFieldIsNotBuiltAgain()
         {
             // Arrange
-            using var mounted = V.Mount(new VisualElement(), V.Component(ReadsAFieldOfAStateObject, key: "field"));
+            using var mounted = TestRenderer.Create(V.Component(ReadsAFieldOfAStateObject, key: "field"));
 
             // Act
-            s_setItem(new NamedItem("n"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_setItem(new NamedItem("n")));
 
             // Assert
             Assert.That(new[] { s_calls[0], s_calls[1] }, Is.EqualTo(new[] { 1, 1 }));

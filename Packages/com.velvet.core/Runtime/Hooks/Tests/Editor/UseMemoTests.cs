@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -31,105 +30,102 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class UseMemoTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetMemo();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnchangedDeps_When_ReRendered_Then_ReturnsSameValueReference()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(SingleMemoRender, key: "single"));
+            using var mounted = TestRenderer.Create(V.Component(SingleMemoRender, key: "single"));
             var first = s_singleLastValue;
             Assume.That(first, Is.Not.Null, "Precondition: the first render produced a value");
 
             // Act — Count (the only dep) stays the same while Name changes, triggering a re-render
-            s_memoSetState.Invoke(new MemoState(1, "world"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_memoSetState.Invoke(new MemoState(1, "world")));
 
             // Assert
             Assert.AreSame(first, s_singleLastValue, "Unchanged deps reuse the cached value reference");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_RecomputesNewValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(SingleMemoRender, key: "single"));
+            using var mounted = TestRenderer.Create(V.Component(SingleMemoRender, key: "single"));
             var first = s_singleLastValue;
             Assume.That(first, Is.Not.Null, "Precondition: the first render produced a value");
 
             // Act — Count (the dep) changes, invalidating the cache
-            s_memoSetState.Invoke(new MemoState(2, "hello"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_memoSetState.Invoke(new MemoState(2, "hello")));
 
             // Assert
             Assert.AreNotSame(first, s_singleLastValue, "A changed dep recomputes a new value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_RecomputedValueReflectsDep()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(SingleMemoRender, key: "single"));
+            using var mounted = TestRenderer.Create(V.Component(SingleMemoRender, key: "single"));
 
             // Act
-            s_memoSetState.Invoke(new MemoState(2, "hello"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_memoSetState.Invoke(new MemoState(2, "hello")));
 
             // Assert
             Assert.AreEqual(2, s_singleLastValue.Count, "The recomputed value reflects the latest committed dep");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoDepsOverload_When_ReRendered_Then_RecomputesEveryRender()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(NoDepsMemoRender, key: "nodeps"));
+            using var mounted = TestRenderer.Create(V.Component(NoDepsMemoRender, key: "nodeps"));
             var first = s_noDepsLastValue;
             Assume.That(first, Is.Not.Null, "Precondition: the first render produced a value");
 
             // Act
-            s_memoSetState.Invoke(new MemoState(2, "world"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_memoSetState.Invoke(new MemoState(2, "world")));
 
             // Assert
             Assert.AreNotSame(first, s_noDepsLastValue, "The no-deps overload recomputes on every render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ExplicitNullDeps_When_ReRendered_Then_RecomputesEveryRender()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(NullDepsMemoRender, key: "null-deps"));
+            using var mounted = TestRenderer.Create(V.Component(NullDepsMemoRender, key: "null-deps"));
             var first = s_nullDepsLastValue;
             Assume.That(first, Is.Not.Null, "Precondition: the first render produced a value");
 
             // Act
-            s_memoSetState.Invoke(new MemoState(2, "world"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_memoSetState.Invoke(new MemoState(2, "world")));
 
             // Assert
             Assert.AreNotSame(first, s_nullDepsLastValue,
                 "A null deps argument is no dependency array, so the value is never frozen to an earlier render's");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RecordDep_When_FreshButContentEqualInstance_Then_Recomputes()
         {
             // Arrange — the dep is a record reconstructed with identical content but a new instance every render
-            using var mounted = V.Mount(_root, V.Component(RecordDepMemoRender, key: "record-dep"));
+            using var mounted = TestRenderer.Create(V.Component(RecordDepMemoRender, key: "record-dep"));
             var first = s_recordDepLastValue;
             Assume.That(first, Is.Not.Null, "Precondition: the first render produced a value");
 
             // Act
-            s_recordDepSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_recordDepSetTick.Invoke(1));
 
             // Assert
             Assert.AreNotSame(first, s_recordDepLastValue,
@@ -143,35 +139,35 @@ namespace Velvet.Tests
             Assert.Throws<ArgumentNullException>(() => Hooks.UseMemo<object>(null));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_OnlyTheInvalidatedSlotRecomputes()
         {
             // Arrange — slot A depends on Count, slot B depends on Name
-            using var mounted = V.Mount(_root, V.Component(DualMemoRender, key: "dual"));
+            using var mounted = TestRenderer.Create(V.Component(DualMemoRender, key: "dual"));
             var firstA = s_dualLastValueA;
             var firstB = s_dualLastValueB;
 
             // Act — change Count only (slot A's dep), leaving Name (slot B's dep) untouched
-            s_memoSetState.Invoke(new MemoState(2, "hello"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_memoSetState.Invoke(new MemoState(2, "hello")));
             Assume.That(s_dualLastValueA, Is.Not.SameAs(firstA), "Precondition: slot A's changed dep recomputed");
 
             // Assert
             Assert.AreSame(firstB, s_dualLastValueB, "Slot B's unchanged dep keeps its cached value independently");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RenderPhaseDepOscillation_When_SettledToCommittedDep_Then_KeepsValueReference()
         {
             // Arrange — a render-phase setState normalizes the odd phase to the next even phase in one re-run, so the
             // dep swings to "transient" on the discarded attempt and back to the committed "settled" on settle.
-            using var mounted = V.Mount(_root, V.Component(RenderPhaseOscillationMemoRender, key: "osc"));
+            using var mounted = TestRenderer.Create(V.Component(RenderPhaseOscillationMemoRender, key: "osc"));
             var committed = s_oscLastValue;
             Assume.That(committed, Is.Not.Null, "Precondition: the mount render produced a committed value");
 
             // Act
-            s_oscSetPhase.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_oscSetPhase.Invoke(1));
             Assume.That(s_oscRenderCount, Is.EqualTo(3), "Precondition: 1 mount render + 2 render-phase attempts (phase 1 -> 2)");
 
             // Assert
@@ -179,16 +175,17 @@ namespace Velvet.Tests
                 "The cached value stays stable when render-phase state oscillates back to the committed dep");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnmountedComponent_When_Remounted_Then_CacheIsReset()
         {
             // Arrange
-            var first = V.Mount(_root, V.Component(SingleMemoRender, key: "single"));
+            var first = TestRenderer.Create(V.Component(SingleMemoRender, key: "single"));
             var firstValue = s_singleLastValue;
             first.Dispose();
 
             // Act
-            using var second = V.Mount(_root, V.Component(SingleMemoRender, key: "single"));
+            using var second = TestRenderer.Create(V.Component(SingleMemoRender, key: "single"));
 
             // Assert
             Assert.AreNotSame(firstValue, s_singleLastValue,

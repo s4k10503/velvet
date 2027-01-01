@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -28,7 +27,7 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Provider-propagation clauses use the <c>[Component] static VNode</c> + <c>V.Mount</c> +
+    /// Provider-propagation clauses use the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> +
     /// static-field exposure pattern, counting consumer renders to observe whether a change propagated.
     /// Per-region static fields are reset in <see cref="SetUp"/>. The predicate-level clauses call
     /// <see cref="ObjectIs"/> directly.
@@ -44,12 +43,9 @@ namespace Velvet.Tests
         private static readonly ComponentContext<float> FloatContext =
             ComponentContext<float>.Create(0f);
 
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetRecordHost();
             ResetFloatHost();
         }
@@ -62,69 +58,69 @@ namespace Velvet.Tests
         // ObjectIs.AreEqual perturbed to EqualityComparer<T>.Default, measured: the UseState setter holding
         // the value then bails on the fresh instance, the host does not re-render, and the consumer stays
         // at one render.
+        // The test renderer passes it too.
         [Test]
         public void Given_RecordProvider_When_NewInstanceWithSameContent_Then_ConsumerReRenders()
         {
             // Arrange
             s_recordInitial = new ThemeRecord("dark");
-            using var mounted = V.Mount(_root, V.Component(RecordProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(RecordProviderHostRender, key: "host"));
             Assume.That(s_recordRenderCount, Is.EqualTo(1), "Precondition: the consumer rendered once on mount");
 
             // Act
-            s_recordSet.Invoke(new ThemeRecord("dark"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_recordSet.Invoke(new ThemeRecord("dark")));
 
             // Assert
             Assert.That(s_recordRenderCount, Is.EqualTo(2),
                 "A new record class instance with identical content propagates as a change (instance, not structure)");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RecordProvider_When_SameReferenceReapplied_Then_ConsumerDoesNotReRender()
         {
             // Arrange
             var pinned = new ThemeRecord("dark");
             s_recordInitial = pinned;
-            using var mounted = V.Mount(_root, V.Component(RecordProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(RecordProviderHostRender, key: "host"));
             Assume.That(s_recordRenderCount, Is.EqualTo(1), "Precondition: the consumer rendered once on mount");
 
             // Act
-            s_recordSet.Invoke(pinned);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_recordSet.Invoke(pinned));
 
             // Assert
             Assert.That(s_recordRenderCount, Is.EqualTo(1),
                 "Reapplying the same reference is a no-op and skips consumer re-notification");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FloatProvider_When_NaNReplacesNaN_Then_ConsumerDoesNotReRender()
         {
             // Arrange
             s_floatInitial = float.NaN;
-            using var mounted = V.Mount(_root, V.Component(FloatProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(FloatProviderHostRender, key: "host"));
             Assume.That(s_floatRenderCount, Is.EqualTo(1), "Precondition: the consumer rendered once on mount");
 
             // Act
-            s_floatSet.Invoke(float.NaN);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_floatSet.Invoke(float.NaN));
 
             // Assert
             Assert.That(s_floatRenderCount, Is.EqualTo(1),
                 "NaN equals itself by bit pattern, so replacing NaN with NaN is not a change");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FloatProvider_When_PositiveZeroReplacedWithNegativeZero_Then_ConsumerReRenders()
         {
             // Arrange
             s_floatInitial = +0f;
-            using var mounted = V.Mount(_root, V.Component(FloatProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(FloatProviderHostRender, key: "host"));
             Assume.That(s_floatRenderCount, Is.EqualTo(1), "Precondition: the consumer rendered once on mount");
 
             // Act
-            s_floatSet.Invoke(-0f);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_floatSet.Invoke(-0f));
 
             // Assert
             Assert.That(s_floatRenderCount, Is.EqualTo(2),

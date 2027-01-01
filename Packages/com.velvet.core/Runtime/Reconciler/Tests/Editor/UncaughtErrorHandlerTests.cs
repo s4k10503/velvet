@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -20,24 +19,20 @@ namespace Velvet.Tests
     internal sealed class UncaughtErrorHandlerTests
     {
         private readonly List<string> _reports = new();
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             _reports.Clear();
             UncaughtErrorRootTests.ResetComponents();
         }
 
-        private MountedTree MountThrowerBesideProbe(System.Action<System.Exception, ErrorInfo> onUncaughtError)
-            => V.Mount(_root, V.Component(UncaughtErrorRootTests.ThrowerBesideProbeRender, key: "host"),
+        private static TestRenderer MountThrowerBesideProbe(System.Action<System.Exception, ErrorInfo> onUncaughtError)
+            => TestRenderer.Create(V.Component(UncaughtErrorRootTests.ThrowerBesideProbeRender, key: "host"),
                 new MountOptions { OnUncaughtError = onUncaughtError });
 
-        private static void RenderAnUpdate(MountedTree mounted)
+        private static void RenderAnUpdate(TestRenderer mounted)
         {
-            UncaughtErrorRootTests.s_setTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => UncaughtErrorRootTests.s_setTick.Invoke(1));
         }
 
         [Test]
@@ -70,12 +65,13 @@ namespace Velvet.Tests
 
         // React calls onUncaughtError in the commit that unmounts the tree and runs the unmounted components' passive
         // cleanups after that commit, so the handler runs ahead of the sibling's cleanup.
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnOnUncaughtErrorHandler_When_AChildsUpdateRenderThrows_Then_ASiblingsEffectHasNotBeenCleanedUpWhenItIsCalled()
         {
             // Arrange
             using var mounted = MountThrowerBesideProbe((_, _) => _reports.Add($"{UncaughtErrorRootTests.s_cleanups}"));
-            mounted.FlushEffectsForTest();
+            mounted.Act();
             UncaughtErrorRootTests.s_throws = true;
 
             // Act
@@ -85,14 +81,15 @@ namespace Velvet.Tests
             Assert.That(string.Join(" / ", _reports), Is.EqualTo("0"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ACleanupThatThrowsWhileTheTreeUnmounts_When_AChildsUpdateRenderThrows_Then_TheRenderErrorIsReportedFirst()
         {
             // Arrange
-            using var mounted = V.Mount(_root,
+            using var mounted = TestRenderer.Create(
                 V.Component(UncaughtErrorRootTests.ThrowerBesideThrowingCleanupRender, key: "host"),
                 new MountOptions { OnUncaughtError = (exception, _) => _reports.Add(exception.Message) });
-            mounted.FlushEffectsForTest();
+            mounted.Act();
             UncaughtErrorRootTests.s_throws = true;
 
             // Act
@@ -103,13 +100,14 @@ namespace Velvet.Tests
                 Is.EqualTo($"{UncaughtErrorRootTests.RenderMessage} / {UncaughtErrorRootTests.CleanupMessage}"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoEffectCleanupsThatThrow_When_TheTreeIsDisposed_Then_EachIsReportedOnceBothHaveRun()
         {
             // Arrange — each entry is how many cleanups had run when the handler was called
-            var mounted = V.Mount(_root, V.Component(UncaughtErrorRootTests.TwoThrowingCleanupsRender, key: "host"),
+            var mounted = TestRenderer.Create(V.Component(UncaughtErrorRootTests.TwoThrowingCleanupsRender, key: "host"),
                 new MountOptions { OnUncaughtError = (_, _) => _reports.Add($"{UncaughtErrorRootTests.s_cleanups}") });
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Act
             mounted.Dispose();
@@ -118,16 +116,17 @@ namespace Velvet.Tests
             Assert.That(string.Join(" / ", _reports), Is.EqualTo("2 / 2"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ABoundaryWhoseChildsCleanupThrows_When_TheTreeIsDisposed_Then_TheHandlerIsHandedIt()
         {
             // Arrange — the boundary is torn down by the same disposal, so it is no ancestor left to catch
-            var mounted = V.Mount(_root, V.Div(children: new VNode[]
+            var mounted = TestRenderer.Create(V.Div(children: new VNode[]
                 {
                     V.Component(UncaughtErrorRootTests.BoundaryAroundAThrowingCleanupRender, key: "boundary"),
                 }),
                 new MountOptions { OnUncaughtError = (exception, _) => _reports.Add(exception.Message) });
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Act
             mounted.Dispose();

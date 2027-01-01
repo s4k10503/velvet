@@ -51,16 +51,16 @@ namespace Velvet.Tests
 
         private sealed class Holder
         {
-            internal VisualElement? Element;
+            internal object? Element;
         }
 
-        private sealed record HostProps(Shape Shape, VisualElement Target, VisualElement Second, Holder Own);
+        private sealed record HostProps(Shape Shape, object Target, object Second, Holder Own);
 
         [Component]
         private static VNode Probed(Named props)
         {
             EventLog.UseEffects(props.Name, Array.Empty<object>());
-            return V.Div(className: props.ClassName, refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+            return V.Div(className: props.ClassName, refCallback: EventLog.UseRefCallback<object>(props.Name));
         }
 
         [Component]
@@ -74,8 +74,8 @@ namespace Velvet.Tests
         private static VNode Outer()
         {
             EventLog.UseEffects("O", Array.Empty<object>());
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refO2 = EventLog.UseRefCallback<VisualElement>("O2");
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refO2 = EventLog.UseRefCallback<object>("O2");
             return V.Div(refCallback: refO, children: new VNode[]
             {
                 V.Component(Probed, new Named("I"), key: "i"),
@@ -87,9 +87,9 @@ namespace Velvet.Tests
         private static VNode PortalOuter(HostProps props)
         {
             EventLog.UseEffects("O", Array.Empty<object>());
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refO2 = EventLog.UseRefCallback<VisualElement>("O2");
-            var refPZ = EventLog.UseRefCallback<VisualElement>("PZ");
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refO2 = EventLog.UseRefCallback<object>("O2");
+            var refPZ = EventLog.UseRefCallback<object>("PZ");
             VNode portalChild = props.Shape switch
             {
                 Shape.PortalChildEmpty => V.Component(Empty, new Named("PC"), key: "pc"),
@@ -99,7 +99,7 @@ namespace Velvet.Tests
             };
             return V.Div(refCallback: refO, children: new VNode[]
             {
-                V.Portal(props.Target, new VNode[] { portalChild }, key: "portal"),
+                RenderedNode.Portal(props.Target, new VNode[] { portalChild }, key: "portal"),
                 V.Div(refCallback: refO2, key: "o2"),
             });
         }
@@ -107,11 +107,11 @@ namespace Velvet.Tests
         [Component(Memoize = true)]
         private static VNode MemoizedPortalOuter(HostProps props)
         {
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refO2 = EventLog.UseRefCallback<VisualElement>("O2");
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refO2 = EventLog.UseRefCallback<object>("O2");
             return V.Div(refCallback: refO, children: new VNode[]
             {
-                V.Portal(props.Target, new VNode[] { V.Component(SelfUpdating, key: "c1") }, key: "portal"),
+                RenderedNode.Portal(props.Target, new VNode[] { V.Component(SelfUpdating, key: "c1") }, key: "portal"),
                 V.Div(refCallback: refO2, key: "o2"),
             });
         }
@@ -119,11 +119,11 @@ namespace Velvet.Tests
         [Component(Memoize = true)]
         private static VNode MemoizedBoundaryPortalOuter(HostProps props)
         {
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refO2 = EventLog.UseRefCallback<VisualElement>("O2");
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refO2 = EventLog.UseRefCallback<object>("O2");
             return V.Div(refCallback: refO, children: new VNode[]
             {
-                V.Portal(props.Target, new VNode[] { V.Component(FallingBack, key: "boundary") }, key: "portal"),
+                RenderedNode.Portal(props.Target, new VNode[] { V.Component(FallingBack, key: "boundary") }, key: "portal"),
                 V.Div(refCallback: refO2, key: "o2"),
             });
         }
@@ -132,7 +132,7 @@ namespace Velvet.Tests
         private static VNode FallingBack()
         {
             var (broken, _) = EventLog.UseState("Broken", 0);
-            var refD = EventLog.UseRefCallback<VisualElement>("D");
+            var refD = EventLog.UseRefCallback<object>("D");
             Hooks.UseFallback(_ => V.Fragment(
                 V.Component(Empty, new Named("E"), key: "e"), V.Div(refCallback: refD, key: "d")));
             return V.Component(ThrowsWhenBroken, broken, key: "breaking");
@@ -147,22 +147,22 @@ namespace Velvet.Tests
         {
             EventLog.UseState("C1", 0);
             EventLog.UseEffects("C1", Array.Empty<object>());
-            var refD = EventLog.UseRefCallback<VisualElement>("D");
+            var refD = EventLog.UseRefCallback<object>("D");
             return V.Fragment(V.Component(Empty, new Named("E"), key: "e"), V.Div(refCallback: refD, key: "d"));
         }
 
         [Component]
         private static VNode InnerPortal(HostProps props)
-            => V.Portal(props.Second, new VNode[] { V.Component(Probed, new Named("PC"), key: "pc") });
+            => RenderedNode.Portal(props.Second, new VNode[] { V.Component(Probed, new Named("PC"), key: "pc") });
 
         [Component]
         private static VNode PortalIntoOwnOuter(HostProps props)
         {
             var (show, _) = EventLog.UseState("Show", false);
             EventLog.UseEffects("O", Array.Empty<object>());
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refPZ = EventLog.UseRefCallback<VisualElement>("PZ");
-            var keepTarget = Hooks.UseCallback<Func<VisualElement, Action>>(element =>
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refPZ = EventLog.UseRefCallback<object>("PZ");
+            var keepTarget = Hooks.UseCallback<Func<object, Action>>(element =>
             {
                 props.Own.Element = element;
                 return null;
@@ -177,7 +177,7 @@ namespace Velvet.Tests
             {
                 V.Div(refCallback: keepTarget, key: "target", children: targetChildren),
                 V.Component(Probed, new Named("B"), key: "b"),
-                show ? V.Portal(props.Own.Element!, new VNode[] { portalChild }, key: "portal") : null,
+                show ? RenderedNode.Portal(props.Own.Element!, new VNode[] { portalChild }, key: "portal") : null,
             });
         }
 
@@ -192,7 +192,7 @@ namespace Velvet.Tests
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode ThrowingCleanupBoundary()
         {
-            var refS = EventLog.UseRefCallback<VisualElement>("S");
+            var refS = EventLog.UseRefCallback<object>("S");
             Hooks.UseFallback(_ => V.Div(refCallback: refS, key: "s"));
             return V.Component(ThrowingEmpty, key: "thrower");
         }
@@ -202,10 +202,10 @@ namespace Velvet.Tests
         {
             var (show, _) = EventLog.UseState("Show", false);
             EventLog.UseEffects("O", Array.Empty<object>());
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refA = EventLog.UseRefCallback<VisualElement>("a");
-            var refB = EventLog.UseRefCallback<VisualElement>("b");
-            var keepTarget = Hooks.UseCallback<Func<VisualElement, Action>>(element =>
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refA = EventLog.UseRefCallback<object>("a");
+            var refB = EventLog.UseRefCallback<object>("b");
+            var keepTarget = Hooks.UseCallback<Func<object, Action>>(element =>
             {
                 props.Own.Element = element;
                 return null;
@@ -217,7 +217,7 @@ namespace Velvet.Tests
                     V.Component(ThrowingCleanupBoundary, key: "boundary"),
                 }),
                 show
-                    ? V.Portal(props.Own.Element!, new VNode[]
+                    ? RenderedNode.Portal(props.Own.Element!, new VNode[]
                     {
                         props.Shape is Shape.SwappedRootPortalBehindThrowingHide or Shape.GrownPortalBehindThrowingHide
                             ? V.Component(ChangingRoot, props.Shape, key: "kid")
@@ -235,7 +235,7 @@ namespace Velvet.Tests
         {
             var (changed, _) = EventLog.UseState("Changed", false);
             EventLog.UseEffects("Kid", Array.Empty<object>());
-            var refKid = EventLog.UseRefCallback<VisualElement>("Kid");
+            var refKid = EventLog.UseRefCallback<object>("Kid");
             if (shape == Shape.RelocatedRootPortal) return V.Div(className: changed ? "absolute z-10" : null, refCallback: refKid);
             if (shape == Shape.GrownPortalBehindThrowingHide)
             {
@@ -251,25 +251,25 @@ namespace Velvet.Tests
 
         [Component(Memoize = true)]
         private static VNode MemoizedChangingPortal(HostProps props)
-            => V.Portal(props.Target, new VNode[]
+            => RenderedNode.Portal(props.Target, new VNode[]
             {
                 V.Component(ChangingRoot, props.Shape, key: "kid"),
-                V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("a"), key: "a"),
+                V.Div(refCallback: EventLog.UseRefCallback<object>("a"), key: "a"),
             }, key: "portal");
 
         [Component]
-        private static VNode VisiblePortal(VisualElement target)
+        private static VNode VisiblePortal(object target)
         {
             var (show, _) = EventLog.UseState("ShowVisible", false);
-            var refV = EventLog.UseRefCallback<VisualElement>("V");
-            return V.Fragment(show ? V.Portal(target, new VNode[] { V.Label(refCallback: refV, key: "v") }, key: "visible") : null);
+            var refV = EventLog.UseRefCallback<object>("V");
+            return V.Fragment(show ? RenderedNode.Portal(target, new VNode[] { V.Label(refCallback: refV, key: "v") }, key: "visible") : null);
         }
 
         [Component]
         private static VNode TrailingOuter()
         {
             EventLog.UseEffects("O", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("O"), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("O"), children: new VNode[]
             {
                 V.Component(Probed, new Named("I"), key: "i"),
                 V.Component(Empty, new Named("N"), key: "n"),
@@ -281,7 +281,7 @@ namespace Velvet.Tests
         {
             var (lead, _) = EventLog.UseState("Lead", false);
             EventLog.UseEffects("O", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("O"), children: new VNode[]
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("O"), children: new VNode[]
             {
                 lead ? V.Component(Empty, new Named("N"), key: "n") : null,
                 V.Component(Probed, new Named("I"), key: "i"),
@@ -292,8 +292,8 @@ namespace Velvet.Tests
         private static VNode RelocatingOuter()
         {
             EventLog.UseEffects("O", Array.Empty<object>());
-            var refO = EventLog.UseRefCallback<VisualElement>("O");
-            var refZ = EventLog.UseRefCallback<VisualElement>("Z");
+            var refO = EventLog.UseRefCallback<object>("O");
+            var refZ = EventLog.UseRefCallback<object>("Z");
             // The positioned parent is kept apart from O's element: the case is about Z's slot, and the case whose
             // first element is relocated owns what becomes of a component starting there.
             return V.Div(refCallback: refO, children: new VNode[]
@@ -317,13 +317,13 @@ namespace Velvet.Tests
         }
 
         [Component]
-        private static VNode InsertsAheadAsItIsHidden(VisualElement target)
+        private static VNode InsertsAheadAsItIsHidden(object target)
         {
             var log = EventLog.UseLog();
             Hooks.UseLayoutEffect((Func<Action>)(() => () =>
             {
                 log.Add("lay-x:J");
-                target.Insert(0, new VisualElement());
+                RenderedNode.InsertForeignRowFirst(target);
             }), Array.Empty<object>());
             return V.Div();
         }
@@ -331,8 +331,8 @@ namespace Velvet.Tests
         [Component]
         private static VNode ProbedThenTwoRefs()
         {
-            var refA = EventLog.UseRefCallback<VisualElement>("a");
-            var refB = EventLog.UseRefCallback<VisualElement>("b");
+            var refA = EventLog.UseRefCallback<object>("a");
+            var refB = EventLog.UseRefCallback<object>("b");
             return V.Fragment(
                 V.Component(Probed, new Named("Kid"), key: "kid"),
                 V.Div(refCallback: refA, key: "a"),
@@ -356,8 +356,8 @@ namespace Velvet.Tests
                     Shape.EmptyMountedFirst => new VNode[] { V.Component(LeadingOuter, key: "outer"), reader },
                     Shape.PortalBehindARowInserted => new VNode[]
                     {
-                        V.Portal(props.Target, new VNode[] { V.Component(InsertsAheadAsItIsHidden, props.Target, key: "j") }, key: "ahead"),
-                        V.Portal(props.Target, new VNode[] { V.Component(ProbedThenTwoRefs, key: "rows") }, key: "behind"),
+                        RenderedNode.Portal(props.Target, new VNode[] { V.Component(InsertsAheadAsItIsHidden, props.Target, key: "j") }, key: "ahead"),
+                        RenderedNode.Portal(props.Target, new VNode[] { V.Component(ProbedThenTwoRefs, key: "rows") }, key: "behind"),
                         reader,
                     },
                     Shape.Relocated => new VNode[] { V.Component(RelocatingOuter, key: "outer"), reader },
@@ -395,7 +395,7 @@ namespace Velvet.Tests
                     },
                     Shape.TopLevelPortalEmpty => new VNode[]
                     {
-                        V.Portal(props.Target, new VNode[] { V.Component(Empty, new Named("PC"), key: "pc") }, key: "portal"),
+                        RenderedNode.Portal(props.Target, new VNode[] { V.Component(Empty, new Named("PC"), key: "pc") }, key: "portal"),
                         V.Component(Probed, new Named("B"), key: "b"),
                         reader,
                     },
@@ -742,31 +742,6 @@ namespace Velvet.Tests
                 "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:F lay:F eff:F"));
         }
 
-        // GREEN_ON_BASE(characterization): the base walks the hidden Portal's rows from the start recorded for its range.
-        [Test]
-        public void Given_AVisiblePortalReusingTheRootAHiddenPortalsChildReplaced_When_TheOtherPortalsTreeIsHidden_Then_TheVisibleRowKeepsItsRef()
-        {
-            // Arrange — the Portals share a target, the visible one's row behind the hidden one's
-            VNodePoolTestAccess.ClearLabelPoolForTest();
-            var log = new EventLog();
-            var props = new HostProps(Shape.SwappedRootPortal, _renderer.CreatePortalTarget(), _renderer.CreatePortalTarget(), new Holder());
-            using var mounted = _renderer.Mount(log.Provide(V.Fragment(
-                V.Component(SuspenseHost, props, key: "host"), V.Component(VisiblePortal, props.Target, key: "visible"))));
-            mounted.DrainForTest();
-            var replaced = props.Target[0];
-            log.Setter<bool>("Changed").Invoke(true);
-            mounted.DrainForTest();
-            log.Setter<bool>("ShowVisible").Invoke(true);
-            mounted.DrainForTest();
-            var reused = ReferenceEquals(props.Target[2], replaced);
-
-            // Act
-            Suspend(log, mounted);
-
-            // Assert — a visible row that is a new element reads as one that lost its ref
-            Assert.That(!reused || log.ToString().Contains("ref-x:V"), Is.False);
-        }
-
         // GREEN_ON_BASE(characterization): the base walks the rows from the start recorded for the range here too.
         [Test]
         public void Given_APortalWhoseFirstChildTookAZClassOnItsOwnRender_When_ItSuspendsAgain_Then_ItsRowsAreTakenDownInTheOrderTheyWereDeclared()
@@ -804,6 +779,36 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins-x:H ins-x:F lay-x:F"));
+        }
+
+        [TestFixture]
+        internal sealed class UIToolkitOnlyHides
+        {
+            // GREEN_ON_BASE(characterization): the base walks the hidden Portal's rows from the start recorded for its range.
+            [Test]
+            public void Given_AVisiblePortalReusingTheRootAHiddenPortalsChildReplaced_When_TheOtherPortalsTreeIsHidden_Then_TheVisibleRowKeepsItsRef()
+            {
+                // Arrange — the Portals share a target, the visible one's row behind the hidden one's
+                VNodePoolTestAccess.ClearLabelPoolForTest();
+                var log = new EventLog();
+                var target = new VisualElement();
+                var props = new HostProps(Shape.SwappedRootPortal, target, new VisualElement(), new Holder());
+                using var mounted = EventLogRenderer.UIToolkit.Mount(log.Provide(V.Fragment(
+                    V.Component(SuspenseHost, props, key: "host"), V.Component(VisiblePortal, props.Target, key: "visible"))));
+                mounted.DrainForTest();
+                var replaced = target[0];
+                log.Setter<bool>("Changed").Invoke(true);
+                mounted.DrainForTest();
+                log.Setter<bool>("ShowVisible").Invoke(true);
+                mounted.DrainForTest();
+                var reused = ReferenceEquals(target[2], replaced);
+
+                // Act
+                Suspend(log, mounted);
+
+                // Assert — a visible row that is a new element reads as one that lost its ref
+                Assert.That(!reused || log.ToString().Contains("ref-x:V"), Is.False);
+            }
         }
     }
 }

@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -15,40 +14,39 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. The mount
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. The mount
     /// double-invoke diagnostic is disabled in <see cref="SetUp"/> so the ordering assertion observes a single
     /// setup pass.
     /// </remarks>
     [TestFixture]
     internal sealed class UseInsertionEffectTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             FiberStrictMode.Enabled = false;
             ResetOrdering();
             ResetDeps();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InsertionAndLayoutEffect_When_Mounted_Then_InsertionRunsSynchronouslyBeforeLayout()
         {
             // Act
-            using var mounted = V.Mount(_root, V.Component(OrderingRender, key: "insertion-order"));
+            using var mounted = TestRenderer.Create(V.Component(OrderingRender, key: "insertion-order"));
 
             // Assert
             Assert.That(s_log, Is.EqualTo(new[] { "insertion", "layout" }),
                 "The insertion effect runs synchronously at mount, before the layout effect");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedInsertionEffect_When_Unmounted_Then_CleanupRuns()
         {
             // Arrange
-            var mounted = V.Mount(_root, V.Component(OrderingRender, key: "insertion-cleanup"));
+            var mounted = TestRenderer.Create(V.Component(OrderingRender, key: "insertion-cleanup"));
             s_log.Clear();
 
             // Act
@@ -58,34 +56,34 @@ namespace Velvet.Tests
             Assert.That(s_log, Does.Contain("insertion-cleanup"), "The insertion effect cleanup runs on unmount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedInsertionEffect_When_ReRenderedWithUnchangedDeps_Then_EffectIsSkipped()
         {
             // Arrange
             s_depsValue = 1;
-            using var mounted = V.Mount(_root, V.Component(DepsRender, key: "insertion-deps"));
+            using var mounted = TestRenderer.Create(V.Component(DepsRender, key: "insertion-deps"));
             Assume.That(s_depsRunCount, Is.EqualTo(1), "Precondition: the effect ran once on mount");
 
             // Act — re-render with the same dep value
-            s_depsForceSetter.Invoke(s_depsForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_depsForceSetter.Invoke(s_depsForceValue + 1));
 
             // Assert
             Assert.That(s_depsRunCount, Is.EqualTo(1), "Unchanged deps skip the insertion effect re-run");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedInsertionEffect_When_ReRenderedWithChangedDeps_Then_EffectReRuns()
         {
             // Arrange
             s_depsValue = 1;
-            using var mounted = V.Mount(_root, V.Component(DepsRender, key: "insertion-deps"));
+            using var mounted = TestRenderer.Create(V.Component(DepsRender, key: "insertion-deps"));
             Assume.That(s_depsRunCount, Is.EqualTo(1), "Precondition: the effect ran once on mount");
 
             // Act — change the dep value
             s_depsValue = 2;
-            s_depsForceSetter.Invoke(s_depsForceValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_depsForceSetter.Invoke(s_depsForceValue + 1));
 
             // Assert
             Assert.That(s_depsRunCount, Is.EqualTo(2), "Changed deps re-run the insertion effect");

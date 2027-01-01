@@ -2,6 +2,7 @@ using System;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -29,7 +30,7 @@ namespace Velvet.Tests
     /// concrete type — this is how the core drives a ref during commit.
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Per-region
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Per-region
     /// static fields are reset together in <see cref="SetUp"/> via <c>Reset{Region}()</c> helpers; the deps-change
     /// region resets inside its own test because it tracks a call count that the test asserts from zero. The
     /// <see cref="Ref{T}"/> unit tests need no render and no <see cref="SetUp"/> participation.
@@ -37,33 +38,32 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class ComponentRefForwardingTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetParent();
             ResetChildRefForwarding();
             ResetCapturing();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChildExposesHandle_When_Mounted_Then_ForwardedRefIsPopulated()
         {
             // Act
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "parent"));
 
             // Assert
             Assert.That(s_parentChildHandleRef.Current, Is.Not.Null,
                 "The forwarded ref holds the child's handle by the time Mount returns");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ForwardedHandle_When_ParentInvokesIt_Then_HandleReceivesTheCall()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "parent"));
             Assume.That(s_parentChildHandleRef.Current, Is.Not.Null, "Precondition: the handle is populated after mount");
 
             // Act
@@ -74,68 +74,71 @@ namespace Velvet.Tests
                 "Invoking the forwarded handle reaches the child's implementation");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FactoryReadsDescendantElementRef_When_Mounted_Then_ObservesAttachedElement()
         {
             // Act
-            using var mounted = V.Mount(_root, V.Component(ChildRefForwardingParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ChildRefForwardingParentRender, key: "parent"));
 
             // Assert
             Assert.That(s_observedChildElementAtFactory, Is.Not.Null,
                 "The layout-phase factory runs after subtree refs are attached, so it observes the child element");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FactoryReadsDescendantElementRef_When_Mounted_Then_ParentRefHoldsBuiltHandle()
         {
             // Act
-            using var mounted = V.Mount(_root, V.Component(ChildRefForwardingParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ChildRefForwardingParentRender, key: "parent"));
 
             // Assert
             Assert.That(s_parentHandleRefForChildAttach.Current, Is.Not.Null,
                 "The parent ref is populated with the handle that wraps the child element");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_DepsChangeOnReRender_When_Flushed_Then_FactoryReInvokes()
         {
             // Arrange
             ResetDepsChange();
-            using var mounted = V.Mount(_root, V.Component(DepsChangeParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(DepsChangeParentRender, key: "parent"));
             Assume.That(s_depsChangeFactoryCallCount, Is.EqualTo(1), "Precondition: the factory ran once on mount");
 
             // Act
-            s_depsChangeSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_depsChangeSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_depsChangeFactoryCallCount, Is.EqualTo(2),
                 "A deps change (0 to 1) re-invokes the layout-phase factory");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_DepsChangeReInvokesFactory_When_Flushed_Then_FactoryStillObservesChildElement()
         {
             // Arrange
             ResetDepsChange();
-            using var mounted = V.Mount(_root, V.Component(DepsChangeParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(DepsChangeParentRender, key: "parent"));
             Assume.That(s_depsChangeParentRef.Current?.Element, Is.Not.Null,
                 "Precondition: the factory observed the attached child element on first commit");
 
             // Act
-            s_depsChangeSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_depsChangeSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_depsChangeParentRef.Current?.Element, Is.Not.Null,
                 "The re-invoked factory still observes the attached child element ref through the flush commit path");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedParentWithChildRef_When_ParentUnmounted_Then_ChildRefIsNullCleared()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ParentRender, key: "parent"));
             Assume.That(s_parentChildHandleRef.Current, Is.Not.Null, "Precondition: the ref is populated before unmount");
 
             // Act
@@ -146,17 +149,19 @@ namespace Velvet.Tests
                 "Unmounting the parent unmounts the child and null-clears the forwarded ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoRefForwarded_When_HandleRequested_Then_ReturnsNull()
         {
             // Act
-            using var mounted = V.Mount(_root, V.Component(CapturingRender, key: "capture"));
+            using var mounted = TestRenderer.Create(V.Component(CapturingRender, key: "capture"));
 
             // Assert
             Assert.That(s_capturingMyHandle, Is.Null,
                 "ForwardedRef returns null when the parent forwarded no ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RefForwarded_When_RequestedTypeMatches_Then_ReturnsSameRefInstance()
         {
@@ -164,13 +169,14 @@ namespace Velvet.Tests
             var handleRef = new Ref<IMyHandle>();
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(CapturingRender, componentRef: handleRef, key: "capture"));
+            using var mounted = TestRenderer.Create(V.Component(CapturingRender, componentRef: handleRef, key: "capture"));
 
             // Assert
             Assert.That(s_capturingMyHandle, Is.SameAs(handleRef),
                 "ForwardedRef of the matching type returns the exact ref the parent forwarded");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RefForwarded_When_RequestedTypeMismatches_Then_ReturnsNull()
         {
@@ -178,7 +184,7 @@ namespace Velvet.Tests
             var handleRef = new Ref<IMyHandle>();
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(CapturingRender, componentRef: handleRef, key: "capture"));
+            using var mounted = TestRenderer.Create(V.Component(CapturingRender, componentRef: handleRef, key: "capture"));
 
             // Assert
             Assert.That(s_capturingOtherHandle, Is.Null,
@@ -224,23 +230,34 @@ namespace Velvet.Tests
 
         private interface IElementHandle
         {
-            VisualElement Element { get; }
+            TestNode Element { get; }
         }
 
         private sealed class ElementHandle : IElementHandle
         {
-            public ElementHandle(VisualElement element) { Element = element; }
-            public VisualElement Element { get; }
+            public ElementHandle(TestNode element) { Element = element; }
+            public TestNode Element { get; }
+        }
+
+        private static VNode UseFieldWithRef(IHookRefSetter elementRef)
+        {
+            var field = V.TextField();
+            field.HostRef = Hooks.UseCallback<Func<TestNode, Action>>(node =>
+            {
+                elementRef.Set(node);
+                return () => elementRef.Set(null);
+            }, elementRef);
+            return field;
         }
 
         private static Ref<IElementHandle> s_parentHandleRefForChildAttach;
-        private static Ref<VisualElement> s_childElementRef;
-        private static VisualElement s_observedChildElementAtFactory;
+        private static Ref<TestNode> s_childElementRef;
+        private static TestNode s_observedChildElementAtFactory;
 
         private static void ResetChildRefForwarding()
         {
             s_parentHandleRefForChildAttach = new Ref<IElementHandle>();
-            s_childElementRef = new Ref<VisualElement>();
+            s_childElementRef = new Ref<TestNode>();
             s_observedChildElementAtFactory = null;
         }
 
@@ -255,7 +272,7 @@ namespace Velvet.Tests
                     return new ElementHandle(s_childElementRef.Current);
                 },
                 Array.Empty<object>());
-            return V.TextField(refCallback: s_childElementRef.SetElement);
+            return UseFieldWithRef(s_childElementRef);
         }
 
         #endregion
@@ -265,14 +282,14 @@ namespace Velvet.Tests
         private static int s_depsChangeFactoryCallCount;
         private static Action<int> s_depsChangeSetTick;
         private static Ref<IElementHandle> s_depsChangeParentRef;
-        private static Ref<VisualElement> s_depsChangeChildElementRef;
+        private static Ref<TestNode> s_depsChangeChildElementRef;
 
         private static void ResetDepsChange()
         {
             s_depsChangeFactoryCallCount = 0;
             s_depsChangeSetTick = null;
             s_depsChangeParentRef = new Ref<IElementHandle>();
-            s_depsChangeChildElementRef = new Ref<VisualElement>();
+            s_depsChangeChildElementRef = new Ref<TestNode>();
         }
 
         [Component]
@@ -288,7 +305,7 @@ namespace Velvet.Tests
                     return new ElementHandle(s_depsChangeChildElementRef.Current);
                 },
                 new object[] { tick });
-            return V.TextField(refCallback: s_depsChangeChildElementRef.SetElement);
+            return UseFieldWithRef(s_depsChangeChildElementRef);
         }
 
         #endregion

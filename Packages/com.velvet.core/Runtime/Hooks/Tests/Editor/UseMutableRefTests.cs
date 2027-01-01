@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -16,23 +15,21 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Per-region static
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Per-region static
     /// fields are reset together in <see cref="SetUp"/> via <c>Reset{Region}()</c> helpers, using the
     /// <c>s_{componentName}{FieldName}</c> prefix to avoid collisions across components in the same fixture.
     /// </remarks>
     [TestFixture]
     internal sealed class UseMutableRefTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetCounter();
             ResetLazy();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValue_When_FirstRender_Then_CurrentReturnsInitialValue()
         {
@@ -40,35 +37,36 @@ namespace Velvet.Tests
             s_counterInitial = 42;
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "mref-initial"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "mref-initial"));
 
             // Assert
             Assert.AreEqual(42, s_counterCapturedRef.Current);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_CurrentMutated_Then_NoRerender()
         {
             // Arrange
             s_counterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "mref-no-rerender"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "mref-no-rerender"));
             var renderCountBefore = s_counterRenderCount;
 
             // Act
-            s_counterCapturedRef.Current = 7;
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_counterCapturedRef.Current = 7);
 
             // Assert
             Assert.AreEqual(renderCountBefore, s_counterRenderCount,
                 "Writing to MutableRef.Current schedules no re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_CurrentMutated_Then_MutationPersistsOnSameInstance()
         {
             // Arrange
             s_counterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "mref-mutation"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "mref-mutation"));
 
             // Act
             s_counterCapturedRef.Current = 7;
@@ -77,58 +75,59 @@ namespace Velvet.Tests
             Assert.AreEqual(7, s_counterCapturedRef.Current, "The mutation persists on the same MutableRef instance");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_SameInstanceIsReturned()
         {
             // Arrange
             s_counterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "mref-persist"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "mref-persist"));
             var firstRef = s_counterCapturedRef;
 
             // Act
-            s_counterForceUpdateSetter.Invoke(s_counterForceUpdateValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_counterForceUpdateSetter.Invoke(s_counterForceUpdateValue + 1));
 
             // Assert
             Assert.AreSame(firstRef, s_counterCapturedRef, "The same MutableRef instance is returned across re-renders");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MutatedRef_When_ReRendered_Then_CurrentValuePersists()
         {
             // Arrange
             s_counterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "mref-persist-value"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "mref-persist-value"));
             s_counterCapturedRef.Current = 99;
 
             // Act
-            s_counterForceUpdateSetter.Invoke(s_counterForceUpdateValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_counterForceUpdateSetter.Invoke(s_counterForceUpdateValue + 1));
 
             // Assert
             Assert.AreEqual(99, s_counterCapturedRef.Current, "Current value persists across re-renders");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyFactory_When_FirstRender_Then_CurrentReturnsFactoryResult()
         {
             // Arrange + Act
-            using var mounted = V.Mount(_root, V.Component(LazyRender, key: "mref-lazy"));
+            using var mounted = TestRenderer.Create(V.Component(LazyRender, key: "mref-lazy"));
 
             // Assert
             Assert.AreEqual(123, s_lazyCapturedRef.Current, "Current is seeded from the lazy factory result");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyFactory_When_ReRendered_Then_FactoryRunsExactlyOnce()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(LazyRender, key: "mref-lazy"));
+            using var mounted = TestRenderer.Create(V.Component(LazyRender, key: "mref-lazy"));
             Assume.That(s_lazyFactoryCallCount, Is.EqualTo(1), "Precondition: the factory ran once on the first render");
 
             // Act
-            s_lazyForceUpdateSetter.Invoke(s_lazyForceUpdateValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_lazyForceUpdateSetter.Invoke(s_lazyForceUpdateValue + 1));
 
             // Assert
             Assert.AreEqual(1, s_lazyFactoryCallCount, "The lazy factory does not run again on subsequent renders");

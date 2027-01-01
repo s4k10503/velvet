@@ -1,7 +1,7 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -14,12 +14,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class SuspenseHiddenInsertionEffectTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             FiberStrictMode.Enabled = false;
             s_setBlocked = default;
             s_setTick = default;
@@ -37,12 +34,13 @@ namespace Velvet.Tests
             s_depsOf = static tick => tick;
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AShownProbeHiddenAndRenderedTwice_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {
             // Arrange — the second render leaves the deps as the first promoted them
             s_depsOf = static tick => tick > 0 ? 1 : 0;
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             SetTick(mounted, 2);
@@ -58,22 +56,23 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base holds the passive effects of a hidden fiber and queues them at
         // the reveal. What this pins is that the hold added for insertion effects leaves them alone.
+        // The test renderer passes it too.
         [Test]
         public void Given_AShownProbeHiddenAndRenderedTwice_When_TheBoundaryReveals_Then_ItsPassiveEffectRunsOnlyThen()
         {
             // Arrange
             s_depsOf = static tick => tick > 0 ? 1 : 0;
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
+            mounted.Act();
             SetBlocked(mounted);
             SetTick(mounted, 1);
             SetTick(mounted, 2);
-            mounted.FlushEffectsForTest();
+            mounted.Act();
             var whileHidden = s_passiveSetups;
 
             // Act
             Reveal(mounted);
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Assert
             Assert.That((whileHidden, s_passiveSetups), Is.EqualTo((1, 2)),
@@ -82,11 +81,12 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base cleans the layout effects up at the hide and queues them all at
         // the reveal. What this pins is that the hold added for insertion effects leaves them alone.
+        // The test renderer passes it too.
         [Test]
         public void Given_AShownProbeHiddenAndRendered_When_TheBoundaryReveals_Then_ItsLayoutEffectRunsOnlyThen()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             var whileHidden = $"{s_layoutSetups}/{s_layoutCleanups}";
@@ -99,15 +99,14 @@ namespace Velvet.Tests
                 "The hide cleans the layout effect up and nothing sets it up again before the reveal");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AChildMountedWhileItsPrimaryIsHidden_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
-            s_setExtra.Invoke(true);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setExtra.Invoke(true));
             var whileHidden = s_lateInsertionSetups;
 
             // Act
@@ -118,13 +117,13 @@ namespace Velvet.Tests
                 "A child mounted into a primary the Suspense hides is committed with the reveal");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_APrimaryFirstMountedUnderTheFallback_When_ItsHostRendersItAgainWithChangedDeps_Then_ItsInsertionEffectRunsOnlyOnReveal()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(NeverShownHostRender, key: "never-shown-host"));
-            s_setMounted.Invoke(true);
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(NeverShownHostRender, key: "never-shown-host"));
+            mounted.Act(() => s_setMounted.Invoke(true));
             SetTick(mounted, 1);
             var whileHidden = s_insertionSetups;
 
@@ -136,14 +135,14 @@ namespace Velvet.Tests
                 "A tree that never showed commits nothing until the reveal, which runs its effect once");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_APrimaryFirstMountedUnderTheFallback_When_ItsHostRendersItAgainWithUnchangedDeps_Then_ItsInsertionEffectRunsOnlyOnReveal()
         {
             // Arrange
             s_depsOf = static _ => 0;
-            using var mounted = V.Mount(_root, V.Component(NeverShownHostRender, key: "never-shown-host"));
-            s_setMounted.Invoke(true);
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(NeverShownHostRender, key: "never-shown-host"));
+            mounted.Act(() => s_setMounted.Invoke(true));
             SetTick(mounted, 1);
             var whileHidden = s_insertionSetups;
 
@@ -155,12 +154,13 @@ namespace Velvet.Tests
                 "A tree that never showed commits nothing until the reveal, which runs its effect once");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AShownProbeHiddenAndRevealedOnce_When_ItIsHiddenAgainWithItsDepsUnchangedAndRevealed_Then_ItsInsertionEffectDoesNotRunAgain()
         {
             // Arrange
             s_depsOf = static tick => tick > 0 ? 1 : 0;
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
             SetTick(mounted, 1);
             Reveal(mounted);
@@ -177,16 +177,15 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base runs the insertion effect of a hidden fiber only at the reveal.
         // What this pins is that a component with a ref'd portal child, whose ref no longer attaches while hidden, keeps that.
+        // The test renderer passes it too.
         [Test]
         public void Given_AComponentMountedWhileItsPrimaryIsHiddenWithARefdPortalChild_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {
             // Arrange
-            s_portalTarget = new VisualElement();
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            s_portalTarget = TestNode.Container();
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
             SetBlocked(mounted);
-            s_setPortal.Invoke(true);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setPortal.Invoke(true));
             var whileHidden = s_portalInsertionSetups;
 
             // Act
@@ -197,24 +196,19 @@ namespace Velvet.Tests
                 "A component mounted under a primary the boundary hides runs its insertion effect with the reveal");
         }
 
-        private static void SetBlocked(MountedTree mounted, int block = 1)
+        private static void SetBlocked(TestRenderer mounted, int block = 1)
         {
-            s_setBlocked.Invoke(block);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setBlocked.Invoke(block));
         }
 
-        private static void SetTick(MountedTree mounted, int tick)
+        private static void SetTick(TestRenderer mounted, int tick)
         {
-            s_setTick.Invoke(tick);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_setTick.Invoke(tick));
         }
 
-        private static void Reveal(MountedTree mounted)
+        private static void Reveal(TestRenderer mounted)
         {
-            s_source.TrySetResult(5);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Act(() => s_source.TrySetResult(5));
         }
 
         private static StateUpdater<int> s_setBlocked;
@@ -222,7 +216,7 @@ namespace Velvet.Tests
         private static StateUpdater<bool> s_setMounted;
         private static StateUpdater<bool> s_setExtra;
         private static StateUpdater<bool> s_setPortal;
-        private static VisualElement s_portalTarget;
+        private static TestNode s_portalTarget;
         private static VelvetTaskCompletionSource<int> s_source;
         private static Func<int, int> s_depsOf;
         private static int s_insertionSetups;
@@ -297,12 +291,11 @@ namespace Velvet.Tests
                 s_portalInsertionSetups++;
                 return (Action)null;
             }, Array.Empty<object>());
+            var portaled = V.Div(name: "portaled");
+            portaled.HostRef = new Func<TestNode, Action>(static _ => null);
             return V.Div(children: new VNode[]
             {
-                V.Portal(s_portalTarget, children: new VNode[]
-                {
-                    V.Div(name: "portaled", refCallback: _ => null),
-                }),
+                new PortalNode { HostTarget = s_portalTarget, Children = new VNode[] { portaled } },
             });
         }
 

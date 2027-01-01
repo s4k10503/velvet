@@ -1,6 +1,5 @@
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -25,7 +24,7 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern of
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern of
     /// <c>UseStateTests</c> and <c>UseStoreTests</c>, with per-region <c>Reset{Region}()</c> helpers.
     /// The two bail cases drive a real change through the setter before the equal one, so the committed value
     /// folded into the assertion separates a bail from a setter that was never reaching the state slot.
@@ -33,12 +32,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class HookBailoutEqualityTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetText();
             ResetPoint();
             ResetRecordState();
@@ -49,20 +45,19 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is the comparer's string branch perturbed to compare by reference, measured: the
         // rebuilt-but-equal string then re-renders.
+        // The test renderer passes it too.
         [Test]
         public void Given_StringState_When_SetterInvokedWithRebuiltEqualString_Then_NoRerender()
         {
             // Arrange
             s_textInitial = "alpha";
-            using var mounted = V.Mount(_root, V.Component(TextRender, key: "text"));
-            s_textSetter.Invoke(BuildBeta());
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(TextRender, key: "text"));
+            mounted.Act(() => s_textSetter.Invoke(BuildBeta()));
             var renderCountAfterChange = s_textRenderCount;
             var rebuilt = BuildBeta();
 
             // Act
-            s_textSetter.Invoke(rebuilt);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_textSetter.Invoke(rebuilt));
 
             // Assert — a distinct instance rules out the reference branch as the reason it bailed, and the
             // committed value rules out a setter that never reached the slot
@@ -75,19 +70,18 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is the comparer's value-type fall-through perturbed to compare by reference, measured:
         // the field-equal struct then re-renders.
+        // The test renderer passes it too.
         [Test]
         public void Given_StructState_When_SetterInvokedWithFieldEqualInstance_Then_NoRerender()
         {
             // Arrange
             s_pointInitial = new Point(0, 0);
-            using var mounted = V.Mount(_root, V.Component(PointRender, key: "point"));
-            s_pointSetter.Invoke(new Point(3, 4));
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(PointRender, key: "point"));
+            mounted.Act(() => s_pointSetter.Invoke(new Point(3, 4)));
             var renderCountAfterChange = s_pointRenderCount;
 
             // Act
-            s_pointSetter.Invoke(new Point(3, 4));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_pointSetter.Invoke(new Point(3, 4)));
 
             // Assert — the committed value rules out a setter that never reached the slot
             Assert.That(
@@ -99,19 +93,19 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is the comparer's reference branch perturbed to EqualityComparer<T>.Default, measured:
         // the fresh record then bails instead.
+        // The test renderer passes it too.
         [Test]
         public void Given_RecordState_When_SetterInvokedWithFreshContentEqualInstance_Then_ComponentReRenders()
         {
             // Arrange
             s_recordInitial = new Payload(1);
-            using var mounted = V.Mount(_root, V.Component(RecordStateRender, key: "record"));
+            using var mounted = TestRenderer.Create(V.Component(RecordStateRender, key: "record"));
             var renderCountBefore = s_recordRenderCount;
             var committed = s_recordLastValue;
             var fresh = new Payload(1);
 
             // Act
-            s_recordSetter.Invoke(fresh);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_recordSetter.Invoke(fresh));
 
             // Assert — the record calls the two instances equal, and the setter re-rendered anyway
             Assert.That(
@@ -123,20 +117,20 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is UseStore's default comparer swapped for EqualityComparer<TSel>.Default, measured: it
         // is the only case of the four that reddens there, which is why the surface carries its own case.
+        // The test renderer passes it too.
         [Test]
         public void Given_DefaultComparer_When_SelectorReturnsFreshContentEqualRecord_Then_ComponentReRenders()
         {
             // Arrange
             using var store = new TestPayloadStore(new PayloadState(new Payload(1)));
             s_payloadStore = store;
-            using var mounted = V.Mount(_root, V.Component(PayloadSelectorRender, key: "payload"));
+            using var mounted = TestRenderer.Create(V.Component(PayloadSelectorRender, key: "payload"));
             var renderCountBefore = s_payloadRenderCount;
             var committed = s_payloadLastValue;
             var fresh = new Payload(1);
 
             // Act
-            store.SetPayload(fresh);
-            mounted.FlushStateForTest();
+            mounted.Act(() => store.SetPayload(fresh));
 
             // Assert — the record calls the two selected values equal, so EqualityComparer<TSel>.Default as the
             // default would have skipped this re-render
