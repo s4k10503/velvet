@@ -97,7 +97,7 @@ namespace Velvet.Tests
             return resolver;
         }
 
-        // GREEN_ON_BASE(refactor): the base declares what is listed as well.
+        // GREEN_ON_BASE(refactor): the base declares each of the listed types too.
         [Test]
         public void Given_TheSourcesOfTheCore_When_TheTypesTheyDeclareAreLookedUp_Then_EachIsReadFromTheAssembly()
         {
@@ -169,8 +169,8 @@ namespace Velvet.Tests
                 .Select(line => line.Split('/')[1]).ToList();
         }
 
-        // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Drop
-        // `!MayBeNamed(named)` from NamingAnInternalTypeOfTheHost and this is what reddens.
+        // GREEN_ON_BASE(construction): this fixture declares the rule and what it reads. Drop
+        // `!MayBeNamed(named)` from NamingAnInternalTypeOfTheHost and this reddens.
         [Test]
         public void Given_ThreeTypesThatNameOneWithElementMembers_When_TheyAreRead_Then_TheOneThatNamesItsPublicTypeAlonePasses()
         {
@@ -183,8 +183,8 @@ namespace Velvet.Tests
                 + "NamesAnInternalType names Velvet.FiberNodePatcher"));
         }
 
-        // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Drop
-        // `!IsAnElement(type)` from MayBeNamed and this is what reddens.
+        // GREEN_ON_BASE(construction): this fixture declares the rule and what it reads. Drop
+        // `!IsAnElement(type)` from MayBeNamed and this reddens.
         [Test]
         public void Given_ATypeThatNamesAPublicElementClass_When_ItIsRead_Then_ItIsAnOffender()
         {
