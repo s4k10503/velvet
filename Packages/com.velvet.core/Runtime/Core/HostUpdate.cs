@@ -13,7 +13,7 @@ namespace Velvet
     }
 
     // What a host is handed to write an update or finish a creation: the instance, the nodes it was diffed between, and
-    // what the host itself kept in the walk. A creation has no old node, and a tail whose nodes did not change neither.
+    // what the host itself kept in the walk. A creation has no old node, nor has a tail whose nodes did not change.
     internal readonly struct HostUpdate
     {
         internal HostUpdate(HostInstance instance, VNode? oldNode, VNode? newNode, object? payload = null)
