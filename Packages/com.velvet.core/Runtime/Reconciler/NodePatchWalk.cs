@@ -10,12 +10,14 @@ namespace Velvet
     {
         private readonly ReconcilerContext _ctx;
         private readonly FiberNodePatcher _patcher;
+        private readonly PortalWalk _portals;
         private IReconcilerHost _host = null!;
 
-        public NodePatchWalk(ReconcilerContext ctx, FiberNodePatcher patcher)
+        public NodePatchWalk(ReconcilerContext ctx, FiberNodePatcher patcher, PortalWalk portals)
         {
             _ctx = ctx;
             _patcher = patcher;
+            _portals = portals;
         }
 
         internal FiberNodePatcher Patcher => _patcher;
@@ -56,7 +58,7 @@ namespace Velvet
                 // patchable leaf — no case here.
                 case PortalNode when oldNode is PortalNode:
                 case WorldSpaceNode when oldNode is WorldSpaceNode:
-                    PatchPortal(instance, oldNode, newNode);
+                    _portals.Patch(instance, oldNode, newNode);
                     break;
                 case ContextProviderNode node when oldNode is ContextProviderNode oldProvider:
                     ReconcileUnderProvider(instance, oldProvider, node);
@@ -133,46 +135,6 @@ namespace Velvet
             }
             host.ChildrenReconciled(update);
             _ctx.HostCommit.UpdateAfterChildren(update, staged);
-        }
-
-        private void PatchPortal(HostInstance placeholder, VNode oldNode, VNode newNode)
-        {
-            var patch = _patcher.PreparePortal(placeholder, oldNode, newNode);
-            if (patch.Container is not { } container) return;
-            ReconcilePortalRows(ref patch);
-            // The target's other children count as siblings too, other Portals' among them.
-            _ctx.HostCommit.UpdateRows(container.AsInstance());
-        }
-
-        private void ReconcilePortalRows(ref FiberNodePatcher.PortalPatch patch)
-        {
-            var placeholder = patch.Element;
-            var container = patch.Container!;
-            // Restored rather than cleared: a Portal declared inside another Portal's children patches from
-            // within this call, and what the outer one mounts after that returns is still the outer one's.
-            var enclosingPortal = _ctx.CurrentPortalPlaceholder;
-            _ctx.CurrentPortalPlaceholder = placeholder.AsInstance();
-            var around = _ctx.Pass.EnterPortal(placeholder.AsInstance());
-            var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder.AsInstance());
-            _patcher.OpenPortalRows(ref patch);
-            var detachedHost = DetachedHost.OfPlaceholder(placeholder.AsInstance(), _ctx.FiberStack.Current);
-            detachedHost.Capture(_ctx, patch.NewChildren);
-            var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
-            var mounted = false;
-            try
-            {
-                PointerEventsScope.NoteReconciledInto(_ctx, _ctx.ChildLists.HostOf(container.AsInstance()).Element());
-                _host.ReconcileChildren(container, patch.OldChildren, patch.NewChildren);
-                mounted = true;
-            }
-            finally
-            {
-                _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
-                _ctx.ExitPortalChildKeyScope(enclosingChildScope);
-                _ctx.CurrentPortalPlaceholder = enclosingPortal;
-                _ctx.Pass.Around = around;
-                _patcher.ClosePortalRows(ref patch, mounted);
-            }
         }
 
         // A Provider patched as a node of its own, which a VirtualList row's item node is

@@ -90,6 +90,16 @@ namespace Velvet
 
         internal virtual bool FollowsRows => false;
 
+        // In the render: where the rows of portal, which anchor stands for, go now. None where nobody has registered what
+        // it names, or where the host makes the target and has not made it. It writes and logs nothing.
+        internal abstract HostInstance FindPortalTarget(HostInstance anchor, VNode portal);
+
+        // In the commit, ahead of the first row that goes there: found as FindPortalTarget answered in the render, and
+        // where that was none, the target the host makes now. near is none where found is not, and otherwise an instance
+        // on the surface the anchor is on or joins. It returns a target or throws: after a throw it is asked again once
+        // the pass's other writes are in, and where that throws too the rows are released.
+        internal abstract HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near);
+
         // In the commit, for each instance a hide reaches, ahead of its ref's detach and of SetHidden for the instance it is
         // in or is. Its owner is in a hidden V.Activity (HiddenActivities.Hide) or behind a fallback.
         internal virtual void Disappear(HostInstance instance) { }

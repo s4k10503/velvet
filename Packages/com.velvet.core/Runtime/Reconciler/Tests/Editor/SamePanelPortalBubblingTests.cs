@@ -398,7 +398,7 @@ namespace Velvet.Tests
         {
             // Arrange — the target does not exist at mount time: CreateElement's registry-portal branch
             // warns and returns a hidden placeholder without queueing a placement,
-            // so the mount-time attach (ChildReconciler.ResolveSamePanelTarget) never runs for this target. The
+            // so the mount-time attach (ChildReconciler.DestinationOf) never runs for this target. The
             // only remaining place the bridge can attach is the Portal patch's healing branch, on the first
             // patch after the id registers.
             LogAssert.Expect(LogType.Warning,

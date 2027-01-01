@@ -400,7 +400,14 @@ namespace Velvet
         /// <c>createPortal</c> does when its container changes, and it is where this differs from a
         /// registry target, whose id is resolved once at mount and then held.
         /// </remarks>
-        public VisualElement? TargetElement { get; init; }
+        public VisualElement? TargetElement
+        {
+            get => HostTarget as VisualElement;
+            init => HostTarget = value;
+        }
+
+        // What the core compares and hands to the host, which alone knows its type.
+        internal object? HostTarget { get; init; }
 
         /// <summary>
         /// Framework-managed screen-space layer panel this portal's children attach to (null for a

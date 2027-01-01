@@ -14,7 +14,7 @@ namespace Velvet
     // own, so that a child joins one panel, once; ChildListWrites.ParentOf answers the placeholder for it.
     internal sealed class PortalContainer : VisualElement
     {
-        internal PortalContainer(VisualElement placeholder, VNode? node, VisualElement? target)
+        internal PortalContainer(HostInstance placeholder, VNode? node, HostInstance target)
         {
             Placeholder = placeholder;
             Node = node;
@@ -22,19 +22,20 @@ namespace Velvet
         }
 
         // For a mounted Portal whose rows go to another target: they are put there as they are rendered.
-        internal static PortalContainer On(VisualElement placeholder, VisualElement destination)
+        internal static PortalContainer On(HostInstance placeholder, HostInstance destination)
             => new(placeholder, node: null, destination) { Destination = destination, Staged = false };
 
-        internal VisualElement Placeholder { get; }
+        internal HostInstance Placeholder { get; }
 
         // The node the render last reached the placeholder with, while staged.
         internal VNode? Node { get; set; }
 
-        // Null for a layer portal and a WorldSpace, whose host PlacePortalMounts makes or finds.
-        internal VisualElement? Target { get; }
+        // As HostConfig.FindPortalTarget answered in the render that mounted the Portal, and none where the host makes the
+        // target.
+        internal HostInstance Target { get; }
 
-        // The target, once its host is made or found.
-        internal VisualElement? Destination { get; set; }
+        // The target, once the host has opened it.
+        internal HostInstance Destination { get; set; }
 
         internal bool Staged { get; set; } = true;
 

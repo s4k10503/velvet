@@ -107,6 +107,19 @@ namespace Velvet.Tests
                 _inner.ExitRender();
             }
 
+            internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+                => _inner.FindPortalTarget(anchor, portal);
+
+            internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+            {
+                _log.Add("OpenPortal");
+                var opened = _inner.OpenPortal(anchor, portal, found, near);
+                Opened.Add((found, near, opened));
+                return opened;
+            }
+
+            internal List<(HostInstance Found, HostInstance Near, HostInstance Opened)> Opened { get; } = new();
+
             internal override void SetHidden(HostInstance instance, bool hidden)
             {
                 _log.Add(hidden ? "Hide" : "Show");
@@ -183,6 +196,12 @@ namespace Velvet.Tests
             internal override void EnterRender() => _inner.EnterRender();
 
             internal override void ExitRender() => _inner.ExitRender();
+
+            internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+                => _inner.FindPortalTarget(anchor, portal);
+
+            internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+                => _inner.OpenPortal(anchor, portal, found, near);
 
             internal override void SetHidden(HostInstance instance, bool hidden) => _inner.SetHidden(instance, hidden);
 
@@ -468,6 +487,8 @@ namespace Velvet.Tests
         [Component]
         private static VNode Shown(int count) => V.Label(text: "shown:" + count);
 
+        private static readonly Func<VisualElement, Action?> s_attach = static _ => static () => { };
+
         [Component]
         private static VNode TwoActivities()
         {
@@ -475,7 +496,7 @@ namespace Velvet.Tests
             var mode = hides > 0 ? ActivityMode.Hidden : ActivityMode.Visible;
             return V.Fragment(new VNode[]
             {
-                V.Activity(mode, new VNode?[] { V.Label(text: "first") }),
+                V.Activity(mode, new VNode?[] { V.Label(text: "first", refCallback: s_attach) }),
                 V.Component(Shown, hides),
                 V.Activity(mode, new VNode?[] { V.Label(text: "last") }),
             });
@@ -500,7 +521,10 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Does.Contain("BeforeWrites Disappear Hide Disappear Hide RevealsDone WritesApplied"));
         }
 
-        // Dropping the Reappear call in SuspenseOffscreenCommit.Show reddens it.
+        private static string Only(EventLog log, params string[] steps)
+            => string.Join(" ", log.ToString().Split(' ').Where(steps.Contains));
+
+        // Dropping the Reappear call in SuspenseOffscreenCommit.Show reddens it, and so does calling it for each element.
         [Test]
         public void Given_TwoHiddenActivities_When_OneUpdateShowsBoth_Then_TheHostHearsOfBothOnceBothAreShown()
         {
@@ -518,7 +542,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(log.ToString(), Does.Contain("Show Show Reappear RevealsDone"));
+            Assert.That(Only(log, "Show", "Reappear", "AttachRef"), Is.EqualTo("Show Show Reappear AttachRef"));
         }
 
         // Leaving the instance in HiddenInstances' s_hidden as Reveal shows it reddens it.
@@ -543,6 +567,70 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString().Split(' ').Count(static step => step == "Hide"), Is.EqualTo(2));
+        }
+
+        [Component]
+        private static VNode LayerInLayer()
+        {
+            var (opens, _) = EventLog.UseState("Opens", 0);
+            return V.Div(children: new VNode?[]
+            {
+                opens == 0 ? null : V.Portal(UILayer.Overlay, children: new VNode?[]
+                {
+                    V.Div(children: new VNode?[] { V.Portal(UILayer.Topmost, children: new VNode?[] { V.Label(text: "inner") }) }),
+                }),
+            });
+        }
+
+        private static VisualElement TopOf(HostInstance instance)
+        {
+            var top = (VisualElement)instance.Value!;
+            while (top.hierarchy.parent is { } above) top = above;
+            return top;
+        }
+
+        // Handing over no instance near the anchor in ChildReconciler.DestinationOf reddens it.
+        [Test]
+        public void Given_ALayerPortalInsideAnother_When_BothMount_Then_TheInnerOneIsOpenedNearAnInstanceOnTheSurfaceOfTheOuter()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(LayerInLayer)));
+            mounted.DrainForTest();
+            var host = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            ContextOf(mounted).HostConfig = host;
+
+            // Act
+            log.Setter<int>("Opens").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(TopOf(host.Opened[1].Near), Is.SameAs(TopOf(host.Opened[0].Opened)));
+        }
+
+        [Component]
+        private static VNode PortalOnAnId()
+            => V.Div(children: new VNode?[] { V.Portal("host-step-target", children: new VNode?[] { V.Label(text: "row") }) });
+
+        // Opening the target in the walk in PortalWalk.MoveOnto reddens it.
+        [Test]
+        public void Given_APortalOnAnId_When_TheIdIsRegisteredForAnotherElement_Then_TheHostOpensThatOneAmongTheWrites()
+        {
+            // Arrange
+            var log = new EventLog();
+            FiberPortalRegistry.Register("host-step-target", new VisualElement());
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(PortalOnAnId)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            FiberPortalRegistry.Register("host-step-target", new VisualElement());
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            FiberPortalRegistry.Unregister("host-step-target");
+
+            // Assert
+            Assert.That(Only(log, "BeforeWrites", "OpenPortal", "WritesApplied"), Is.EqualTo("BeforeWrites OpenPortal WritesApplied"));
         }
 
         // Dropping the catch around PrepareLayoutRead for a fiber in LayoutReads reddens it.

@@ -180,7 +180,7 @@ namespace Velvet
 
         // The element on screen that holds a container's rows.
         internal HostInstance HostOf(HostInstance container)
-            => container.Value is PortalContainer { Staged: false } portal ? portal.Destination.AsInstance() : container;
+            => container.Value is PortalContainer { Staged: false } portal ? portal.Destination : container;
 
         private void NamePortal(HostInstance row, PortalContainer? portal)
         {
@@ -488,7 +488,7 @@ namespace Velvet
         {
             if (AsPlaced(container) is { } portal)
             {
-                return TryGetPhysical(portal.AsInstance(), logical, out var at) ? at : ToPhysical(portal.Destination.AsInstance(), int.MaxValue);
+                return TryGetPhysical(portal.AsInstance(), logical, out var at) ? at : ToPhysical(portal.Destination, int.MaxValue);
             }
             var content = ContentOf(container);
             if (SyncedIfAny(content, -1) is not { } rows) return 0;
@@ -509,7 +509,7 @@ namespace Velvet
             {
                 physical = RowAt(portal.AsInstance(), Math.Max(logical, 0)) is { IsNone: false } held ? PhysicalIndexOf(portal.AsInstance(), held) : -1;
                 if (physical >= 0) return logical >= 0;
-                physical = ToPhysical(portal.Destination.AsInstance(), int.MaxValue);
+                physical = ToPhysical(portal.Destination, int.MaxValue);
                 return false;
             }
             var content = ContentOf(container);
@@ -630,7 +630,7 @@ namespace Velvet
         // Puts a row a Portal's mount staged into the target, as one of the Portal's rows.
         internal void PlaceStaged(ReconcilePass pass, PortalContainer portal, HostInstance row)
         {
-            var target = portal.Destination.AsInstance();
+            var target = portal.Destination;
             var content = ContentOf(target);
             var index = PortalRowOrder.IndexOfAStaged(pass, content, ToPhysical(target, int.MaxValue), row);
             pass.Place(row);
@@ -1050,7 +1050,7 @@ namespace Velvet
 
         internal HostInstance ParentOf(HostInstance element)
         {
-            if (element.Value is PortalContainer portal) return portal.Placeholder.AsInstance();
+            if (element.Value is PortalContainer portal) return portal.Placeholder;
             var pass = s_current;
             if (pass == null) return _host.ParentOf(element);
             return pass.PendingParent.TryGetValue(element, out var parent) ? parent : _host.ParentOf(element);

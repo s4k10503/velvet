@@ -11,6 +11,7 @@ namespace Velvet
         private readonly FiberNodeFactory _factory;
         private readonly FiberNodePatcher _patcher;
         private readonly FiberElementCleaner _cleaner;
+        private readonly PanelPortals _portals;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
 
         // A Reconciler built on its own has no container: it is handed one with each reconcile.
@@ -20,6 +21,7 @@ namespace Velvet
             _factory = core.NodeFactory;
             _patcher = core.NodePatcher;
             _cleaner = core.ElementCleaner;
+            _portals = new PanelPortals(_ctx);
             Container = container.AsInstance();
             FrameClock = new PanelFrameClock(_ctx.StyleAnimationScheduler);
             if (container != null)
@@ -98,7 +100,9 @@ namespace Velvet
         internal override HostInstance FinishCreate(in HostUpdate made) => _factory.FinishCreate(made);
 
         internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
-            => _patcher.PrepareUpdate(instance, oldNode, newNode);
+            => PanelPortals.IsPortal(newNode)
+                ? _portals.PrepareUpdate(instance, oldNode, newNode)
+                : _patcher.PrepareUpdate(instance, oldNode, newNode);
 
         internal override void EnterChildren(in HostUpdate update)
         {
@@ -123,7 +127,18 @@ namespace Velvet
             else if (which == OwnRows.Revisit) list.Revisit();
         }
 
-        internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step) => _patcher.CommitUpdate(update, step);
+        internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+            => _portals.Find(anchor.Element(), portal).AsInstance();
+
+        internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+            => _portals.Open(anchor.Element(), portal, found.ElementOrNull(), near.ElementOrNull()?.panel).AsInstance();
+
+        // A Portal's update is all ahead of its rows.
+        internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step)
+        {
+            if (PanelPortals.IsPortal(update.NewNode)) _portals.CommitUpdate(update);
+            else _patcher.CommitUpdate(update, step);
+        }
 
         internal override void CommitChildren(HostInstance parent) => _patcher.ApplyStructuralVariants(parent.Element());
 

@@ -131,7 +131,7 @@ namespace Velvet
             CutTo(_ctx.PendingSettles, _settles);
             for (var i = _portals; i < _ctx.PendingPortalMounts.Count; i++)
             {
-                _ctx.PendingHostPlaceholders.Remove(_ctx.PendingPortalMounts[i].Placeholder.Element());
+                _ctx.PendingHostPlaceholders.Remove(_ctx.PendingPortalMounts[i].Placeholder);
             }
             CutTo(_ctx.PendingPortalMounts, _portals);
             // Ahead of the release, which returns to the pools what the span created.

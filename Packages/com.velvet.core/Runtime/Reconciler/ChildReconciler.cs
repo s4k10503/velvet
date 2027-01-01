@@ -346,7 +346,7 @@ namespace Velvet
                 var (placeholder, relocated) = pending[i];
                 if (relocated == null)
                 {
-                    if (StagingOf(placeholder.Element()) is { } staging) FinishStaged(placeholder.Element(), staging, wave);
+                    if (StagingOf(placeholder) is { } staging) FinishStaged(placeholder, staging, wave);
                 }
                 else if (!_ctx.ChildLists.ParentOf(placeholder).IsNone) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
             }
@@ -363,7 +363,7 @@ namespace Velvet
         // As PlaceStagedAheadOf, for the rest of the Portal's children, where its walk ended.
         internal void PlaceAtTheEndOf(HostInstance placeholder)
         {
-            if (StagingOf(placeholder.Element()) is { } staging && FindsDestination(staging)) FinishStaged(placeholder.Element(), staging, _ctx.Pass);
+            if (StagingOf(placeholder) is { } staging && FindsDestination(staging)) FinishStaged(placeholder, staging, _ctx.Pass);
         }
 
         // Places the relocated elements whose walk ended ahead of place and whose placeholder stands in its parent. One in a
@@ -385,8 +385,8 @@ namespace Velvet
             }
         }
 
-        private PortalContainer? StagingOf(VisualElement placeholder)
-            => _ctx.PendingHostPlaceholders.Contains(placeholder) ? _ctx.PortalState[placeholder.AsInstance()].Container : null;
+        private PortalContainer? StagingOf(HostInstance placeholder)
+            => _ctx.PendingHostPlaceholders.Contains(placeholder) ? _ctx.PortalState[placeholder].Container : null;
 
         private bool FindsDestination(PortalContainer staging)
         {
@@ -401,43 +401,41 @@ namespace Velvet
             }
         }
 
-        private VisualElement DestinationOf(PortalContainer staging)
+        private HostInstance DestinationOf(PortalContainer staging)
         {
-            if (staging.Destination is { } known) return known;
-            var placeholder = staging.Placeholder;
-            var target = staging.Node switch
+            if (staging.Destination.IsNone)
             {
-                PortalNode { Layer: { } layer } portal => ResolveLayerTarget(placeholder, PanelOf(placeholder), portal, layer),
-                WorldSpaceNode worldSpace => ResolveWorldSpaceTarget(placeholder, PanelOf(placeholder), worldSpace),
-                _ => ResolveSamePanelTarget(staging.Target!),
-            };
-            staging.Destination = target;
-            return target;
+                var near = staging.Target.IsNone ? RootAbove(staging.Placeholder) : default;
+                staging.Destination = _ctx.HostConfig.OpenPortal(staging.Placeholder, staging.Node!, staging.Target, near);
+            }
+            return staging.Destination;
         }
 
-        // The panel the placeholder is on, or joins where the pass's writes put what it stands in.
-        private IPanel? PanelOf(VisualElement placeholder)
+        // The topmost instance above placeholder where the pass's writes put it, or the target of the Portal it is staged
+        // in, which is opened for it.
+        private HostInstance RootAbove(HostInstance placeholder)
         {
-            for (VisualElement? at = placeholder; at != null; at = ChildListWrites.ParentOf(at))
+            var root = placeholder;
+            for (var at = placeholder; !at.IsNone; at = _ctx.ChildLists.ParentOf(at))
             {
-                if (at.panel != null) return at.panel;
-                if (at is PortalContainer enclosing) return DestinationOf(enclosing).panel;
+                if (at.Value is PortalContainer enclosing) return DestinationOf(enclosing);
+                root = at;
             }
-            return null;
+            return root;
         }
 
         // Moves the rows from the first still staged up to the slot end.
         private void MoveStaged(PortalContainer staging, int end, ReconcilePass? wave)
         {
-            var target = staging.Destination!;
+            var target = staging.Destination;
             var placeholder = staging.Placeholder;
             if (staging.Rows.Count == 0)
             {
-                SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target);
-                PointerEventsScope.NoteReconciledInto(_ctx, target);
-                FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target);
+                SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target.Element());
+                PointerEventsScope.NoteReconciledInto(_ctx, target.Element());
+                FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target.Element());
             }
-            var declaring = _ctx.PortalState[placeholder.AsInstance()].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
+            var declaring = _ctx.PortalState[placeholder].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
             var rows = new List<HostInstance>();
             _ctx.ChildLists.Rows(staging.AsInstance(), 0, end == int.MaxValue ? end : end - staging.Rows.Count, rows);
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? unfiled = null;
@@ -452,7 +450,7 @@ namespace Velvet
                 {
                     if (wave != null && declaring != null)
                     {
-                        wave.Fail(declaring, declaring, exception, placeholder, wave.PlaceNow);
+                        wave.Fail(declaring, declaring, exception, placeholder.Element(), wave.PlaceNow);
                     }
                     else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
@@ -460,7 +458,7 @@ namespace Velvet
             unfiled?.Throw();
         }
 
-        private void FinishStaged(VisualElement placeholder, PortalContainer staging, ReconcilePass? wave)
+        private void FinishStaged(HostInstance placeholder, PortalContainer staging, ReconcilePass? wave)
         {
             _ctx.PendingHostPlaceholders.Remove(placeholder);
             try
@@ -472,11 +470,11 @@ namespace Velvet
                 // Per entry, for the same reason Reconciler.ReleaseRefCallbacks is: an escape loses whatever the
                 // pass queued behind this one to the clear that follows.
                 FiberLogger.LogException("Portal", ex);
-                _cleaner.ReleasePortalRangeForRetarget(placeholder);
-                _ctx.PortalState.Remove(placeholder.AsInstance());
+                _cleaner.ReleasePortalRangeForRetarget(placeholder.Element());
+                _ctx.PortalState.Remove(placeholder);
                 return;
             }
-            var target = staging.Destination!;
+            var target = staging.Destination;
             try
             {
                 MoveStaged(staging, int.MaxValue, wave);
@@ -487,9 +485,9 @@ namespace Velvet
                 ChildListWrites.Drop(staging.AsInstance());
                 // What the pass recorded into it has left the model it counted with.
                 _ctx.Pass.PendingContainers.Remove(staging.AsInstance());
-                _ctx.PortalState[placeholder.AsInstance()] = _ctx.PortalState[placeholder.AsInstance()] with { Target = target.AsInstance() };
-                // The mount half of the structural pass NodePatchWalk.PatchPortal runs for a patch.
-                _patcher.ApplyStructuralVariants(target);
+                _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with { Target = target };
+                // The mount half of the structural pass PortalWalk.Patch runs for a patch.
+                if (_ctx.HostConfig.FollowsRows) _ctx.HostConfig.CommitChildren(target);
             }
         }
 
@@ -511,49 +509,6 @@ namespace Velvet
                 wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal.AsInstance()), owner, exception, node.Real,
                     node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
             }
-        }
-
-        private VisualElement ResolveLayerTarget(VisualElement placeholder, IPanel? panel, PortalNode layerPortal, UILayer layer)
-        {
-            if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost)
-                || layerHost.Document == null)
-            {
-                layerHost = PanelHostFactory.RaiseLayerHost(layer, panel, _ctx);
-            }
-            else
-            {
-                // Recurring re-sync point for late declaring resolution and runtime
-                // drift (see SyncDeclaring).
-                PanelHostFactory.SyncDeclaring(layerHost, layer, panel, _ctx);
-            }
-            var target = layerHost.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
-            FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost,
-                layerPortal.FocusOrder, _ctx);
-            return target;
-        }
-
-        private VisualElement ResolveWorldSpaceTarget(VisualElement placeholder, IPanel? panel, WorldSpaceNode worldSpaceNode)
-        {
-            var record = new PanelHostRecord();
-            PanelHostFactory.RaiseWorldSpaceHost(record, worldSpaceNode, panel, _ctx);
-            _ctx.WorldSpaceBindings[placeholder] = record;
-            var target = record.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
-            FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record,
-                worldSpaceNode.FocusOrder, _ctx);
-            return target;
-        }
-
-        // Same-panel synthetic-bubbling bridge: attached here ONCE per resolved target through BindPortalTarget's
-        // guard — unlike a layer/world-space host, a same-panel target is an ordinary, already-existing element with
-        // no one-time "just created it" moment to hook. Never attached from FiberPortalRegistry.Register itself: that
-        // registry is a bare global static with no ReconcilerContext to guard duplicate attaches with or later
-        // dispose the bridge through.
-        private VisualElement ResolveSamePanelTarget(VisualElement target)
-        {
-            _ctx.BindPortalTarget(target);
-            return target;
         }
 
         // Neither time-sliced strategy finishes its removals in one gated call the way the general path

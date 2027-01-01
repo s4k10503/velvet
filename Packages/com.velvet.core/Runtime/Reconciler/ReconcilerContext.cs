@@ -1032,7 +1032,7 @@ namespace Velvet
         // The Portal placeholder whose children are being reconciled right now, or null outside any such
         // reconcile. Set-and-restore at each entrance a Portal's children reconcile through — the
         // mount (NodeCreateWalk.StagePortal) and every later patch, world-space and heal
-        // included, which all funnel into NodePatchWalk.ReconcilePortalRows. ComponentRegistry stamps it
+        // included, which all funnel into PortalWalk.ReconcileRows. ComponentRegistry stamps it
         // onto the inline fibers those reconciles mount, which is what
         // ComponentRegistry.DisposeInlineFibersOwnedByPortal selects by.
         internal HostInstance CurrentPortalPlaceholder { get; set; }
@@ -1087,7 +1087,7 @@ namespace Velvet
         // The Portal / WorldSpace placeholders queued in PendingPortalMounts and not torn down since. A
         // placeholder's parent cannot answer that: one built inside an element whose creation then failed or
         // suspended is still parented by that element, which no caller holds.
-        internal HashSet<VisualElement> PendingHostPlaceholders { get; } = new();
+        internal HashSet<HostInstance> PendingHostPlaceholders { get; } = new();
 
         // What FiberNodePatcher.RestyleTreeAround was asked to re-derive while this context's pass was open, which the
         // end of the pass does once its writes have applied (Reconciler.FinishPass).
@@ -1286,9 +1286,8 @@ namespace Velvet
         // roots... can outlive this reconciler" teardown rationale.
         public Dictionary<VisualElement, SamePanelBridge> SamePanelPortalBridges { get; } = new();
 
-        // Called from both places a portal starts rendering into an element it does not own:
-        // ChildReconciler.PlacePortalMounts and FiberNodePatcher's retarget or heal of a portal mounted before its id
-        // was registered.
+        // For each Portal that starts rendering into an element it does not own: a mount, and a retarget or a heal of one
+        // mounted before its id was registered (PanelPortals.Open).
         internal void BindPortalTarget(VisualElement target)
         {
             if (SamePanelPortalBridges.ContainsKey(target)) return;
@@ -1387,8 +1386,8 @@ namespace Velvet
         internal VisualElement? PortalHoldingRow(VisualElement row)
         {
             if (PortalState.Count == 0 || ChildListWrites.PortalOf(row) is not { } portal) return null;
-            return PortalState.TryGetValue(portal.Placeholder.AsInstance(), out var held) && ReferenceEquals(held.Container, portal)
-                ? portal.Placeholder
+            return PortalState.TryGetValue(portal.Placeholder, out var held) && ReferenceEquals(held.Container, portal)
+                ? portal.Placeholder.Element()
                 : null;
         }
 
@@ -3700,7 +3699,7 @@ namespace Velvet
         // Carries a registration to the Portals on that id not already on the registered element. A Portal
         // re-reads the registry only when it is patched, and a registration causes no patch of its own,
         // so the registration reaches one only by asking its declaring component to render again;
-        // FiberNodePatcher.ResolvePortalTarget owns what that patch then does. Portals holding NO element
+        // PortalWalk.ContainerToPatch owns what that patch then does. Portals holding NO element
         // are included, which is the ordinary first run: a Portal whose id was still unregistered when it
         // mounted warned, recorded no target, and would otherwise stay empty until its declaring
         // component happened to re-render for a reason of its own. Register
@@ -3716,8 +3715,8 @@ namespace Velvet
             }
             foreach (var info in PortalState.Values)
             {
-                var target = info.Target.ElementOrNull() ?? info.Container?.Target;
-                if (info.TargetId != id || ReferenceEquals(target, FiberNodePatcher.PortalContainerOf(registered)))
+                var target = info.Target.Or(info.Container?.Target ?? default);
+                if (info.TargetId != id || target == FiberNodePatcher.GetChildContainer(registered).AsInstance())
                 {
                     continue;
                 }

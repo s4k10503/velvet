@@ -81,7 +81,7 @@ namespace Velvet
                     return oldElem.ElementType == newElem.ElementType
                         && (oldElem.WrapElement != null) == (newElem.WrapElement != null);
                 case PortalNode oldPortal when newNode is PortalNode newPortal:
-                    // (TargetId, Layer, TargetElement) is a one-of triple: portals with different kinds
+                    // (TargetId, Layer, HostTarget) is a one-of triple: portals with different kinds
                     // of target must never patch into each other, and two of a kind patch only on the
                     // same target — a mismatch remounts, releasing the old slot range on the old one.
                     // The element term is what moves an element-valued portal when its container
@@ -89,7 +89,7 @@ namespace Velvet
                     // under the old one.
                     return oldPortal.TargetId == newPortal.TargetId
                            && oldPortal.Layer == newPortal.Layer
-                           && ReferenceEquals(oldPortal.TargetElement, newPortal.TargetElement);
+                           && ReferenceEquals(oldPortal.HostTarget, newPortal.HostTarget);
                 case MotionNode oldMotion when newNode is MotionNode newMotion:
                     return oldMotion.ElementType == newMotion.ElementType;
                 case ContextProviderNode oldProvider when newNode is ContextProviderNode newProvider:

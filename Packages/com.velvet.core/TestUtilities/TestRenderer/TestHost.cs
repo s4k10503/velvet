@@ -82,10 +82,16 @@ namespace Velvet.TestUtilities.Rendering
 
         internal void UnregisterPortalTarget(string id) => _portalTargets.Remove(id);
 
-        internal HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
-            => portal is not PortalNode { TargetId: { } id }
-                ? throw new NotSupportedException("The test host finds a Portal's target by its id.")
-                : new HostInstance(_portalTargets.GetValueOrDefault(id));
+        internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+            => portal switch
+            {
+                PortalNode { HostTarget: TestNode held } => new HostInstance(held),
+                PortalNode { TargetId: { } id } => new HostInstance(_portalTargets.GetValueOrDefault(id)),
+                _ => throw new NotSupportedException("The test host finds a Portal's target by its id, or is handed it."),
+            };
+
+        internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+            => !found.IsNone ? found : throw new NotSupportedException("The test host makes no target.");
 
         internal static bool IsAttached(HostInstance instance) => Unwrap(instance).IsAttached;
 

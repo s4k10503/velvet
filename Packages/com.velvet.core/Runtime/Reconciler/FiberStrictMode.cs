@@ -116,9 +116,9 @@ namespace Velvet
                     // ReconcileKeying refuses to patch across containers.
                     sb.Append("Portal(").Append(node.Key).Append('|')
                         .Append(portal.TargetId ?? portal.Layer?.ToString()).Append('|')
-                        .Append(portal.TargetElement == null
+                        .Append(portal.HostTarget == null
                             ? string.Empty
-                            : RuntimeHelpers.GetHashCode(portal.TargetElement).ToString(CultureInfo.InvariantCulture))
+                            : RuntimeHelpers.GetHashCode(portal.HostTarget).ToString(CultureInfo.InvariantCulture))
                         .Append('|');
                     AppendTree(sb, portal.Children);
                     sb.Append(')');

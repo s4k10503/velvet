@@ -92,7 +92,7 @@ namespace Velvet
             var start = Ctx.ChildLists.RowAt(mount, fiber.MountSlotStart);
             if (start.IsNone)
             {
-                AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : mount, fiber);
+                AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder : mount, fiber);
                 return;
             }
             // At the element a placeholder stands for, which is what the walk reaches: as a root, as a Portal's row,
