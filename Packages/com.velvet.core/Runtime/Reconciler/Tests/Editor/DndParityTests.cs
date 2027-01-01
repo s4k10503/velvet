@@ -1150,7 +1150,8 @@ namespace Velvet.Tests
             Assert.That(Q("ghost"), Is.Not.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base already leaves the overlay shown for the drop animation of a source out of its panel; making DndDropAnimator.IsOnSource answer true for such a source reddens it.
+        // GREEN_ON_BASE(refactor): it reads the same element off the table's entries, where the base's text reads the keys.
+        // The base already leaves the overlay shown for the drop animation of a source out of its panel; making DndDropAnimator.IsOnSource answer true for such a source reddens it.
         [Test]
         public void Given_AnUnmovedSensorDragWhoseSourceLeftItsPanel_When_TheSensorEndsIt_Then_TheOverlayStaysShownForTheDropAnimation()
         {
