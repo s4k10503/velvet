@@ -52,6 +52,8 @@ namespace Velvet.TestUtilities
 
             internal DrainedTree(MountedTree tree) => _tree = tree;
 
+            internal override MountedTree Tree => _tree;
+
             // Bypasses: what MountedTreeTestExtensions.DrainForTest bypasses, which it calls.
             public override void DrainForTest() => _tree.DrainForTest();
 
@@ -69,6 +71,9 @@ namespace Velvet.TestUtilities
     /// <summary>A tree an <see cref="EventLogRenderer"/> mounted. Unmounts on Dispose.</summary>
     public abstract class MountedEventLogTree : IDisposable
     {
+        /// <summary>For a case about what the core keeps for the tree.</summary>
+        internal abstract MountedTree Tree { get; }
+
         /// <summary>
         /// Renders what is queued and runs the passive effects the commits left pending, as
         /// <see cref="MountedTreeTestExtensions.DrainForTest"/> does for a tree <c>V.Mount</c> returned.

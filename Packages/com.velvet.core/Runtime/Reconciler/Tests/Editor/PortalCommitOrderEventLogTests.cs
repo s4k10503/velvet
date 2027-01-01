@@ -309,6 +309,24 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins:M ins:T lay:M ref:T lay:T eff:M eff:T"));
         }
 
+        // GREEN_ON_BASE(characterization): mounted through the renderer source, the base leaves no Portal in flight.
+        [Test]
+        public void Given_APortalChildThatRendersOnItsOwn_When_ThatRenderCommits_Then_NoPortalIsLeftInFlight()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(
+                log.Provide(V.Component(PortalThenSibling, new ParentProps(_renderer.CreatePortalTarget(), false))));
+            mounted.DrainForTest();
+
+            // Act
+            log.Setter<int>("PortalChild").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(mounted.Tree.Root.Reconciler!.Context.CurrentPortalPlaceholder.IsNone, Is.True);
+        }
+
         [TestFixture]
         internal sealed class UIToolkitOnlyPortals
         {
@@ -380,25 +398,6 @@ namespace Velvet.Tests
                 Assert.That(log.ToString(), Is.EqualTo(
                     "ins-x:R ins:R lay-x:R ins-x:After ins:After lay-x:After lay:R lay:After"
                     + " eff-x:R eff-x:After eff:R eff:After"));
-            }
-
-            // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base leaves no Portal in flight.
-            // It stays on UI Toolkit.
-            [Test]
-            public void Given_APortalChildThatRendersOnItsOwn_When_ThatRenderCommits_Then_NoPortalIsLeftInFlight()
-            {
-                // Arrange
-                var log = new EventLog();
-                using var mounted = V.Mount(new VisualElement(),
-                    log.Provide(V.Component(PortalThenSibling, new ParentProps(new VisualElement(), false))));
-                mounted.DrainForTest();
-
-                // Act
-                log.Setter<int>("PortalChild").Invoke(1);
-                mounted.DrainForTest();
-
-                // Assert
-                Assert.That(mounted.Root.Reconciler!.Context.CurrentPortalPlaceholder.IsNone, Is.True);
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base runs the row's effects first.

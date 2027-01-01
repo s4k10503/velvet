@@ -1,8 +1,6 @@
 #nullable enable
 using System;
-using System.Linq;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -11,15 +9,19 @@ namespace Velvet.Tests
     /// Pins the rows each effect and ref of a commit finds as a Suspense shows its fallback. React 19.2.3 places the
     /// fallback whole, behind the insertion effects in it and ahead of its refs and layout effects.
     /// </summary>
-    [TestFixture]
+    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
     internal sealed class FallbackPlacementTurnTests
     {
+        private readonly EventLogRenderer _renderer;
+
+        public FallbackPlacementTurnTests(EventLogRenderer renderer) => _renderer = renderer;
+
         private sealed class Rows
         {
-            internal VisualElement? Box;
+            internal object? Box;
 
             public override string ToString()
-                => "[" + (Box == null ? "none" : string.Concat(Box.Children().Select(static row => row.name))) + "]";
+                => "[" + (Box == null ? "none" : string.Concat(RenderedNode.RowNames(Box))) + "]";
         }
 
         private sealed class Gates
@@ -44,7 +46,7 @@ namespace Velvet.Tests
                 Note("lay");
                 return () => Note("lay-x");
             }, Array.Empty<object>());
-            var attach = Hooks.UseCallback<Func<VisualElement, Action>>(_ =>
+            var attach = Hooks.UseCallback<Func<object, Action>>(_ =>
             {
                 Note("ref");
                 return () => Note("ref-x");
@@ -73,7 +75,7 @@ namespace Velvet.Tests
         private sealed record Hosted(Gates Gates, Rows Rows);
 
         private static VNode Box(Rows rows, VNode content)
-            => V.Div(refCallback: Hooks.UseCallback<Func<VisualElement, Action>>(box =>
+            => V.Div(refCallback: Hooks.UseCallback<Func<object, Action>>(box =>
             {
                 rows.Box = box;
                 return () => { };
@@ -91,7 +93,7 @@ namespace Velvet.Tests
             return Box(props.Rows, step == 0 ? At("O", props.Rows) : Suspense(props.Gates, step, props.Rows));
         }
 
-        private static void Step(EventLog log, MountedTree mounted, int step)
+        private static void Step(EventLog log, MountedEventLogTree mounted, int step)
         {
             log.Setter<int>("Step").Invoke(step);
             mounted.DrainForTest();
@@ -105,7 +107,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var mounted = V.Mount(new VisualElement(),
+            using var mounted = _renderer.Mount(
                 log.Provide(V.Component(SuspendsAtEachStep, new Hosted(new Gates(), new Rows()))));
             mounted.DrainForTest();
             log.Clear();
@@ -124,7 +126,7 @@ namespace Velvet.Tests
             // Arrange
             var log = new EventLog();
             var gates = new Gates();
-            using var mounted = V.Mount(new VisualElement(),
+            using var mounted = _renderer.Mount(
                 log.Provide(V.Component(SuspendsAtEachStep, new Hosted(gates, new Rows()))));
             mounted.DrainForTest();
             Step(log, mounted, 1);
@@ -145,7 +147,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var mounted = V.Mount(new VisualElement(),
+            using var mounted = _renderer.Mount(
                 log.Provide(V.Component(ReplacesItsContent, new Hosted(new Gates(), new Rows()))));
             mounted.DrainForTest();
             log.Clear();
@@ -153,8 +155,7 @@ namespace Velvet.Tests
             // Act
             log.Transition("Replace").Invoke(() => log.Setter<int>("Step").Invoke(1));
             mounted.DrainForTest();
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            mounted.FlushEffectsForTest();
+            mounted.DrainTransitionsForTest();
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins-x:O[O] lay-x:O[O] ref-x:O[O] ins:G[] ins:F[] "

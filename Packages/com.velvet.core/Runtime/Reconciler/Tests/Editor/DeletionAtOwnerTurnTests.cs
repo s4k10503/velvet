@@ -611,6 +611,22 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_APassThatDeletedAtTwoOwnersTurns_When_ItHasEnded_Then_ItHoldsNoAnchor()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(OwnerThenAComponentOfTheContainer)));
+            mounted.DrainForTest();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert — a pass with no such list reads as a count the expected one is not
+            Assert.That(ReconcilePassProbe.AnchorsInUse(mounted.Tree), Is.EqualTo(0));
+        }
+
+        [Test]
         public void Given_AnAnchorThatHeldTeardownsInAnEarlierPass_When_ALaterPassRentsItAgain_Then_ItsDeletionsRunTheirCleanupsOnce()
         {
             // Arrange
@@ -796,23 +812,6 @@ namespace Velvet.Tests
 
                 // Assert
                 Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ins-x:R lay-x:R"));
-            }
-
-            // GREEN_ON_BASE(refactor): moving its fixture onto both renderers leaves this case on UI Toolkit.
-            [Test]
-            public void Given_APassThatDeletedAtTwoOwnersTurns_When_ItHasEnded_Then_ItHoldsNoAnchor()
-            {
-                // Arrange
-                var log = new EventLog();
-                using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(OwnerThenAComponentOfTheContainer)));
-                mounted.DrainForTest();
-
-                // Act
-                log.Setter<bool>("Shown").Invoke(false);
-                mounted.DrainForTest();
-
-                // Assert — a pass with no such list reads as a count the expected one is not
-                Assert.That(ReconcilePassProbe.AnchorsInUse(mounted), Is.EqualTo(0));
             }
 
             private static Button s_otherButton;
