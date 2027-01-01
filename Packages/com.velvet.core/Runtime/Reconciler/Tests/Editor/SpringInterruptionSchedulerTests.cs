@@ -31,6 +31,7 @@ namespace Velvet.Tests
             return (MotionSpringState)pending?.GetType().GetField("Spring")!.GetValue(pending);
         }
 
+        // GREEN_ON_BASE(characterization): the base already hands the velocity over. A tween in place of the second spring reddens it.
         [Test]
         public void Given_AnOpacitySpringRisingPartWay_When_ALabelChangeSendsItBack_Then_TheNewSpringStartsWithItsVelocity()
         {
@@ -48,8 +49,8 @@ namespace Velvet.Tests
 
             // Assert — Framer hands the opacity's rising velocity unscaled to the browser easing, as progress toward
             // opacity 0, which shrinks the displacement from that target the driver's start velocity measures: below
-            // zero, where a spring started at rest has zero. NaN when no spring took over.
-            var startVelocity = RunningEnterSpring(element)?.Opacity?.StartVelocity ?? float.NaN;
+            // zero, where a spring started at rest has zero. Infinite when no spring took over.
+            var startVelocity = RunningEnterSpring(element)?.Opacity?.StartVelocity ?? float.PositiveInfinity;
             Assert.That(startVelocity, Is.LessThan(0f));
         }
 

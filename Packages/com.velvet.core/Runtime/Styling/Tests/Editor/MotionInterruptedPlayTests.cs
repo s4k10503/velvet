@@ -3228,6 +3228,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.width, Is.LessThan(20f));
         }
 
+        // GREEN_ON_BASE(characterization): the base already moves the one it names. Reading it once it is off the panel reddens it.
         [Test]
         public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
@@ -3240,7 +3241,7 @@ namespace Velvet.Tests
             var element = Leaving(type, parts[0], parts[1], 500);
 
             // Assert — the part of its way it has left.
-            Assert.That(element.panel == null ? float.NaN : parts[2] switch
+            Assert.That(element.panel == null ? float.PositiveInfinity : parts[2] switch
             {
                 "width" => element.resolvedStyle.width / 80f,
                 "red" => element.resolvedStyle.backgroundColor.r,

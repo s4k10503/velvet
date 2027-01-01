@@ -81,8 +81,8 @@ namespace Velvet.Tests
             return box.Reads + CountingRow.EqualsCalls;
         }
 
-        // GREEN_ON_BASE(refactor): the base found each removed row by walking slots down from the one removed above it.
-        // The case holds that finding it by reference instead costs no more.
+        // GREEN_ON_BASE(characterization): the base already finds each removed row by reference. A count of neither the
+        // reads nor the equality checks reddens it.
         [Test]
         public void Given_AListOfInlineComponents_When_EveryTenthRowIsDroppedAtTwiceTheLength_Then_TheWorkOnTheContainerGrowsLessThanTwoAndAHalfTimes()
         {
@@ -94,7 +94,7 @@ namespace Velvet.Tests
 
             // Assert — doubling the list doubles a linear count and quadruples a quadratic one; the bound sits between.
             // A pass that counted nothing leaves no ratio, so it fails rather than passing as linear.
-            var growth = atN > 0 ? (double)at2N / atN : double.NaN;
+            var growth = atN > 0 ? (double)at2N / atN : double.PositiveInfinity;
             Assert.That(growth, Is.LessThan(2.5));
         }
     }
