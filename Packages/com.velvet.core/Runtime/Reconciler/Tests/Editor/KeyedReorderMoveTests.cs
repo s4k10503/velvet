@@ -157,7 +157,7 @@ namespace Velvet.Tests
                 case "layer": return V.Label(name: name, key: name, className: name is "b" or "d" ? "h-[10px] z-10" : "h-[10px]");
                 case "clip": return V.Label(name: name, key: name, className: name is "b" or "d" ? "h-[10px] clip-path-[circle(50%)]" : "h-[10px]");
                 case "ring": return V.Label(name: name, key: name, className: name is "b" or "d" ? "h-[10px] ring-2" : "h-[10px]");
-                case "presence": return V.Motion(name: name, key: name, className: "h-[10px]", enterOnMount: false);
+                case "presence": return V.Motion(name: name, key: name, className: "h-[10px]", transition: StyleTransitionConfig.None, enterOnMount: false);
                 default: return V.Label(name: name, key: name, className: "h-[10px]");
             }
         }
@@ -206,7 +206,7 @@ namespace Velvet.Tests
         public void Given_ARowExitingInAPresence_When_TheRowsOnEitherSideSwap_Then_ItKeepsItsPlaceBetweenThem()
         {
             // Arrange
-            Mount("abcdef", name => RowIn("presence", name), rows => ContainerIn("presence", rows));
+            Mount("abcdef", name => V.Motion(name: name, key: name, className: "h-[10px]", enterOnMount: false), rows => ContainerIn("presence", rows));
             Settle();
 
             // Act
