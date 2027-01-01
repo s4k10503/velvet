@@ -8,7 +8,7 @@ namespace Velvet
     // has-[:checked]: lights up while ANY descendant control (an INotifyValueChanged<bool>, e.g. a Toggle)
     // is checked; has-[:focus]: lights up while a descendant holds focus (focus-within).
     // Lifecycle mirrors StyleVariantManipulator: the reconciler attaches one per element that carries these
-    // tokens, keeps it in ReconcilerContext.HasVariantManipulators, and removes it on cleanup / dispose.
+    // tokens, keeps it in StylingState.HasVariantManipulators, and removes it on cleanup / dispose.
     // Both signals ride BUBBLING events dispatched at the descendant: ChangeEvent<bool> bubbles up from the
     // descendant Toggle, and FocusInEvent / FocusOutEvent bubble up for focus-within — so the events reach
     // this element while the change/focus happened on a child (the CSS :has ancestor chain). On a checked
@@ -88,7 +88,7 @@ namespace Velvet
             _isChecked = false;
             if (_checked.Length == 0)
             {
-                _ctx.CheckedReaders.Remove(this);
+                _ctx.Host.Styling.CheckedReaders.Remove(this);
                 _controls.Clear();
             }
             if (_focus.Length == 0)
@@ -119,7 +119,7 @@ namespace Velvet
 
         protected override void UnregisterCallbacksFromTarget()
         {
-            _ctx.CheckedReaders.Remove(this);
+            _ctx.Host.Styling.CheckedReaders.Remove(this);
             _controls.Clear();
             if (_isChecked) ApplyPayloads(_checked, false);
             if (_isFocused) ApplyPayloads(_focus, false);
@@ -147,8 +147,8 @@ namespace Velvet
         {
             _controls.Clear();
             CollectControls(target, _controls);
-            if (_controls.Count > 0) _ctx.CheckedReaders.Add(this);
-            else _ctx.CheckedReaders.Remove(this);
+            if (_controls.Count > 0) _ctx.Host.Styling.CheckedReaders.Add(this);
+            else _ctx.Host.Styling.CheckedReaders.Remove(this);
             Sync(AnyOn(_controls));
         }
 

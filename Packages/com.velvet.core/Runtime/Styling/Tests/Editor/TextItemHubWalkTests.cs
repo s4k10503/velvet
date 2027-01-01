@@ -33,14 +33,14 @@ namespace Velvet.Tests
             StyleTextEffectResolver.CaptureRaw(ctx, label, "hello");
             StyleTextEffectResolver.Apply(ctx, label, new[] { "uppercase" });
             var flexMin = new StyleFlexMinSizeManipulator(ctx, Array.Empty<string>());
-            ctx.FlexMinSizeManipulators[label] = flexMin;
+            ctx.Host.Styling.FlexMinSizeManipulators[label] = flexMin;
             label.AddManipulator(flexMin);
             var balance = new StyleTextBalanceManipulator(ctx, TextWrapStyle.Balance);
             label.AddManipulator(balance);
             second.Add(label);
             typeof(StyleTextBalanceManipulator).GetField("_laidOut", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .SetValue(balance, true);
-            ctx.TextRendered.Remove(label);
+            ctx.Host.Styling.TextRendered.Remove(label);
             using var evt = EventBase<GeometryChangedEvent>.GetPooled();
 
             // Act / Assert

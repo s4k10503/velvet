@@ -61,7 +61,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(root,
                 V.Div("flex", V.Div("peer"), V.Label(name: "consumer", className: ClassName)));
             var consumer = root.Q<Label>("consumer");
-            var manipulator = mounted.Root.Reconciler.Context.RelationalVariantManipulators[consumer];
+            var manipulator = mounted.Root.Reconciler.Context.Host.Styling.RelationalVariantManipulators[consumer];
 
             // Act — read what the binding stored, slot by slot, over the whole state enum.
             var perState = PayloadsPerState(manipulator);

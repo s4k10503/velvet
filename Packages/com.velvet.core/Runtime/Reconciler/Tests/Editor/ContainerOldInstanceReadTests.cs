@@ -23,7 +23,7 @@ namespace Velvet.Tests
 
         private static readonly HashSet<string> PortalRowScans = new()
         {
-            "AddWithPortalChildren", "HoldsAMotionInPortal", "CollectPortalExits",
+            "AddWithPortalChildren", "CollectPortalExits",
         };
 
         // ElementAt, and an indexer whose argument converts a logical slot.

@@ -28,20 +28,20 @@ namespace Velvet.Tests.Performance
         {
             _context = new ReconcilerContext();
             var held = new VisualElement();
-            _context.StructuralVariants[held] = new();
-            _context.HasClassVariants[held] = new();
-            _context.AttributeVariants[held] = new();
-            _context.DataAttributes[held] = new();
-            _context.SupportsVariants[held] = new();
-            _context.CustomPropertyClasses[held] = new();
+            _context.Host.Styling.StructuralVariants[held] = new();
+            _context.Host.Styling.HasClassVariants[held] = new();
+            _context.Host.Styling.AttributeVariants[held] = new();
+            _context.Host.Styling.DataAttributes[held] = new();
+            _context.Host.Styling.SupportsVariants[held] = new();
+            _context.Host.Styling.CustomPropertyClasses[held] = new();
             _context.MotionChildLabel[held] = "a";
             _context.ElementToLayoutId[held] = "a";
             _context.SkewDriven[held] = default;
-            _context.TextRawText[held] = "a";
-            _context.TextRendered[held] = ("a", "a");
-            _context.TextNodeElements[held] = true;
-            _context.TextWhitespaceOwned[held] = true;
-            _context.ChildVariantOwners[held] = null!;
+            _context.Host.Styling.TextRawText[held] = "a";
+            _context.Host.Styling.TextRendered[held] = ("a", "a");
+            _context.Host.Styling.TextNodeElements[held] = true;
+            _context.Host.Styling.TextWhitespaceOwned[held] = true;
+            _context.Host.Styling.ChildVariantOwners[held] = null!;
             _context.Host.Styling.ChildBoxOwners[held] = null!;
             _context.Host.Styling.ChildDividerOwners[held] = null!;
             _context.VariantGateClasses[held] = null!;
@@ -74,18 +74,18 @@ namespace Velvet.Tests.Performance
                 {
                     foreach (var element in elements)
                     {
-                        _context.TextRawText[element] = "a";
-                        _context.TextRendered[element] = ("a", "a");
-                        _context.TextNodeElements[element] = true;
+                        _context.Host.Styling.TextRawText[element] = "a";
+                        _context.Host.Styling.TextRendered[element] = ("a", "a");
+                        _context.Host.Styling.TextNodeElements[element] = true;
                     }
                 }
                 var cost = WindowCost.Of(() =>
                 {
                     foreach (var element in elements) _context.ClearElementSideTables(element);
                 });
-                if (_context.TextRawText.Count != 1)
+                if (_context.Host.Styling.TextRawText.Count != 1)
                 {
-                    throw new System.InvalidOperationException($"expected one entry left, saw {_context.TextRawText.Count}");
+                    throw new System.InvalidOperationException($"expected one entry left, saw {_context.Host.Styling.TextRawText.Count}");
                 }
                 if (i < WarmupCount) continue;
                 Measure.Custom(time, cost.Milliseconds);

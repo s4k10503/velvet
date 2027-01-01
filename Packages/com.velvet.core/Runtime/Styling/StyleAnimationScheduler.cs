@@ -1369,7 +1369,7 @@ namespace Velvet
                 rewrite();
                 return;
             }
-            var now = Context!.ThemeScope!;
+            var now = Context!.Host.Styling.ThemeScope!;
             var (shown, other) = PoseShown(element, pending);
             string[] shownBefore;
             bool Moved(string cls) => !StyleThemeClass.SameAcross(new[] { cls }, new[] { cls }, before, now);
@@ -4286,7 +4286,7 @@ namespace Velvet
         // Whether nothing moves element: no play, no transition and no gesture state.
         internal bool IsAtRest(VisualElement element)
             => InPlay(element) == null && RunningOn(element).Count == 0 && RunningStyleAnimations.Any(element) != true
-                && Context?.GestureManipulators.GetValueOrDefault(element)?.IsOn != true;
+                && Context?.Host.Styling.GestureManipulators.GetValueOrDefault(element)?.IsOn != true;
 
         // Cancels every animation and removes the applied CSS classes and inline styles.
         public void CancelAll()
