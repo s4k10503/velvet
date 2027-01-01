@@ -41,7 +41,7 @@ namespace Velvet
                     host.CommitUpdate(Update, HostUpdateStep.Tail);
                     break;
                 default:
-                    host.CommitChildren(Update.Instance);
+                    HostCommitQueue.CommitRows(host, Update.Instance);
                     break;
             }
         }

@@ -423,7 +423,7 @@ namespace Velvet
                 {
                     GradientBackground.EndOwned(_element, drawn);
                 }
-                if (ChildListWrites.ParentOf(_element) == null)
+                if (ChildListWrites.Above(_element) == null)
                 {
                     return;
                 }

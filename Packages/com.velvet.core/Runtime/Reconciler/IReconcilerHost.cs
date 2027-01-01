@@ -9,7 +9,7 @@ namespace Velvet
     internal interface IReconcilerHost
     {
         // Used by Patcher only, for a registry Portal whose id now names a different element.
-        void ReleasePortalRangeForRetarget(VisualElement placeholder);
+        void ReleasePortalRangeForRetarget(HostInstance placeholder);
 
         // Operations provided by ChildReconciler (used by the patch walk)
         // Refreshes context snapshots and force-renders consumers under FiberStack.Current

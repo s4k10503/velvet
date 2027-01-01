@@ -4,7 +4,7 @@ namespace Velvet
 {
     // What a container's deletion decided when its walk reached it, kept for the removals that follow: the take-downs in
     // the order the walk reached them (DeletionCommit.Execute runs them), and for each root the fibers mounted under it
-    // and the occupant its removal hands to the pool, where its type is one the pool takes (FiberElementCleaner.ReturnToPool).
+    // and the occupant its removal hands to the pool, where its type is one the pool takes (HostConfig.Reuses).
     // A removal takes its root's entry, which is how it knows the walk has been over the row already. A Portal the
     // deletion detached from the model where it decided (DeletionCommit.DetachPortals) is kept the same way, until the
     // cleanup of its placeholder takes it.
@@ -55,11 +55,11 @@ namespace Velvet
 
         // Whether a Portal the deletion detached has its rows inside root, which the cleanup of its placeholder hands to
         // the pools.
-        internal bool EmptiesAPortalBelow(HostInstance root)
+        internal bool EmptiesAPortalBelow(HostInstance root, ChildListWrites lists)
         {
             foreach (var portal in Portals.Values)
             {
-                for (HostInstance at = portal.Target; !at.IsNone; at = ChildListWrites.ParentOf(at.Element()).AsInstance())
+                for (HostInstance at = portal.Target; !at.IsNone; at = lists.ParentOf(at))
                 {
                     if (at == root) return true;
                 }

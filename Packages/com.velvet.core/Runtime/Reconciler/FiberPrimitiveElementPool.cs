@@ -10,7 +10,7 @@ namespace Velvet
     // property by property; what it cannot see is stated in FiberElementPoolReset's limitations.
     // button.clicked event handlers are registered by FiberEventBindingManager with a
     // closure-based unregister (actions.Add(() => button.clicked -= handler)); these are
-    // released by FiberElementCleaner.CleanupElementResources before the Button reaches the pool.
+    // released by ElementTeardown.TearDown before the Button reaches the pool.
     internal static class FiberButtonPoolHelper
     {
         public static void ResetButtonForReuse(Button button)

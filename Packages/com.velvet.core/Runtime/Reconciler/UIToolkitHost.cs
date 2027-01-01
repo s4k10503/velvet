@@ -12,6 +12,7 @@ namespace Velvet
         private readonly FiberNodePatcher _patcher;
         private readonly FiberElementCleaner _cleaner;
         private readonly PanelPortals _portals;
+        private readonly ElementTeardown _teardown;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
 
         // A Reconciler built on its own has no container: it is handed one with each reconcile.
@@ -22,6 +23,7 @@ namespace Velvet
             _patcher = core.NodePatcher;
             _cleaner = core.ElementCleaner;
             _portals = new PanelPortals(_ctx);
+            _teardown = new ElementTeardown(_ctx);
             Container = container.AsInstance();
             FrameClock = new PanelFrameClock(_ctx.StyleAnimationScheduler);
             if (container != null)
@@ -95,6 +97,8 @@ namespace Velvet
         internal override HostInstance ContainerOf(HostInstance instance)
             => FiberNodePatcher.GetChildContainer(instance.Element()).AsInstance();
 
+        internal override bool HoldsRows(HostInstance instance) => instance.Element().contentContainer != null;
+
         internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _factory.Create(node, owner);
 
         internal override HostInstance FinishCreate(in HostUpdate made) => _factory.FinishCreate(made);
@@ -132,6 +136,43 @@ namespace Velvet
 
         internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
             => _portals.Open(anchor.Element(), portal, found.ElementOrNull(), near.ElementOrNull()?.panel).AsInstance();
+
+        internal override void ClosePortal(HostInstance anchor) => _portals.Close(anchor.Element());
+
+        internal override void ReleaseTarget(HostInstance target) => _portals.ReleaseTarget(target.Element());
+
+        internal override void RowsTakenOut(HostInstance container)
+            => FiberNodePatcher.RestyleTreeAround(_ctx, container.Element());
+
+        internal override void EnterRemoval(HostInstance root, HostInstance at, bool discarded)
+            => _teardown.Enter(root.Element(), at.Element(), discarded);
+
+        internal override void ExitRemoval(HostInstance root) => _teardown.Exit(root.Element());
+
+        internal override void TearDown(HostInstance instance) => _teardown.TearDown(instance.Element());
+
+        internal override HostInstance TakeKept(HostInstance row, out bool stillPlaced)
+            => FiberZLayerCoordinator.TakeReal(_ctx, row.Element(), out stillPlaced).AsInstance();
+
+        internal override bool RemovesKept(HostInstance instance, bool removalThrewAbove)
+        {
+            var real = instance.Element();
+            FiberZLayerCoordinator.ForgetRetired(real);
+            // Taken off the panel with a container whose removal threw after the real's own detach went out: removing
+            // it again would send that detach a second time. One the throw stopped short of still names the panel
+            // (DisposeDetachErrorTests' engine case pins that), and is removed again, which sends it once.
+            return !removalThrewAbove || !ElementTeardown.DetachBegan(real);
+        }
+
+        // A relocated element is reached through its placeholder, which stands in the same child list. A retired one was
+        // cleaned when it was retired, and an anchor is internal.
+        internal override bool IsCleanedElsewhere(HostInstance child)
+            => FiberZLayerCoordinator.HoldsNoLogicalSlot(child.Element());
+
+        internal override bool Reuses(HostInstance instance, bool unplaced = false)
+            => ElementTeardown.Reuses(instance.Element(), unplaced);
+
+        internal override void Release(HostInstance instance) => _teardown.Release(instance.Element());
 
         // A Portal's update is all ahead of its rows.
         internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step)
@@ -198,7 +239,7 @@ namespace Velvet
                     break;
                 case HostStep.DisposalsEnded:
                     // Behind the z-* release, which removes a relocated element a host's root still holds.
-                    _cleaner.ReleaseRetiredWorldSpaceHosts();
+                    PanelPortals.ReleaseRetired(_ctx);
                     break;
                 case HostStep.PassEnding:
                     EndPass(at);

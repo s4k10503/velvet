@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -11,25 +10,25 @@ namespace Velvet
     {
         private readonly DeletionCommit? _deletion;
         private readonly FiberElementCleaner? _cleaner;
-        private readonly VisualElement? _row;
-        // The occupant the removal of a flat list's row hands to its pool, null for a VirtualList's row, and the plan of
+        private readonly HostInstance _row;
+        // The occupant the removal of a flat list's row hands to its pool, none for a VirtualList's row, and the plan of
         // the deletion that took the row down ahead of its removal, where one did.
-        private readonly VisualElement? _poolable;
+        private readonly HostInstance _poolable;
         private readonly DeletionPlan? _plan;
 
         internal TurnTeardown(DeletionCommit deletion) : this() => _deletion = deletion;
 
-        internal TurnTeardown(FiberElementCleaner cleaner, VisualElement row) : this() => (_cleaner, _row) = (cleaner, row);
+        internal TurnTeardown(FiberElementCleaner cleaner, HostInstance row) : this() => (_cleaner, _row) = (cleaner, row);
 
-        internal TurnTeardown(FiberElementCleaner cleaner, VisualElement row, VisualElement poolable, DeletionPlan? plan)
+        internal TurnTeardown(FiberElementCleaner cleaner, HostInstance row, HostInstance poolable, DeletionPlan? plan)
             : this(cleaner, row)
             => (_poolable, _plan) = (poolable, plan);
 
         internal void Run()
         {
             if (_deletion != null) _deletion.Teardown();
-            else if (_poolable != null) _cleaner!.TearDownRemovedRow(_row!, _poolable, _plan);
-            else _cleaner!.TearDownListRow(_row!);
+            else if (!_poolable.IsNone) _cleaner!.TearDownRemovedRow(_row, _poolable, _plan);
+            else _cleaner!.TearDownListRow(_row);
         }
     }
 

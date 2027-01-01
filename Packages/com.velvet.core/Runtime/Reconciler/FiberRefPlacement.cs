@@ -304,7 +304,7 @@ namespace Velvet
         {
             var physical = _ctx.ChildLists.ParentOf(element);
             if (physical.IsNone) return default;
-            var holder = _ctx.HostConfig.SlotHolderOf(element);
+            var holder = _ctx.SlotHolderOf(element);
             if (holder != element) return holder;
             return _ctx.ChildLists.ContainerOf(element) is { Value: PortalContainer portal } ? portal.Placeholder : physical;
         }

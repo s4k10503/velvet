@@ -293,7 +293,7 @@ namespace Velvet
         // Where a detached host's children go: a list's rows into its own container, a Portal's into its own.
         private static HostInstance DetachedRoot(ReconcilerContext ctx, DetachedHost host)
             => !host.RowContainer.IsNone ? host.RowContainer
-                : !host.Placeholder.IsNone ? ctx.PortalState.GetValueOrDefault(host.Placeholder).Container.AsInstance() : default;
+                : !host.Placeholder.IsNone ? ctx.PortalState.GetValueOrDefault(host.Placeholder).Container?.AsInstance() ?? default : default;
 
         // The stamp taken last on the way down to target, and how many edges above target its fiber sits.
         private static DetachedMountContext? NearestStamp(ComponentFiber target, out int depth)
@@ -580,6 +580,8 @@ namespace Velvet
                     trail.Reaches = true;
                     return;
                 }
+                // No element puts its children into the container of a Portal.
+                if (container.Value is PortalContainer) return;
                 var element = ElementPuttingChildrenIn(walk.Context.HostConfig, container);
                 var row = walk.Context.HostConfig.RowOf(element);
                 container = walk.Context.ChildLists.ContainerOf(row);

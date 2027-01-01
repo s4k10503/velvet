@@ -905,7 +905,7 @@ namespace Velvet.Tests
 
         // The poll the parent's gap, grid or divide manipulator keeps, or a non-null stand-in where there is no such
         // manipulator or its poll cannot be read.
-        private object ManipulatorPollOf<T>(Func<ReconcilerContext, System.Collections.Generic.Dictionary<VisualElement, T>> table)
+        private object ManipulatorPollOf<T>(Func<ReconcilerContext, ElementSideTable<T>> table)
             where T : Manipulator
         {
             if (!table(_mounted.Root.Reconciler.Context).TryGetValue(Parent, out var manipulator))

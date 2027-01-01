@@ -507,7 +507,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base pools a button removed where nothing is pending. Have
-        // FiberElementCleaner.SettleEntryReturns drop every return and the button is not the one rented.
+        // ElementTeardown.SettleEntryReturns drop every return and the button is not the one rented.
         [Test]
         public void Given_ADeletedCaptorWhoseCleanupHasRun_When_AnotherButtonIsRemovedInALaterEntry_Then_ThatButtonIsTheNextOneRented()
         {

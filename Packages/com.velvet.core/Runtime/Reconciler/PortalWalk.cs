@@ -58,7 +58,7 @@ namespace Velvet
             }
             if (mounted && !staysPut && found != record.Target)
             {
-                if (!record.Target.IsNone) _host.ReleasePortalRangeForRetarget(placeholder.Element());
+                if (!record.Target.IsNone) _host.ReleasePortalRangeForRetarget(placeholder);
                 return MoveOnto(placeholder, newNode, found);
             }
             if (record.Container == null)
@@ -128,7 +128,10 @@ namespace Velvet
             var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
             try
             {
-                PointerEventsScope.NoteReconciledInto(_ctx, _ctx.ChildLists.HostOf(container.AsInstance()).Element());
+                if (_ctx.ChildLists.HostOf(container.AsInstance()).ElementOrNull() is { } target)
+                {
+                    PointerEventsScope.NoteReconciledInto(_ctx, target);
+                }
                 _host.ReconcileChildren(container.AsInstance(), oldChildren, newChildren);
                 if (declaringFiber != null) StampNewTopLevelChildren(placeholder, declaringFiber, appendedFrom, newChildren);
             }

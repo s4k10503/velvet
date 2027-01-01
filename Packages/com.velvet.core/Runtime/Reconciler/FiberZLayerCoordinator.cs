@@ -678,7 +678,7 @@ namespace Velvet
             MarkPending(ctx, parent);
         }
 
-        // Cleanup entry (FiberElementCleaner.CleanupZLayerPlaceholder): forgets the real element a departing
+        // Cleanup entry (FiberElementCleaner.CleanupKeptElsewhere): forgets the real element a departing
         // placeholder stood for and returns it, with stillPlaced true when it still stands in the parent. Such an
         // element is retired rather than removed — removing it would shift the index of every child after it, which
         // the caller is about to remove by — and FiberElementCleaner.ReleaseRetiredZLayerReals removes it.
@@ -750,7 +750,6 @@ namespace Velvet
         // Toolkit applies to the layout list at the same index, so the list goes back to physical order first.
         internal static void NoteChildrenReconciled(ReconcilerContext ctx, VisualElement? parent)
         {
-            parent = ChildListWrites.HostOf(parent);
             if (parent == null)
             {
                 return;

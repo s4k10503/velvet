@@ -41,7 +41,7 @@ namespace Velvet
         private readonly List<ComponentFiber> _fibers = new();
         private bool _startsInsideARow;
         // The removed rows registered for Teardown before their removals are recorded, in the order registered.
-        private readonly List<(HostInstance Parent, HostInstance Element, HostInstance Poolable, HostInstance DiscardedRoot,
+        private readonly List<(HostInstance Parent, HostInstance Element, HostInstance Poolable, bool Discarded,
             ComponentFiber? Owner)> _cleanups = new();
         // Where the deletion's teardown runs among the pass's recorded writes: the turn of the fiber or construct that owns it.
         private TurnAnchor? _anchor;
@@ -128,7 +128,7 @@ namespace Velvet
                 Ctx.PortalState.Remove(placeholder);
                 // MUTANT_SURVIVES(equivalent, boundary): a Portal of no rows leaves its target as it was, and
                 // re-deriving a tree no write changed leaves every match in it as it was.
-                if (detached.Rows.Count > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target.Element());
+                if (detached.Rows.Count > 0) HostCommitQueue.RowsTakenOut(Ctx.HostConfig, detached.Target);
                 var owner = OwnerOfTheRemovedRowHolding(placeholder);
                 _portalRows[placeholder] = (detached.Rows, owner);
                 foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);
@@ -142,7 +142,7 @@ namespace Velvet
         {
             for (HostInstance ve = element; !ve.IsNone; ve = Ctx.ChildLists.ParentOf(ve))
             {
-                ve = Ctx.HostConfig.SlotHolderOf(ve);
+                ve = Ctx.SlotHolderOf(ve);
                 if (_rowOwners.TryGetValue(ve, out var owner)) return owner;
             }
             return null;
@@ -157,8 +157,8 @@ namespace Velvet
         internal void AddCleanup(HostInstance parent, HostInstance element, ComponentFiber? owner)
         {
             if (!Ctx.ChildLists.HoldsOrLost(parent, element)) return;
-            var (poolable, discardedRoot) = _cleaner.PlanRemoval(element.Element(), _deletion);
-            _cleanups.Add((parent, element, poolable.AsInstance(), discardedRoot.AsInstance(), owner));
+            var (poolable, discarded) = _cleaner.PlanRemoval(element, _deletion);
+            _cleanups.Add((parent, element, poolable, discarded, owner));
         }
 
         // Hides the fibers the deletion disposes and queues Teardown at its owner's turn among the writes recorded so far,
@@ -264,16 +264,14 @@ namespace Velvet
                 }
                 // The rows an exception out of a take-down left the plan short of.
                 while (_cleaned < _cleanups.Count) CleanUpTheNextRow(observed: false);
-                if (!_releasedPortal.IsNone)
+                try
                 {
-                    try
-                    {
-                        _cleaner.ReleaseDetachedPortalRows(_releasedPortal, _deletion);
-                    }
-                    catch (System.Exception exception)
-                    {
-                        first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
-                    }
+                    if (!_releasedPortal.IsNone) _cleaner.ReleaseDetachedPortalRows(_releasedPortal, _deletion);
+                    if (_deletion.Portals.Count > 0) _cleaner.ReleasePortalsLeftIn(_deletion);
+                }
+                catch (System.Exception exception)
+                {
+                    first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
                 first ??= _failedRow;
                 // The fibers the rows' cleanups did not reach are disposed too, orphans first, since a hidden fiber nothing
@@ -299,8 +297,8 @@ namespace Velvet
 
         private void CleanUpTheNextRow(bool observed)
         {
-            var (_, element, poolable, discardedRoot, owner) = _cleanups[_cleaned++];
-            CleanUp(element, poolable, discardedRoot, owner, observed);
+            var (_, element, poolable, discarded, owner) = _cleanups[_cleaned++];
+            CleanUp(element, poolable, discarded, owner, observed);
         }
 
         private void CleanUpPortalRow(HostInstance placeholder, HostInstance row, bool observed)
@@ -308,10 +306,10 @@ namespace Velvet
             if (!_portalRows.TryGetValue(placeholder, out var portal) || !_deletion.CleanedRows.Add(row)) return;
             var poolable = _deletion.PoolableOf(row);
             if (poolable.IsNone) poolable = Ctx.HostConfig.WrappedIn(row);
-            CleanUp(row, poolable, discardedRoot: default, portal.Owner, observed);
+            CleanUp(row, poolable, discarded: false, portal.Owner, observed);
         }
 
-        private void CleanUp(HostInstance row, HostInstance poolable, HostInstance discardedRoot, ComponentFiber? owner,
+        private void CleanUp(HostInstance row, HostInstance poolable, bool discarded, ComponentFiber? owner,
             bool observed)
         {
             // The owner of what this cleanup removes: the removals it records, as a V.VirtualList inside the row clears its
@@ -319,7 +317,7 @@ namespace Velvet
             using var removing = new ChildListWrites.RemovalOwnerScope(owner);
             try
             {
-                _cleaner.CleanupRemovedRow(row.Element(), poolable.Element(), discardedRoot.ElementOrNull(), _deletion);
+                _cleaner.CleanupRemovedRow(row, poolable, discarded, _deletion);
             }
             catch (System.Exception exception)
             {
@@ -327,7 +325,7 @@ namespace Velvet
             }
             try
             {
-                _cleaner.TakeOutTornDown(row.Element(), observed);
+                _cleaner.TakeOutTornDown(row, observed);
             }
             catch (System.Exception exception)
             {

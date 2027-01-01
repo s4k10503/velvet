@@ -549,22 +549,24 @@ namespace Velvet.Tests
         // the row here rather than being read from it — ComponentContainerIdentityTests owns what it
         // separates.
         private static (object? Parent, object? Scope, object? PositionKey, object? Identity) InlineKeyForOutputIn(
-            MountedTree mounted, VisualElement mountPoint)
+            MountedTree mounted, HostInstance mountPoint)
         {
             var registry = mounted.Root.Reconciler.Context.ComponentRegistry;
             var field = registry.GetType().GetField(
                 "_inlineFiberToKey", BindingFlags.NonPublic | BindingFlags.Instance);
             foreach (DictionaryEntry entry in (IDictionary)field!.GetValue(registry)!)
             {
-                if (((ComponentFiber)entry.Key).MountPoint != mountPoint.AsInstance()) continue;
+                if (((ComponentFiber)entry.Key).MountPoint != mountPoint) continue;
                 var key = entry.Value!;
                 var type = key.GetType();
                 return (type.GetField("Item1")!.GetValue(key), ((HostInstance)type.GetField("Item2")!.GetValue(key)!).Value,
                     type.GetField("Item4")!.GetValue(key), type.GetField("Item5")!.GetValue(key));
             }
-            throw new InvalidOperationException("no inline fiber renders into " + mountPoint.name);
+            throw new InvalidOperationException("no inline fiber renders into " + mountPoint.Value);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the two fibers the same keys; only how the case names their mount points
+        // changed.
         [Test]
         public void Given_APortalChildComponentNestedUnderAHostElement_When_TheSameShapeIsRenderedOutsideThePortal_Then_TheyAgreeOnParentPositionAndIdentityAndOnlyOneNamesThePortal()
         {
@@ -577,8 +579,8 @@ namespace Velvet.Tests
             var placeholder = _mounted.Root.Reconciler.Context.PortalState.Keys.Single().Value;
 
             // Act
-            var inside = InlineKeyForOutputIn(_mounted, target.Q<VisualElement>("portal-wrap"));
-            var outside = InlineKeyForOutputIn(_mounted, container.Q<VisualElement>("inline-wrap"));
+            var inside = InlineKeyForOutputIn(_mounted, target.Q<VisualElement>("portal-wrap").AsInstance());
+            var outside = InlineKeyForOutputIn(_mounted, container.Q<VisualElement>("inline-wrap").AsInstance());
 
             // Assert — the three agreeing members are what say the two shapes collide this deep at all,
             // and a scope naming the placeholder on one side and nothing on the other is what the portal
@@ -590,13 +592,13 @@ namespace Velvet.Tests
         }
 
         // Where the component of the Portal renders, found as the place that is neither the tree's nor the twin's outside.
-        private static VisualElement PortalMountPoint(MountedTree mounted, VisualElement container, VisualElement outside)
+        private static HostInstance PortalMountPoint(MountedTree mounted, VisualElement container, VisualElement outside)
         {
             var registry = mounted.Root.Reconciler.Context.ComponentRegistry;
             var field = registry.GetType().GetField(
                 "_inlineFiberToKey", BindingFlags.NonPublic | BindingFlags.Instance);
-            return ((IDictionary)field!.GetValue(registry)!).Keys.Cast<ComponentFiber>().Select(fiber => fiber.MountPoint.ElementOrNull())
-                .Single(point => !ReferenceEquals(point, container) && !ReferenceEquals(point, outside))!;
+            return ((IDictionary)field!.GetValue(registry)!).Keys.Cast<ComponentFiber>().Select(fiber => fiber.MountPoint)
+                .Single(point => point != container.AsInstance() && point != outside.AsInstance());
         }
 
         // A V.Provider is inline-expanded and pushes no fiber either, so what the scope reaches is not the
@@ -615,8 +617,8 @@ namespace Velvet.Tests
                 }),
             });
 
-        // GREEN_ON_BASE(characterization): the base scopes the two keys apart as well. Registering a Portal's component
-        // without the Portal's scope reddens it.
+        // GREEN_ON_BASE(refactor): the base scopes the two keys apart as well, where the Portal's mount point is an element.
+        // Registering a Portal's component without the Portal's scope reddens it.
         [Test]
         public void Given_APortalChildComponentNestedUnderAProvider_When_TheSameShapeIsRenderedOutsideThePortal_Then_TheyAgreeOnParentPositionAndIdentityAndOnlyOneNamesThePortal()
         {
@@ -633,7 +635,7 @@ namespace Velvet.Tests
             // Act — the Provider emits no element, so the portal's occurrence renders straight into the
             // Portal rather than into a wrapper of its own.
             var inside = InlineKeyForOutputIn(_mounted, PortalMountPoint(_mounted, container, inlineWrap));
-            var outside = InlineKeyForOutputIn(_mounted, inlineWrap);
+            var outside = InlineKeyForOutputIn(_mounted, inlineWrap.AsInstance());
 
             // Assert — the three agreeing members are what say the two shapes collide this deep at all,
             // and a scope naming the placeholder on one side and nothing on the other is what the portal

@@ -387,7 +387,7 @@ namespace Velvet
         // Inside a wave the pass is the wave's and ends where the wave does (FiberWave.End).
         private void FinishTopLevelPass(HostInstance reconciledInto, bool walked)
         {
-            var element = reconciledInto.ElementOrNull();
+            var element = PortalContainer.HostOf(reconciledInto).ElementOrNull();
             TakeAbort();
             if (_ctx.WaveRecords && HasPendingWork) _ctx.Pass.NoteSegmentParked(Owner);
             if (walked && HasPendingWork && !_ctx.ParkedRenders.Contains(this)) _ctx.ParkedRenders.Add(this);
@@ -569,12 +569,12 @@ namespace Velvet
                 // Inside a wave the wave's commit does
                 // this instead: its passes are one render.
                 if (!_ctx.DeferDrainLayoutEffects) host.At(HostStep.RenderCommitted);
-                host.At(HostStep.PassEnding, into);
+                host.At(HostStep.PassEnding, PortalContainer.HostOf(into));
                 // Scoped to one top-level pass because that is the span holding both readings it
                 // compares, and placed after every walk of the pass so each wrapper one rendered is marked before
                 // the marks are read.
                 _ctx.RetireBoundaryStatesNotReRendered();
-                host.At(HostStep.PassEnded, into);
+                host.At(HostStep.PassEnded, PortalContainer.HostOf(into));
                 // Last, so a ref setup sees the element where the pass finally put it and every cleanup
                 // this pass owed has already run. Attaching where the walk creates the element instead would put an arriving
                 // element's setup ahead of a departing element's cleanup, because the general path
@@ -638,7 +638,7 @@ namespace Velvet
         internal void ReleaseDiscardedCreations(HashSet<HostInstance> created)
         {
             _ctx.ComponentRegistry.DisposeFibersUnder(created);
-            foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element.ElementOrNull());
+            foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element);
         }
 
         void IReconcilerBridge.CompleteParkedPassForController() => FiberWorkLoop.InterruptParkedPass(_ctx, urgent: true);
@@ -755,7 +755,7 @@ namespace Velvet
         }
 
         void IReconcilerBridge.CleanupElementForController(VisualElement row, TurnAnchor? turn)
-            => ElementCleaner.CleanupListRow(SlotOccupantOf(row), turn);
+            => ElementCleaner.CleanupListRow(SlotOccupantOf(row).AsInstance(), turn);
 
         // What holds the row's slot now: its placeholder while FiberZLayerCoordinator relocates it, which the settle of
         // a patch at the end of its pass, the arrangement at the end of a range or pass, and a variant toggled outside
@@ -973,7 +973,7 @@ namespace Velvet
 
         #region IReconcilerHost
 
-        void IReconcilerHost.ReleasePortalRangeForRetarget(VisualElement placeholder)
+        void IReconcilerHost.ReleasePortalRangeForRetarget(HostInstance placeholder)
             => ElementCleaner.ReleasePortalRangeForRetarget(placeholder);
 
 
@@ -1109,7 +1109,7 @@ namespace Velvet
             {
                 LeadingLengthProbe.Detach(_ctx, element, probe);
             }
-            foreach (var element in new List<VisualElement>(_ctx.Host.Styling.TextShownWatches.Keys))
+            foreach (var (element, _) in new List<KeyValuePair<VisualElement, TextShownWatch>>(_ctx.Host.Styling.TextShownWatches))
             {
                 TextShownWatch.Detach(_ctx, element);
             }
@@ -1197,7 +1197,7 @@ namespace Velvet
             // state, moving a gate token signals the variant re-sync, which re-derives an element's passes
             // into the paint and driver tables — and those were emptied before this method ran, so the
             // re-derivation re-runs the whole pass tail against those tables; the paint and driver ones
-            // are the cost that lasts, nothing sweeping them again.
+            // are the cost that lasts, nothing detaching what they hold again.
             // Emptying it here makes every turn-off below inert on that path. A width token still re-derives
             // the layout manipulators through the re-sync's other trigger, which the loops at the end of this
             // method sweep.
@@ -1300,7 +1300,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent): a disposed context runs no pass that walks the table, and a second
             // Release of a scope still listed drops nothing.
             _ctx.Host.Styling.PointerEventsScopes.Clear();
-            // Empties every pure side-table in one call, mirroring the per-element ClearElementSideTables
+            // Empties every enrolled side-table in one call, mirroring the per-element ClearElementSideTables
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
             // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and
@@ -1359,7 +1359,7 @@ namespace Velvet
             _ctx.WorldSpaceBindings.Clear();
             // MUTANT_SURVIVES(unreachable, line removed): no fixture leaves a retired host to the sweep.
             // Each one a fixture retires goes in the FinishPass of the pass it was retired in.
-            ElementCleaner.ReleaseRetiredWorldSpaceHosts();
+            PanelPortals.ReleaseRetired(_ctx);
             foreach (var controller in _ctx.VirtualListControllers.Values)
             {
                 controller.Dispose();

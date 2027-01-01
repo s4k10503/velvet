@@ -68,8 +68,14 @@ namespace Velvet.Tests
             }
         }
 
-        private static int SuspenseFallbackEntriesForContainer(ReconcilerContext ctx, VisualElement container)
-            => BoundedFallbackRows(ctx).Count(row => ReferenceEquals(row.Container, container));
+        private static List<HostInstance> FallbackContainers(ReconcilerContext ctx)
+        {
+            var map = (IDictionary)typeof(ReconcilerContext)
+                .GetField("_suspenseFallbackKeys", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(ctx);
+            return map.Values.Cast<IDictionary>().SelectMany(records => records.Keys.Cast<object>())
+                .Select(key => (HostInstance)key.GetType().GetField("Item1").GetValue(key)).ToList();
+        }
 
         private static (ComponentFiber Boundary, VisualElement? Container, VisualElement? PortalScope, object Position)
             FirstBoundedFallbackKey(ReconcilerContext ctx)
@@ -572,8 +578,8 @@ namespace Velvet.Tests
         private static VNode RegistryPortalSuspenseHost()
             => V.Portal(SuspenseRetargetId, new VNode[] { WaitingBoundary() });
 
-        // GREEN_ON_BASE(characterization): the base keys the entry on the element itself and releases it too. Keeping the
-        // entries of a Portal that moves to another element reddens it.
+        // GREEN_ON_BASE(refactor): the base releases the entry too, whose container is an element there.
+        // Keeping the entries of a Portal that moves to another element reddens it.
         [Test]
         public void Given_ASuspendedBoundaryInARetargetedRegistryPortal_When_TheIdNamesADifferentElement_Then_ItsPriorContainerFallbackEntryIsReleased()
         {
@@ -583,7 +589,7 @@ namespace Velvet.Tests
             FiberPortalRegistry.Register(SuspenseRetargetId, overlay);
             _mounted = V.Mount(_root, V.Component(RegistryPortalSuspenseHost));
             var context = _mounted.Root.Reconciler.Context;
-            var container = FirstBoundedFallbackKey(context).Container!;
+            var container = FallbackContainers(context).Single();
 
             // Act
             s_resource = new VelvetTaskCompletionSource<string>();
@@ -593,7 +599,7 @@ namespace Velvet.Tests
             _mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(SuspenseFallbackEntriesForContainer(context, container), Is.EqualTo(0));
+            Assert.That(FallbackContainers(context), Has.None.EqualTo(container));
         }
 
         private static StateUpdater<int> s_setReadyTintCount;

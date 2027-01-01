@@ -111,7 +111,7 @@ namespace Velvet.Tests
             orphan.RemoveFromHierarchy();
 
             // Act
-            new FiberElementCleaner(scope.Reconciler.Context).ReturnRolledBackOrphan(orphan);
+            new FiberElementCleaner(scope.Reconciler.Context).ReturnRolledBackOrphan(orphan.AsInstance());
 
             // Assert
             Assert.That(ReferenceEquals(VNodePool.RentSliderInt(), orphan), Is.True);

@@ -139,7 +139,7 @@ namespace Velvet
             }
             catch (BoundaryCaughtSignal)
             {
-                _cleaner.CleanupElement(made.Instance.Element());
+                _cleaner.CleanupElement(made.Instance);
                 throw;
             }
         }
@@ -162,7 +162,7 @@ namespace Velvet
             }
             catch
             {
-                _cleaner.CleanupElement(instance.Element());
+                _cleaner.CleanupElement(instance);
                 throw;
             }
         }
@@ -223,7 +223,7 @@ namespace Velvet
             }
             catch
             {
-                _cleaner.CleanupElement(placeholder.Element());
+                _cleaner.CleanupElement(placeholder);
                 throw;
             }
             ChildListWrites.RecordPortalEnd(placeholder, _ctx.FiberStack.Current);

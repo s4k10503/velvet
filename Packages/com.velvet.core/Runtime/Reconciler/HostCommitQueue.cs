@@ -74,7 +74,7 @@ namespace Velvet
         {
             if (!_ctx.ChildLists.HoldsOrLost(parent, element)) return;
             using var removing = new ChildListWrites.RemovalOwnerScope(OwnerOfARemoval(owner));
-            _cleaner.RemoveElement(parent.Element(), element.Element(), plan, turn);
+            _cleaner.RemoveElement(parent, element, plan, turn);
         }
 
         // The child-list write of a row FiberElementCleaner has taken down. The element's return to its pool waits for
@@ -249,7 +249,7 @@ namespace Velvet
         internal void Realign(HostInstance parent)
         {
             if (_ctx.DeferDrainLayoutEffects && _ctx.ChildLists.RecordRealign(parent)) return;
-            ChildLayoutOrder.RebuildInLiveOrder(parent.Element());
+            _ctx.HostConfig.Rows.Realign(PortalContainer.HostOf(parent));
         }
 
         // A presence's host write on element: an exit or enter start, or a PopLayout pin or its restore. Recorded behind
@@ -309,7 +309,20 @@ namespace Velvet
         {
             if (!_ctx.HostConfig.FollowsRows) return;
             if (ChildListWrites.IsRecording) ChildListWrites.RecordPatchRows(Recorded(new HostUpdate(parent, null, null)));
-            else _ctx.HostConfig.CommitChildren(parent);
+            else CommitRows(_ctx.HostConfig, parent);
+        }
+
+        // A staged Portal's rows are followed once they are in their target (ChildReconciler.FinishStaged).
+        internal static void CommitRows(HostConfig host, HostInstance parent)
+        {
+            var shown = PortalContainer.HostOf(parent);
+            if (shown.Value is not PortalContainer) host.CommitChildren(shown);
+        }
+
+        // target is PortalContainer.HostOf's answer: a Portal given up while staged put no row in a target.
+        internal static void RowsTakenOut(HostConfig host, HostInstance target)
+        {
+            if (target.Value is not PortalContainer) host.RowsTakenOut(target);
         }
 
         private RecordedUpdate Recorded(in HostUpdate update) => new(_ctx, update, _ctx.CleanupSerial);

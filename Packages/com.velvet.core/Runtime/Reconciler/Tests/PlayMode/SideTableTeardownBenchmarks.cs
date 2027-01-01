@@ -81,7 +81,7 @@ namespace Velvet.Tests.Performance
                 }
                 var cost = WindowCost.Of(() =>
                 {
-                    foreach (var element in elements) _context.ClearElementSideTables(element);
+                    foreach (var element in elements) _context.ClearElementSideTables(element.AsInstance());
                 });
                 if (_context.Host.Styling.TextRawText.Count != 1)
                 {

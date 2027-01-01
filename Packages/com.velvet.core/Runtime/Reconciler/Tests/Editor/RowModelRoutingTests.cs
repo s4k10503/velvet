@@ -74,7 +74,7 @@ namespace Velvet.Tests
 
         private static bool IsHostWrite(MethodReference callee)
             => callee.DeclaringType.FullName is var type
-                && (type == typeof(HostRows).FullName || type == typeof(LiveRows).FullName)
+                && (type == typeof(HostRows).FullName || type == typeof(LiveRows).FullName || type == typeof(StagedRows).FullName)
                 && HostWriters.Contains(callee.Name);
 
         // Resolved through the loaded assemblies, which Cecil's own resolver cannot reach for engine types.
@@ -168,8 +168,8 @@ namespace Velvet.Tests
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
             var exempt = new HashSet<string>(PrivateSubtrees) 
             {
-                typeof(ChildListWrites).FullName!, typeof(HostRows).FullName!, typeof(LiveRows).FullName!,
-                "Velvet.PanelHostContent",
+                typeof(ChildListWrites).FullName!, typeof(StagedRows).FullName!, typeof(HostRows).FullName!,
+                typeof(LiveRows).FullName!, "Velvet.PanelHostContent",
             };
 
             // Act

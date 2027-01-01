@@ -26,6 +26,7 @@ namespace Velvet.Tests
             typeof(PlacementAnchors).FullName!,
             typeof(PortalRowOrder).FullName!,
             typeof(ReconcilePass).FullName!,
+            typeof(StagedRows).FullName!,
             typeof(TurnPlacements).FullName!,
         };
 
@@ -38,6 +39,7 @@ namespace Velvet.Tests
         {
             typeof(ChildReconciler).FullName!,
             typeof(FiberContextSpine).FullName!,
+            typeof(FiberElementCleaner).FullName!,
             typeof(FiberWorkLoop).FullName!,
             typeof(HostCommitQueue).FullName!,
             typeof(PassSpan).FullName!,
@@ -60,7 +62,7 @@ namespace Velvet.Tests
         // What UI Toolkit's own code answers that from: its two tables and the calls that read them.
         private static readonly HashSet<string> OccupantReads = new()
         {
-            "get_WrapperToInnerMap", "get_ZLayerPlaceholders", "ResolveWrapped", "PlaceholderOf", "PoolableOccupantOf",
+            "get_WrapperToInnerMap", "get_ZLayerPlaceholders", "ResolveWrapped", "PlaceholderOf",
         };
 
         private static readonly HashSet<string> Reads = new()
