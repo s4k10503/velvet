@@ -30,7 +30,7 @@ namespace Velvet.Tests
         private IFrameSubscription SubscribeOnPanel(VisualElement host)
         {
             _window.rootVisualElement.Add(host);
-            var subscription = PanelFrameClock.Instance.Subscribe(host, 0, _ => _frames++, null);
+            var subscription = PanelFrameClock.Instance.Subscribe(host.AsInstance(), 0, _ => _frames++, null);
             EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
             return subscription;
         }

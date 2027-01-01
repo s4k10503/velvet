@@ -52,7 +52,7 @@ namespace Velvet
             var rootFiber = FiberRenderer.CreateRoot(root.Render);
             rootFiber.IsMountRoot = true;
             rootFiber.FallbackFactory = s_renderNothing;
-            FiberRenderer.SetupMount(rootFiber, target, onCaughtError: options.OnCaughtError,
+            FiberRenderer.SetupMount(rootFiber, target.AsInstance(), onCaughtError: options.OnCaughtError,
                 onUncaughtError: options.OnUncaughtError, motionClock: options.MotionClock);
             if (FiberExecutionContext.IsSet)
             {

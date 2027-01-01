@@ -74,12 +74,12 @@ namespace Velvet
         // standing for React's host root, short of the component that rendered the Portal the element sits in, which is
         // where the search starts for anything new among a Portal's children. Null where no such fiber is above it.
         internal static ComponentFiber? PlacementSearchStart(
-            ComponentFiber owner, UnityEngine.UIElements.VisualElement? portal)
+            ComponentFiber owner, HostInstance portal)
         {
             ComponentFiber? fiber = owner;
             while (fiber is { IsMountRoot: false, HasCommitted: false })
             {
-                if (portal != null && !ReferenceEquals(fiber.OwningPortalPlaceholder, portal)) return fiber;
+                if (!portal.IsNone && fiber.OwningPortalPlaceholder != portal) return fiber;
                 fiber = fiber.Parent;
             }
             return fiber;

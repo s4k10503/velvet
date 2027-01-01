@@ -123,11 +123,6 @@ namespace Velvet.Tests
             return field == null ? "unreadable" : field.GetValue(args[1]);
         }
 
-        // Whether the poll's scheduled item still runs, or null where it cannot be read.
-        private static bool? IsTicking(object poll)
-            => (poll?.GetType().GetField("_item", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(poll)
-                as IVisualElementScheduledItem)?.isActive;
-
         // Renders the host again, so it reads the statics again, without changing the parent's classes.
         private void Rerender()
         {
@@ -196,7 +191,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That((IsTicking(held), RelativePollOf(Child) == null), Is.EqualTo(((bool?)false, true)));
+            Assert.That((PanelPollProbe.IsStarted(held), RelativePollOf(Child) == null), Is.EqualTo(((bool?)false, true)));
         }
 
         [Test]
@@ -792,7 +787,7 @@ namespace Velvet.Tests
             StyleArbitraryValueResolver.ClearAll(Child);
 
             // Assert
-            Assert.That(IsTicking(poll), Is.EqualTo((bool?)false));
+            Assert.That(PanelPollProbe.IsStarted(poll), Is.EqualTo((bool?)false));
         }
 
         [Test]
@@ -809,7 +804,8 @@ namespace Velvet.Tests
             Rerender();
 
             // Assert
-            Assert.That((IsTicking(first), IsTicking(RelativePollOf(Child))), Is.EqualTo(((bool?)false, (bool?)true)));
+            Assert.That((PanelPollProbe.IsStarted(first), PanelPollProbe.IsStarted(RelativePollOf(Child))),
+                Is.EqualTo(((bool?)false, (bool?)true)));
         }
 
         [Test]
@@ -932,7 +928,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That(IsTicking(ManipulatorPollOf(ctx => ctx.GapManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.GapManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base starts the grid's poll when a patch turns its gap into a measured one.
@@ -947,7 +943,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That(IsTicking(ManipulatorPollOf(ctx => ctx.GridManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.GridManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base starts the divider's poll when a patch turns its width into a measured one.
@@ -962,7 +958,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That(IsTicking(ManipulatorPollOf(ctx => ctx.DivideManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.DivideManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base starts the grid's poll when it mounts with a measured gap.
@@ -973,7 +969,7 @@ namespace Velvet.Tests
             Mount("text-[20px] w-[200px] h-[100px] grid grid-cols-2 gap-[1em]", "w-[10px] h-[10px]");
 
             // Assert
-            Assert.That(IsTicking(ManipulatorPollOf(ctx => ctx.GridManipulators)), Is.EqualTo((bool?)true));
+            Assert.That(PanelPollProbe.IsStarted(ManipulatorPollOf(ctx => ctx.GridManipulators)), Is.EqualTo((bool?)true));
         }
 
         // GREEN_ON_BASE(characterization): the base stops a gap's, a grid's and a divider's poll when a patch takes its class away.
@@ -993,7 +989,7 @@ namespace Velvet.Tests
             Settle();
 
             // Assert
-            Assert.That(IsTicking(poll), Is.EqualTo((bool?)false));
+            Assert.That(PanelPollProbe.IsStarted(poll), Is.EqualTo((bool?)false));
         }
 
         // GREEN_ON_BASE(characterization): the base sizes a filtered caster's shadow spacer again once the viewport its spread measures moves.

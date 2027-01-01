@@ -128,6 +128,9 @@ namespace Velvet
         // The recorded writes that have changed this model and not the live list (ChildListWrites.EndRecording).
         internal int Pending;
 
+        // The passes parked with some of those recorded.
+        internal List<ReconcilePass>? ParkedWriters;
+
         private int BlockCount => _blocks?.Count ?? 1;
 
         private Block BlockAt(int index) => _blocks == null ? _first : _blocks[index];
@@ -178,14 +181,14 @@ namespace Velvet
             return shown;
         }
 
-        internal void ShownRows(List<VisualElement?> into)
+        internal void ShownRows(List<HostInstance> into)
         {
             for (var b = 0; b < BlockCount; b++)
             {
                 var block = BlockAt(b);
                 for (var i = 0; i < block.Length; i++)
                 {
-                    if (IsShown(block.Kinds[i])) into.Add(block.Elements[i]);
+                    if (IsShown(block.Kinds[i])) into.Add(block.Elements[i].AsInstance());
                 }
             }
         }
@@ -303,7 +306,7 @@ namespace Velvet
         }
 
         // Appends the rendered children at slots [slotStart, end) to into, fewer where the container holds fewer.
-        internal void Rows(int slotStart, int end, List<VisualElement?> into)
+        internal void Rows(int slotStart, int end, List<HostInstance> into)
         {
             // MUTANT_SURVIVES(unreachable, line removed): every caller passes a slotStart of 0 or more, so end - slotStart cannot overflow; the copy below then stops where the rows run out, and a slotStart at or past _rendered leaves the skip loop with no block.
             end = Math.Min(end, _rendered);
@@ -329,7 +332,7 @@ namespace Velvet
                         skip--;
                         continue;
                     }
-                    into.Add(block.Elements[i]);
+                    into.Add(block.Elements[i].AsInstance());
                     want--;
                 }
             }
@@ -340,7 +343,7 @@ namespace Velvet
             => TryGetPhysical(logical, out var physical) ? ElementAt(physical) : null;
 
         // Appends the children at physical indices [start, end) to into, fewer where the container holds fewer.
-        internal void PhysicalRange(int start, int end, List<VisualElement> into)
+        internal void PhysicalRange(int start, int end, List<HostInstance> into)
         {
             start = Math.Max(start, 0);
             end = Math.Min(end, _total);
@@ -351,7 +354,7 @@ namespace Velvet
             for (var want = end - start; want > 0; b++, at = 0)
             {
                 block = BlockAt(b);
-                for (; at < block.Length && want > 0; at++, want--) into.Add(block.Elements[at]);
+                for (; at < block.Length && want > 0; at++, want--) into.Add(block.Elements[at].AsInstance());
             }
         }
 

@@ -61,6 +61,9 @@ namespace Velvet.Tests
         [TestCase("mabcd", "m", 4, "abcdefgh", "abcdmefgh")]
         [TestCase("abcmde", "m", 0, "ce", "mce")]
         [TestCase("abcde", "e", -1, "abcdefgh", "abcdfgh")]
+        [TestCase("abcde", "b", -1, "abcdefgh", "acdefgh")]
+        [TestCase("abcde", "b", -1, "ce", "ce")]
+        [TestCase("abcde", "b", -1, "edcba", "edcba")]
         public void Given_ARenderParkedBetweenSlices_When_OtherCodeChangesTheChildList_Then_TheRowsStandWhereReactPutsThem(
             string before, string row, int index, string after, string expected)
         {
@@ -73,6 +76,55 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(shown.Distinct(), Is.EqualTo(new[] { expected }));
+        }
+
+        private static VNode[] Labels(string letters, Action onCleanup)
+            => letters.Select(letter => (VNode)V.Label(name: letter.ToString(), key: letter.ToString(),
+                refCallback: letter == 'a' ? _ => onCleanup : null)).ToArray();
+
+        // Has other code take the label of the first key into an element of its own while the render that removes it is parked.
+        private static VisualElement MoveIntoAPanelOfItsOwn(
+            Reconciler reconciler, VisualElement root, string rows, Action onCleanup)
+        {
+            var before = Labels(rows, onCleanup);
+            reconciler.Reconcile(root, Array.Empty<VNode>(), before);
+            var panel = new VisualElement();
+            reconciler.Reconcile(root, before, Labels("bcdef", () => { }), TinyBudgetMs);
+            panel.Add(root.Q("a"));
+            while (reconciler.HasPendingWork) reconciler.ContinueReconcile(TinyBudgetMs);
+            return panel;
+        }
+
+        [Test]
+        public void Given_ALabelOtherCodeTookIntoAnElementOfItsOwnWhileItsRemovalWasParked_When_ANewLabelIsRendered_Then_TheElementKeepsIt()
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var reconciler = new Reconciler();
+            var panel = MoveIntoAPanelOfItsOwn(reconciler, root, "abcdef", () => { });
+
+            // Act
+            reconciler.Reconcile(root, Labels("bcdef", () => { }), Labels("bcdefgh", () => { }));
+
+            // Assert
+            Assert.That(string.Concat(panel.Children().Select(child => child.name)), Is.EqualTo("a"));
+        }
+
+        [TestCase("abcdef")]
+        [TestCase("a")]
+        public void Given_ALabelWhoseRemovalIsParked_When_OtherCodeTakesItIntoAnElementOfItsOwnAndTheRenderEnds_Then_ItsRefIsCleanedUp(
+            string rows)
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var reconciler = new Reconciler();
+            var cleaned = 0;
+
+            // Act
+            MoveIntoAPanelOfItsOwn(reconciler, root, rows, () => cleaned++);
+
+            // Assert
+            Assert.That(cleaned, Is.EqualTo(1));
         }
     }
 }

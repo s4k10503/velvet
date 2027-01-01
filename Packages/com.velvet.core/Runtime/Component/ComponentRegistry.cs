@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -31,14 +30,14 @@ namespace Velvet
         // of the key; the scope is the whole of what separates them. It is part of the key rather than a
         // fallback the lookup tries second, so which of the two mounts first cannot decide which one owns
         // the shared spelling. ReconcilerContext.PortalChildKeyScope owns which levels carry it.
-        private readonly Dictionary<(ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity), ComponentFiber> _inlineInstances = new();
+        private readonly Dictionary<(ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity), ComponentFiber> _inlineInstances = new();
         // O(1) reverse index inline fiber → its key, so disposal removes the entry without scanning.
-        private readonly Dictionary<ComponentFiber, (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity)> _inlineFiberToKey = new();
+        private readonly Dictionary<ComponentFiber, (ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity)> _inlineFiberToKey = new();
         // The inline fibers stamped with each Portal placeholder, in the order they were stamped, so the fibers a Portal
         // owns are read off its entry rather than found by testing every registered fiber. A list a fiber leaves by
         // its own node (_portalIndexNodes) rather than by a search, so what a Portal's teardown costs per fiber does
         // not grow with the fibers beside it.
-        private readonly Dictionary<VisualElement, LinkedList<ComponentFiber>> _inlineFibersOfPortal = new();
+        private readonly Dictionary<HostInstance, LinkedList<ComponentFiber>> _inlineFibersOfPortal = new();
         private readonly Dictionary<ComponentFiber, LinkedListNode<ComponentFiber>> _portalIndexNodes = new();
         // O(1) forward index parent fiber → its inline child fibers, so subtree disposal locates them
         // without scanning _inlineInstances (and without the re-entrant dictionary-mutation hazard when
@@ -46,11 +45,11 @@ namespace Velvet
         private readonly Dictionary<ComponentFiber, HashSet<ComponentFiber>> _parentToInlineFibers = new();
         // How many inline fibers a parent holds at one Portal scope, position key and identity, whichever container
         // each reconciles into: FiberContextSpine finds a spine child by that key, and tells them apart by node and container.
-        private readonly Dictionary<(ComponentFiber parentFiber, VisualElement? portalScope, object? positionKey, object identity), int>
+        private readonly Dictionary<(ComponentFiber parentFiber, HostInstance portalScope, object? positionKey, object identity), int>
             _inlineKeyCounts = new();
         // Inline fibers by the container their rows share, whatever fiber or Portal placed them there:
         // FiberCommitWork moves the starts of the ones a row-count change lands ahead of.
-        private readonly Dictionary<VisualElement, InlineTenancy> _tenancies = new();
+        private readonly Dictionary<HostInstance, InlineTenancy> _tenancies = new();
         // Interns the boxed position key that keys an unkeyed inline ComponentNode in _inlineInstances.
         // The walkers that derive these keys (ExpandInlineRecursive, the context spine-rewalk) reuse one
         // box per position instead of allocating a fresh box on every pass. Sharing is equality-safe
@@ -62,10 +61,10 @@ namespace Velvet
         internal Dictionary<(long slotPath, string key), (object box, int registrations)> InlineExplicitPositionKeyBoxes { get; } = new();
 
         // Wrapper-mounted fibers (Velvet divergence: V.List items own a dedicated
-        // wrapper VE) anchor on that VisualElement. identity disambiguates an identity swap on the same
+        // wrapper VE) anchor on that wrapper. identity disambiguates an identity swap on the same
         // wrapper (see RemoveIfDifferentIdentity).
-        private readonly Dictionary<VisualElement, ComponentFiber> _wrapperIndex = new();
-        private readonly Dictionary<ComponentFiber, (VisualElement wrapper, object identity)> _wrapperFiberInfo = new();
+        private readonly Dictionary<HostInstance, ComponentFiber> _wrapperIndex = new();
+        private readonly Dictionary<ComponentFiber, (HostInstance wrapper, object identity)> _wrapperFiberInfo = new();
         private readonly ReconcilerContext _ctx;
         // Disposals a recorded teardown reaches while the pass applies its writes, held until the pass
         // ends: disposing a wrapper-mounted fiber reconciles its own rows, and a reconcile cannot begin
@@ -78,7 +77,7 @@ namespace Velvet
             _ctx = ctx;
         }
 
-        // Where one GetOrCreate call anchors its fiber and where that fiber's output lands. Anchor,
+        // Where one GetOrCreate call anchors its fiber and where that fiber's output lands. ParentFiber,
         // PositionKey and PortalScope are the identity half — what the registry looks the fiber up by —
         // and SlotStart the placement half; MountPoint is both, which is why an inline fiber is not
         // found under a container it has left. IsInline selects which spelling is in
@@ -86,12 +85,12 @@ namespace Velvet
         // reconcile.
         private readonly struct FiberMountSite
         {
-            internal object? Anchor { get; init; }
+            internal ComponentFiber? ParentFiber { get; init; }
             internal object? PositionKey { get; init; }
-            internal VisualElement? MountPoint { get; init; }
+            internal HostInstance MountPoint { get; init; }
             internal int SlotStart { get; init; }
             internal bool IsInline { get; init; }
-            internal VisualElement? PortalScope { get; init; }
+            internal HostInstance PortalScope { get; init; }
         }
 
         // Wrapper-mounted GetOrCreate. The fiber owns the entire wrapper's
@@ -99,11 +98,10 @@ namespace Velvet
         // _wrapperIndex for pending-fiber lookup. slotStart is unused on this path.
         public ComponentFiber GetOrCreate(
             ComponentNode node,
-            VisualElement wrapper)
+            HostInstance wrapper)
         {
             var site = new FiberMountSite
             {
-                Anchor = wrapper,
                 PositionKey = null,
                 MountPoint = wrapper,
                 SlotStart = 0,
@@ -122,14 +120,14 @@ namespace Velvet
             ComponentNode node,
             ComponentFiber? parentFiber,
             object positionKey,
-            VisualElement? mountPoint,
+            HostInstance mountPoint,
             int slotStart,
-            VisualElement? portalScope)
+            HostInstance portalScope)
         {
             if (positionKey == null) throw new ArgumentNullException(nameof(positionKey));
             var site = new FiberMountSite
             {
-                Anchor = parentFiber,
+                ParentFiber = parentFiber,
                 PositionKey = positionKey,
                 MountPoint = mountPoint,
                 SlotStart = slotStart,
@@ -152,8 +150,8 @@ namespace Velvet
             var identity = node.ResolvedIdentity;
 
             var existingFiber = site.IsInline
-                ? LookupInline((ComponentFiber)site.Anchor!, site.PortalScope, site.MountPoint, site.PositionKey, identity)
-                : LookupWrapper((VisualElement)site.Anchor!, identity);
+                ? LookupInline(site.ParentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity)
+                : LookupWrapper(site.MountPoint, identity);
 
             if (existingFiber != null)
             {
@@ -365,33 +363,33 @@ namespace Velvet
         }
 
         private ComponentFiber? LookupInline(
-            ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container,
+            ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container,
             object? positionKey, object identity)
             => _inlineInstances.TryGetValue((parentFiber, portalScope, container, positionKey, identity), out var fiber)
                 ? fiber
                 : null;
 
-        private ComponentFiber? LookupWrapper(VisualElement? wrapper, object identity)
+        private ComponentFiber? LookupWrapper(HostInstance wrapper, object identity)
         {
-            if (wrapper == null) return null;
+            if (wrapper.IsNone) return null;
             if (!_wrapperIndex.TryGetValue(wrapper, out var fiber)) return null;
             return _wrapperFiberInfo.TryGetValue(fiber, out var info) && Equals(info.identity, identity) ? fiber : null;
         }
 
         // The stamp is written here and at registration alone, which is what keeps _inlineFibersOfPortal equal to the
         // inline fibers carrying each placeholder.
-        private void RestampOwningPortal(ComponentFiber fiber, VisualElement? placeholder)
+        private void RestampOwningPortal(ComponentFiber fiber, HostInstance placeholder)
         {
-            if (ReferenceEquals(fiber.OwningPortalPlaceholder, placeholder)) return;
+            if (fiber.OwningPortalPlaceholder == placeholder) return;
             if (ChildListWrites.Undoable) RestampOnDiscard(fiber, fiber.OwningPortalPlaceholder);
             WriteOwningPortal(fiber, placeholder);
         }
 
         // The journal does not take the stamp back: written there it would leave _inlineFibersOfPortal behind.
-        private void RestampOnDiscard(ComponentFiber fiber, VisualElement? before)
+        private void RestampOnDiscard(ComponentFiber fiber, HostInstance before)
             => ChildListWrites.OnDiscard(() => WriteOwningPortal(fiber, before));
 
-        private void WriteOwningPortal(ComponentFiber fiber, VisualElement? placeholder)
+        private void WriteOwningPortal(ComponentFiber fiber, HostInstance placeholder)
         {
             var indexed = _inlineFiberToKey.ContainsKey(fiber);
             if (indexed) RemoveFromOwningPortalIndex(fiber);
@@ -402,7 +400,7 @@ namespace Velvet
         private void IndexUnderOwningPortal(ComponentFiber fiber)
         {
             var placeholder = fiber.OwningPortalPlaceholder;
-            if (placeholder == null) return;
+            if (placeholder.IsNone) return;
             if (!_inlineFibersOfPortal.TryGetValue(placeholder, out var owned))
             {
                 _inlineFibersOfPortal[placeholder] = owned = new LinkedList<ComponentFiber>();
@@ -415,40 +413,37 @@ namespace Velvet
             if (!_portalIndexNodes.Remove(fiber, out var node)) return;
             var owned = node.List!;
             owned.Remove(node);
-            if (owned.Count == 0) _inlineFibersOfPortal.Remove(fiber.OwningPortalPlaceholder!);
+            if (owned.Count == 0) _inlineFibersOfPortal.Remove(fiber.OwningPortalPlaceholder);
         }
 
         private void RegisterFiber(in FiberMountSite site, object identity, ComponentFiber fiber)
         {
-            var anchor = site.Anchor;
             if (ChildListWrites.Undoable) _ctx.Pass.Mounted.Add(new MountedInPass(fiber, site.PositionKey, identity, _ctx.ComponentContextStack.Frame.EnclosingCapture));
             // Written from the same source on both halves of GetOrCreate — see the carry half in
             // ReconcileExistingFiber for why one write cannot serve.
             fiber.OwningPortalPlaceholder = _ctx.CurrentPortalPlaceholder;
             if (site.IsInline)
             {
-                var parentFiber = (ComponentFiber)anchor!;
-                AddInline(fiber, (parentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity));
+                AddInline(fiber, (site.ParentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity));
                 // A discarded pass mounted it for nothing: none of its effects ran.
                 ChildListWrites.UndoablePass?.UndoMount(new MountedInline(this, fiber));
             }
             else
             {
-                var wrapper = (VisualElement)anchor!;
-                _wrapperIndex[wrapper] = fiber;
-                _wrapperFiberInfo[fiber] = (wrapper, identity);
+                _wrapperIndex[site.MountPoint] = fiber;
+                _wrapperFiberInfo[fiber] = (site.MountPoint, identity);
             }
         }
 
         private void AddInline(
             ComponentFiber fiber,
-            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+            (ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity) key)
         {
             _inlineInstances[key] = fiber;
             _inlineFiberToKey[fiber] = key;
             IndexUnderOwningPortal(fiber);
             RetainExplicitPositionKey(key.positionKey);
-            if (key.container != null)
+            if (!key.container.IsNone)
             {
                 if (!_tenancies.TryGetValue(key.container, out var tenancy))
                 {
@@ -525,20 +520,20 @@ namespace Velvet
 
         internal readonly record struct InlineEntry(
             ComponentFiber Fiber,
-            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) Key);
+            (ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity) Key);
 
         // Hides the inline fibers below boundary that sit in container as its own rows do, appended to into.
         // BoundaryRemounts owns the calls. The ones mounted in an element of container, or by a Portal, stay registered,
         // for the deletion of that element or Portal to find them here.
         internal void HideBelow(
-            ComponentFiber boundary, VisualElement? container, VisualElement? portal, List<InlineEntry> into)
+            ComponentFiber boundary, HostInstance container, HostInstance portal, List<InlineEntry> into)
         {
-            if (container == null) return;
+            if (container.IsNone) return;
             if (!_tenancies.TryGetValue(container, out var tenancy)) return;
             var from = into.Count;
             foreach (var fiber in tenancy.Fibers)
             {
-                if (ReferenceEquals(fiber, boundary) || !ReferenceEquals(fiber.OwningPortalPlaceholder, portal)) continue;
+                if (ReferenceEquals(fiber, boundary) || fiber.OwningPortalPlaceholder != portal) continue;
                 if (BoundaryRemounts.IsAtOrBelow(fiber, boundary)) into.Add(new InlineEntry(fiber, _inlineFiberToKey[fiber]));
             }
             for (var i = from; i < into.Count; i++) Hide(into[i].Fiber);
@@ -585,7 +580,7 @@ namespace Velvet
                 _inlineFiberToKey.Remove(fiber);
                 _inlineInstances.Remove(key);
                 ReleaseExplicitPositionKey(key.positionKey);
-                if (key.container != null && _tenancies.TryGetValue(key.container, out var tenancy))
+                if (!key.container.IsNone && _tenancies.TryGetValue(key.container, out var tenancy))
                 {
                     tenancy.Fibers.Remove(fiber);
                     if (tenancy.Fibers.Count == 0) _tenancies.Remove(key.container);
@@ -616,30 +611,30 @@ namespace Velvet
         {
             private readonly ComponentRegistry _registry;
             private readonly ComponentFiber _fiber;
-            private readonly (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) _key;
+            private readonly (ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity) _key;
             // The tenancy goes back as the object it was: the pass journal keys its shifted rows by it.
             private readonly InlineTenancy? _tenancy;
             // The element a wrapper-mounted fiber is anchored on, null for an inline one.
-            private readonly VisualElement? _wrapper;
+            private readonly HostInstance _wrapper;
 
             internal HiddenFiber(ComponentRegistry registry, ComponentFiber fiber,
-                (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+                (ComponentFiber? parentFiber, HostInstance portalScope, HostInstance container, object? positionKey, object identity) key)
             {
-                (_registry, _fiber, _key, _wrapper) = (registry, fiber, key, null);
+                (_registry, _fiber, _key, _wrapper) = (registry, fiber, key, default);
                 _tenancy = null;
-                if (key.container != null) registry._tenancies.TryGetValue(key.container, out _tenancy);
+                if (!key.container.IsNone) registry._tenancies.TryGetValue(key.container, out _tenancy);
             }
 
-            internal HiddenFiber(ComponentRegistry registry, ComponentFiber fiber, (VisualElement wrapper, object identity) info)
+            internal HiddenFiber(ComponentRegistry registry, ComponentFiber fiber, (HostInstance wrapper, object identity) info)
             {
                 (_registry, _fiber, _wrapper, _tenancy) = (registry, fiber, info.wrapper, null);
-                _key = (null, null, null, null, info.identity);
+                _key = (null, default, default, null, info.identity);
             }
 
             internal void Undo()
             {
                 if (_fiber.IsDisposed) return;
-                if (_wrapper != null)
+                if (!_wrapper.IsNone)
                 {
                     if (_registry._wrapperFiberInfo.ContainsKey(_fiber)) return;
                     _registry._wrapperIndex[_wrapper] = _fiber;
@@ -647,7 +642,7 @@ namespace Velvet
                     return;
                 }
                 if (_registry._inlineFiberToKey.ContainsKey(_fiber)) return;
-                if (_tenancy != null) _registry._tenancies.TryAdd(_key.container!, _tenancy);
+                if (_tenancy != null) _registry._tenancies.TryAdd(_key.container, _tenancy);
                 _registry.AddInline(_fiber, _key);
             }
         }
@@ -735,15 +730,15 @@ namespace Velvet
             }
         }
 
-        internal InlineTenancy? TenancyOf(VisualElement container)
+        internal InlineTenancy? TenancyOf(HostInstance container)
             => _tenancies.TryGetValue(container, out var tenancy) ? tenancy : null;
 
         // Inline-mounted lookup by tree-position key, without the create half and without re-rendering
         // anything: the old-side walk in GeneralPathReconciler reads the previously rendered
         // ComponentFiber.PreviousTree through it, and FiberContextSpine matches a spine child by it.
         internal ComponentFiber? TryGetFiberForInlineKey(
-            ComponentFiber? parentFiber, object positionKey, object identity, VisualElement? portalScope,
-            VisualElement? container)
+            ComponentFiber? parentFiber, object positionKey, object identity, HostInstance portalScope,
+            HostInstance container)
         {
             return LookupInline(parentFiber, portalScope, container, positionKey, identity);
         }
@@ -761,7 +756,7 @@ namespace Velvet
             foreach (var sibling in siblings)
             {
                 if (ReferenceEquals(sibling, fiber) || !_inlineFiberToKey.TryGetValue(sibling, out var other)) continue;
-                if (ReferenceEquals(other.container, key.container) || !ReferenceEquals(other.portalScope, key.portalScope)
+                if (other.container == key.container || other.portalScope != key.portalScope
                     || !Equals(other.positionKey, key.positionKey) || !Equals(other.identity, key.identity))
                 {
                     continue;
@@ -779,8 +774,8 @@ namespace Velvet
         // the walk has nothing of its own to derive it from and a guess would look the child up under a
         // key it is not registered by.
         internal bool TryGetInlineKey(
-            ComponentFiber fiber, out object? positionKey, out object? identity, out VisualElement? portalScope,
-            out VisualElement? container)
+            ComponentFiber fiber, out object? positionKey, out object? identity, out HostInstance portalScope,
+            out HostInstance container)
         {
             if (fiber != null && _inlineFiberToKey.TryGetValue(fiber, out var key))
             {
@@ -792,14 +787,14 @@ namespace Velvet
             }
             positionKey = null;
             identity = null;
-            portalScope = null;
-            container = null;
+            portalScope = default;
+            container = default;
             return false;
         }
 
         // The fibers DisposeFibersUnder selects for roots, appended to into, which the first match creates. A
         // disposed fiber is still registered while a disposal cascade runs, and DisposeFibersUnder skips it.
-        internal void CollectFibersUnder(HashSet<VisualElement> roots, ref List<ComponentFiber>? into)
+        internal void CollectFibersUnder(HashSet<HostInstance> roots, ref List<ComponentFiber>? into)
         {
             foreach (var entry in _inlineFiberToKey)
             {
@@ -816,13 +811,13 @@ namespace Velvet
         // FiberEffects orders a commit by those lists. A component outside the rows keeps its place, and two in one
         // row keep their order.
         internal void CommitChildOrderToRows(
-            VisualElement container, List<(VisualElement? element, bool isExisting)> rows,
+            HostInstance container, List<(HostInstance element, bool isExisting)> rows,
             List<(ComponentFiber Fiber, int FirstRow, int Rows)>? placements)
         {
-            var rowOf = new Dictionary<VisualElement, int>();
+            var rowOf = new Dictionary<HostInstance, int>(rows.Count);
             for (var i = 0; i < rows.Count; i++)
             {
-                if (rows[i].element != null) rowOf[rows[i].element!] = i;
+                if (!rows[i].element.IsNone) rowOf[rows[i].element] = i;
             }
             var byParent = new Dictionary<ComponentFiber, List<(ComponentFiber Fiber, int Row, int Rank)>>();
             if (placements != null)
@@ -876,9 +871,9 @@ namespace Velvet
         }
 
         // The row of the container that holds anchor, or -1 for an anchor that is the container or outside it.
-        private static int RowHolding(VisualElement? anchor, VisualElement container, Dictionary<VisualElement, int> rowOf)
+        private static int RowHolding(HostInstance anchor, HostInstance container, Dictionary<HostInstance, int> rowOf)
         {
-            for (var ve = anchor; ve != null && ve != container; ve = ChildListWrites.ParentOf(ve))
+            for (var ve = anchor; !ve.IsNone && ve != container; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
             {
                 if (rowOf.TryGetValue(ve, out var row)) return row;
             }
@@ -889,7 +884,7 @@ namespace Velvet
         internal bool HasWrapperMountedFibers => _wrapperFiberInfo.Count > 0;
 
         // The wrapper-mounted part of CollectFibersUnder.
-        internal void CollectWrapperFibersUnder(HashSet<VisualElement> roots, ref List<ComponentFiber>? into)
+        internal void CollectWrapperFibersUnder(HashSet<HostInstance> roots, ref List<ComponentFiber>? into)
         {
             foreach (var entry in _wrapperFiberInfo)
             {
@@ -912,7 +907,7 @@ namespace Velvet
         // subtree that never committed has no effects to clean up), and short-circuits the deferred layout-effect drain
         // via ComponentFiber.IsDisposed. Iterates snapshots because
         // FiberRenderer.Dispose mutates the registry through child cleanup cascades.
-        internal void DisposeFibersUnder(HashSet<VisualElement> orphanRoots)
+        internal void DisposeFibersUnder(HashSet<HostInstance> orphanRoots)
         {
             List<ComponentFiber>? snapshot = null;
             CollectFibersUnder(orphanRoots, ref snapshot);
@@ -971,7 +966,7 @@ namespace Velvet
         // root stay, the reader's resolve being what asks for the retry (FiberRenderer.NotifyAsyncResourceCompleted),
         // and are disposed there, a Suspense above the reader included; the rest go now. The chain skips a fiber an
         // inner element's call flagged, since that element is not attached under root yet.
-        internal void DiscardSuspendedMountUnder(VisualElement root, ComponentFiber? reader)
+        internal void DiscardSuspendedMountUnder(HostInstance root, ComponentFiber? reader)
         {
             if (reader == null) return;
             List<ComponentFiber>? mounted = null;
@@ -997,17 +992,17 @@ namespace Velvet
         // down out-of-band (type-swap, Portal unmount, VirtualList recycle, presence drop) neither path runs,
         // leaving the fiber to be re-paired as a zombie on a same-key re-entry. Disposing by MountPoint
         // containment here closes that gap. Nothing is walked when the registry holds no fibers.
-        internal void DisposeFibersUnder(VisualElement root)
+        internal void DisposeFibersUnder(HostInstance root)
         {
-            if (root == null) return;
+            if (root.IsNone) return;
             List<ComponentFiber>? snapshot = null;
             CollectFibersIn(root, ref snapshot);
             if (snapshot == null) return;
             DisposeTogether(snapshot);
         }
 
-        // The selection DisposeFibersUnder(VisualElement) disposes, appended to into, which the first match creates.
-        internal void CollectFibersIn(VisualElement root, ref List<ComponentFiber>? into)
+        // The selection DisposeFibersUnder disposes, appended to into, which the first match creates.
+        internal void CollectFibersIn(HostInstance root, ref List<ComponentFiber>? into)
         {
             if (_inlineFiberToKey.Count == 0 && _wrapperFiberInfo.Count == 0) return;
             CollectFibersInSubtree(root, ref into);
@@ -1019,29 +1014,31 @@ namespace Velvet
         // one), so the walk costs the size of the subtree the caller is tearing down anyway. A teardown of
         // many sibling subtrees stays linear in their total size instead of paying the whole registry for each.
         // A fiber whose disposal has cleared its MountPoint sits under no element, so it is not selected.
-        private void CollectFibersInSubtree(VisualElement element, ref List<ComponentFiber>? into)
+        private void CollectFibersInSubtree(HostInstance element, ref List<ComponentFiber>? into)
         {
             CollectTenants(element, ref into);
             for (var portal = _ctx.PortalState.FirstOn(element); portal != null; portal = portal.NextOnTarget)
             {
-                CollectTenants(portal, ref into);
+                CollectTenants(portal.AsInstance(), ref into);
             }
-            if (_wrapperIndex.TryGetValue(element, out var wrapped) && ReferenceEquals(wrapped.MountPoint, element))
+            if (_wrapperIndex.TryGetValue(element, out var wrapped) && wrapped.MountPoint == element)
             {
                 (into ??= new List<ComponentFiber>()).Add(wrapped);
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element); i++)
+            var host = element.Element();
+            var count = ChildListWrites.HierarchyCount(host);
+            for (var i = 0; i < count; i++)
             {
-                CollectFibersInSubtree(ChildListWrites.HierarchyChild(element, i), ref into);
+                CollectFibersInSubtree(ChildListWrites.HierarchyChild(host, i).AsInstance(), ref into);
             }
         }
 
-        private void CollectTenants(VisualElement container, ref List<ComponentFiber>? into)
+        private void CollectTenants(HostInstance container, ref List<ComponentFiber>? into)
         {
             if (!_tenancies.TryGetValue(container, out var tenancy)) return;
             foreach (var fiber in tenancy.Fibers)
             {
-                if (ReferenceEquals(fiber.MountPoint, container)) (into ??= new List<ComponentFiber>()).Add(fiber);
+                if (fiber.MountPoint == container) (into ??= new List<ComponentFiber>()).Add(fiber);
             }
         }
 
@@ -1050,9 +1047,9 @@ namespace Velvet
         // straight past it (ComponentFiber.OwningPortalPlaceholder owns why the fiber is stamped rather
         // than located).
         // The selection DisposeInlineFibersOwnedByPortal disposes, appended to into, which the first match creates.
-        internal void CollectInlineFibersOwnedByPortal(VisualElement placeholder, ref List<ComponentFiber>? into)
+        internal void CollectInlineFibersOwnedByPortal(HostInstance placeholder, ref List<ComponentFiber>? into)
         {
-            if (placeholder == null || !_inlineFibersOfPortal.TryGetValue(placeholder, out var stamped)) return;
+            if (placeholder.IsNone || !_inlineFibersOfPortal.TryGetValue(placeholder, out var stamped)) return;
             List<ComponentFiber>? doomed = null;
             foreach (var fiber in stamped)
             {
@@ -1077,7 +1074,7 @@ namespace Velvet
         }
 
         // FiberElementCleaner.CleanupPortal owns the call.
-        internal void DisposeInlineFibersOwnedByPortal(VisualElement placeholder)
+        internal void DisposeInlineFibersOwnedByPortal(HostInstance placeholder)
         {
             List<ComponentFiber>? doomed = null;
             CollectInlineFibersOwnedByPortal(placeholder, ref doomed);
@@ -1087,9 +1084,9 @@ namespace Velvet
             DisposeTogether(doomed);
         }
 
-        private static bool IsInsideAny(VisualElement? mountPoint, HashSet<VisualElement> roots)
+        private static bool IsInsideAny(HostInstance mountPoint, HashSet<HostInstance> roots)
         {
-            for (var ve = mountPoint; ve != null; ve = ChildListWrites.ParentOf(ve))
+            for (var ve = mountPoint; !ve.IsNone; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
             {
                 if (roots.Contains(ve)) return true;
             }
@@ -1101,7 +1098,7 @@ namespace Velvet
         // fiber (not a VE) and are not eligible for identity-based eviction here.
         // Invariant: at most one fiber is bound per wrapper VE — _wrapperIndex[wrapper] is
         // overwritten on each register so the prior identity is evicted before a new one lands.
-        public bool RemoveIfDifferentIdentity(VisualElement wrapper, object newIdentity)
+        public bool RemoveIfDifferentIdentity(HostInstance wrapper, object newIdentity)
         {
             if (!_wrapperIndex.TryGetValue(wrapper, out var fiber)) return false;
             if (!_wrapperFiberInfo.TryGetValue(fiber, out var info)) return false;
@@ -1117,7 +1114,7 @@ namespace Velvet
         // so they are disposed by the reconcile orphan sweep (a ComponentNode present on the old side but
         // absent on the new side) via DisposeAndRemove, not by VE removal.
         // FiberRenderer.Dispose is idempotent.
-        public void Remove(VisualElement wrapper)
+        public void Remove(HostInstance wrapper)
         {
             if (_wrapperIndex.TryGetValue(wrapper, out var wrapperFiber))
             {

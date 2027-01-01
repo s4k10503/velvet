@@ -56,11 +56,11 @@ namespace Velvet
                 placers.Add(creator.Context);
                 return;
             }
-            var rows = new List<VisualElement?>();
+            var rows = new List<HostInstance>();
             ChildListWrites.ShownRows(content, rows);
             foreach (var row in rows)
             {
-                if (row?.userData is ComponentFiber { Reconciler: { } reconciler })
+                if (row.ElementOrNull()?.userData is ComponentFiber { Reconciler: { } reconciler })
                 {
                     placers.Add(reconciler.Context);
                 }

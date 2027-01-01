@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -17,14 +16,14 @@ namespace Velvet
         internal sealed class Remount
         {
             internal ComponentFiber Boundary = null!;
-            internal VisualElement? Container;
-            internal VisualElement? Portal;
+            internal HostInstance Container;
+            internal HostInstance Portal;
             internal HashSet<ComponentFiber> NewFibers = null!;
             internal readonly List<ComponentRegistry.InlineEntry> Hidden = new();
             // The hidden fibers the old side of the walk did not reach, which no deletion of it holds.
             internal List<ComponentFiber>? Unwalked;
             internal ReconcilerContext.TakenRecords Records;
-            internal List<(ComponentFiber? Boundary, VisualElement? Container, VisualElement? PortalScope, long Position,
+            internal List<(ComponentFiber? Boundary, HostInstance Container, HostInstance PortalScope, long Position,
                 ReconcilerContext.SuspenseFallbackRecord? Before)> SuspenseRecordsBefore = null!;
             internal int SuspenseRecordsFrom;
             internal int TreesFrom;
@@ -50,7 +49,7 @@ namespace Velvet
         // boundary itself rendered.
         internal Remount Open(
             ComponentFiber boundary, GeneralPathReconciler.InlineWalk walk,
-            List<(ComponentFiber? Boundary, VisualElement? Container, VisualElement? PortalScope, long Position,
+            List<(ComponentFiber? Boundary, HostInstance Container, HostInstance PortalScope, long Position,
                 ReconcilerContext.SuspenseFallbackRecord? Before)> suspenseRecordsBefore,
             ReconcilerContext.BoundaryRecords shown, int treesFrom)
         {
@@ -173,11 +172,11 @@ namespace Velvet
             {
                 if (IsAtOrBelow(_remounts[i].Boundary, top)) GiveUp(_remounts[i], keepsReads: false);
             }
-            PutBackTrees(0, top, container: null, owesRender: false);
+            PutBackTrees(0, top, container: default, owesRender: false);
         }
 
         // Where a boundary above the walk has caught: it unmounts everything the walk reached.
-        internal void PutBackTreesSince(Mark mark) => PutBackTrees(mark.Trees, top: null, container: null, owesRender: false);
+        internal void PutBackTreesSince(Mark mark) => PutBackTrees(mark.Trees, top: null, container: default, owesRender: false);
 
         internal void End(Mark mark)
         {
@@ -187,13 +186,13 @@ namespace Velvet
 
         // Newest first, so a fiber rendered twice ends at the output it held before the first. owesRender marks the
         // fibers put back for a render, since only their output is taken back, not the inputs it was rendered from.
-        private void PutBackTrees(int from, ComponentFiber? top, VisualElement? container, bool owesRender)
+        private void PutBackTrees(int from, ComponentFiber? top, HostInstance container, bool owesRender)
         {
             for (var i = _treesBefore.Count - 1; i >= from; i--)
             {
                 var (fiber, tree) = _treesBefore[i];
                 if (fiber == null || (top != null && !IsAtOrBelow(fiber, top))) continue;
-                if (container != null && !ReferenceEquals(fiber.MountPoint, container)) continue;
+                if (!container.IsNone && fiber.MountPoint != container) continue;
                 _treesBefore[i] = default;
                 if (fiber.IsDisposed) continue;
                 fiber.PreviousTree = tree;

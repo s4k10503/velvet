@@ -389,7 +389,7 @@ namespace Velvet.Tests
                 mounted.DrainForTest();
 
                 // Assert
-                Assert.That(mounted.Root.Reconciler!.Context.CurrentPortalPlaceholder, Is.Null);
+                Assert.That(mounted.Root.Reconciler!.Context.CurrentPortalPlaceholder.IsNone, Is.True);
             }
 
             // GREEN_ON_BASE(characterization): on the UI renderer's own fixture the base runs the row's effects first.

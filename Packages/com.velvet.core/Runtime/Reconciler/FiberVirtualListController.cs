@@ -14,7 +14,7 @@ namespace Velvet
         private readonly ScrollView _scrollView;
         private readonly VisualElement _spacer;
         private readonly VisualElement _visibleContainer;
-        private readonly List<VisualElement?> _slotRows = new();
+        private readonly List<HostInstance> _slotRows = new();
         private readonly Dictionary<VisualElement, int> _oldSlotOf = new();
         private readonly List<VisualElement?> _rangeOccupants = new();
         private readonly HashSet<VisualElement> _rowsInRange = new();
@@ -101,7 +101,7 @@ namespace Velvet
             MeasureItems();
             _spacer = new VisualElement { style = { flexShrink = 0 } };
             _visibleContainer = new VisualElement { style = { position = Position.Absolute } };
-            if (detachedHost != null) detachedHost.RowContainer = _visibleContainer;
+            if (detachedHost != null) detachedHost.RowContainer = _visibleContainer.AsInstance();
             _horizontal = node.Horizontal;
             _scrollView.mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
             SizeSpacer();
@@ -761,11 +761,11 @@ namespace Velvet
             _reconciler.BeginRowPlacementForController(_visibleContainer);
             // MUTANT_SURVIVES(unreachable, line removed): _slotRows is read and written only in this method and the Clear after the removal loop empties it on every exit but an exception out of that loop, so it enters empty, and ChildListWrites.Rows appends rather than clears.
             _slotRows.Clear();
-            ChildListWrites.Rows(_visibleContainer, 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
+            ChildListWrites.Rows(_visibleContainer.AsInstance(), 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
             _oldSlotOf.Clear();
             for (var i = 0; i < _slotRows.Count; i++)
             {
-                if (_slotRows[i] is { } row) _oldSlotOf[row] = i;
+                if (_slotRows[i].ElementOrNull() is { } row) _oldSlotOf[row] = i;
             }
             _rangeOccupants.Clear();
             _rowsInRange.Clear();
@@ -789,7 +789,7 @@ namespace Velvet
             // commits a list's deletions in tree order.
             for (var i = 0; i < _slotRows.Count; i++)
             {
-                if (_slotRows[i] is not { } row) continue;
+                if (_slotRows[i].ElementOrNull() is not { } row) continue;
                 if (_rowsStaying.Contains(row)) continue;
                 if (_rowsInRange.Contains(row))
                 {
