@@ -17,6 +17,35 @@ namespace Velvet.Tests
         {
         }
 
+        [TestCase(false, true, false, true,
+            "render:P=0 render:O=0 render:C=0 ins:P ins:O ins:C ref:P lay:P ref:O lay:O ref:C lay:C eff:P eff:O eff:C",
+            "render:O=1 lay-x:P ref-x:P ins-x:O ins:O lay-x:O lay-x:C ref-x:C lay:O eff-x:P eff-x:O eff-x:C eff:O "
+            + "render:P=1 render:C=1 ins-x:P ins:P ins-x:C ins:C")]
+        [TestCase(false, true, true, false,
+            "render:P=0 render:O=0 ins:P ins:O ref:P lay:P ref:O lay:O eff:P eff:O render:C=0 ins:C",
+            "render:O=1 render:C=1 lay-x:P ref-x:P ins-x:O ins:O lay-x:O ins-x:C ins:C lay:O ref:C lay:C eff-x:P eff-x:O eff:O eff:C "
+            + "render:P=1 ins-x:P ins:P")]
+        [TestCase(true, false, false, true,
+            "render:O=0 render:C=0 ins:O ins:C ref:O lay:O ref:C lay:C eff:O eff:C render:P=0 ins:P",
+            "render:P=1 render:O=1 ins-x:P ins:P ins-x:O ins:O lay-x:O lay-x:C ref-x:C ref:P lay:P lay:O eff-x:O eff-x:C eff:P eff:O "
+            + "render:C=1 ins-x:C ins:C")]
+        public void Given_AComponentBetweenTwoActivities_When_OneUpdateRendersItAndTurnsBoth_Then_TheCleanupsRunInTreeOrder(
+            bool firstHidden, bool firstHides, bool secondHidden, bool secondHides, string mount, string update)
+        {
+            // Arrange
+            Mount(false, (turned, v) => V.Fragment(new VNode?[]
+            {
+                Activity(turned ? firstHides : firstHidden, Probe("P", v)), Probe("O", v),
+                Activity(turned ? secondHides : secondHidden, Probe("C", v)),
+            }));
+
+            // Act
+            Play(Both(Hide, Increment("V")));
+
+            // Assert
+            Assert.That(Log, Is.EqualTo(Steps(mount, update)));
+        }
+
         [Test]
         public void Given_TwoHiddenActivities_When_TheSecondSuspends_Then_TheFirstCommitsAndRendersNoMore()
         {

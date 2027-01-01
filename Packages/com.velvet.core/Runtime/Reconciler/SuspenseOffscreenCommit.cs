@@ -42,8 +42,7 @@ namespace Velvet
         private void Run(List<(int Row, HostInstance Element, bool Hidden)>? displayChanges,
             List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges)
         {
-            // An element ends as its last entry leaves it: a Suspense of the walk can reveal an element that the
-            // Suspense enclosing it, deciding later in the walk, hides.
+            // An element ends as its last entry leaves it (GeneralPathReconciler.LeaveTheRevealsToTheLast).
             if (displayChanges != null)
             {
                 for (var i = 0; i < displayChanges.Count; i++) _lastEntry[displayChanges[i].Element] = i;

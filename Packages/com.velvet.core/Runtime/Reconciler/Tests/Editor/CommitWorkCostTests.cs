@@ -185,7 +185,10 @@ namespace Velvet.Tests
             });
             if (hidden.Count != rows) return -1;
             var apply = ApplyOffscreenChangesOf(mounted);
-            var commit = new GeneralPathReconciler.GeneralCommitState { OffscreenChanges = hidden };
+            var commit = new GeneralPathReconciler.GeneralCommitState
+            {
+                OffscreenTurns = new() { new GeneralPathReconciler.OffscreenTurn { Fibers = hidden } },
+            };
             container.Reads = 0;
             _ = container.childCount;
             _ = container[0];

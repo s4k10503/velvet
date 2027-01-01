@@ -102,23 +102,16 @@ namespace Velvet
             // The construct each construct of the old side sat in, as the position it was walked at, zero for the fiber's own
             // root, so a deletion whose construct the new side dropped can climb to one it kept.
             public Dictionary<TurnKey, OldConstruct> OldTurnParents = null!;
-            // The fibers a Suspense of this walk hid (true) or revealed (false), applied once FinalizeGeneralCommit
-            // has placed what the walk emitted: React disconnects and reconnects them in its commit, and a walk
-            // that rolls back or stops leaves on screen what was there.
-            public List<(ComponentFiber Fiber, bool Hidden)>? OffscreenChanges;
-            // The primary elements a Suspense of this walk hid (true) or revealed (false), each with its NewElements
-            // row, applied with OffscreenChanges and on the same terms. RollbackCommitTo drops those of the rows it
-            // takes back, whose elements can be in the pool by the time this is applied.
-            public List<(int Row, HostInstance Element, bool Hidden)>? DisplayChanges;
-            // Where the first of those changes falls among the pass's recorded writes, which both lists apply at: React
-            // commits a Suspense's primary ahead of its fallback. Null where the walk records none.
-            public OffscreenTurn? OffscreenAt;
+            // What the Suspenses and the Activities of this walk hid or revealed, in walk order, applied once
+            // FinalizeGeneralCommit has placed what the walk emitted: React disconnects and reconnects them in its commit,
+            // and a walk that rolls back or stops leaves on screen what was there.
+            public List<OffscreenTurn>? OffscreenTurns;
             // The record each Suspense of this walk replaced, oldest first, put back where the walk throws.
             public List<(ComponentFiber? Boundary, HostInstance Container, HostInstance PortalScope, long Position,
                 ReconcilerContext.SuspenseFallbackRecord? Before)>? RecordsBefore;
             // The offscreen state each fiber a Suspense of this walk hid or revealed had before, oldest first, put
             // back where the walk throws: the next walk reads it to decide which fibers it hides or reveals, and
-            // OffscreenChanges, which would have hidden or shown their effects to match, is never applied.
+            // OffscreenTurns, which would have hidden or shown their effects to match, is never applied.
             public List<(ComponentFiber Fiber, bool IsOffscreen, HostInstance HiddenUnder,
                 ComponentFiber? OffscreenUnder)>? OffscreenBefore;
             // Whether each V.Activity of this walk was hidden before it changed, oldest first, put back where the walk
@@ -137,13 +130,17 @@ namespace Velvet
             public List<Action>? BeforeRemovals;
         }
 
+        // The changes that fall at one place among the pass's recorded writes, where its mutation phase makes them.
         internal sealed class OffscreenTurn
         {
+            // The fibers hidden (true) or revealed (false).
+            internal List<(ComponentFiber Fiber, bool Hidden)>? Fibers;
+            // The outermost elements hidden (true) or revealed (false), each with its NewElements row. RollbackCommitTo
+            // drops those of the rows it takes back, whose elements can be in the pool by the time this is applied.
+            internal List<(int Row, HostInstance Element, bool Hidden)>? Elements;
+            // How many ops the pass had recorded behind this, and what its op runs. Zero and null where the walk records none.
+            internal int End;
             internal Action? Apply;
-
-            internal void Applies(HostCommitQueue host, List<(int Row, HostInstance Element, bool Hidden)>? display,
-                List<(ComponentFiber Fiber, bool Hidden)>? changes)
-                => Apply = () => host.ApplyOffscreenChanges(display, changes);
         }
 
         // A construct of the old side, or a component, which has turn 0: the position of the construct it sat in, where its
@@ -571,7 +568,7 @@ namespace Velvet
             }
             commit.NewElements.RemoveRange(preCount, commit.NewElements.Count - preCount);
             commit.Committed.RemoveRange(preCount, commit.Committed.Count - preCount);
-            commit.DisplayChanges?.RemoveAll(change => change.Row >= preCount);
+            commit.OffscreenTurns?.ForEach(turn => turn.Elements?.RemoveAll(change => change.Row >= preCount));
             commit.ForgetUnitsFrom(preCount, _ctx.Pass.Around);
         }
 
@@ -2275,8 +2272,7 @@ namespace Velvet
             private readonly BoundaryRemounts.Mark _remounts;
             private readonly HashSet<ComponentFiber> _offscreenPrimaries;
             private readonly HashSet<HostInstance> _hiddenElements;
-            private readonly int _rows, _placements, _providers, _offscreen, _records, _offscreenBefore, _activitiesBefore, _putBacks, _drops;
-            private readonly bool _notedOffscreen;
+            private readonly int _rows, _placements, _providers, _offscreenTurns, _offscreenFibers, _records, _offscreenBefore, _activitiesBefore, _putBacks, _drops;
             private readonly bool _contextValueChanged;
 
             internal PrimaryAttempt(ReconcilerContext ctx, InlineWalk walk)
@@ -2291,13 +2287,13 @@ namespace Velvet
                 _rows = _commit.NewElements.Count;
                 _placements = _commit.Placements.Count;
                 _providers = walk.NewProviderOrdinal;
-                _offscreen = _commit.OffscreenChanges?.Count ?? 0;
+                _offscreenTurns = _commit.OffscreenTurns?.Count ?? 0;
+                _offscreenFibers = _offscreenTurns == 0 ? 0 : _commit.OffscreenTurns![^1].Fibers?.Count ?? 0;
                 _records = _commit.RecordsBefore?.Count ?? 0;
                 _offscreenBefore = _commit.OffscreenBefore?.Count ?? 0;
                 _activitiesBefore = _commit.ActivitiesBefore?.Count ?? 0;
                 _putBacks = _commit.PutBackRemovals?.Count ?? 0;
                 _drops = _commit.BeforeRemovals?.Count ?? 0;
-                _notedOffscreen = _commit.OffscreenAt != null;
                 _contextValueChanged = ctx.ContextValueChanged;
                 _span = new PassSpan(ctx);
             }
@@ -2317,16 +2313,16 @@ namespace Velvet
                 {
                     if (anchors.Contains(_commit.Anchors[key])) _commit.Anchors.Remove(key);
                 }
-                if (!_notedOffscreen) _commit.OffscreenAt = null;
+                CutTo(_commit.OffscreenTurns, _offscreenTurns);
                 _span.GiveUp(TakeBackTheRows(), boundaryFiber);
                 // The rows a patch of the attempt relocated stand at their slots again.
                 foreach (var open in _ctx.OpenOldInstances) open.ResolveAgain();
                 CutTo(_commit.Placements, _placements);
-                CutTo(_commit.OffscreenChanges, _offscreen);
+                if (_offscreenTurns > 0) CutTo(_commit.OffscreenTurns![^1].Fibers, _offscreenFibers);
                 CutTo(_commit.RecordsBefore, _records);
                 CutTo(_commit.OffscreenBefore, _offscreenBefore);
                 CutTo(_commit.ActivitiesBefore, _activitiesBefore);
-                _commit.DisplayChanges?.RemoveAll(change => change.Row >= _rows);
+                _commit.OffscreenTurns?.ForEach(turn => turn.Elements?.RemoveAll(change => change.Row >= _rows));
                 _walk.NewFibers.IntersectWith(fibersBefore);
                 _walk.OffscreenPrimaries.IntersectWith(_offscreenPrimaries);
                 _walk.HiddenPrimaryElements.IntersectWith(_hiddenElements);
@@ -2521,16 +2517,18 @@ namespace Velvet
         }
 
         private static void AddOffscreenChange(GeneralCommitState commit, ComponentFiber fiber, bool hidden)
-        {
-            NoteOffscreenTurn(commit);
-            (commit.OffscreenChanges ??= new()).Add((fiber, hidden));
-        }
+            => (OffscreenTurnHere(commit).Fibers ??= new()).Add((fiber, hidden));
 
-        private static void NoteOffscreenTurn(GeneralCommitState commit)
+        private static OffscreenTurn OffscreenTurnHere(GeneralCommitState commit)
         {
-            if (commit.OffscreenAt != null || !ChildListWrites.IsRecording) return;
-            var turn = commit.OffscreenAt = new OffscreenTurn();
+            var turns = commit.OffscreenTurns ??= new();
+            if (turns.Count > 0 && turns[^1].End == ChildListWrites.OpsRecorded) return turns[^1];
+            var turn = new OffscreenTurn();
+            turns.Add(turn);
+            if (!ChildListWrites.IsRecording) return turn;
             ChildListWrites.RecordWrite(() => turn.Apply?.Invoke());
+            turn.End = ChildListWrites.OpsRecorded;
+            return turn;
         }
 
         // React hides a committed primary by setting display: none on its outermost host elements and reveals it by
@@ -2630,13 +2628,13 @@ namespace Velvet
         private void AddWithPortalChildren(HostInstance element, int row,
             GeneralCommitState commit, InlineWalk walk, bool hidden, PortalsUnder portals)
         {
-            NoteOffscreenTurn(commit);
+            var turn = OffscreenTurnHere(commit);
             var found = new List<HostInstance>();
             AddWithPortalChildren(element, hidden, portals, found);
             foreach (var root in found)
             {
                 if (hidden) walk.HiddenPrimaryElements.Add(root);
-                (commit.DisplayChanges ??= new()).Add((row, root, hidden));
+                (turn.Elements ??= new()).Add((row, root, hidden));
             }
         }
 
@@ -2799,15 +2797,45 @@ namespace Velvet
 
         private void ApplyOffscreenChanges(GeneralCommitState commit)
         {
-            var (display, offscreen) = (commit.DisplayChanges, commit.OffscreenChanges);
-            if (commit.OffscreenAt == null)
+            if (commit.OffscreenTurns is not { } turns) return;
+            if (turns.Count > 1) LeaveTheRevealsToTheLast(turns);
+            foreach (var turn in turns)
             {
-                _ctx.HostCommit.ApplyOffscreenChanges(display, offscreen);
-                return;
+                if (turn.End == 0)
+                {
+                    _ctx.HostCommit.ApplyOffscreenChanges(turn.Elements, turn.Fibers);
+                    continue;
+                }
+                turn.Apply = () => _ctx.HostCommit.ApplyOffscreenChanges(turn.Elements, turn.Fibers);
+                if (turn.Elements == null) continue;
+                foreach (var (_, element, hidden) in turn.Elements) _ctx.Pass.HidesDecided[element.Element()] = hidden;
             }
-            commit.OffscreenAt.Applies(_ctx.HostCommit, display, offscreen);
-            if (display == null) return;
-            foreach (var (_, element, hidden) in display) _ctx.Pass.HidesDecided[element.Element()] = hidden;
+        }
+
+        // The Motions, the refs and the layoutIds of what the walk reveals follow every hide of it. An element ends as its
+        // last entry leaves it: a Suspense can reveal one that the Suspense enclosing it, deciding later in the walk, hides.
+        private static void LeaveTheRevealsToTheLast(List<OffscreenTurn> turns)
+        {
+            var ends = new Dictionary<HostInstance, (OffscreenTurn Turn, bool Hidden)>();
+            foreach (var turn in turns)
+            {
+                if (turn.Elements == null) continue;
+                foreach (var (_, element, hidden) in turn.Elements)
+                {
+                    // Where two hide it, the first does.
+                    if (!hidden || !ends.TryGetValue(element, out var end) || !end.Hidden) ends[element] = (turn, hidden);
+                }
+            }
+            var reveals = new List<(int Row, HostInstance Element, bool Hidden)>();
+            foreach (var turn in turns)
+            {
+                if (turn.Elements == null) continue;
+                turn.Elements.RemoveAll(change => ends[change.Element].Turn != turn);
+                if (turn == turns[^1]) continue;
+                reveals.AddRange(turn.Elements.FindAll(static change => !change.Hidden));
+                turn.Elements.RemoveAll(static change => !change.Hidden);
+            }
+            if (ends.Count > 0) (turns[^1].Elements ??= new()).InsertRange(0, reveals);
         }
 
         // Walks what the boundary's record says is in the container — the fallback, behind the primary where that

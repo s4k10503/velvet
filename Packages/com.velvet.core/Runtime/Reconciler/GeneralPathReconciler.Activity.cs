@@ -193,7 +193,7 @@ namespace Velvet
                 var row = RowAt(commit, i);
                 walk.ActivityRows.Add(row);
                 var staysHidden = SuspenseHiddenElements.IsHiddenInTheWalk(row.Element())
-                    && commit.DisplayChanges?.Exists(change => change.Element == row) != true;
+                    && commit.OffscreenTurns?.Exists(turn => turn.Elements?.Exists(change => change.Element == row) == true) != true;
                 if (staysHidden) walk.HiddenPrimaryElements.Add(row);
                 else AddWithPortalChildren(row, i, commit, walk, hidden: true, portals);
             }
