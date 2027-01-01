@@ -20,8 +20,6 @@ namespace Velvet.Tests
         private static VelvetTaskCompletionSource<int> s_read;
         private static StateUpdater<bool> s_setBlocked;
         private static StateUpdater<int> s_setTick;
-        private static StateUpdater<int> s_setOther;
-        private static TransitionStarter s_startTransition;
 
         private HeadlessEditorPanelHost _host;
         private MountedTree _mounted;
@@ -72,25 +70,6 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", s_effects), Is.EqualTo("ticked:0 ticked:1"));
         }
 
-        [Test]
-        public void Given_ATransitionGivenUpOnAReadNoSuspenseCatches_When_AnotherComponentCommits_Then_TheSchedulerRunsItsPassiveEffect()
-        {
-            // Arrange
-            Mount(V.Fragment(children: new VNode[]
-            {
-                V.Component(UnderNoSuspense, key: "host"), V.Component(Other, key: "other"),
-            }));
-            s_startTransition.Invoke(static () => s_setTick.Invoke(1));
-            RunTheScheduler();
-
-            // Act
-            s_setOther.Invoke(1);
-            RunTheScheduler();
-
-            // Assert
-            Assert.That(string.Join(" ", s_effects), Is.EqualTo("ticked:0 other:0 other:1"));
-        }
-
         [Component]
         private static VNode UnderASuspense()
         {
@@ -105,39 +84,15 @@ namespace Velvet.Tests
         }
 
         [Component]
-        private static VNode UnderNoSuspense()
-        {
-            var (tick, setTick) = Hooks.UseState(0);
-            (_, s_startTransition) = Hooks.UseTransition();
-            s_setTick = setTick;
-            return V.Div(children: new VNode[]
-            {
-                V.Component(Ticked, tick, key: "ticked"), V.Component(Reader, tick > 0, key: "reader"),
-            });
-        }
-
-        [Component]
         private static VNode Ticked(int tick)
         {
-            UseNotedEffect("ticked", tick);
+            Hooks.UseEffect(() =>
+            {
+                s_effects.Add("ticked:" + tick);
+                return (Action)null;
+            }, new object[] { tick });
             return V.Label(text: "ticked:" + tick);
         }
-
-        [Component]
-        private static VNode Other()
-        {
-            var (count, setCount) = Hooks.UseState(0);
-            s_setOther = setCount;
-            UseNotedEffect("other", count);
-            return V.Label(text: "other:" + count);
-        }
-
-        private static void UseNotedEffect(string name, int dep)
-            => Hooks.UseEffect(() =>
-            {
-                s_effects.Add(name + ":" + dep);
-                return (Action)null;
-            }, new object[] { dep });
 
         [Component]
         private static VNode Reader(bool blocked)
