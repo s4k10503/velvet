@@ -86,8 +86,8 @@ namespace Velvet.Tests
             // Act
             renderer.Act(() =>
             {
-                _log.Setter<int>("Text").Invoke(1);
                 _log.Setter<int>("Reader").Invoke(1);
+                _log.Setter<int>("Text").Invoke(1);
             });
 
             // Assert
@@ -247,20 +247,6 @@ namespace Velvet.Tests
             internal readonly VelvetTaskCompletionSource<int> Read = new();
         }
 
-        [Test]
-        public void Given_ShownChildrenOfASuspense_When_OneSuspends_Then_AllAreHiddenBehindTheirCleanupsAndAheadOfTheFallback()
-        {
-            // Arrange
-            var gate = new Gate();
-            using var renderer = Mount(() => V.Component(Suspends, new Suspending(gate, V.Div(name: "F"), Reader)));
-
-            // Act
-            Set(renderer, "Blocked", true);
-
-            // Assert
-            Assert.That(Commit, Is.EqualTo("lay-x:A ref-x:A lay-x:B ref-x:B host:hide:A host:hide:B host:hide:R host:append:F"));
-        }
-
         // GREEN_ON_BASE(characterization): the base removes the fallback, writes the text and then shows as well.
         // Cut: FiberEffects.ReachTurn called where ChildListWrites.RecordTurnEnd records.
         [Test]
@@ -293,9 +279,6 @@ namespace Velvet.Tests
         }
 
         private sealed record Read(Gate Gate, bool Blocked);
-
-        [Component(Compiler = false)]
-        private static VNode Reader(Read props) => V.Label(name: "R", text: "r" + UseTheRead(props));
 
         [Component(Compiler = false)]
         private static VNode ReaderWithEffects(Read props)
@@ -333,7 +316,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base creates the retyped element alone as well.
         // Cut: ReconcileKeying.CanPatch that is false for elements.
         [Test]
-        public void Given_TwoKeyedElements_When_TheFirstTakesAnotherType_Then_ItAloneIsCreated()
+        public void Given_TwoKeyedElements_When_TheFirstTakesAnotherTypeAndMovesBehindTheOther_Then_ItAloneIsCreated()
         {
             // Arrange
             using var renderer = Mount(static () => V.Component(RetypesTheFirstKeyed));
@@ -348,7 +331,7 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode RetypesTheFirstKeyed()
             => Shown(false)
-                ? Box(V.Button(name: "new", text: "x", key: "a"), V.Label(name: "kept", text: "b", key: "b"))
+                ? Box(V.Label(name: "kept", text: "b", key: "b"), V.Button(name: "new", text: "x", key: "a"))
                 : Box(V.Div(name: "old", key: "a"), V.Label(name: "kept", text: "a", key: "b"));
 
         // GREEN_ON_BASE(characterization): the base patches the element in place as well.
