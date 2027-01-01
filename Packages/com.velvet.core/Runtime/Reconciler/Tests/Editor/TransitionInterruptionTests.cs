@@ -2,9 +2,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -242,6 +244,29 @@ namespace Velvet.Tests
 
             // Assert — zero where the slice did not park
             Assert.That(parked ? TransitionExpiry.Read(s_rows) : 0L, Is.EqualTo(1L));
+        }
+
+        [Test]
+        public void Given_ATransitionQueuedByAFirstRender_When_TheRenderSuspendsAndIsGivenUp_Then_TheExpiryCountsFromWhenItWasQueued()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var suspending = FiberRenderer.CreateRoot(QueuesATransitionAndSuspends);
+
+            // Act
+            FiberRenderer.Mount(suspending, _root);
+
+            // Assert — zero where no transition is pending as well
+            var since = TransitionExpiry.Read(suspending);
+            FiberRenderer.Unmount(suspending);
+            Assert.That(since, Is.GreaterThan(0d));
+        }
+
+        [Component]
+        private static VNode QueuesATransitionAndSuspends()
+        {
+            FiberAmbientStack.Current.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            return V.Label(text: Hooks.Use(_ => new VelvetTaskCompletionSource<string>().Task, 0));
         }
 
         // GREEN_ON_BASE(characterization): the base ends the drain with both transitions shown as well.

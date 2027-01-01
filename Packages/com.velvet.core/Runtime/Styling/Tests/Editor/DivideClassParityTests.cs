@@ -2539,6 +2539,7 @@ namespace Velvet.Tests
             Assert.That(binding.DelaySec, Is.EqualTo(-0.09f).Within(1e-4f));
         }
 
+        // GREEN_ON_BASE(characterization): the base already transitions the dash. Giving both classes one color reddens it.
         [Test]
         public void Given_ADashTransitionOnTheChildsPanel_When_HalfItsDurationPassesOnThePanelClock_Then_TheDashIsHalfway()
         {
@@ -2562,9 +2563,9 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.DriveSchedulerOnce(child.panel);
             ForcePanelUpdate(child.panel);
 
-            // Assert — read as NaN where the two classes give one color, which a dash at either end would match.
+            // Assert — read as infinite where the two classes give one color, which a dash at either end would match.
             var halfway = Color.LerpUnclamped(oldColor, newColor, 0.5f);
-            Assert.That(oldColor != newColor ? Vector4.Distance(DashColorOf(child), halfway) : float.NaN,
+            Assert.That(oldColor != newColor ? Vector4.Distance(DashColorOf(child), halfway) : float.PositiveInfinity,
                 Is.LessThan(1e-3f));
         }
 
