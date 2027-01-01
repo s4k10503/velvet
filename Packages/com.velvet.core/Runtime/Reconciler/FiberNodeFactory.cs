@@ -118,7 +118,7 @@ namespace Velvet
 
         private VisualElement CreateForElementNode(ElementNode elementNode, ComponentFiber? owner)
         {
-            var element = _ctx.FiberElementFactory.Create(elementNode);
+            var element = _ctx.Host.Elements.FiberElementFactory.Create(elementNode);
             // The ComponentFiber whose Body is mid-render right now, the element's logical owner, reset to null on pool
             // reuse (FiberElementPoolReset.ResetCommonState). SharedRowContainers.AddCreators reads it to name the context
             // whose walk reconciles the element's rows, and walks on past an element the application wrote over.
@@ -280,7 +280,7 @@ namespace Velvet
             var writtenClasses = StyleInputBoxSurface.IsControlType(motionNode.ElementType)
                 ? StyleInputBoxSurface.Route(appliedClasses)
                 : appliedClasses;
-            var element = _ctx.FiberElementFactory.CreateMotion(motionNode, writtenClasses);
+            var element = _ctx.Host.Elements.FiberElementFactory.CreateMotion(motionNode, writtenClasses);
             _ctx.MotionNodes[element] = motionNode;
             // The same stamp as CreateForElementNode's.
             element.userData = owner;
@@ -598,7 +598,7 @@ namespace Velvet
                 scrollView, virtualListNode, bridge, owner, detachedHost,
                 _ctx.CurrentPortalPlaceholder.ElementOrNull());
             _ctx.VirtualListControllers[scrollView] = controller;
-            _ctx.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
+            _ctx.Host.Elements.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
 
             // Apply class-driven styling the same way the ElementNode path does, so a virtualized
             // list container honours variants, the font layer and pointer-events.
@@ -611,7 +611,7 @@ namespace Velvet
 
         private VisualElement CreateForTextNode(TextNode textNode)
         {
-            var label = _ctx.FiberElementFactory.CreateText(textNode);
+            var label = _ctx.Host.Elements.FiberElementFactory.CreateText(textNode);
             // Capture the raw text (and apply any already-resolved ancestor effect) so a text-transform /
             // -decoration carried by an ANCESTOR cascades onto this leaf — a TextNode has no class of its
             // own. At mount the ancestor's own effect is parsed in its later post-children pass, which

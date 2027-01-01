@@ -1008,7 +1008,7 @@ namespace Velvet
             _ctx.BatchScheduler.Clear();
             _ctx.StyleAnimationScheduler.CancelAll();
             _ctx.StyleAnimationScheduler.ReleaseClock();
-            _ctx.EventManager.Clear();
+            _ctx.Host.Elements.EventManager.Clear();
             _ctx.ComponentRegistry.Dispose();
             _ctx.PendingCaughtErrorReports.Clear();
             _ctx.FiberMemoCache.Clear();

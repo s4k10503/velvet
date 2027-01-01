@@ -12,8 +12,14 @@ namespace Velvet
         internal StylingState Styling { get; } = new();
         internal PaintState Paint { get; } = new();
         internal SceneState Scene { get; } = new();
+        internal ElementsState Elements { get; }
         internal FocusState Focus { get; } = new();
         internal LayoutIdState LayoutId { get; } = new();
+
+        internal UIToolkitHostContext(ReconcilerContext ctx)
+        {
+            Elements = new ElementsState(ctx.BatchScheduler);
+        }
 
         // The tables whose entries hold something on their element, in the order its teardown lets go of them. Those of
         // ctx stand among them for their place in it.
@@ -501,6 +507,18 @@ namespace Velvet
         // a self-removing AttachToPanelEvent hook. Tracked so DetachAll can unregister hooks that never
         // fired.
         public List<NavigatorPendingAttach> NavigatorPendingAttachHooks { get; } = new();
+    }
+
+    internal sealed class ElementsState
+    {
+        public FiberEventBindingManager EventManager { get; }
+        public FiberElementFactory FiberElementFactory { get; }
+
+        internal ElementsState(FiberBatchScheduler scheduler)
+        {
+            EventManager = new FiberEventBindingManager(scheduler);
+            FiberElementFactory = new FiberElementFactory(EventManager);
+        }
     }
 
     internal sealed class DragAndDropState

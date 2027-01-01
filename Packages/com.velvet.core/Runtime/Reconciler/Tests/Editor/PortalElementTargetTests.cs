@@ -159,14 +159,14 @@ namespace Velvet.Tests
             var container = new VisualElement();
             var tree = Tree(container, "hello");
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), tree);
-            var bridgedWhileMounted = _reconciler.Context.EventManager.IsBridgeAnchor(container);
+            var bridgedWhileMounted = _reconciler.Context.Host.Elements.EventManager.IsBridgeAnchor(container);
 
             // Act
             _reconciler.Reconcile(_root, tree, Array.Empty<VNode>());
 
             // Assert — the mounted reading is folded in, as in the bridge-table case above.
             Assert.That(
-                (bridgedWhileMounted, _reconciler.Context.EventManager.IsBridgeAnchor(container)),
+                (bridgedWhileMounted, _reconciler.Context.Host.Elements.EventManager.IsBridgeAnchor(container)),
                 Is.EqualTo((true, false)));
         }
 

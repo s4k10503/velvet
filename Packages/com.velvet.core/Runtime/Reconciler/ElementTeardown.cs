@@ -76,15 +76,15 @@ namespace Velvet
             // never keeps ticking against it.
             MotionLayoutIdDriver.CancelForTeardown(element, _ctx);
             var belowDiscardedRoot = _ctx.IsBelowDiscardedRoot(element);
-            if (belowDiscardedRoot) _ctx.EventManager.ForgetDiscardedBindings(element);
-            else _ctx.EventManager.UnbindAll(element);
+            if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscardedBindings(element);
+            else _ctx.Host.Elements.EventManager.UnbindAll(element);
             // A pooled Button is handed out again as the same instance, so the press origin recorded for it must
             // not survive into whatever mounts it next; its gate callbacks stay registered (Park).
             if (element is Button button)
             {
-                if (belowDiscardedRoot) _ctx.EventManager.ForgetDiscarded(button);
-                else if (_ctx.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.EventManager.Park(button);
-                else _ctx.EventManager.Forget(button);
+                if (belowDiscardedRoot) _ctx.Host.Elements.EventManager.ForgetDiscarded(button);
+                else if (_ctx.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.Host.Elements.EventManager.Park(button);
+                else _ctx.Host.Elements.EventManager.Forget(button);
             }
             RelationalSourceSet.DropDeparted(_ctx, element);
             _ctx.ReleaseElementSideTables(element, TeardownStage.Variants);

@@ -109,20 +109,20 @@ namespace Velvet
         {
             System.Action release = () =>
             {
-                ctx.EventManager.ReleaseBridge(bridgeAnchor);
+                ctx.Host.Elements.EventManager.ReleaseBridge(bridgeAnchor);
                 Retire(ctx);
             };
             // More than one hold can land on one anchor — a portal into a host panel's root is one way — and a
             // second set of listeners there would carry each ancestor twice, so a later hold shares the first
             // one's.
-            if (ctx.EventManager.HoldBridge(bridgeAnchor)) return release;
+            if (ctx.Host.Elements.EventManager.HoldBridge(bridgeAnchor)) return release;
             var bridge = new Bridge(bridgeAnchor, ctx);
             var registrations = new Registrations();
             foreach (var listen in Listeners) listen(bridgeAnchor, bridge, registrations);
             // The capture segment runs after the anchor's own capture bindings because the listener is
             // registered after them; a rebind of those bindings registers them again, and the listeners are
             // moved back behind them then.
-            ctx.EventManager.SetBridge(bridgeAnchor, bridge.Prelude, () =>
+            ctx.Host.Elements.EventManager.SetBridge(bridgeAnchor, bridge.Prelude, () =>
             {
                 foreach (var retrickle in registrations.Retrickle) retrickle();
             }, () =>
@@ -167,7 +167,7 @@ namespace Velvet
                 var owned = Walk(evt);
                 for (var index = owned.Count - 1; index >= 0 && !evt.isPropagationStopped; index--)
                 {
-                    _ctx.EventManager.TryInvokeSynthetic(owned[index], evt, capture: true);
+                    _ctx.Host.Elements.EventManager.TryInvokeSynthetic(owned[index], evt, capture: true);
                 }
             }
 
@@ -194,7 +194,7 @@ namespace Velvet
                 _stopped = false;
                 for (var index = 0; index < owned.Count && !_stopped; index++)
                 {
-                    _ctx.EventManager.TryInvokeSynthetic(owned[index], evt, capture: false);
+                    _ctx.Host.Elements.EventManager.TryInvokeSynthetic(owned[index], evt, capture: false);
                     _stopped = evt.isPropagationStopped;
                 }
                 return _stopped;
@@ -221,7 +221,7 @@ namespace Velvet
             private VisualElement? AnchorAbove(VisualElement element)
             {
                 var anchor = ChildListWrites.ParentOf(element);
-                while (anchor != null && !_ctx.EventManager.IsBridgeAnchor(anchor)) anchor = ChildListWrites.ParentOf(anchor);
+                while (anchor != null && !_ctx.Host.Elements.EventManager.IsBridgeAnchor(anchor)) anchor = ChildListWrites.ParentOf(anchor);
                 return anchor;
             }
         }
@@ -238,12 +238,12 @@ namespace Velvet
                 if (evt.isPropagationStopped) return;
                 var element = hit;
                 for (var step = 0; step < level; step++) element = LogicalParent(element, ctx)!;
-                ctx.EventManager.TryInvokeSynthetic(element, evt, capture: true);
+                ctx.Host.Elements.EventManager.TryInvokeSynthetic(element, evt, capture: true);
             }
             for (VisualElement? element = hit; element != null; element = LogicalParent(element, ctx))
             {
                 if (evt.isPropagationStopped) return;
-                ctx.EventManager.TryInvokeSynthetic(element, evt, capture: false);
+                ctx.Host.Elements.EventManager.TryInvokeSynthetic(element, evt, capture: false);
             }
         }
 
@@ -275,7 +275,7 @@ namespace Velvet
 
         private static void Retire(ReconcilerContext ctx)
         {
-            if (ctx.EventManager.HoldsBridges) return;
+            if (ctx.Host.Elements.EventManager.HoldsBridges) return;
             s_bridged.Remove(ctx);
         }
 

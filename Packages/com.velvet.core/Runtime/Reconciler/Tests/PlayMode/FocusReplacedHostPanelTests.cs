@@ -199,7 +199,7 @@ namespace Velvet.Tests
             var root = document.rootVisualElement;
 
             // Assert
-            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.EventManager.IsBridgeAnchor(root), Is.True);
+            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.Host.Elements.EventManager.IsBridgeAnchor(root), Is.True);
         }
 
         [UnityTest]
@@ -215,7 +215,7 @@ namespace Velvet.Tests
             yield return ReplaceRoot(document);
 
             // Assert — true where the host kept its root, which then carries the bridge still
-            Assert.That(Replaced(document.rootVisualElement, oldRoot, oldPanel) ? Context.EventManager.IsBridgeAnchor(oldRoot) : true, Is.False);
+            Assert.That(Replaced(document.rootVisualElement, oldRoot, oldPanel) ? Context.Host.Elements.EventManager.IsBridgeAnchor(oldRoot) : true, Is.False);
         }
 
         // GREEN_ON_BASE(refactor): the element holding the portal's children is asked, which the base's root was itself.

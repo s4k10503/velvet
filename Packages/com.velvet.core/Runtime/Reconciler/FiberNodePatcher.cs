@@ -592,17 +592,17 @@ namespace Velvet
 
         private void RebindEvents(VisualElement element, FiberEventBinding[] newEvents)
         {
-            if (!_ctx.EventManager.HasSameBindings(element, newEvents))
+            if (!_ctx.Host.Elements.EventManager.HasSameBindings(element, newEvents))
             {
-                _ctx.EventManager.UnbindAll(element);
+                _ctx.Host.Elements.EventManager.UnbindAll(element);
                 if (newEvents != null)
                 {
                     foreach (var evt in newEvents)
                     {
-                        _ctx.EventManager.Bind(element, evt);
+                        _ctx.Host.Elements.EventManager.Bind(element, evt);
                     }
                 }
-                _ctx.EventManager.Rebound(element);
+                _ctx.Host.Elements.EventManager.Rebound(element);
             }
         }
 

@@ -301,7 +301,7 @@ namespace Velvet.Tests
             PanelHostFactory.Destroy(record);
 
             // Assert
-            Assert.That(context.EventManager.IsBridgeAnchor(root), Is.True);
+            Assert.That(context.Host.Elements.EventManager.IsBridgeAnchor(root), Is.True);
         }
 
         private UIDocument FindHostDocumentContaining(string childName)

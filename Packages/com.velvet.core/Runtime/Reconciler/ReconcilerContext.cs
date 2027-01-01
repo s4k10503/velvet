@@ -390,8 +390,6 @@ namespace Velvet
     // Holds the host-platform element operations and shared reconcile state injected into each subsystem.
     internal sealed class ReconcilerContext
     {
-        public FiberEventBindingManager EventManager { get; }
-        public FiberElementFactory FiberElementFactory { get; }
         public ComponentRegistry ComponentRegistry { get; }
         public FiberMemoCache FiberMemoCache { get; }
         public StyleAnimationScheduler StyleAnimationScheduler { get; }
@@ -934,7 +932,7 @@ namespace Velvet
         // The parent the children being reconciled are placed under (ChildReconciler.Reconcile).
         internal HostInstance ReconcileParent;
 
-        internal UIToolkitHostContext Host { get; } = new();
+        internal UIToolkitHostContext Host { get; }
 
         // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:
         // null = idle. See DndActiveDrag for the state machine.
@@ -3516,8 +3514,7 @@ namespace Velvet
 
         public ReconcilerContext()
         {
-            EventManager = new FiberEventBindingManager(BatchScheduler);
-            FiberElementFactory = new FiberElementFactory(EventManager);
+            Host = new UIToolkitHostContext(this);
             ComponentRegistry = new ComponentRegistry(this);
             Remounts = new BoundaryRemounts(this);
             RelationalTreeWatch = new RelationalTreeWatch(this);
