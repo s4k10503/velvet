@@ -581,7 +581,7 @@ namespace Velvet
                     return;
                 }
                 var element = ElementPuttingChildrenIn(walk.Context.HostConfig, container);
-                var row = RowOf(walk.Context, element);
+                var row = walk.Context.HostConfig.RowOf(element);
                 container = walk.Context.ChildLists.ContainerOf(row);
                 if (!container.IsNone) trail.Way.Add((element, row, container));
             }
@@ -635,19 +635,6 @@ namespace Velvet
                 if (above.Element().contentContainer.AsInstance() == container) element = above;
             }
             return element;
-        }
-
-        // What stands for element in its parent's child list: its outermost wrapper, or the placeholder that holds
-        // the slot of a relocated one.
-        private static HostInstance RowOf(ReconcilerContext ctx, HostInstance element)
-        {
-            var row = element;
-            while (ctx.ChildLists.ParentOf(row) is { IsNone: false } above && ctx.WrapperToInnerMap.TryGetValue(above.Element(), out var inner)
-                && inner.AsInstance() == row)
-            {
-                row = above;
-            }
-            return ctx.HostConfig.SlotHolderOf(row);
         }
 
         private static bool PushMemoInner(

@@ -417,13 +417,13 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var before = new VNode[] { V.Div(className: Triangle, name: "card") };
             Mount(scope, before);
-            var mappedWhileMounted = scope.Reconciler.Context.WrapperToInnerMap.Count;
+            var mappedWhileMounted = scope.Reconciler.Context.Host.Occupants.WrapperToInnerMap.Count;
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before, Array.Empty<VNode>());
 
             // Assert
-            Assert.That((mappedWhileMounted, scope.Reconciler.Context.WrapperToInnerMap.Count), Is.EqualTo((1, 0)));
+            Assert.That((mappedWhileMounted, scope.Reconciler.Context.Host.Occupants.WrapperToInnerMap.Count), Is.EqualTo((1, 0)));
         }
 
         // User wrapElement opt-out

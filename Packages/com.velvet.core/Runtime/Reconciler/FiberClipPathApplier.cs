@@ -191,7 +191,7 @@ namespace Velvet
 
             if (live && ChildListWrites.Undoable) UnwrapOnDiscard(element, binding);
             _ctx.Host.Paint.ClipPathBindings[element] = binding;
-            _ctx.WrapperToInnerMap[wrapper] = element;
+            _ctx.Host.Occupants.WrapperToInnerMap[wrapper] = element;
             if (live) _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => ClipPathLayoutBox.Adopt(element, binding));
             else ClipPathLayoutBox.Adopt(element, binding);
 
@@ -209,7 +209,7 @@ namespace Velvet
                 if (binding.OnGeometry != null) element.UnregisterCallback(binding.OnGeometry);
                 binding.DisposeImage();
                 _ctx.Host.Paint.ClipPathBindings.Remove(element);
-                _ctx.WrapperToInnerMap.Remove(binding.Wrapper);
+                _ctx.Host.Occupants.WrapperToInnerMap.Remove(binding.Wrapper);
             });
 
         // Wraps an already-mounted element in place, inserting the wrapper at the element's slot.
@@ -264,7 +264,7 @@ namespace Velvet
                 if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => element.RegisterCallback(binding.OnGeometry));
             }
             _ctx.Host.Paint.ClipPathBindings.Remove(element);
-            _ctx.WrapperToInnerMap.Remove(wrapper);
+            _ctx.Host.Occupants.WrapperToInnerMap.Remove(wrapper);
             _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => ClipPathLayoutBox.Release(element, binding));
             WrapperInfrastructure.RemoveWrapperRestoreInner(element, wrapper);
         }

@@ -140,12 +140,12 @@ namespace Velvet.Tests
             // fails where it is not.
             typeof(WalkTable<VisualElement, VisualElement>)
                 .GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(ctx.WrapperToInnerMap, new Dictionary<VisualElement, VisualElement>(1, counter));
+                .SetValue(ctx.Host.Occupants.WrapperToInnerMap, new Dictionary<VisualElement, VisualElement>(1, counter));
             var mounted = Labels(rows, keyed);
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), mounted);
             var next = dropLastRow ? mounted.Take(rows - 1).ToArray() : mounted;
             counter.Lookups = 0;
-            ctx.WrapperToInnerMap.TryGetValue(scope.Root, out _);
+            ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(scope.Root, out _);
             if (counter.Lookups != 1) return LookupNotCounted;
             counter.Lookups = 0;
 

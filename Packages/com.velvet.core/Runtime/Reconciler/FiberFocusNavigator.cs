@@ -831,7 +831,7 @@ namespace Velvet
             // logical position — same panel, so no host-panel hop is needed, just the chained case's
             // forwarding shape minus the panel-boundary machinery. Contain snap-back is checked first for the
             // same reason the chained branch above checks it first.
-            if (ctx.ZLayerPlaceholders.TryGetValue(target, out var real))
+            if (ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(target, out var real))
             {
                 ForwardZLayerPlaceholder(evt, target, real, ctx);
                 return;
@@ -1190,7 +1190,7 @@ namespace Velvet
         {
             foreach (var ctx in s_attachedContexts)
             {
-                if (ctx.ZLayerPlaceholders.TryGetValue(placeholder, out var real))
+                if (ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(placeholder, out var real))
                 {
                     return real;
                 }

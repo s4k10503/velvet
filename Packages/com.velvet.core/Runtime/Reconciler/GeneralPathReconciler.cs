@@ -406,7 +406,7 @@ namespace Velvet
                 var oldNode = oldNodes[oldIndex];
                 var existingDom = commit.OldOccupants.Occupant(oldIndex);
                 if (reusedByOwner && ReferenceEquals(oldNode, node) && node is ElementNode
-                    && !_ctx.ZLayerPlaceholders.ContainsKey(existingDom.Element())
+                    && _ctx.HostConfig.SlotOwnerOf(existingDom) == existingDom
                     && !_ctx.StackingFacts.ContainsKey(existingDom.Element()))
                 {
                     commit.NewElements.Add((existingDom, true));
@@ -506,7 +506,7 @@ namespace Velvet
         // Writes where this walk committed the leaf added last to commit, for ReconcilerContext.WalkPlaces.
         private void RecordWalkPlace(GeneralCommitState commit, (long SlotPath, int NodeIndex) place)
         {
-            _ctx.WalkPlaces[_ctx.ContentElementOf(commit.NewElements[commit.NewElements.Count - 1].element.Element())] = place;
+            _ctx.WalkPlaces[_ctx.HostConfig.NodeInstanceOf(commit.NewElements[commit.NewElements.Count - 1].element).Element()] = place;
         }
 
         // Rolls a speculative subtree's commits back to preCount entries. A
@@ -2490,8 +2490,7 @@ namespace Velvet
             for (var i = from; i < to; i++)
             {
                 // CommitLeaf records an element for every leaf it commits.
-                var row = commit.NewElements[i].element;
-                if (_ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var relocated)) row = relocated.AsInstance();
+                var row = _ctx.HostConfig.SlotOwnerOf(commit.NewElements[i].element);
                 if (!hidden && walk.HiddenPrimaryElements.Contains(row)) continue;
                 AddWithPortalChildren(row, i, commit, walk, hidden, portals);
             }
@@ -2577,11 +2576,9 @@ namespace Velvet
                 if (HolderOf(placeholder, roots) != element) continue;
                 foreach (var held in _ctx.ChildLists.RowsOf(_ctx.PortalState[placeholder].Container))
                 {
-                    var portalRow = held.Element();
                     // A relocated row is hidden or revealed as the element it stands for, as SetPrimaryHidden takes a
                     // row of the walk's own.
-                    if (_ctx.ZLayerPlaceholders.TryGetValue(portalRow, out var relocated)) portalRow = relocated;
-                    AddWithPortalChildren(portalRow.AsInstance(), row, commit, walk, hidden, portals);
+                    AddWithPortalChildren(_ctx.HostConfig.SlotOwnerOf(held), row, commit, walk, hidden, portals);
                 }
             }
         }
@@ -2705,7 +2702,7 @@ namespace Velvet
             for (var i = from; i < to; i++)
             {
                 var element = commit.NewElements[i].element;
-                elements.Add(_ctx.ZLayerPlaceholders.TryGetValue(element.Element(), out var relocated) ? relocated.AsInstance() : element);
+                elements.Add(_ctx.HostConfig.SlotOwnerOf(element));
             }
             return elements;
         }
@@ -3313,7 +3310,7 @@ namespace Velvet
 
         private bool HoldsAMotionUnder(HostInstance element, List<HostInstance> roots)
         {
-            if (_ctx.ZLayerPlaceholders.TryGetValue(element.Element(), out var real)) element = real.AsInstance();
+            element = _ctx.HostConfig.SlotOwnerOf(element);
             var owner = _ctx.PresenceChildRoots.GetValueOrDefault(element.Element()).Roots;
             if (owner != null && !ReferenceEquals(owner, roots)) return false;
             if (_ctx.PortalState.TryGetValue(element, out var portal)) return HoldsAMotionInPortal(portal, roots);
@@ -3485,7 +3482,7 @@ namespace Velvet
             MotionOrchestrationFrame? frame,
             in DescendantExitWalk walk)
         {
-            if (_ctx.ZLayerPlaceholders.TryGetValue(element.Element(), out var real)) element = real.AsInstance();
+            element = _ctx.HostConfig.SlotOwnerOf(element);
             // The top of another presence child: an inner presence's, whose Motions are that presence's to exit.
             var owner = _ctx.PresenceChildRoots.GetValueOrDefault(element.Element()).Roots;
             if (owner != null && !ReferenceEquals(owner, walk.Roots))
@@ -4540,7 +4537,7 @@ namespace Velvet
                 // registry here means the REAL element is what tweens (and what PresencePopLayoutPin.Pin
                 // pins) instead of a zero-size proxy. FiberZLayerCoordinator.OnCreated registers the pair the
                 // instant the placeholder is created, so a brand-new mount resolves here too.
-                return _ctx.ZLayerPlaceholders.TryGetValue(committed.Element(), out var real) ? real.AsInstance() : committed;
+                return _ctx.HostConfig.SlotOwnerOf(committed);
             }
             return default;
         }
@@ -4670,8 +4667,7 @@ namespace Velvet
             roots.Clear();
             for (var i = startIdx; i < commit.NewElements.Count; i++)
             {
-                var placed = commit.NewElements[i].element;
-                var root = _ctx.ZLayerPlaceholders.TryGetValue(placed.Element(), out var real) ? real.AsInstance() : placed;
+                var root = _ctx.HostConfig.SlotOwnerOf(commit.NewElements[i].element);
                 // MUTANT_SURVIVES(equivalent, boundary): no claim carries this emission's number before this loop
                 // writes it, so a claim equal to it is never read.
                 if (_ctx.PresenceChildRoots.GetValueOrDefault(root.Element()).Emission > emission) continue;

@@ -724,7 +724,7 @@ namespace Velvet
         VisualElement IReconcilerBridge.CreateElementForController(VNode node)
         {
             var created = NodeFactory.CreateElement(node);
-            return _ctx.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
+            return _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
         }
 
         void IReconcilerBridge.CleanupElementForController(VisualElement row, TurnAnchor? turn)
@@ -985,7 +985,7 @@ namespace Velvet
             _ctx.ComponentRegistry.Dispose();
             _ctx.PendingCaughtErrorReports.Clear();
             _ctx.FiberMemoCache.Clear();
-            _ctx.WrapperToInnerMap.Clear();
+            _ctx.Host.Occupants.WrapperToInnerMap.Clear();
             // Hosts go last: destroying a layer or world-space host takes its runtime-created panel with
             // it, and every pass above detaches from elements that may be mounted inside one.
             ReleaseRefCallbacks();
@@ -1298,7 +1298,7 @@ namespace Velvet
             // are not — a placeholder->real entry always accompanies a live relocation, and a retired child may
             // still be attached — so they are dropped explicitly here, mirroring PortalState/PendingPortalMounts
             // above.
-            _ctx.ZLayerPlaceholders.Clear();
+            _ctx.Host.Occupants.ZLayerPlaceholders.Clear();
             _ctx.PendingZLayerRemovals.Clear();
             _ctx.PendingZLayerDeadReals.Clear();
             _ctx.PendingPoolReturns.Clear();

@@ -273,7 +273,7 @@ namespace Velvet.Tests
             Render(mounted);
 
             // Assert
-            Assert.That(mounted.Root.Reconciler.Context.ZLayerPlaceholders.Count, Is.EqualTo(0));
+            Assert.That(mounted.Root.Reconciler.Context.Host.Occupants.ZLayerPlaceholders.Count, Is.EqualTo(0));
         }
 
         [Test]

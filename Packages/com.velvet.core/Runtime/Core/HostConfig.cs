@@ -16,6 +16,22 @@ namespace Velvet
         // As HostRows.SlotHolderOf, for an instance this tree keeps somewhere else.
         internal virtual HostInstance SlotHolderOf(HostInstance instance) => instance;
 
+        // The way back from SlotHolderOf: row itself unless it holds the slot of an instance kept somewhere else.
+        internal virtual HostInstance SlotOwnerOf(HostInstance row) => row;
+
+        // False only where SlotHolderOf and SlotOwnerOf answer every row with itself.
+        internal virtual bool KeepsInstancesElsewhere => false;
+
+        // The instance inside row, where row is a wrapper the host put around it. A row that holds the slot of an
+        // instance kept somewhere else answers itself.
+        internal virtual HostInstance WrappedIn(HostInstance row) => row;
+
+        // The instance a node was created as, from the row that holds its slot.
+        internal virtual HostInstance NodeInstanceOf(HostInstance row) => row;
+
+        // The way back from NodeInstanceOf: what stands for instance in its parent's child list.
+        internal virtual HostInstance RowOf(HostInstance instance) => instance;
+
         // Around one component's render and the walk of its output. Always paired, and nested where a render runs
         // inside another.
         internal virtual void EnterRender() { }
