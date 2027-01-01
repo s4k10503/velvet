@@ -7,6 +7,7 @@ namespace Velvet
     // What host code alone reads for one mounted tree, a section to each feature.
     internal sealed class UIToolkitHostContext
     {
+        internal OccupantState Occupants { get; } = new();
         internal DragAndDropState DragAndDrop { get; } = new();
         internal StylingState Styling { get; } = new();
         internal PaintState Paint { get; } = new();
@@ -80,6 +81,20 @@ namespace Velvet
         private static void EnrollManipulators<T>(ElementSideTables tables, ElementSideTable<T> table, TeardownStage stage)
             where T : class, IManipulator
             => tables.Enroll(table, stage, static (_, element, manipulator) => element.RemoveManipulator(manipulator));
+    }
+
+    // What stands in the slot of another element: a wrapper around it, or the placeholder of one in a z layer. Two
+    // tables, since a wrapped element can be in a z layer as well and some readers want its wrapper.
+    internal sealed class OccupantState
+    {
+        // Wrapper -> the element inside it, for a clip wrapper and a wrapElement one.
+        public WalkTable<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
+
+        // Placeholder -> real element, for a slot whose element FiberZLayerCoordinator relocated within its parent.
+        // FiberElementCleaner's CleanupZLayerPlaceholder consults this (keyed by the PLACEHOLDER, which is what a
+        // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
+        // an entry here always accompanies retiring the real element.
+        public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
     }
 
     internal sealed class StylingState
@@ -283,7 +298,7 @@ namespace Velvet
 
         // Per-element clip-path bookkeeping for the clip-path-* className layer, keyed by the INNER
         // (real) element. An entry means the element is wrapped in a stencil-masking clip wrapper
-        // (also present in ReconcilerContext.WrapperToInnerMap) whose baked VectorImage must be destroyed when the
+        // (also present in OccupantState.WrapperToInnerMap) whose baked VectorImage must be destroyed when the
         // element is cleaned up or the clip class is removed. Maintained by FiberNodePatcher's
         // clip-path methods and torn down by FiberElementCleaner. The shadow paint is suppressed
         // while a clip is active (CSS clip-path clips the box-shadow too), but that is a paint gate,

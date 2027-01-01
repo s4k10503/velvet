@@ -72,7 +72,7 @@ namespace Velvet
         internal void TakeOutTornDown(VisualElement row, bool observedWithin)
         {
             ExceptionDispatchInfo? first = null;
-            var ordered = observedWithin || _ctx.PendingZLayerDeadReals.Count > 0 || _ctx.ZLayerPlaceholders.Count > 0;
+            var ordered = observedWithin || _ctx.PendingZLayerDeadReals.Count > 0 || _ctx.Host.Occupants.ZLayerPlaceholders.Count > 0;
             if (_ctx.ChildLists.RemoveTornDown(row.AsInstance(), ordered, ref first))
             {
                 ReleaseRetiredZLayerReals(static (cleaner, real, poolable) => cleaner.ReturnOccupantToPool(real, poolable), ref first);
@@ -124,7 +124,7 @@ namespace Velvet
         // structural wrapper, and the wrapper — not the widget — is the slot's element. Must run
         // BEFORE CleanupElement, which consumes the wrapper map entry.
         internal VisualElement PoolableOccupantOf(VisualElement element)
-            => _ctx.WrapperToInnerMap.TryGetValue(element, out var inner) ? inner : element;
+            => _ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var inner) ? inner : element;
 
         // Reclaims the slot's poolable occupant after cleanup. An open pass keeps the element until FinishPass has
         // applied its recorded writes (ReleasePendingPoolReturns), so it is reset after its removal, as it is where
@@ -200,11 +200,11 @@ namespace Velvet
             // returns the wrapper). Detach the inner from the wrapper, then reclaim it by the rules below —
             // they release its binding-tracked resources (clip VectorImage, the wrapper-less skew + shadow
             // paint bindings, geometry callbacks, the binding dictionary entries) and either pool it or recurse.
-            if (_ctx.WrapperToInnerMap.TryGetValue(element, out var innerOfWrapper))
+            if (_ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var innerOfWrapper))
             {
                 // The factory records stacking facts on the wrapper, which the inner's cleanup below does not reach.
                 _ctx.ClearElementSideTables(element);
-                _ctx.WrapperToInnerMap.Remove(element);
+                _ctx.Host.Occupants.WrapperToInnerMap.Remove(element);
                 ChildListWrites.RemoveFromHierarchy(innerOfWrapper);
                 ReturnRolledBackOrphan(innerOfWrapper);
                 return;
@@ -880,12 +880,12 @@ namespace Velvet
         // element of RemoveElement and CleanupPortal.
         private void CleanupElementCore(VisualElement element, DeletionPlan? plan = null)
         {
-            var isWrapper = _ctx.WrapperToInnerMap.TryGetValue(element, out var innerElement);
+            var isWrapper = _ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var innerElement);
             if (isWrapper)
             {
                 CleanupElementResources(innerElement);
                 CleanupDescendants(innerElement, plan: plan);
-                _ctx.WrapperToInnerMap.Remove(element);
+                _ctx.Host.Occupants.WrapperToInnerMap.Remove(element);
             }
 
             CleanupElementResources(element);

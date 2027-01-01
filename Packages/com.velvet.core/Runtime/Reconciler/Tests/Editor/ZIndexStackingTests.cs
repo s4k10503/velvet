@@ -1333,7 +1333,7 @@ namespace Velvet.Tests
             FiberZLayerCoordinator.OnResolved(ctx, queued, queued, unstacked, unstacked, anchored: false);
 
             // Assert — a placeholder that was never created is no key of the table, which reads false
-            Assert.That(ctx.ZLayerPlaceholders.ContainsKey(placeholder), Is.True);
+            Assert.That(ctx.Host.Occupants.ZLayerPlaceholders.ContainsKey(placeholder), Is.True);
         }
 
         #endregion
@@ -1512,7 +1512,7 @@ namespace Velvet.Tests
             s_moveStore = store;
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(ReverseZManagedHost, key: "root"));
-            var placeholders = mounted.Root.Reconciler.Context.ZLayerPlaceholders;
+            var placeholders = mounted.Root.Reconciler.Context.Host.Occupants.ZLayerPlaceholders;
 
             // Act
             store.Set(true);
@@ -1818,7 +1818,7 @@ namespace Velvet.Tests
         // anything else as "?".
         private static string RowsOf(VisualElement root)
         {
-            var placeholders = s_restackFiber.Reconciler!.Context.ZLayerPlaceholders;
+            var placeholders = s_restackFiber.Reconciler!.Context.Host.Occupants.ZLayerPlaceholders;
             return string.Join(",", root.Children().Select(child =>
                 placeholders.TryGetValue(child, out var held) ? "[" + held.name + "]"
                 : child.name is { Length: > 0 } n ? n : "?"));
@@ -1945,7 +1945,7 @@ namespace Velvet.Tests
 
             // Assert — the first child holding a slot, rendered as RowsOf renders it; null where an arrangement did
             // not hold, which the expected value cannot equal.
-            var placeholders = s_restackFiber.Reconciler!.Context.ZLayerPlaceholders;
+            var placeholders = s_restackFiber.Reconciler!.Context.Host.Occupants.ZLayerPlaceholders;
             var first = root.Children().FirstOrDefault(child => !LogicalChildSlots.IsInvisible(child));
             var firstRow = first == null ? "none"
                 : placeholders.TryGetValue(first, out var held) ? "[" + held.name + "]"

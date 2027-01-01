@@ -180,8 +180,7 @@ namespace Velvet
         private HostInstance RowAt(GeneralCommitState commit, int index)
         {
             // CommitLeaf records an element for every leaf it commits.
-            var row = commit.NewElements[index].element;
-            return _ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var relocated) ? relocated.AsInstance() : row;
+            return _ctx.HostConfig.SlotOwnerOf(commit.NewElements[index].element);
         }
 
         private void HideActivityRows(InlineWalk walk, int from, int to)
@@ -203,10 +202,9 @@ namespace Velvet
         internal void HideNewRow(HostInstance container, VisualElement row)
         {
             if (!HidesRowsIn(container)) return;
-            if (_ctx.ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
             var changes = new List<(int Row, HostInstance Element, bool Hidden)>();
             var hidden = new List<HostInstance>();
-            AddWithPortalChildren(row.AsInstance(), hidden: true, new PortalsUnder(_ctx), hidden);
+            AddWithPortalChildren(_ctx.HostConfig.SlotOwnerOf(row.AsInstance()), hidden: true, new PortalsUnder(_ctx), hidden);
             foreach (var element in hidden)
             {
                 changes.Add((0, element, true));

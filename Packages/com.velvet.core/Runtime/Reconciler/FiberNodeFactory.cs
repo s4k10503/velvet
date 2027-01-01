@@ -251,7 +251,7 @@ namespace Velvet
                 }
                 if (wrapper != null && wrapper != element)
                 {
-                    _ctx.WrapperToInnerMap[wrapper] = element;
+                    _ctx.Host.Occupants.WrapperToInnerMap[wrapper] = element;
                     outer = wrapper;
                 }
                 else

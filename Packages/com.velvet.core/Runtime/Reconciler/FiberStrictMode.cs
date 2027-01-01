@@ -250,8 +250,9 @@ namespace Velvet
         {
             if (!FiberStrictMode.Enabled) return;
             _created[element] = owner;
-            if (ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) _created[element = real] = owner;
-            if (ctx.WrapperToInnerMap.TryGetValue(element, out var inner)) _created[inner] = owner;
+            var row = ctx.HostConfig.SlotOwnerOf(element.AsInstance());
+            _created[row.Element()] = owner;
+            _created[ctx.HostConfig.WrappedIn(row).Element()] = owner;
         }
 
         internal int Mark => _reached.Count;
