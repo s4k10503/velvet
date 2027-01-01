@@ -173,14 +173,15 @@ namespace Velvet
                 case ReconcilePass.OpKind.Realign:
                     return op.Container;
                 case ReconcilePass.OpKind.PatchPre:
-                    return pass.Patches[op.Index].Element.AsInstance();
+                    return pass.Patches[op.Index].Instance;
             }
             atEnd = true;
             switch (op.Kind)
             {
                 case ReconcilePass.OpKind.PatchPost:
                 case ReconcilePass.OpKind.PatchTail:
-                    return pass.Patches[op.Index].Element.AsInstance();
+                case ReconcilePass.OpKind.PatchRows:
+                    return pass.Patches[op.Index].Instance;
                 case ReconcilePass.OpKind.RefDetach:
                 case ReconcilePass.OpKind.PortalEnd:
                     return op.Child;

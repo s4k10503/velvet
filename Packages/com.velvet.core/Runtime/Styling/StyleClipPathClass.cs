@@ -164,7 +164,7 @@ namespace Velvet
 
         // True when the class list resolves to an ACTIVE clip (a parseable clip-path-[…] not
         // overridden by a later clip-path-none). Used by the Motion create-path warning; the patch
-        // layers resolve clip state once in ApplyClipPathOnPatch and pass it along instead.
+        // layers resolve clip state once in RefreshClipMaskOnPatch and pass it along instead.
         public static bool WantsClipPath(string[]? classNames)
             => TryExtract(classNames, out _);
 

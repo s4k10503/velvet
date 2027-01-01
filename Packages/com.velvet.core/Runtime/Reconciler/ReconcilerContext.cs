@@ -412,10 +412,10 @@ namespace Velvet
         // walk that expands nothing placed. Its slot does not say: a keyed diff moves it, and a removal shifts it.
         internal ElementSideTable<VNode> ElementNodes { get; } = new();
 
-        internal void RecordElementNode(HostInstance element, VNode? node)
+        internal void RecordElementNode(HostInstance instance, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            ElementNodes[HostConfig.NodeInstanceOf(element).Element()] = node;
+            ElementNodes[instance.Element()] = node;
         }
 
         // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
@@ -440,7 +440,7 @@ namespace Velvet
             {
                 CleanedElements[element.AsInstance()] = ++CleanupSerial;
             }
-            HeldPatches.NoteCleaned(element);
+            HeldPatches.NoteCleaned(element.AsInstance());
             _pureElementSideTables.Sweep(element);
         }
 
@@ -888,7 +888,7 @@ namespace Velvet
         // alone — see MotionAppliedClassSet). The patch path diffs the new applied set against this stored one
         // so a label change swaps the propagated classes even though the node's base ClassNames are unchanged,
         // and replays that swap as a runtime variant transition when the variant-only classes actually
-        // changed and the node declares a Transition (see FiberNodePatcher.PatchMotionPost). A pure side-table
+        // changed and the node declares a Transition (see FiberNodePatcher.PlayMotionSwap). A pure side-table
         // (bare Remove on teardown), so it is enrolled in _pureElementSideTables and cleared on element
         // cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
@@ -904,7 +904,7 @@ namespace Velvet
         // Per-Motion-element bookkeeping of the label last propagated to CHILDREN (Animate ?? ambient) —
         // independent of MotionAppliedClasses above, because a "coordinator" Motion may propagate a label to
         // descendants (for staggerChildren/delayChildren orchestration) while carrying no Variants of its own,
-        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PatchMotionPre compares the
+        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PrepareMotion compares the
         // freshly-resolved child label against this stored one to detect an ACTUAL change (not merely an
         // unrelated re-render that happens to re-propagate the same label) before establishing a fresh
         // MotionOrchestrationFrame — a re-render that keeps the same label must not re-trigger the stagger.

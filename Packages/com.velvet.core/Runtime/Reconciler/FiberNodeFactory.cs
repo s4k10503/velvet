@@ -43,7 +43,7 @@ namespace Velvet
         public VisualElement CreateElement(VNode? node)
         {
             var element = CreateUnownedElement(node);
-            _ctx.RecordElementNode(element.AsInstance(), node);
+            _ctx.RecordElementNode(_ctx.HostConfig.NodeInstanceOf(element.AsInstance()), node);
             var owner = _ctx.FiberStack.Current;
 #if UNITY_EDITOR
             _ctx.StrictMounts.NoteCreated(_ctx, element, owner);
@@ -327,7 +327,7 @@ namespace Velvet
                 _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedClasses, variantClasses);
             }
             // Record the label propagated to children now (regardless of whether this Motion currently
-            // has any) so the FIRST patch on this element has an accurate baseline: PatchMotionPre diffs
+            // has any) so the FIRST patch on this element has an accurate baseline: PrepareMotion diffs
             // against this stored value to detect an ACTUAL label change before it (re-)triggers
             // staggerChildren/delayChildren orchestration — without seeding it here, that first patch
             // would see no previous entry and could misfire even when the label held steady across
@@ -384,7 +384,7 @@ namespace Velvet
             // (GeneralPathReconciler.ExpandAnimatePresenceInline). The element above was created carrying the
             // resting variants[animate] classes (appliedClasses), with MotionAppliedClasses already
             // recorded against that resting state, so PlayVariantEnter's synchronous strip-to-`initial` is
-            // purely a transient visual state: a later patch (PatchMotionPre) always diffs against the
+            // purely a transient visual state: a later patch (PrepareMotion) always diffs against the
             // resting baseline and never replays this entrance.
             // The presence expansion plays the variant enter of its anchor Motion (PresenceAnchorMotion, set by
             // GeneralPathReconciler around the exact EmitPresenceChild call whose enter/exit it dispatches) where
@@ -434,12 +434,12 @@ namespace Velvet
                 ? _patcher.Appliers.WrapLayoutIdCorrection(element)
                 : motionOuter;
             // Shared-element layout animation (layoutId) on a freshly-created element, which never
-            // routes through PatchMotionPost's own registration.
+            // routes through TrackLayoutId's own registration.
             if (motionNode.LayoutId != null)
             {
                 RegisterLayoutIdAtCommit(element, motionNode.LayoutId, LayoutIdTiming.From(motionNode.LayoutTransition));
             }
-            // Classified from the applied classes, the set FiberNodePatcher.PatchMotionSlotPost reads back.
+            // Classified from the applied classes, the set FiberNodePatcher.CommitTail reads back.
             var stackingClasses = _patcher.ResolveStackingClasses(element, appliedClasses);
             return FiberZLayerCoordinator.OnCreated(_ctx, outer, element, appliedClasses, stackingClasses,
                 motionNode.Props?.Anchored != null);

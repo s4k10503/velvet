@@ -911,7 +911,7 @@ namespace Velvet
             if (box != null) SetEntry(ctx, layoutId, element, box);
         }
 
-        // Called from FiberNodePatcher.PatchMotionPost for a Motion patched with no layoutId: one that held an id stops
+        // Called from FiberNodePatcher.TrackLayoutId for a Motion patched with no layoutId: one that held an id stops
         // holding it, shown again, and its tween and its wait end.
         internal static void Forget(VisualElement element, ReconcilerContext ctx)
         {

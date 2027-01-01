@@ -481,7 +481,7 @@ namespace Velvet
                 // What the pass recorded into it has left the model it counted with.
                 _ctx.Pass.PendingContainers.Remove(staging.AsInstance());
                 _ctx.PortalState[placeholder.AsInstance()] = _ctx.PortalState[placeholder.AsInstance()] with { Target = target.AsInstance() };
-                // The mount half of the structural pass FiberNodePatcher.PatchSelfPost runs for a Portal.
+                // The mount half of the structural pass NodePatchWalk.PatchPortal runs for a patch.
                 _patcher.ApplyStructuralVariants(target);
             }
         }
@@ -567,7 +567,7 @@ namespace Velvet
         {
             if (PendingIndexedState == null && PendingKeyedState == null)
             {
-                _patcher.ApplyStructuralVariantsAtCommit(parent.Element());
+                _ctx.HostCommit.UpdateRows(parent);
             }
         }
 

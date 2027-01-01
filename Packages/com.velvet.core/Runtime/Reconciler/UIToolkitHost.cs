@@ -88,6 +88,33 @@ namespace Velvet
 
         internal override void ExitRender() => _themes.Pop().Dispose();
 
+        internal override HostInstance ContainerOf(HostInstance instance)
+            => FiberNodePatcher.GetChildContainer(instance.Element()).AsInstance();
+
+        internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
+            => _patcher.PrepareUpdate(instance, oldNode, newNode);
+
+        internal override void EnterChildren(in HostUpdate update) => _patcher.EnterChildren(update);
+
+        internal override void ExitChildren(in HostUpdate update) => _patcher.ExitChildren(update);
+
+        internal override void ChildrenReconciled(in HostUpdate update) => _patcher.ChildrenReconciled(update);
+
+        internal override void RenderOwnRows(in HostUpdate update, OwnRows which)
+        {
+            var list = _ctx.VirtualListControllers[update.Instance.Element()];
+            // Ahead of the rows, which render under it, and for the same node too, whose next rows a scroll renders.
+            list.DetachedHost?.Capture(_ctx, null);
+            if (which == OwnRows.Render) list.Update((VirtualListNode)update.NewNode!);
+            else if (which == OwnRows.Revisit) list.Revisit();
+        }
+
+        internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step) => _patcher.CommitUpdate(update, step);
+
+        internal override void CommitChildren(HostInstance parent) => _patcher.ApplyStructuralVariants(parent.Element());
+
+        internal override bool FollowsRows => _ctx.Host.Styling.StructuralVariants.Count > 0;
+
         internal override void PrepareLayoutRead(HostInstance instance)
             => FiberLayoutReflow.LayOutFor(_ctx, instance.ElementOrNull());
 
