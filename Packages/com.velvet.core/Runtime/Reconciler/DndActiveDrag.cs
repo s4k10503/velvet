@@ -769,6 +769,7 @@ namespace Velvet
         // itself, as dnd-kit's sortable item is.
         private bool IsCollisionCandidate(VisualElement element, DndDroppableBinding binding)
             => !binding.Settings.Disabled
+               && !DndActivityDriver.IsHidden(element)
                && DndPanelSpace.CanMap(element.panel, _source.panel, _ctx)
                && ReferenceEquals(FindEnclosingScope(element, _ctx, out _), _scopeElement)
                && (binding.Settings.Id != _draggable.Settings.Id

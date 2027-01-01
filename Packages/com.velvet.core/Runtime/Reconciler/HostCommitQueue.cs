@@ -291,8 +291,8 @@ namespace Velvet
         }
 
         internal void ApplyOffscreenChanges(List<(int Row, HostInstance Element, bool Hidden)>? displayChanges,
-            List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges)
-            => SuspenseOffscreenCommit.Apply(_ctx, displayChanges, offscreenChanges);
+            List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges, OffscreenEnd ends)
+            => SuspenseOffscreenCommit.Apply(_ctx, displayChanges, offscreenChanges, ends);
 
         // Where a walk placed a component's rows.
         internal void PlaceRows(ComponentFiber fiber, int slotStart, int count)

@@ -515,6 +515,7 @@ namespace Velvet.Tests
             Assert.That(velocity, Is.EqualTo(expected).Within(1e-3f));
         }
 
+        // GREEN_ON_BASE(characterization): the base already carries on from there. A plan that resolves no channel reddens it.
         [Test]
         public void Given_ASpringExitPartWay_When_ItIsRetargeted_Then_TheNextFrameCarriesOnFromWhereItWas()
         {
@@ -523,8 +524,8 @@ namespace Velvet.Tests
             var plan = MotionSpringClassParser.Resolve(new[] { "opacity-100" }, new[] { "opacity-0" });
             var state = MotionSpringDriver.Create(plan, Stiffness, Damping, Mass);
 
-            // Act — NaN for a plan that resolved no channel.
-            var jump = float.NaN;
+            // Act — infinite for a plan that resolved no channel.
+            var jump = float.PositiveInfinity;
             if (state != null)
             {
                 MotionSpringDriver.Step(element, state, 0.3f);

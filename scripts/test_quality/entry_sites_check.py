@@ -91,6 +91,7 @@ ALLOWED = {
     "FiberRenderer.NotifyAsyncResourceCompletedWork": {"FiberRenderer.NotifyAsyncResourceCompleted"},
     "FiberBatchScheduler.DrainDelayed": {"FiberBatchScheduler.DrainDelayedTier"},
     "FiberEffects.FlushPendingPassiveEffects": {"FiberEffects.RunScheduledEffects"},
+    "HiddenTierPass.GoOn": {"FiberWorkLoop.ContinueReconcile"},
     "VelvetPreviewHost.Mount": {"V.Mount"},
     "VelvetPreviewHost.Settle": {
         "FiberBatchScheduler.FlushPendingPassiveEffects", "FiberBatchScheduler.FlushImmediate",
