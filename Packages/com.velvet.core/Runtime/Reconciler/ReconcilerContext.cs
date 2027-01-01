@@ -1388,6 +1388,11 @@ namespace Velvet
                 : null;
         }
 
+        // HostConfig.SlotHolderOf for a walk up through ChildLists.ParentOf, which meets the container of a staged Portal: the
+        // host knows none, and none is kept elsewhere.
+        internal HostInstance SlotHolderOf(HostInstance at)
+            => at.Value is PortalContainer ? at : HostConfig.SlotHolderOf(at);
+
         // The ancestor whose contentContainer container is, or null where container is its own.
         private static VisualElement? ContentOwnerOf(VisualElement container)
         {
@@ -3008,11 +3013,11 @@ namespace Velvet
 
         // The presence child an element sits in, read off the nearest ancestor that is the top of one: what a
         // presence expanding in a deferred mount (no emission around it) takes as its enclosing child.
-        internal PresenceChildContext? PresenceChildOf(HostInstance element)
+        internal PresenceChildContext? PresenceChildOf(HostInstance instance)
         {
-            for (var ancestor = element; !ancestor.IsNone; ancestor = ChildLists.ParentOf(ancestor))
+            for (var ancestor = instance; !ancestor.IsNone; ancestor = ChildLists.ParentOf(ancestor))
             {
-                if (PresenceChildRoots.TryGetValue(ancestor.Element(), out var owner))
+                if (ancestor.ElementOrNull() is { } element && PresenceChildRoots.TryGetValue(element, out var owner))
                 {
                     return new PresenceChildContext(owner.State, owner.Key, !owner.State.IsLeaving(owner.Key));
                 }

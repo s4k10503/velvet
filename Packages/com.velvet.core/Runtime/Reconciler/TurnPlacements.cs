@@ -208,7 +208,7 @@ namespace Velvet
         {
             Plan();
             if (Context is not { } ctx) return;
-            row = ctx.HostConfig.SlotHolderOf(row);
+            row = ctx.SlotHolderOf(row);
             if (_pass.Lists.ParentOf(row) is not { IsNone: false } container) return;
             Place(container, SpotOf(container, row) + (through ? 1 : 0), PortalAround(unit), unit, self: null, ref first);
         }
