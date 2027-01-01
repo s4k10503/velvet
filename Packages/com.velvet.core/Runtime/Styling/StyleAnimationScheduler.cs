@@ -1844,12 +1844,12 @@ namespace Velvet
                 }
             }
 
-            private static LengthUnit UnitOf(string cls)
+            public static LengthUnit UnitOf(string cls)
                 => MotionPropertyClassParser.TryParse(StyleArbitraryValueResolver.StripImportant(cls, out _), out var style)
                     ? style.Unit : LengthUnit.Pixel;
 
             // Adds what the element shows of longhand, but one OnScreen reads, and says whether it can be held.
-            private static bool Read(StyleLonghand longhand, MotionSlotContext context, LengthUnit unit, MotionDrawnValues values)
+            public static bool Read(StyleLonghand longhand, MotionSlotContext context, LengthUnit unit, MotionDrawnValues values)
             {
                 if (longhand is StyleLonghand.Opacity or StyleLonghand.Translate or StyleLonghand.Scale or StyleLonghand.Rotate)
                 {
@@ -3870,6 +3870,80 @@ namespace Velvet
                 Drawn = ran, Shown = OnScreen(element)?.With(ran) ?? ran, Driven = ran != null, RunsOn = ran != null,
                 Timing = KeptSpec(element), Seen = MotionShownToEnd.On(element),
             };
+        }
+
+        // Ends the play of element and what earlier plays left running, with no completion: the pose a later play goes on
+        // from, null where nothing ran, and what goes on drawing its paint layers until that play takes them over.
+        internal (string[]? From, List<IMotionPaintLease>? Paint) Stop(VisualElement element)
+        {
+            var pose = StoppedPose(element);
+            var paint = TakePaint(element);
+            CancelEnter(element, teardown: true);
+            CancelPending(_pendingExits, element, forTeardown: true);
+            _interruptedEnters.Remove(element);
+            StopKeeping(element);
+            return (pose, paint);
+        }
+
+        private PendingAnimation? Unfinished(VisualElement element)
+            => _pendingEnters.GetValueOrDefault(element) ?? _pendingExits.GetValueOrDefault(element);
+
+        private string[]? StoppedPose(VisualElement element)
+        {
+            var pending = Unfinished(element);
+            var runs = _runningOn.ContainsKey(element);
+            if (pending == null && !runs) return null;
+            var from = pending?.FromClasses ?? Array.Empty<string>();
+            if ((pending is { ShowsFromClasses: true } && !runs) || StyleInitialized(element) != true) return from;
+            var to = pending?.ToClasses ?? Array.Empty<string>();
+            using var themeScope = StyleThemeTokens.Use(Context, element);
+            var named = Named(element, from, to).Union(LandedLonghands(from)).Union(LandedLonghands(to));
+            var context = SlotContext(element, from, to);
+            var (read, values) = (StyleLonghandSet.Empty, new MotionDrawnValues());
+            foreach (var cls in to.Concat(from))
+            {
+                var longhands = FiberNodePatcher.LonghandsOf(new[] { cls });
+                for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+                {
+                    var longhand = (StyleLonghand)i;
+                    if (longhands.Contains(longhand) && named.Contains(longhand) && !read.Contains(longhand)
+                        && HeldPose.Read(longhand, context, HeldPose.UnitOf(cls), values))
+                    {
+                        read = read.Union(StyleLonghandSet.Of(longhand));
+                    }
+                }
+            }
+            var shown = OnScreen(element)!.Only(named).With(values).With(DrawnByRunning(element, Drawn(pending)));
+            var pose = MotionPoseSpelling.Of(shown);
+            if (named.Contains(StyleLonghand.Filter) && MotionPoseSpelling.OfFilter(element, pose))
+            {
+                read = read.Union(StyleLonghandSet.Of(StyleLonghand.Filter));
+            }
+            if (StyleSkewClass.HasSkewClass(from) || StyleSkewClass.HasSkewClass(to))
+            {
+                MotionPoseSpelling.AddSkew(pose, SkewOn(element));
+            }
+            pose.AddRange(from.Where(cls => !StyleSkewClass.HasSkewClass(new[] { cls })
+                && LacksAny(LandedLonghands(new[] { cls }))));
+            return pose.ToArray();
+
+            bool LacksAny(StyleLonghandSet longhands) => longhands.IsEmpty || read.Union(longhands) != read;
+        }
+
+        private List<IMotionPaintLease>? TakePaint(VisualElement element)
+        {
+            List<IMotionPaintLease>? taken = null;
+            if (Unfinished(element) is { } pending) Take(pending);
+            foreach (var running in RunningOn(element)) Take(running);
+            return taken;
+
+            void Take(PendingAnimation play)
+            {
+                if (Paint(play) is not { } paint) return;
+                (taken ??= new()).Add(paint);
+                if (play.Spring != null) play.Spring.Paint = null;
+                if (play.Bezier != null) play.Bezier.Paint = null;
+            }
         }
 
         // Takes back an enter that has shown nothing yet, for one to be played in its place.
