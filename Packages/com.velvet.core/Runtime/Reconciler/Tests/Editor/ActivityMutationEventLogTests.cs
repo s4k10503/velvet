@@ -10,7 +10,7 @@ namespace Velvet.Tests
     /// 5.109.0 gives in react-dom 19.2.3 for the same steps, one line per step with the mount first; <c>option</c> is the
     /// options' OnSuccess and <c>call</c> the call's own.
     /// </summary>
-    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
+    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.WithTheTestRenderer))]
     internal sealed class ActivityMutationEventLogTests : ActivityEventLogFixture
     {
         private static QueryClient s_client = null!;

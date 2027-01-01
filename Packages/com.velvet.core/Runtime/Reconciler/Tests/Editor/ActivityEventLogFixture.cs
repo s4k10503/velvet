@@ -163,7 +163,7 @@ namespace Velvet.Tests
             var shown = own == 0 ? props.V.ToString() : props.V + "," + own;
             EventLog.UseRender(props.Name, shown);
             EventLog.UseEffects(props.Name, new object[] { shown });
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name), children: props.Children);
+            return V.Div(refCallback: EventLog.UseRefCallback<object>(props.Name), children: props.Children);
         }
 
         protected static VNode Loading(params VNode[] children)
@@ -184,7 +184,7 @@ namespace Velvet.Tests
         {
             EventLog.UseLog().Add("render:F");
             EventLog.UseEffects("F", Array.Empty<object>());
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("F"));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("F"));
         }
 
         protected static VNode Reader(string key = "0") => V.Component(ReaderRender, key);
@@ -203,7 +203,7 @@ namespace Velvet.Tests
                 return (s_reads[key] = new VelvetTaskCompletionSource<string>()).Task;
             }, key);
             EventLog.UseEffects("R", new object[] { key });
-            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("R"));
+            return V.Div(refCallback: EventLog.UseRefCallback<object>("R"));
         }
 
         protected static VNode Catches(params VNode[] children) => V.Component(CatcherRender, children);

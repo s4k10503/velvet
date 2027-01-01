@@ -12,7 +12,7 @@ namespace Velvet.Tests
     /// concurrent render commits nothing until it completes. The commit that shows them shows <c>isPending</c> cleared,
     /// in the component that declared the transition too where another one holds the state.
     /// </summary>
-    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
+    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.WithTheTestRenderer))]
     internal sealed class TransitionCommitOrderEventLogTests
     {
         private readonly EventLogRenderer _renderer;

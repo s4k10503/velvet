@@ -10,7 +10,7 @@ namespace Velvet.Tests
     /// and what an update queued ahead of a hide becomes. Each case is the log react-dom 19.2.3 gives for the same tree and
     /// steps, one line per step with the mount first.
     /// </summary>
-    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
+    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.WithTheTestRenderer))]
     internal sealed class HiddenActivitiesEventLogTests : ActivityEventLogFixture
     {
         public HiddenActivitiesEventLogTests(EventLogRenderer renderer) : base(renderer)

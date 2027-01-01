@@ -12,7 +12,7 @@ namespace Velvet.Tests
     /// string per case, each what react-dom 19.2.3 commits for the same tree. A case records <c>end:</c> as it lets an
     /// action complete, so the string says on which side of it each commit falls.
     /// </summary>
-    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
+    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.WithTheTestRenderer))]
     internal sealed class AsyncActionsInFlightEventLogTests
     {
         private static readonly Dictionary<string, Action<string>> s_add = new();

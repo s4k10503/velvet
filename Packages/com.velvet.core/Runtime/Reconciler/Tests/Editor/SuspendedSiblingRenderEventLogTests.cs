@@ -13,7 +13,7 @@ namespace Velvet.Tests
     /// stops at the first that suspends, commits the fallback and renders the children again past it, and the attempt a
     /// settled read asks for stops at the next.
     /// </summary>
-    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
+    [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.WithTheTestRenderer))]
     internal sealed class SuspendedSiblingRenderEventLogTests
     {
         private readonly EventLogRenderer _renderer;
