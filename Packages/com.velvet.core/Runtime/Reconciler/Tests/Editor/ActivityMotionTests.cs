@@ -245,6 +245,131 @@ namespace Velvet.Tests
             Assert.That(Opacity, Is.EqualTo(0.85f).Within(1e-3f));
         }
 
+        private static Animator s_animator = null!;
+        private static Func<string, VNode> s_animated = null!;
+
+        [Component(Compiler = false)]
+        private static VNode Animated(string label)
+        {
+            (_, s_animator) = Hooks.UseAnimate();
+            return s_animated(label);
+        }
+
+        private void AnimateToHalf(Func<string, VNode> content) => Animate(content, new AnimateValues { Opacity = new[] { 1f, 0.5f } });
+
+        private void Animate(Func<string, VNode> content, AnimateValues values)
+        {
+            s_animated = content;
+            Mount(false, label => V.Component(Animated, label, key: "animated"));
+            if (_clock == null) AdvancePast(1f);
+            else Play(2);
+            s_animator.Animate(Root.Q<VisualElement>("box")!, values, s_linear);
+            if (_clock == null) AdvancePast(1f);
+            else Play(1.1);
+            Set(s_setHidden, true);
+        }
+
+        [Test]
+        public void Given_AValueAnAnimatorLeft_When_ItsMotionIsHiddenAndEntersAgain_Then_TheEnterTakesTheValueOver()
+        {
+            // Arrange
+            _clock = null;
+            AnimateToHalf(static label => V.Motion(name: "box", variants: s_poses, initial: "hidden", animate: label, duration: 1f));
+            var left = Opacity;
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(1f);
+
+            // Assert
+            Assert.That($"{left:0.0} then {Root.Q<VisualElement>("box")!.style.opacity.keyword}", Is.EqualTo("0.5 then Null"));
+        }
+
+        [Test]
+        public void Given_AValueAnAnimatorLeft_When_TheLabelChangesWhileHidden_Then_ItMovesFromThereAtTheShow()
+        {
+            // Arrange
+            AnimateToHalf(Below);
+            Set(s_setLabel, "dim");
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.5);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.45f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AnAxisAnAnimatorLeft_When_TheLabelMovesTheOtherWhileHidden_Then_ItStaysThereAtTheShow()
+        {
+            // Arrange
+            var poses = new Dictionary<string, MotionVariant>
+            {
+                ["visible"] = "translate-x-[0px] translate-y-[4px]", ["dim"] = "translate-x-[20px] translate-y-[4px]",
+            };
+            Animate(label => Around(label, s_linear, V.Motion(name: "box", variants: poses, transition: s_linear)),
+                new AnimateValues { Y = new[] { 4f, 50f } });
+            Set(s_setLabel, "dim");
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.5);
+
+            // Assert — NaN where the other axis is not half way.
+            var shown = Root.Q<VisualElement>("box")!.style.translate.value;
+            Assert.That(Math.Abs(shown.x.value - 10f) < 0.1f ? shown.y.value : float.NaN, Is.EqualTo(50f).Within(0.01f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_APresenceChildInsideAHiddenElement_When_TheUpdateThatShowsItRemovesIt_Then_ItLeavesWithNoExit(bool holdsAnother)
+        {
+            // Arrange
+            VNode[] Inner() => holdsAnother
+                ? new VNode[] { V.Motion(name: "inner", variants: s_poses, animate: "visible", exit: "hidden", transition: s_linear) }
+                : Array.Empty<VNode>();
+            Mount(false, label => V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(label == "visible"
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "child", name: "box", variants: s_poses, animate: "visible", exit: "hidden", transition: s_linear,
+                            children: Inner()),
+                    }
+                    : Array.Empty<VNode>()),
+            }));
+            Play(2);
+            Set(s_setHidden, true);
+            var hidden = Root.Q<VisualElement>("box");
+
+            // Act
+            s_setLabel.Invoke("gone");
+            Set(s_setHidden, false);
+
+            // Assert
+            Assert.That(hidden == null ? "gone before" : Root.Q<VisualElement>("box") == null ? "gone" : "leaving", Is.EqualTo("gone"));
+        }
+
+        [Test]
+        public void Given_APresenceInAnElementHandedToAComponent_When_TheExitOfItsChildEnds_Then_TheChildIsGone()
+        {
+            // Arrange — the Activity is that component: its own render hands the same element back.
+            Mount(false, label => V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(label == "visible" ? new[] { Box(label, key: "child") } : Array.Empty<VNode>()),
+            }));
+            Play(2);
+            Set(s_setLabel, "gone");
+            var leaving = Root.Q<VisualElement>("box");
+
+            // Act
+            Play(1.5);
+
+            // Assert
+            Assert.That(leaving == null ? "gone before" : Root.Q<VisualElement>("box") == null ? "gone" : "there", Is.EqualTo("gone"));
+        }
+
         [Test]
         public void Given_AMotionWhoseLabelChangedWhileHidden_When_ItIsShown_Then_ItEntersToTheNewPose()
         {

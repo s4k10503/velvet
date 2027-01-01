@@ -113,7 +113,27 @@ namespace Velvet
                 && (axis == ArbitraryProperty.TranslateX ? TranslateX
                     : axis == ArbitraryProperty.TranslateY ? TranslateY
                     : axis == ArbitraryProperty.ScaleX ? Scale
-                    : ScaleY ?? Scale) is { } channel && channel.From != channel.To;
+                    : ScaleY ?? Scale) is { } channel && (Fed == axis || channel.From != channel.To);
+
+        // The translate axis an Animator goes on writing beside a play of the other, which ticks this state by Feed.
+        public ArbitraryProperty? Fed;
+
+        public bool IsFed(ArbitraryProperty axis)
+            => Fed == axis && LeavesTranslate != axis
+                && (axis == ArbitraryProperty.TranslateX ? TranslateX : TranslateY) != null;
+
+        public void Feed(ArbitraryProperty axis, float value, float velocity)
+        {
+            var channel = new BezierTweenChannel(value, value + velocity);
+            if (axis == ArbitraryProperty.TranslateX) TranslateX = channel;
+            else TranslateY = channel;
+        }
+
+        // Has axis stand where it was last fed.
+        public void Halt(ArbitraryProperty axis)
+        {
+            if ((axis == ArbitraryProperty.TranslateX ? TranslateX : TranslateY) is { } channel) Feed(axis, channel.From, 0f);
+        }
 
         void IGestureMaskableState.HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit)
         {

@@ -3019,9 +3019,10 @@ namespace Velvet
         }
 
         // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
-        // from classes are the resting pose a cancel returns to.
+        // from classes are the resting pose a cancel returns to. OnlyHeld: it lands at once but for a slot or a wait.
         internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default);
+            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default,
+            bool OnlyHeld = false);
 
         // Counts one exiting presence child's exits down and settles when the last has completed or left the
         // tree. A re-entry cancels the exits still playing and drops the wait from
@@ -3257,6 +3258,16 @@ namespace Velvet
             PresenceStates[key] = state;
             IndexPresence(key);
             return state;
+        }
+
+        internal bool HasAnEndedExitToDrop(ComponentFiber boundary)
+        {
+            if (!_presenceBoundaries.Contains(boundary)) return false;
+            foreach (var (key, state) in PresenceStates)
+            {
+                if (ReferenceEquals(key.boundary, boundary) && state.ExitComplete.Count > 0) return true;
+            }
+            return false;
         }
 
         private void IndexPresence((ComponentFiber? boundary, HostInstance parent, long presenceKey) key)
