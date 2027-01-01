@@ -284,6 +284,8 @@ namespace Velvet
             if (boundary.IsDisposed || !boundary.IsMounted) return;
             if (lane >= FiberUpdatePriority.Transition)
             {
+                // Rendered apart from the rest of a lane that waits for a read, the children would take up half of it.
+                if (boundary.Reconciler?.Context.HeldUpdates.Holds(boundary, lane) == true) return;
                 EnrolRetry(boundary, SuspendedPrimary.Stops, lane);
                 return;
             }

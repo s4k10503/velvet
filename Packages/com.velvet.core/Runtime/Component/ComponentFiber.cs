@@ -379,7 +379,7 @@ namespace Velvet
 
         internal void ResetAsyncSlotCursor() => _asyncSlotCursor = 0;
 
-        // Pending resources a transition's render started, kept by slot index while a render of another lane shows
+        // Pending resources a transition's or a deferred value's render started, kept by slot index while a render of another lane shows
         // the slot's other key. The transition's retry takes its resource back; a later transition presenting a
         // different key, and an unmount, dispose it.
         private Dictionary<int, IFiberAsyncResource>? _stashedAsync;
@@ -393,7 +393,7 @@ namespace Velvet
         // has no more use for is disposed where the render is kept.
         internal FiberAsyncResource<T>? RestoreOrRetireAsync<T>(int index, IFiberAsyncResource? existing, object key)
         {
-            var inTransition = FiberWorkLoop.IsRenderingTransitionLane;
+            var renderLane = FiberWorkLoop.RenderLane;
             var setAsideBefore = _setAsideAsync?.ToArray();
             var stashed = TakeStashedAsync(index);
             var stashedBefore = stashed;
@@ -403,7 +403,7 @@ namespace Velvet
                 restored = WhenKeyed<T>(stashed, key);
                 if (restored != null) stashed = null;
             }
-            if (existing != null && !inTransition && existing.StartedByTransition
+            if (existing != null && WaitsForALaterRender(existing, renderLane)
                 && existing.Status == FiberAsyncResourceStatus.Pending)
             {
                 Replace(index, stashed);
@@ -413,17 +413,17 @@ namespace Velvet
             {
                 Replace(index, existing);
             }
-            if (inTransition) Replace(index, stashed);
+            if (stashed != null && !WaitsForALaterRender(stashed, renderLane)) Replace(index, stashed);
             else StashAsync(index, stashed);
             var journal = Reconciler?.Context.Pass.Journal;
             var recorded = journal?.RecordBodyWrite(
                 kept: () =>
                 {
                     if (IsOffscreen) journal.LetReplacedReadsGoOnceShown(this);
-                    else DisposeSetAside(index, inTransition);
+                    else DisposeSetAside(index, renderLane);
                 },
                 givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
-            if (recorded != true) DisposeSetAside(index, inTransition);
+            if (recorded != true) DisposeSetAside(index, renderLane);
             return restored;
         }
 
@@ -432,12 +432,18 @@ namespace Velvet
             if (resource != null) (_setAsideAsync ??= new()).Add((index, resource, Replaced: true));
         }
 
-        private void DisposeSetAside(int index, bool inTransition)
+        // Whether the retry of a render behind this one is to take the resource back: a transition's or a deferred value's
+        // behind an update's render, and a transition's behind a deferred value's, which leaves the transition's updates.
+        private static bool WaitsForALaterRender(IFiberAsyncResource resource, FiberUpdatePriority renderLane)
+            => resource.StartedIn >= FiberUpdatePriority.Transition
+                && (renderLane < FiberUpdatePriority.Transition
+                    || (renderLane == FiberUpdatePriority.DeferredValue && resource.StartedIn == FiberUpdatePriority.Transition));
+
+        private void DisposeSetAside(int index, FiberUpdatePriority renderLane)
         {
             _setAsideAsync?.RemoveAll(aside =>
             {
-                // A transition's resource waits for the transition's own retry.
-                if (aside.Index != index || (!aside.Replaced && !inTransition && aside.Resource.StartedByTransition)) return false;
+                if (aside.Index != index || (!aside.Replaced && WaitsForALaterRender(aside.Resource, renderLane))) return false;
                 aside.Resource.Dispose();
                 return true;
             });

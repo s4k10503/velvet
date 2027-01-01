@@ -2163,7 +2163,7 @@ namespace Velvet
                 resource = new FiberAsyncResource<T>(resourceKey)
                 {
                     OnCompleted = onCompleted,
-                    StartedByTransition = FiberWorkLoop.IsRenderingTransitionLane,
+                    StartedIn = FiberWorkLoop.RenderLane,
                 };
                 slots.Add(resource);
                 resource.Start(factory);
@@ -2205,7 +2205,7 @@ namespace Velvet
                         resource = new FiberAsyncResource<T>(resourceKey)
                         {
                             OnCompleted = onCompleted,
-                            StartedByTransition = FiberWorkLoop.IsRenderingTransitionLane,
+                            StartedIn = FiberWorkLoop.RenderLane,
                         };
                         slots[index] = resource;
                         resource.Start(factory);

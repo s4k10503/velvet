@@ -20,8 +20,7 @@ namespace Velvet
         // slot when they differ.
         object ResourceKey { get; }
 
-        // Set when the render that started the resource was a transition's.
-        bool StartedByTransition { get; }
+        FiberUpdatePriority StartedIn { get; }
 
         // Called once the resource settles, unless it was disposed first.
         Action? OnCompleted { get; set; }
@@ -49,7 +48,7 @@ namespace Velvet
 
         public Action? OnCompleted { get; set; }
 
-        public bool StartedByTransition { get; set; }
+        public FiberUpdatePriority StartedIn { get; set; }
 
         public FiberAsyncResource(object resourceKey)
         {
