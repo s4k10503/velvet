@@ -88,7 +88,7 @@ namespace Velvet.Tests
             var kept = new VisualElement();
             StyleUserClassProperties.TryGet(pooled, "app-pooled", out _);
             StyleUserClassProperties.TryGet(kept, "app-kept", out _);
-            new FiberElementCleaner(reconciler.Context).CleanupElement(pooled);
+            new FiberElementCleaner(reconciler.Context).CleanupElement(pooled.AsInstance());
 
             // Act — the first element is reused and both attach.
             _window.rootVisualElement.Add(pooled);

@@ -29,6 +29,7 @@ Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	21
 Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs	3
 Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/DndDriver.cs	1
+Packages/com.velvet.core/Runtime/Reconciler/ElementTeardown.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberAnimateMotionApplier.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberBackdropApplier.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberBatchScheduler.cs	1
@@ -37,7 +38,6 @@ Packages/com.velvet.core/Runtime/Reconciler/FiberBoxShadowApplier.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberClipPathApplier.cs	2
 Packages/com.velvet.core/Runtime/Reconciler/FiberCommitWork.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs	1
-Packages/com.velvet.core/Runtime/Reconciler/FiberElementCleaner.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberEventBindingManager.cs	2
 Packages/com.velvet.core/Runtime/Reconciler/FiberFocusNavigator.cs	16
 Packages/com.velvet.core/Runtime/Reconciler/FiberGestureApplier.cs	1

@@ -35,15 +35,14 @@ namespace Velvet
         // every Portal.
         internal bool HasPortalOn(HostInstance target) => _on.ContainsKey(target);
 
-        internal bool HasTargetBelow(HostInstance root)
+        internal bool HasTargetBelow(HostInstance root, ChildListWrites lists)
         {
             if (_on.Count == 0) return false;
-            var host = root.Element();
-            var count = ChildListWrites.HierarchyCount(host);
+            var count = lists.HierarchyCount(root);
             for (var i = 0; i < count; i++)
             {
-                var child = ChildListWrites.HierarchyChild(host, i).AsInstance();
-                if (_on.ContainsKey(child) || HasTargetBelow(child)) return true;
+                var child = lists.HierarchyChild(root, i);
+                if (_on.ContainsKey(child) || HasTargetBelow(child, lists)) return true;
             }
             return false;
         }
@@ -423,17 +422,21 @@ namespace Velvet
         // what releases it (UIToolkitHostContext.EnrollReleased).
         private readonly ElementSideTables _elementSideTables = new();
 
-        // Removes the element's entry from each pure side-table that holds one.
-        internal void ClearElementSideTables(VisualElement element)
+        // Removes the element's entry from each pure side-table that holds one, and with them the model of its rows and
+        // the patches held for it.
+        internal void ClearElementSideTables(HostInstance element)
         {
-            ChildListWrites.Drop(element.AsInstance());
+            ChildListWrites.Drop(element);
             if (ChildListWrites.IsRecording)
             {
-                CleanedElements[element.AsInstance()] = ++CleanupSerial;
+                CleanedElements[element] = ++CleanupSerial;
             }
-            HeldPatches.NoteCleaned(element.AsInstance());
-            _elementSideTables.Sweep(element);
+            HeldPatches.NoteCleaned(element);
+            _elementSideTables.Sweep(element.Value!);
         }
+
+        // The tables alone, for the host's teardown, which has some of its own go behind them.
+        internal void SweepElementSideTables(VisualElement element) => _elementSideTables.Sweep(element);
 
         // Releases the element's entries in the tables of the stage.
         internal void ReleaseElementSideTables(VisualElement element, TeardownStage stage)
@@ -1169,19 +1172,19 @@ namespace Velvet
         public HashSet<VisualElement> PendingZLayerRemovals { get; } = new();
 
         // Relocated elements whose placeholder was torn down while they still stood in their parent, with the
-        // element FiberElementCleaner returns to the pool for each, the root of the run that tore it down
+        // element FiberElementCleaner hands back for reuse for each, the root of the run that tore it down
         // (ChildListWrites.RunRootOf) and the component whose output held the row it was torn down with
         // (ChildListWrites.RemovalOwner); released at the end of the top-level pass for the reason PendingZLayerRemovals
         // waits.
-        internal List<(VisualElement Real, VisualElement Poolable, ComponentFiber? Root, ComponentFiber? Owner)>
+        internal List<(HostInstance Real, HostInstance Poolable, ComponentFiber? Root, ComponentFiber? Owner)>
             PendingZLayerDeadReals { get; } = new();
 
         // Removed rows FiberElementCleaner has taken down and not yet reset: they go back to their pools once the pass's
         // recorded removals have landed, in the order the rows were taken down.
-        internal Queue<(VisualElement Removed, VisualElement Poolable)> PendingPoolReturns { get; } = new();
+        internal Queue<(HostInstance Removed, HostInstance Poolable)> PendingPoolReturns { get; } = new();
 
-        // World-space hosts whose placeholder FiberElementCleaner tore down while a pass was open, destroyed once the
-        // pass's recorded removals have landed (FiberElementCleaner.ReleaseRetiredWorldSpaceHosts).
+        // World-space hosts whose placeholder was torn down while a pass was open, destroyed once the
+        // pass's recorded removals have landed (PanelPortals.ReleaseRetired).
         internal Queue<PanelHostRecord> RetiredWorldSpaceHosts { get; } = new();
 
         // The element FiberElementCleaner.RemoveElement is tearing down while nothing pools it afterwards: it and

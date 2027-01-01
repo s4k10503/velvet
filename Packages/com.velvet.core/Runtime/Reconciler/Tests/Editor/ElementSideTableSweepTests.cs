@@ -71,7 +71,7 @@ namespace Velvet.Tests
             }
 
             // Act
-            _context.ClearElementSideTables(_element);
+            _context.ClearElementSideTables(_element.AsInstance());
             var holding = tables.Where(entry => entry.Table.Contains(_element)).Select(entry => entry.Name).ToList();
 
             // Assert — the count rides along, since a derivation that found no table would find none holding.
@@ -85,7 +85,7 @@ namespace Velvet.Tests
             _context.PinnedGhosts.Add(_element, new object());
 
             // Act
-            _context.ClearElementSideTables(_element);
+            _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
             Assert.That(_context.PinnedGhosts.ContainsKey(_element), Is.False);
@@ -98,7 +98,7 @@ namespace Velvet.Tests
             _context.StackingParents.TryAdd(_element, true);
 
             // Act
-            _context.ClearElementSideTables(_element);
+            _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
             Assert.That(_context.StackingParents.ContainsKey(_element), Is.False);
@@ -126,7 +126,7 @@ namespace Velvet.Tests
             _context.Host.Styling.TextRawText.Remove(_element);
 
             // Act
-            _context.ClearElementSideTables(_element);
+            _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
             Assert.That(_context.Host.Styling.TextNodeElements.ContainsKey(_element), Is.False);
@@ -152,7 +152,7 @@ namespace Velvet.Tests
             _context.Host.Styling.TextRawText[_element] = "a";
 
             // Act
-            _context.ClearElementSideTables(_element);
+            _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
             Assert.That(RecordedElements(), Is.Zero);
@@ -218,7 +218,7 @@ namespace Velvet.Tests
             var table = _context.Host.Styling.TextRawText;
             var next = new VisualElement();
             table[_element] = "first";
-            _context.ClearElementSideTables(_element);
+            _context.ClearElementSideTables(_element.AsInstance());
             table[next] = "next";
 
             // Act
@@ -253,7 +253,7 @@ namespace Velvet.Tests
             _context.DivideManipulators[_element] = null!;
 
             // Act
-            _context.ClearElementSideTables(_element);
+            _context.ClearElementSideTables(_element.AsInstance());
 
             // Assert
             Assert.That((_context.GapManipulators.ContainsKey(_element) ? "gap " : "")

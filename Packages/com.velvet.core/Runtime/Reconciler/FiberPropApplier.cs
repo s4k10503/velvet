@@ -116,7 +116,7 @@ namespace Velvet
         // bag's presence is what admits the members this render left undeclared. Recording is idempotent, so the next
         // tenancy's first declared write leaves a record the previous tenancy took — and the restore then
         // puts that tenancy's reading over whatever this one wrote. Called from
-        // FiberElementCleaner.ReturnToPool, which is the single gate every poolable type passes through.
+        // ElementTeardown.Release, which is the single gate every poolable type passes through.
         internal static void ForgetRecordedDefaults(VisualElement element)
         {
             s_focusableDefaults.Remove(element);

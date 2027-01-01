@@ -91,7 +91,7 @@ namespace Velvet
         public WalkTable<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
 
         // Placeholder -> real element, for a slot whose element FiberZLayerCoordinator relocated within its parent.
-        // FiberElementCleaner's CleanupZLayerPlaceholder consults this (keyed by the PLACEHOLDER, which is what a
+        // FiberElementCleaner's CleanupKeptElsewhere consults this (keyed by the PLACEHOLDER, which is what a
         // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
         // an entry here always accompanies retiring the real element.
         public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();

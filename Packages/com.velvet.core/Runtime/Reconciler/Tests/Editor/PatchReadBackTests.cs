@@ -680,7 +680,7 @@ namespace Velvet.Tests
             var pass = _reconciler.Context.Pass;
             ChildListWrites.BeginRecording(pass);
             ChildListWrites.RecordPatchPre(pending);
-            _reconciler.Context.ClearElementSideTables(box);
+            _reconciler.Context.ClearElementSideTables(box.AsInstance());
 
             // Act
             ChildListWrites.EndRecording(pass);

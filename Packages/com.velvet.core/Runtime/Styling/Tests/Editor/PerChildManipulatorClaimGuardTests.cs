@@ -189,7 +189,7 @@ namespace Velvet.Tests
             }
 
             // Act
-            ctx.ClearElementSideTables(element);
+            ctx.ClearElementSideTables(element.AsInstance());
             var loose = tables
                 .Where(state => ((IDictionary)state.Property.GetValue(state.Owner)!).Contains(element))
                 .Select(state => state.Property.Name)

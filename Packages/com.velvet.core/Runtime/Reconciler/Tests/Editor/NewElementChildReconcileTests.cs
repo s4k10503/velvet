@@ -21,7 +21,7 @@ namespace Velvet.Tests
 
             public int ChildReconciles { get; private set; }
 
-            public void ReleasePortalRangeForRetarget(VisualElement placeholder)
+            public void ReleasePortalRangeForRetarget(HostInstance placeholder)
                 => _inner.ReleasePortalRangeForRetarget(placeholder);
 
 

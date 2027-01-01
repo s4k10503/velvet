@@ -563,7 +563,7 @@ namespace Velvet
                 var (element, isExisting) = commit.NewElements[i];
                 if (!isExisting)
                 {
-                    _cleaner.ReturnRolledBackOrphan(element.ElementOrNull());
+                    _cleaner.ReturnRolledBackOrphan(element);
                 }
             }
             commit.NewElements.RemoveRange(preCount, commit.NewElements.Count - preCount);
@@ -583,7 +583,7 @@ namespace Velvet
         // V.Custom<T>, which declares children for any T — and the question is unanswerable from the element
         // in any case, since what decides it is whether the NODE declared children. The set is a containment
         // filter, so a surplus member costs a hash entry and changes nothing: a leaf holding no fiber
-        // contributes no fiber to dispose. The exact-type dispatch in FiberElementCleaner.ReturnToPool asks a
+        // contributes no fiber to dispose. The exact-type dispatch in ElementTeardown.Release asks a
         // different question — may this element enter the shared pool — and stays a type test.
         private static HashSet<HostInstance>? CollectOrphanContainers(GeneralCommitState commit, int preCount)
         {

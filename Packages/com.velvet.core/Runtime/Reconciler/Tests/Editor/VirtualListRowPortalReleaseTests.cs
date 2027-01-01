@@ -115,5 +115,21 @@ namespace Velvet.Tests
             // Assert
             Assert.That(shown + " then " + s_target.childCount, Is.EqualTo("2 then 0"));
         }
+
+        [Test]
+        public void Given_ComponentRowsHoldingPortals_When_TheListIsRemoved_Then_TheTargetKeepsNoBridge()
+        {
+            // Arrange
+            using var mounted = MountShowingBothRows();
+            var bridges = mounted.Root.Reconciler.Context.SamePanelPortalBridges;
+            var held = bridges.Count;
+
+            // Act
+            s_items = null;
+            Render(mounted);
+
+            // Assert
+            Assert.That(held + " then " + bridges.Count, Is.EqualTo("1 then 0"));
+        }
     }
 }
