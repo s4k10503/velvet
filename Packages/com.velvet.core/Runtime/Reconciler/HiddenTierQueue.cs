@@ -81,6 +81,12 @@ namespace Velvet
             {
                 _render(due);
             }
+            catch
+            {
+                // The passive effects the render's entry runs can throw ahead of it.
+                foreach (var fiber in due) Enqueue(fiber);
+                throw;
+            }
             finally
             {
                 _rendering = false;

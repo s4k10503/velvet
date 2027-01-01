@@ -511,6 +511,32 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", completed), Is.EqualTo(expected));
         }
 
+        [TestCase(true, "a b")]
+        [TestCase(false, "a")]
+        public void Given_APresetMotionInAWrapper_When_ItIsReplacedOrRemovedAndTheWrapperIsShownAgain_Then_OnlyTheMotionItHoldsEnters(
+            bool replaced, string expected)
+        {
+            // Arrange
+            var completed = new List<string>();
+            _clock = null;
+            VNode Page(string page) => V.Motion(key: page, duration: 0.2f, onEnterComplete: () => completed.Add(page));
+            Mount(false, label => V.AnimatePresence(new VNode[]
+            {
+                V.Div(key: "wrapper", className: "z-10", children: label != "dim" ? new[] { Page("a") }
+                    : replaced ? new[] { Page("b") } : Array.Empty<VNode>()),
+            }));
+            AdvancePast(0.2f);
+            Set(s_setLabel, "dim");
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(0.2f);
+
+            // Assert
+            Assert.That(string.Join(" ", completed), Is.EqualTo(expected));
+        }
+
         // A staggered group at label around rows in an Activity of their own.
         private static VNode PanelIn(string label, bool hidden, params VNode[] rows)
             => Around(label, Orchestrating(stagger: 0.5f), Row(0), V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, rows, key: "panel"));

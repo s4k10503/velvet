@@ -114,7 +114,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AHiddenRenderThatThrew_When_AnotherFiberIsQueued_Then_ItStillRenders()
+        public void Given_AHiddenRenderThatThrew_When_AnotherFiberIsQueued_Then_BothRender()
         {
             // Arrange
             _whileRendering = () =>
@@ -130,7 +130,7 @@ namespace Velvet.Tests
             _host.RunPass();
 
             // Assert
-            Assert.That(Log, Is.EqualTo("a, b"));
+            Assert.That(Log, Is.EqualTo("a, a+b"));
         }
 
         [Test]

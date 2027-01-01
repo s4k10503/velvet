@@ -4042,6 +4042,17 @@ namespace Velvet
             }
         }
 
+        // Same memo discipline as the ghost path: record when this emission resolved the
+        // element (create or genuine patch), fall back to the memo when a no-op re-render's
+        // reference-equal patch bailed before recording. motion: the one the child holds, if any.
+        private static HostInstance NoteMotionElement(ReconcilerContext.PresenceBoundaryState state, string key, MotionNode? motion,
+            HostInstance emitted)
+        {
+            if (motion == null) state.MotionElements.Remove(key);
+            else if (!emitted.IsNone) state.MotionElements[key] = emitted;
+            return state.MotionElements.GetValueOrDefault(key);
+        }
+
         // Live branch of the per-plan-entry walk: the key is present in the new children (a genuine re-entry
         // whose exit was cancelled or already completed, or a first-time add). Emits the child, reconciles
         // exit/enter bookkeeping against its previous ghost state (if any), and dispatches its enter animation.
@@ -4073,14 +4084,7 @@ namespace Velvet
             var site = LiveEntrySite(in pass, key);
             var anchor = EmitPresenceReentry(in site, (node, key), motion, restore, out var motionElement,
                 out var anchorEmission);
-            // Same memo discipline as the ghost path: record when this emission resolved the
-            // element (create or genuine patch), fall back to the memo when a no-op re-render's
-            // reference-equal patch bailed before recording.
-            if (commit != null)
-            {
-                if (!motionElement.IsNone) state.MotionElements[key!] = motionElement;
-                else state.MotionElements.TryGetValue(key!, out motionElement);
-            }
+            if (commit != null) motionElement = NoteMotionElement(state, key, motion, motionElement);
 
             if (commit != null && !anchor.IsNone)
             {
@@ -4136,7 +4140,7 @@ namespace Velvet
                 // The create path already played, or withheld, the enter of an anchor inheriting its labels.
                 if (isEnter && !anchorEmission.EnterHandled)
                 {
-                    PlayPresenceEnter(in pass, motion, anchor, motionElement, returning, anchorEmission.EnterStart);
+                    PlayPresenceEnter(in pass, motion, new EnteringChild(key, anchor, motionElement), returning, anchorEmission.EnterStart);
                 }
             }
 
@@ -4426,11 +4430,12 @@ namespace Velvet
             internal Action? OnComplete { get; set; }
         }
 
+        private readonly record struct EnteringChild(string Key, HostInstance Anchor, HostInstance MotionElement);
+
         private void PlayPresenceEnter(
             in PresenceExpansion pass,
             MotionNode? motion,
-            HostInstance anchor,
-            HostInstance motionElement,
+            EnteringChild child,
             PresenceReturn returning,
             OrchestrationStart start)
         {
@@ -4442,7 +4447,7 @@ namespace Velvet
                 if ((!pass.FirstRender || presence.Initial) && motion?.EnterOnMount != false
                     && !_ctx.ComponentContextStack.Get(MotionContext.EntersWithheld))
                 {
-                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, returning, start);
+                    DispatchPresenceEnter(in pass, motion, child, returning, start);
                 }
                 else
                 {
@@ -4493,11 +4498,11 @@ namespace Velvet
         private void DispatchPresenceEnter(
             in PresenceExpansion pass,
             MotionNode motion,
-            HostInstance anchor,
-            HostInstance motionElement,
+            EnteringChild child,
             PresenceReturn returning,
             OrchestrationStart start)
         {
+            var (key, anchor, motionElement) = child;
             // Resolved as FiberNodeFactory.ResolveMountEnter resolves them, so an anchor inheriting its labels from
             // the Motion above the presence is a variant Motion here too.
             var stack = _ctx.ComponentContextStack;
@@ -4544,11 +4549,9 @@ namespace Velvet
             {
                 // As for the variant enter above; of the classic enters, only one that moves classes cancels it.
                 var target = ClassicTarget(anchor.Element(), motionElement.ElementOrNull());
-                var owner = pass.BoundaryFiber;
-                void PlayFrom(PresenceReturn left, OrchestrationStart at)
+                var (owner, state) = (pass.BoundaryFiber, pass.State);
+                void PlayFrom(MotionNode current, PresenceReturn left, OrchestrationStart at)
                 {
-                    // A V.Activity plays this again after later renders of the Motion.
-                    var current = motionElement.ElementOrNull() is { } element ? _ctx.MotionNodes.GetValueOrDefault(element) ?? motion : motion;
                     if (current.Transition != null
                         && StyleAnimationScheduler.MovesClassicEnter(current.Transition, at.Sec))
                     {
@@ -4561,8 +4564,14 @@ namespace Velvet
                 WriteEnter(target, new ActivityMotions.Entry
                 {
                     Owner = pass.BoundaryFiber, Enters = true,
-                    Classic = () => PlayFrom(new PresenceReturn(interrupted: false), start),
-                }, () => PlayFrom(returning, start));
+                    // For the Motion the child holds by then, which later renders can have changed, replaced or removed.
+                    Classic = () =>
+                    {
+                        var held = state.MotionElements.GetValueOrDefault(key).ElementOrNull();
+                        var current = held == null ? null : _ctx.MotionNodes.GetValueOrDefault(held);
+                        if (current != null) PlayFrom(current, new PresenceReturn(interrupted: false), start);
+                    },
+                }, () => PlayFrom(motion, returning, start));
             }
         }
 
