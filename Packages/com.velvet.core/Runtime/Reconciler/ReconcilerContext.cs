@@ -3619,6 +3619,7 @@ namespace Velvet
             _elementSideTables.Enroll(LayoutIdRestored);
             Host.Styling.Enroll(_elementSideTables);
             Host.Paint.Enroll(_elementSideTables);
+            _elementSideTables.Enroll(Host.DragAndDrop.NoDragElements);
             _elementSideTables.Enroll(VariantGateClasses);
             _elementSideTables.Enroll(ZLayerHosts);
             _elementSideTables.Enroll(ZLayerMembers);

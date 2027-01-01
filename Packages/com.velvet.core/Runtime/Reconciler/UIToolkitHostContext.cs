@@ -75,7 +75,6 @@ namespace Velvet
                 static (context, element, _) => DndDroppableDriver.Detach(element, context));
             tables.Enroll(DragAndDrop.DragOverlayBindings, dragAndDrop,
                 static (context, element, _) => DndOverlayDriver.Detach(element, context));
-            tables.Enroll(DragAndDrop.NoDragElements);
         }
 
         private static void EnrollManipulators<T>(ElementSideTables tables, ElementSideTable<T> table, TeardownStage stage)
