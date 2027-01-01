@@ -19,12 +19,12 @@ namespace Velvet
     {
         private static readonly ConditionalWeakTable<VisualElement, WeakContextList> s_placers = new();
 
-        internal static void NotePlacer(ReconcilerContext ctx, VisualElement container)
+        internal static void NotePlacer(HostConfig host, ReconcilerContext ctx, VisualElement container)
         {
             var content = ChildListWrites.ContentOf(container);
             var placers = s_placers.GetOrCreateValue(content);
             placers.Add(ctx);
-            AddCreators(ctx.HostConfig, placers, content);
+            AddCreators(host, placers, content);
             if (placers.Count < 2)
             {
                 return;
