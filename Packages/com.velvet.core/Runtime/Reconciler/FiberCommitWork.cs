@@ -260,12 +260,12 @@ namespace Velvet
             if (!fiber.IsInlineMounted)
             {
                 return reconciler.ReconcileCatching(
-                    fiber.MountPoint.ElementOrNull(), oldTree, newTree, frameBudgetMs, 0, int.MaxValue, catchingBoundary);
+                    fiber.MountPoint, oldTree, newTree, frameBudgetMs, 0, int.MaxValue, catchingBoundary);
             }
             var rows = new RowCountWindow(fiber);
             var slotLimit = NextInlineSiblingSlotStart(fiber);
             var caught = reconciler.ReconcileCatching(
-                fiber.MountPoint.ElementOrNull(), oldTree, newTree, frameBudgetMs, fiber.MountSlotStart, slotLimit, catchingBoundary);
+                fiber.MountPoint, oldTree, newTree, frameBudgetMs, fiber.MountSlotStart, slotLimit, catchingBoundary);
             reconciler.Context.HostCommit.CloseRows(fiber, rows);
             return caught;
         }
@@ -340,9 +340,9 @@ namespace Velvet
         // (RenderCommitAllocationTests).
         private static void ScheduleParkedPassResume(ComponentFiber fiber)
         {
-            if (fiber.MountPoint.IsNone) return;
-            fiber.Reconciler?.Context.BatchScheduler.NoteParkedPass(fiber);
-            var host = HostSchedulers.For(fiber);
+            if (fiber.MountPoint.IsNone || fiber.Reconciler?.Context is not { } context) return;
+            context.BatchScheduler.NoteParkedPass(fiber);
+            var host = context.HostScheduler;
             host.Schedule(fiber.MountHost, () => host.Run(fiber.MountHost, fiber, FiberWorkLoop.ContinueReconcile));
         }
     }

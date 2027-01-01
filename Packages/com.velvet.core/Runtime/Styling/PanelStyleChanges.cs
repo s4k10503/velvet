@@ -14,39 +14,37 @@ namespace Velvet
         private static readonly FieldInfo? s_receiver = EngineMember.PanelChangeReceiver.ResolveField();
 
         private readonly IPanel _panel;
-        private readonly Action _keep;
+        private readonly Func<IDebugPanelChangeReceiver?>? _current;
         private IDebugPanelChangeReceiver? _inner;
-        private IVisualElementScheduledItem? _tick;
+        private PanelTicker.Poll? _poll;
         private bool _forwarding;
 
         internal PanelStyleChanges(IPanel panel)
         {
             _panel = panel;
-            _keep = Keep;
+            _current = EngineMember.PanelChangeReceiverRead.ResolveGetterOn<Func<IDebugPanelChangeReceiver?>>(panel);
         }
-
-        private bool Reads => s_receiver != null && s_receiver.DeclaringType!.IsInstanceOfType(_panel);
 
         internal void Hear()
         {
-            if (!Reads)
+            if (s_receiver == null || _current == null)
             {
                 return;
             }
             Take();
-            _tick ??= _panel.visualTree.schedule.Execute(_keep).Every(0);
+            _poll ??= PanelTicker.Start(_panel, Keep, everyMs: 0, onChange: false);
         }
 
         // Whether another receiver, or none, was in the place this one takes.
         private bool Take()
         {
-            var current = s_receiver!.GetValue(_panel);
+            var current = _current!();
             if (ReferenceEquals(current, this))
             {
                 return false;
             }
-            _inner = (IDebugPanelChangeReceiver?)current;
-            s_receiver.SetValue(_panel, this);
+            _inner = current;
+            s_receiver!.SetValue(_panel, this);
             return true;
         }
 
@@ -75,9 +73,9 @@ namespace Velvet
         // A receiver an application has put in this one's place since stays there.
         internal void Release()
         {
-            _tick?.Pause();
-            _tick = null;
-            if (Reads && ReferenceEquals(s_receiver!.GetValue(_panel), this))
+            _poll?.Stop();
+            _poll = null;
+            if (s_receiver != null && ReferenceEquals(_current?.Invoke(), this))
             {
                 s_receiver.SetValue(_panel, _inner);
             }
