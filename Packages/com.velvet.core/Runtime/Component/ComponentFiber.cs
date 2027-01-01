@@ -26,22 +26,9 @@ namespace Velvet
         StopsThenRendersOn,
     }
 
-    /// <summary>The render the children of a Suspense are owed once its fallback has committed.</summary>
-    internal enum OwedRetry
-    {
-        /// <summary>One that goes on past the component that suspended.</summary>
-        RendersOn,
-
-        /// <summary>That of a value <c>UseDeferredValue</c> put off.</summary>
-        DeferredValue,
-
-        /// <summary>That of a transition's update.</summary>
-        Transition,
-    }
-
     /// <summary>
-    /// Bitmask over the three <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
-    /// set. The priority space is fixed at exactly 3 members (Urgent=0 .. Transition=2), and this type sits
+    /// Bitmask over the four <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
+    /// set. The priority space is fixed at exactly 4 members (Urgent=0 .. DeferredValue=3), and this type sits
     /// on the scheduler's hottest path (<see cref="FiberWorkLoop.ScheduleRerender"/> /
     /// <see cref="FiberWorkLoop.FlushState"/> run on every hook-driven update), so membership is tracked with
     /// a single byte rather than a general-purpose ordered-set container: no per-enrollment node allocation,
@@ -51,15 +38,15 @@ namespace Velvet
     {
         private byte _mask;
 
-        /// <summary>Number of lanes currently enrolled (0-3).</summary>
+        /// <summary>Number of lanes currently enrolled (0-4).</summary>
         internal readonly int Count
         {
             get
             {
                 var count = 0;
-                // MUTANT_SURVIVES(equivalent): no lane maps to bit 3, so a scan one bit wider counts a
+                // MUTANT_SURVIVES(equivalent): no lane maps to bit 4, so a scan one bit wider counts a
                 // bit Add never sets.
-                for (var bit = 0; bit < 3; bit++)
+                for (var bit = 0; bit < 4; bit++)
                 {
                     if ((_mask & (1 << bit)) != 0)
                     {
@@ -80,9 +67,9 @@ namespace Velvet
         {
             get
             {
-                // MUTANT_SURVIVES(equivalent): reaching bit 3 means bits 0-2 were all clear, and only a
+                // MUTANT_SURVIVES(equivalent): reaching bit 4 means bits 0-3 were all clear, and only a
                 // lane is ever added, so the mask is empty and a wider scan still falls through to default.
-                for (var bit = 0; bit < 3; bit++)
+                for (var bit = 0; bit < 4; bit++)
                 {
                     if ((_mask & (1 << bit)) != 0)
                     {
@@ -160,15 +147,14 @@ namespace Velvet
         // The two differ exactly when a request coalesces onto a lane already pending, and that is the case a
         // subsuming render's settle has to keep — see FiberRenderer.SubsumeFiberIntoThisPass.
         public FiberLaneSet LanesRequestedSinceReset;
-        // The IHostScheduler.Now the pending transition's expiry counts from, null before one is queued.
+        // The IHostScheduler.Now the expiry of the pending transition, and of the pending deferred value, counts from,
+        // null before one is queued.
         public double? TransitionPendingSince;
-        // Whether the pending transition lane holds an update, where otherwise it holds only what UseDeferredValue put off.
-        public bool TransitionIsAnUpdate;
+        public double? DeferredPendingSince;
         // Whether the fiber waits in FiberWorkLoop for the async actions in flight.
         public bool WaitsForActions;
-        // Whether updates of transitions, and not a value UseDeferredValue defers or a retry, are all the queued
-        // Transition lane is for.
-        public bool TransitionHoldsOnlyUpdates;
+        // Whether the retry of the children it hides is all it waits for.
+        public bool WaitsToRetry;
         // Whether the retry of a settled read is all the queued Urgent and Normal lanes are for.
         public bool ImmediateLaneIsARead;
 
@@ -177,8 +163,9 @@ namespace Velvet
             Queue.Clear();
             LanesRequestedSinceReset.Clear();
             TransitionPendingSince = null;
+            DeferredPendingSince = null;
             WaitsForActions = false;
-            TransitionHoldsOnlyUpdates = false;
+            WaitsToRetry = false;
             ImmediateLaneIsARead = false;
         }
     }
@@ -427,13 +414,14 @@ namespace Velvet
 
         internal void ResetAsyncSlotCursor() => _asyncSlotCursor = 0;
 
-        // Pending resources a transition's render started, kept by slot index while a render of another lane shows
-        // the slot's other key. The transition's retry takes its resource back; a later transition presenting a
-        // different key, and an unmount, dispose it.
+        // Pending resources a transition's or a deferred value's render started, kept by slot index while a render of
+        // another lane shows the slot's other key. The next render WaitsForALaterRender does not hold one back from takes
+        // it, or disposes it where the slot's key is a different one; an unmount disposes it too.
         private Dictionary<int, IFiberAsyncResource>? _stashedAsync;
 
         // Resources out of their slot by index: Replaced, where the render that asked for another is yet to be kept or
-        // given up, and otherwise asked for by a render that was given up, whose retry takes its own back.
+        // given up, and otherwise asked for by a render that was given up, whose retry takes its own back, or moved from the
+        // stash by a resource of another lane.
         private List<(int Index, IFiberAsyncResource Resource, bool Replaced)>? _setAsideAsync;
 
         // Replaces the slot's resource, which presented another key than the one now asked for. Returns the resource of
@@ -441,7 +429,7 @@ namespace Velvet
         // has no more use for is disposed where the render is kept.
         internal FiberAsyncResource<T>? RestoreOrRetireAsync<T>(int index, IFiberAsyncResource? existing, object key)
         {
-            var inTransition = FiberWorkLoop.IsRenderingTransitionLane;
+            var renderLane = FiberWorkLoop.RenderLane;
             var setAsideBefore = _setAsideAsync?.ToArray();
             var stashed = TakeStashedAsync(index);
             var stashedBefore = stashed;
@@ -451,41 +439,56 @@ namespace Velvet
                 restored = WhenKeyed<T>(stashed, key);
                 if (restored != null) stashed = null;
             }
-            if (existing != null && !inTransition && existing.StartedByTransition
+            if (existing != null && WaitsForALaterRender(existing, renderLane)
                 && existing.Status == FiberAsyncResourceStatus.Pending)
             {
-                Replace(index, stashed);
+                GiveUpTheStash(index, stashed, existing);
                 stashed = existing;
             }
             else
             {
                 Replace(index, existing);
             }
-            if (inTransition) Replace(index, stashed);
+            if (stashed != null && !WaitsForALaterRender(stashed, renderLane)) Replace(index, stashed);
             else StashAsync(index, stashed);
             var journal = Reconciler?.Context.Pass.Journal;
             var recorded = journal?.RecordBodyWrite(
                 kept: () =>
                 {
                     if (IsOffscreen) journal.LetReplacedReadsGoOnceShown(this);
-                    else DisposeSetAside(index, inTransition);
+                    else DisposeSetAside(index, renderLane);
                 },
                 givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
-            if (recorded != true) DisposeSetAside(index, inTransition);
+            if (recorded != true) DisposeSetAside(index, renderLane);
             return restored;
+        }
+
+        // A slot has one stash, so a resource another lane wants makes room for the later one.
+        private void GiveUpTheStash(int index, IFiberAsyncResource? stashed, IFiberAsyncResource later)
+        {
+            if (stashed != null) SetAside(index, stashed, replaced: !stashed.IsWantedBeside(later.WantedIn));
         }
 
         private void Replace(int index, IFiberAsyncResource? resource)
         {
-            if (resource != null) (_setAsideAsync ??= new()).Add((index, resource, Replaced: true));
+            if (resource != null) SetAside(index, resource, replaced: true);
         }
 
-        private void DisposeSetAside(int index, bool inTransition)
+        private void SetAside(int index, IFiberAsyncResource resource, bool replaced)
+            => (_setAsideAsync ??= new()).Add((index, resource, replaced));
+
+        // Whether the retry of another render is to take the resource back: a transition's or a deferred value's, where this
+        // one is not of that lane.
+        private static bool WaitsForALaterRender(IFiberAsyncResource resource, FiberUpdatePriority renderLane)
+            => resource.IsWantedBeside(FiberLane.BackgroundLanesOf(renderLane));
+
+        private void DisposeSetAside(int index, FiberUpdatePriority renderLane)
         {
+            var lanes = FiberLane.BackgroundLanesOf(renderLane);
+            _stashedAsync?.GetValueOrDefault(index)?.LetGo(lanes);
             _setAsideAsync?.RemoveAll(aside =>
             {
-                // A transition's resource waits for the transition's own retry.
-                if (aside.Index != index || (!aside.Replaced && !inTransition && aside.Resource.StartedByTransition)) return false;
+                if (aside.Index != index || (!aside.Resource.LetGo(lanes) && !aside.Replaced)) return false;
                 aside.Resource.Dispose();
                 return true;
             });
@@ -977,7 +980,6 @@ namespace Velvet
         internal void OpenSubsumedRenderWindow()
         {
             Lanes?.LanesRequestedSinceReset.Clear();
-            if (Lanes != null && FiberWorkLoop.IsRenderingTransitionLane) Lanes.TransitionIsAnUpdate = false;
             // The render skips the state updates queued here beyond its lane, and a transition's write and the clear of
             // its flag are among them, so the enrolments are kept for the render that applies them.
             if (HoldsSkippedStateUpdate() || HoldsASkippedClear()) return;
@@ -1312,13 +1314,16 @@ namespace Velvet
         internal double PendingReconcileBudgetMs { get; set; }
 
         /// <summary>
-        /// Whether the lane that started the in-flight reconcile was carrying transition work, so a resume
-        /// restores <c>FiberWorkLoop.IsRenderingTransitionLane</c> to the same answer. A parked slice can
+        /// The lane that started the in-flight reconcile, which a resume restores
+        /// <c>FiberWorkLoop.RenderLane</c> to. A parked slice can
         /// still evaluate component bodies: <c>GeneralPathReconciler.NeedsExpansion</c> looks one level
         /// down, so a container of host children whose own descendants are components takes the
         /// time-sliced path and expands them on resume.
         /// </summary>
-        internal bool PendingReconcileDrainsTransitionWork { get; set; }
+        internal FiberUpdatePriority PendingReconcileLane { get; set; } = FiberUpdatePriority.Normal;
+
+        /// <summary>What a resume restores <c>FiberWorkLoop.HiddenLanes</c> to, as <see cref="PendingReconcileLane"/>.</summary>
+        internal HiddenLanes PendingReconcileHiddenLanes { get; set; }
 
         /// <summary>Sentinel indicating whether the asynchronous effect flush has been scheduled via schedule.Execute.</summary>
         internal bool EffectFlushScheduled { get; set; }

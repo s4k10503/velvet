@@ -20,7 +20,7 @@ namespace Velvet.Tests
         // What the update itself and the wait it is put into move.
         internal static readonly string[] s_waiting =
         {
-            "HeldUpdates", "_carriedReads", "SuspendingReader", "SuspendingRead", "SuspendedInTransition", "SuspendedPass",
+            "HeldUpdates", "_carriedReads", "SuspendingReader", "SuspendingRead", "SuspendedLane", "SuspendedPass",
             "NextCaughtErrorSequence", "NextCaptureSequence", "_firstCatch", "_isDirty", "Queue",
             "LanesRequestedSinceReset", "TransitionPendingSince", "_immediateOrder", "_immediateSet", "_delayedOrder",
             "_delayedEntries", "_delayedDue", "_drainBuffer", "_walk", "_pending", "_baseQueue", "ImmediateIntake",
@@ -56,7 +56,7 @@ namespace Velvet.Tests
             s_keyedTokens.Clear();
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; s_waiting names the walk that creates nodes as well.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which names the lane a render suspended in by its new name.
         [Test]
         public void Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains()
         {
@@ -99,7 +99,7 @@ namespace Velvet.Tests
                 Is.Empty);
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AReaderAGivenUpRenderMounted_When_TheRetryMountsItAgain_Then_ItTakesUpTheResourceItStarted()
         {
@@ -117,7 +117,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts()} starts={s_starts}", Is.EqualTo("host:1|read:5 starts=1"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AReaderAGivenUpRenderMounted_When_ALaterRenderDoesWithoutIt_Then_ItsResourceIsCancelled()
         {
@@ -135,7 +135,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts()} cancelled={s_token.IsCancellationRequested}", Is.EqualTo("host:2 cancelled=True"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AReaderAGivenUpRenderMounted_When_TheTreeUnmounts_Then_ItsResourceIsCancelled()
         {
@@ -154,7 +154,7 @@ namespace Velvet.Tests
                 Is.EqualTo("starts=1 cancelled=True"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AReaderAGivenUpTransitionMounted_When_AnUrgentRenderCommits_Then_ItsResourceIsKept()
         {
@@ -174,7 +174,7 @@ namespace Velvet.Tests
                 Is.EqualTo("host:0 other starts=1 cancelled=False"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AReadWhoseKeyAnUpdateChanged_When_TheUpdateIsGivenUp_Then_TheResourceOnScreenIsNotCancelled()
         {
@@ -189,7 +189,7 @@ namespace Velvet.Tests
                 Is.EqualTo("key 0:10 starts=2 cancelled=False"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AReadWhoseKeyAGivenUpUpdateChanged_When_TheUpdateIsTakenBack_Then_NothingIsReadAgain()
         {
@@ -205,7 +205,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts()} starts={s_starts}", Is.EqualTo("key 0:10 starts=2"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AReadWhoseKeyAGivenUpUpdateChanged_When_TheNewReadSettles_Then_TheRetryShowsItAndCancelsTheOld()
         {
@@ -222,7 +222,7 @@ namespace Velvet.Tests
                 Is.EqualTo("key 1:11 starts=2 cancelled=True"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AnUpdateADeferredValueFollows_When_ItIsGivenUp_Then_NoTransitionRenderIsLeftToMake()
         {
@@ -240,7 +240,7 @@ namespace Velvet.Tests
             Assert.That($"{renders}+{s_renders - renders}", Is.EqualTo("2+0"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed, and it does not read s_waiting, which did.
+        // GREEN_ON_BASE(refactor): only s_waiting changed, which this case does not read.
         [Test]
         public void Given_AGivenUpUpdateADeferredValueFollows_When_TheRetryCommits_Then_TheDeferredValueCatchesUp()
         {

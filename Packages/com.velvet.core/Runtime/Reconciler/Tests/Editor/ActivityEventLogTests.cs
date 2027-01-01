@@ -236,6 +236,24 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AHiddenDeferredValueWithAnInitialOne_When_TheValueChanges_Then_TheNextHiddenRenderTakesIt()
+        {
+            // Arrange
+            Mount(true, (hidden, v) => Activity(hidden, V.Component(DefersFromTheMount, v)));
+
+            // Act
+            Play(
+                Set("V", 1),
+                Show);
+
+            // Assert
+            Assert.That(Log, Is.EqualTo(Steps(
+                "render:Df=0,-1 render:Df=0,0",
+                "render:Df=1,-1 render:Df=1,1",
+                "render:Df=1,1")));
+        }
+
+        [Test]
         public void Given_AStoreSubscriber_When_TheStoreChangesWhileItIsHidden_Then_TheShowReadsItAndSubscribes()
         {
             // Arrange

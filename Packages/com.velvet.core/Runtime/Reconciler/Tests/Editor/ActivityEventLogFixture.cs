@@ -266,6 +266,13 @@ namespace Velvet.Tests
         }
 
         [Component(Compiler = false)]
+        protected static VNode DefersFromTheMount(int value)
+        {
+            EventLog.UseRender("Df", value + "," + Hooks.UseDeferredValue(value, -1));
+            return V.Div();
+        }
+
+        [Component(Compiler = false)]
         protected static VNode ConsumerRender(int _)
         {
             var value = Hooks.UseContext(s_context);

@@ -108,6 +108,8 @@ namespace Velvet.Tests
                 "The deferred commit leaves the child clean and neither tier holding it");
         }
 
+        // GREEN_ON_BASE(characterization): the base renders both in the first delayed drain, in this order, and the second has
+        // nothing left.
         [Test]
         public void Given_ATransitionAlreadyQueued_When_TheDelayedDrainAlsoFindsTheSubsumingPairQueued_Then_TheDeferredValueRendersBehindIt()
         {
@@ -117,7 +119,9 @@ namespace Velvet.Tests
             QueueParentAndChild();
             s_renderLog.Clear();
 
-            // Act — the delayed drain commits the immediate tier's queue before its own
+            // Act — the first delayed drain commits the immediate tier's queue before its own, and leaves the deferred
+            // value to the next
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert
