@@ -9,27 +9,26 @@ namespace Velvet
     // is what keeps its place among same-priority siblings across a keyed reorder.
     internal sealed class PanelFrameClock : IFrameClock
     {
-        internal static readonly PanelFrameClock Instance = new();
+        private readonly StyleAnimationScheduler _motion;
 
-        private PanelFrameClock()
-        {
-        }
+        // motion holds the clock the mount was given, which each subscription takes as it is made.
+        internal PanelFrameClock(StyleAnimationScheduler motion) => _motion = motion;
 
-        public IFrameSubscription Subscribe(HostInstance on, int priority, Action<float> onFrame, object? clock)
-            => new PanelSubscription(on.Element(), priority, onFrame, (MotionClock?)clock);
+        public IFrameSubscription Subscribe(HostInstance on, int priority, Action<float> onFrame)
+            => new PanelSubscription(on.Element(), priority, onFrame, _motion.Clock);
 
         private sealed class PanelSubscription : IFrameSubscription
         {
             private readonly VisualElement _host;
             private readonly Action<float> _onFrame;
-            private readonly MotionClock? _clock;
+            private readonly MotionClock _clock;
             private readonly EventCallback<AttachToPanelEvent> _onAttach;
             private readonly EventCallback<DetachFromPanelEvent> _onDetach;
             private UseFrameDispatcher? _dispatcher;
             private UseFrameDispatcher.Subscription? _subscription;
             private int _priority;
 
-            internal PanelSubscription(VisualElement host, int priority, Action<float> onFrame, MotionClock? clock)
+            internal PanelSubscription(VisualElement host, int priority, Action<float> onFrame, MotionClock clock)
             {
                 _host = host;
                 _priority = priority;
