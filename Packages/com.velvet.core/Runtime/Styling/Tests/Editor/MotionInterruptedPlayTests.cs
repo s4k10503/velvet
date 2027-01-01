@@ -6166,6 +6166,31 @@ namespace Velvet.Tests
             Assert.That(Blur(Second), Is.EqualTo(6f).Within(0.4f));
         }
 
+        // A timing of its own for the filter, which has Velvet's tween run a change of it on a Tween.
+        [TestCase("blur-[2px]", "app-soft")]
+        [TestCase("app-soft", "blur-[2px]")]
+        public void Given_ATweenWithATimingOfTheFilters_When_ItsPoseGivesAnotherBlurByARule_Then_ItGoesFromTheOneToTheOther(
+            string from, string to)
+        {
+            // Arrange
+            AttachSheet(".app-soft { filter: blur(10px); }");
+            (s_className, s_poses) = ("", Poses(from, to, ""));
+            s_transition = new StyleTransitionConfig
+            {
+                DurationSec = 2f, Easing = EasingMode.Linear,
+                PropertyOverrides = new[] { new StylePropertyTransition("filter", durationSec: 1f, easing: EasingMode.Linear) },
+            };
+            MountAtRest(Gestured);
+
+            // Act
+            SetLabel("visible");
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert
+            Assert.That(Blur(Second), Is.EqualTo(6f).Within(0.5f));
+        }
+
         private void SetClassName(string className)
         {
             s_className = className;

@@ -35,6 +35,7 @@ namespace Velvet
             // A class of the new pose can take an inline value of the pin's off the element.
             if (_pin is { } pinned) PresencePopLayoutPin.Pin(ClipPathLayoutBox.Of(_element), pinned);
             if (_filters) StyleFilterTransitionDriver.EndSwap(_element, _starts?.Filter);
+            StyleFilterTransitionDriver.YieldToARule(_element);
             if (_backdrop != null) BackdropFilterLayer.EndSwap(_backdrop, _starts?.Backdrop);
             MotionPoseSheets.EndBatch(_depth);
         }

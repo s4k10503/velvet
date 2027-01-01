@@ -908,7 +908,7 @@ namespace Velvet
             if (ExitBeside(in play, config) is { } carried)
             {
                 ReleaseHeld(element);
-                CancelExit(element);
+                CancelPending(_pendingExits, element, animateReversal: true);
                 PlayTransitionExit(in carried);
                 // On the exit's transitions, as the reconciler lands them behind a Tween exit.
                 landInline?.Invoke(true);
@@ -949,7 +949,7 @@ namespace Velvet
                 return;
             }
             // Cancel any existing exit animation.
-            CancelExit(element);
+            CancelPending(_pendingExits, element, animateReversal: true);
             PlayTransitionExit(in play);
         }
 
