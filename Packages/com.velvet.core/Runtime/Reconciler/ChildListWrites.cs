@@ -2429,9 +2429,6 @@ namespace Velvet
         internal static bool RecordSwap(VisualElement parent, VisualElement a, VisualElement b)
             => OfElements.RecordSwap(parent.AsInstance(), a.AsInstance(), b.AsInstance());
 
-        internal static bool StagesPatch(VisualElement element)
-            => OfElements.StagesPatch(element.AsInstance());
-
         internal static bool IsTakenOut(VisualElement element)
             => OfElements.IsTakenOut(element.AsInstance());
 
