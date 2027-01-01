@@ -518,12 +518,13 @@ namespace Velvet
 
         // A gesture channel holds slot: its value is protected from the swap, as Framer Motion keeps a value a gesture
         // state sets out of the element's animate and variants while the state is on.
-        public bool HoldsGesture(ArbitraryProperty slot)
+        public bool HoldsGesture(ArbitraryProperty slot) => !ForExit && ShowsGesture(slot);
+
+        // Whether an exit takes slot over from a gesture channel, whose value is then what it starts from.
+        public bool TakesFromGesture(ArbitraryProperty slot) => ForExit && ShowsGesture(slot);
+
+        private bool ShowsGesture(ArbitraryProperty slot)
         {
-            if (ForExit)
-            {
-                return false;
-            }
             var owner = Owner(slot);
             return StyleArbitraryValueResolver.HoldsGestureLayer(owner, slot)
                 || StyleArbitraryValueResolver.TryGetProjection(owner)?.HoldsGesture(StyleArbitraryLonghands.Of(slot)) == true;

@@ -6035,6 +6035,28 @@ namespace Velvet.Tests
             Assert.That(Math.Abs(hovered - 1f) < 1e-3f ? shown / (blur ? 8f : 0.5f) : float.NaN, Is.EqualTo(0f).Within(0.2f));
         }
 
+        [TestCase("opacity-[0.5]", "opacity-[1]", "opacity-[0]", 0.25f)]
+        [TestCase("scale-[2]", "scale-[1]", "scale-[0]", 1f)]
+        [TestCase("w-[200px]", "w-[100px]", "w-[0px]", 100f)]
+        public void Given_AMotionAHoverMoves_When_ABezierExitIsHalfWay_Then_ItIsHalfWayFromTheHoversToTheExits(
+            string hover, string pose, string gone, float halfWay)
+        {
+            // Arrange
+            (s_gesture, s_poses) = (hover, Poses("", pose, gone, Exit(TransitionType.Bezier)));
+            MountAtRest(GesturedLeaving);
+            Send<PointerOverEvent>(Second);
+            Frame(2000);
+
+            // Act
+            Remove();
+            Frame(500);
+
+            // Assert
+            var style = Second.resolvedStyle;
+            var shown = hover[0] switch { 'o' => style.opacity, 's' => style.scale.value.x, _ => style.width };
+            Assert.That(shown / halfWay, Is.EqualTo(1f).Within(0.1f));
+        }
+
         private VisualElement HoveredLeaving(TransitionType type)
         {
             s_gesture = "opacity-[0.5]";

@@ -481,12 +481,14 @@ namespace Velvet
             }
         }
 
-        // A slot a running play or a native transition is moving starts from the value on screen; the swapped-out
+        // A slot a running play, a native transition or a gesture has starts from the value on screen; the swapped-out
         // class value is where that slot rests, not where it is.
         private static bool HoldsExplicitStart(MotionSlotContext? context, bool swapped, ArbitraryProperty slot)
             => context == null
-                || (swapped && (context.FromRest
-                    || (!context.DrivenByLivePlay(slot) && !context.NativeTransitionRunning(slot))));
+                || (swapped && (context.FromRest || !StartsFromShown(context, slot)));
+
+        private static bool StartsFromShown(MotionSlotContext context, ArbitraryProperty slot)
+            => context.DrivenByLivePlay(slot) || context.NativeTransitionRunning(slot) || context.TakesFromGesture(slot);
 
         private readonly struct SideScan
         {
