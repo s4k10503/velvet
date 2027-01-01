@@ -38,12 +38,12 @@ namespace Velvet
         // entirely in what the live class list added, which a comparison here could not see.
         internal void ApplySkewOnPatch(VisualElement element, string[] newClassNames, bool classesChanged)
         {
-            if (_ctx.SkewDriven.ContainsKey(element))
+            if (_ctx.Host.Paint.SkewDriven.ContainsKey(element))
             {
                 SettleDriven(element, newClassNames, classesChanged);
                 return;
             }
-            var transformed = _ctx.SkewTransformed.TryGetValue(element, out var owner);
+            var transformed = _ctx.Host.Paint.SkewTransformed.TryGetValue(element, out var owner);
             var has = StyleSkewClass.HasSkewClass(newClassNames)
                 && StyleSkewClass.TryGetWinningSkewClasses(newClassNames, out _, out _);
             if (!has && !transformed)
@@ -72,8 +72,8 @@ namespace Velvet
         private void SettleDriven(VisualElement element, string[] classNames, bool classesChanged)
         {
             StyleSkewClass.TryExtract(classNames, out var landing);
-            _ctx.SkewDriven[element] = (landing.XDeg, landing.YDeg);
-            _ctx.SkewTransformed[element] = (landing.SourceX, landing.SourceY);
+            _ctx.Host.Paint.SkewDriven[element] = (landing.XDeg, landing.YDeg);
+            _ctx.Host.Paint.SkewTransformed[element] = (landing.SourceX, landing.SourceY);
             if (classesChanged)
             {
                 AuthoredTransform.Resync(element);
@@ -86,7 +86,7 @@ namespace Velvet
         internal void Drive(VisualElement element, float? xDeg, float? yDeg, object? play = null)
         {
             var drives = _drives.GetOrCreateValue(element);
-            if (!_ctx.SkewDriven.ContainsKey(element)) drives.Clear();
+            if (!_ctx.Host.Paint.SkewDriven.ContainsKey(element)) drives.Clear();
             var at = IndexOf(drives, play ?? this);
             if (at < 0)
             {
@@ -96,12 +96,12 @@ namespace Velvet
             {
                 drives[at] = (play ?? this, xDeg, yDeg);
             }
-            if (!_ctx.SkewDriven.TryGetValue(element, out var resting))
+            if (!_ctx.Host.Paint.SkewDriven.TryGetValue(element, out var resting))
             {
                 AuthoredTransform.TryGetSkew(element, out var restingX, out var restingY);
                 resting = (restingX, restingY);
-                _ctx.SkewDriven[element] = resting;
-                _ctx.SkewTransformed.TryAdd(element, (null, null));
+                _ctx.Host.Paint.SkewDriven[element] = resting;
+                _ctx.Host.Paint.SkewTransformed.TryAdd(element, (null, null));
             }
             Show(element, drives, resting);
         }
@@ -136,7 +136,7 @@ namespace Velvet
                 if (at >= 0) drives.RemoveAt(at);
                 if (drives.Count == 0) _drives.Remove(element);
             }
-            if (!_ctx.SkewDriven.TryGetValue(element, out var resting))
+            if (!_ctx.Host.Paint.SkewDriven.TryGetValue(element, out var resting))
             {
                 return;
             }
@@ -144,11 +144,11 @@ namespace Velvet
             var y = landedYDeg ?? resting.Y;
             if (drives is { Count: > 0 })
             {
-                _ctx.SkewDriven[element] = (x, y);
+                _ctx.Host.Paint.SkewDriven[element] = (x, y);
                 Show(element, drives, (x, y));
                 return;
             }
-            _ctx.SkewDriven.Remove(element);
+            _ctx.Host.Paint.SkewDriven.Remove(element);
             if (x == 0f && y == 0f)
             {
                 ClearTransform(element);
@@ -159,7 +159,7 @@ namespace Velvet
 
         private void WriteTransform(VisualElement element, SkewSpec spec)
         {
-            _ctx.SkewTransformed[element] = (spec.SourceX, spec.SourceY);
+            _ctx.Host.Paint.SkewTransformed[element] = (spec.SourceX, spec.SourceY);
             AuthoredTransform.Engage(element, spec.XDeg, spec.YDeg);
             // The shape the element is picked by (SkewPickRegion); any other element type picks by its rectangle.
             if (element is ISkewPickTarget target)
@@ -170,7 +170,7 @@ namespace Velvet
 
         private void ClearTransform(VisualElement element)
         {
-            _ctx.SkewTransformed.Remove(element);
+            _ctx.Host.Paint.SkewTransformed.Remove(element);
             AuthoredTransform.Release(element);
             if (element is ISkewPickTarget target)
             {

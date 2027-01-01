@@ -36,7 +36,7 @@ namespace Velvet.Tests
             using var mounted = MountHost(_ => V.Label(name: "leaf", className: "hover:bg-red-500", text: "x"),
                 out var scheduler, out var ctx);
             var leaf = _root.Q<Label>("leaf");
-            Assume.That(ctx.VariantManipulators.ContainsKey(leaf), Is.True,
+            Assume.That(ctx.Host.Styling.VariantManipulators.ContainsKey(leaf), Is.True,
                 "Precondition: the hover: leaf is tracked while mounted");
 
             // Act — the leaf is removed by a reconcile.
@@ -44,7 +44,7 @@ namespace Velvet.Tests
             scheduler.DrainImmediateForTest();
 
             // Assert — it is dropped from the variant-manipulator tracking dictionary (no leak).
-            Assert.IsFalse(ctx.VariantManipulators.ContainsKey(leaf));
+            Assert.IsFalse(ctx.Host.Styling.VariantManipulators.ContainsKey(leaf));
         }
 
         // dark: → ConditionalVariantManipulators + static event unsubscribe
@@ -56,7 +56,7 @@ namespace Velvet.Tests
             using var mounted = MountHost(_ => V.Label(name: "leaf", className: "dark:bg-black", text: "x"),
                 out var scheduler, out var ctx);
             var leaf = _root.Q<Label>("leaf");
-            Assume.That(ctx.ConditionalVariantManipulators.ContainsKey(leaf), Is.True,
+            Assume.That(ctx.Host.Styling.ConditionalVariantManipulators.ContainsKey(leaf), Is.True,
                 "Precondition: the dark: leaf is tracked while mounted");
 
             // Act — the leaf is removed by a reconcile.
@@ -64,7 +64,7 @@ namespace Velvet.Tests
             scheduler.DrainImmediateForTest();
 
             // Assert — it is dropped from the conditional-variant tracking dictionary.
-            Assert.IsFalse(ctx.ConditionalVariantManipulators.ContainsKey(leaf));
+            Assert.IsFalse(ctx.Host.Styling.ConditionalVariantManipulators.ContainsKey(leaf));
         }
 
         [Test]
@@ -98,7 +98,7 @@ namespace Velvet.Tests
                 }),
                 out var scheduler, out var ctx);
             var leaf = _root.Q<Label>("leaf");
-            Assume.That(ctx.RelationalVariantManipulators.ContainsKey(leaf), Is.True,
+            Assume.That(ctx.Host.Styling.RelationalVariantManipulators.ContainsKey(leaf), Is.True,
                 "Precondition: the group-hover: leaf is tracked while mounted");
 
             // Act — the leaf is removed by a reconcile.
@@ -106,7 +106,7 @@ namespace Velvet.Tests
             scheduler.DrainImmediateForTest();
 
             // Assert — it is dropped from the relational-variant tracking dictionary.
-            Assert.IsFalse(ctx.RelationalVariantManipulators.ContainsKey(leaf));
+            Assert.IsFalse(ctx.Host.Styling.RelationalVariantManipulators.ContainsKey(leaf));
         }
 
         // dark:hover: / hover:dark: → StackedVariantManipulators
@@ -228,9 +228,9 @@ namespace Velvet.Tests
                 "Precondition: the two renders carry distinct (content-identical) class array instances");
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), oldTree);
             var leaf = scope.Root[0];
-            Assume.That(scope.Reconciler.Context.VariantManipulators.ContainsKey(leaf), Is.True,
+            Assume.That(scope.Reconciler.Context.Host.Styling.VariantManipulators.ContainsKey(leaf), Is.True,
                 "Precondition: the hover: leaf is tracked while mounted");
-            var manipulator = scope.Reconciler.Context.VariantManipulators[leaf];
+            var manipulator = scope.Reconciler.Context.Host.Styling.VariantManipulators[leaf];
             var payloadsBefore = HoverPayloadsOf(manipulator);
 
             // Act — patch with the content-identical, freshly allocated class array.
@@ -255,14 +255,14 @@ namespace Velvet.Tests
             var newTree = new VNode[] { V.Label(name: "leaf", className: "flex", text: "x") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), oldTree);
             var leaf = scope.Root[0];
-            var trackedBefore = scope.Reconciler.Context.VariantManipulators.ContainsKey(leaf);
+            var trackedBefore = scope.Reconciler.Context.Host.Styling.VariantManipulators.ContainsKey(leaf);
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, oldTree, newTree);
 
             // Assert
             Assert.That(
-                (trackedBefore, ReferenceEquals(scope.Root[0], leaf), scope.Reconciler.Context.VariantManipulators.ContainsKey(leaf)),
+                (trackedBefore, ReferenceEquals(scope.Root[0], leaf), scope.Reconciler.Context.Host.Styling.VariantManipulators.ContainsKey(leaf)),
                 Is.EqualTo((true, true, false)));
         }
     }

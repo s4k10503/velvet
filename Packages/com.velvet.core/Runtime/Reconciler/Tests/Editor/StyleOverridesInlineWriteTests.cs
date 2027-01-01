@@ -174,7 +174,7 @@ namespace Velvet.Tests
 
             // Assert — the bake exists, so a hidden image is the override's doing.
             var element = root.ElementAt(0);
-            var baked = reconciler.Context.GradientBackgrounds.TryGetValue(element, out var gradient)
+            var baked = reconciler.Context.Host.Paint.GradientBackgrounds.TryGetValue(element, out var gradient)
                 && gradient.Texture != null;
             Assert.That((baked, element.resolvedStyle.backgroundImage.texture == null,
                     element.style.backgroundRepeat.keyword != StyleKeyword.Null),

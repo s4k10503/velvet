@@ -400,11 +400,6 @@ namespace Velvet
         public ReconcilerBufferPool BufferPool { get; }
 
         public WalkTable<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
-        public Dictionary<VisualElement, StyleGestureClassManipulator> GestureManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleVariantManipulator> VariantManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleConditionalVariantManipulator> ConditionalVariantManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleContainerVariantManipulator> ContainerVariantManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleRelationalVariantManipulator> RelationalVariantManipulators { get; } = new();
         // The panels this context renders onto, followed for the changes its own passes do not make.
         public RelationalTreeWatch RelationalTreeWatch { get; }
 
@@ -430,111 +425,6 @@ namespace Velvet
             while (WrapperToInnerMap.TryGetValue(row, out var inner)) row = inner;
             return row;
         }
-
-        // Structural variants (first:/last:/odd:/even:/only:/[&:nth-child(N)]:) declared on a CHILD but
-        // evaluated against its position among siblings. Each such child registers its parsed rules here at
-        // config time; the container's post-children pass (ApplyStructuralVariants) re-derives every rule's
-        // match from the live sibling order. Cleared on element cleanup / reconciler dispose.
-        public ElementSideTable<List<(StyleStructuralKind Kind, int N, string[] Payloads,
-            int[] Declarations, long Priority)>> StructuralVariants { get; } = new();
-
-        // has-[:checked]: / has-[:focus]: — an element styled by an event-driven descendant condition. The
-        // manipulator lives on the element and listens to bubbling descendant events (ChangeEvent<bool> for
-        // checked, FocusIn/Out for focus-within). Mirrors VariantManipulators. The has-[.class]: form is NOT
-        // here — it is a side-table (HasClassVariants) re-evaluated by the container post-children pass.
-        public Dictionary<VisualElement, StyleHasVariantManipulator> HasVariantManipulators { get; } = new();
-
-        // What RelationalTreeWatch's poll asks for a checked value (ICheckedReader): the bool control of each checked:
-        // consumer, each bool control or source a stacked checked or peer-checked inner hooks, every bool source a peer
-        // binding hooks whatever its payloads, and each has-[:checked]: element whose last scan found a control under it.
-        public HashSet<ICheckedReader> CheckedReaders { get; } = new();
-
-        // has-[.class]: — an element styled when one of its DESCENDANTS carries the named class. Unlike the
-        // event-driven has- forms there is no signal to listen to, so each such element registers its parsed
-        // (className, payload) rules here at config time; the element's own post-children pass
-        // (ApplyHasClassVariants, the same hook ApplyStructuralVariants uses but with the element as subject)
-        // re-derives every rule from a fresh descendant query, so a child added / removed re-derives it.
-        // Cleared on element cleanup / reconciler dispose.
-        public ElementSideTable<List<FiberNodePatcher.HasClassRule>> HasClassVariants { get; } = new();
-
-        // data-[key=value]: / data-[key]: / aria-[...]: — an element styled by its OWN carried attribute
-        // values (UI Toolkit has no HTML attributes, so the element supplies them via the Data / Aria props).
-        // Two side-tables, both keyed by the element:
-        //   DataAttributes — the live attribute store, namespaced by an "data:"/"aria:" key prefix so one map
-        //     holds both families. Updated on mount and on the props (DiffProps) path; the single source the
-        //     variant matches against.
-        //   AttributeVariants — the parsed (namespace, key, expectedValue, payload) rules, registered at
-        //     config time from the class list, re-evaluated against DataAttributes whenever the class list OR
-        //     the attribute store changes. There is no UI-Toolkit signal to listen to (no attribute-changed
-        //     event), so the props path drives the re-evaluation, mirroring the has-[.class]: side-table.
-        // Both cleared on element cleanup / reconciler dispose.
-        public ElementSideTable<Dictionary<string, string>> DataAttributes { get; } = new();
-        public ElementSideTable<List<(StyleAttributeNamespace Ns, string Key, string? ExpectedValue,
-            string[] Payloads, int[] Declarations)>> AttributeVariants { get; } = new();
-
-        // supports-[prop:value]: — an element styled by a CSS feature query. UI Toolkit targets one fixed
-        // engine, so a feature query is STATIC: a well-formed token is always-applied (see
-        // StyleSupportsVariantClass). There is no reactive signal and nothing to re-derive, so this table
-        // exists only to remember the applied payloads: it is written once at config time (payload applied
-        // immediately, always-on) and read solely so a later class-list change can clear the prior payload
-        // before re-deriving. Cleared on element cleanup / reconciler dispose.
-        public ElementSideTable<List<(string[] Payloads, int[] Declarations)>> SupportsVariants { get; } = new();
-
-        // The element's own custom-property tokens as FiberNodePatcher.ApplyCustomPropertyConfig last applied them,
-        // so a class-list change toggles only the ones that moved. Cleared on element cleanup / reconciler dispose.
-        public ElementSideTable<List<(string Core, long Priority, int Declaration, int Order)>> CustomPropertyClasses { get; } = new();
-
-        // text-transform / text-decoration / whitespace-pre-line / leading-* (uppercase / underline / … / the
-        // pre-line collapse / line-height). UI Toolkit has no property for any of them, so they are realised
-        // in the string the leaf shows (StyleTextEffectResolver). StylingState.TextEffects holds each element's OWN
-        // parsed effect (the cascade source, now four axes — Leading rides the same table, see LeadingUnit);
-        // TextRawText holds the text the app gave, captured at the text-set seams so the effect re-applies
-        // idempotently. TextWhitespaceOwned is set-shaped (a Dictionary with a trivial bool
-        // value): presence means this element's CURRENT inline style.whiteSpace was written by the resolver
-        // itself, so a later resolve that writes nothing clears only what the resolver owns — never a
-        // value set directly by other means (e.g. a refCallback, a pattern the framework treats as legitimate
-        // — see RefCallbacks below). All of them are pure (teardown = Remove(element)).
-        public ElementSideTable<string> TextRawText { get; } = new();
-        public ElementSideTable<bool> TextWhitespaceOwned { get; } = new();
-
-        // The string a text leaf shows when the resolver has handed the engine one other than the leaf's text
-        // (StyleTextEffectResolver.ShowText), with the text it was made from. Absent while the leaf shows its
-        // text. Pure too.
-        public ElementSideTable<(string Raw, string Shown)> TextRendered { get; } = new();
-
-        // Pure, and set-shaped like TextWhitespaceOwned: presence means the reconciler made this
-        // element for a TextNode, so its own reconcile applies no class of its own — ever, not merely not
-        // yet. That is what lets the variant re-sync resolve a parent's [&>*]: payload for it from the
-        // payload alone: for every other element an absent reconciled array means "its own pass has not run
-        // yet", and resolving without it would overwrite the font or leading that element declares. Written
-        // at the TextNode text-set seam (StyleTextEffectResolver.OnTextSet), which the Text-prop seam
-        // (CaptureRaw) deliberately does not share.
-        public ElementSideTable<bool> TextNodeElements { get; } = new();
-
-        // The claims on the [&>*]: walk's payload, beside the two per-child claim tables of StylingState. An arbitrary
-        // payload does not need the two containers to carry the same token: an inline layer is keyed by property and
-        // priority, so [&>*]:w-[8px] takes [&>*]:w-[12px]'s layer away.
-        public ElementSideTable<Manipulator> ChildVariantOwners { get; } = new();
-
-        // The one table for this subsystem that is NOT pure, backing the Decoration axis's Overline value
-        // specifically:
-        // UI Toolkit rich text has no overline tag (unlike Underline/LineThrough, which rewrite the string
-        // with <u>/<s>), so Overline is realised as a generateVisualContent PAINT binding on the leaf
-        // TextElement instead — see TextOverlineBinding / TextOverlineSilhouette. Unlike the pure
-        // tables above, an entry here owns a live delegate subscription (like ShadowBindings and
-        // BorderStyleBindings below), so it is deliberately NOT enrolled in _pureElementSideTables —
-        // FiberElementCleaner detaches the callback explicitly before an element is torn down or returned to
-        // the pool, mirroring exactly how those paint bindings are swept.
-        public Dictionary<VisualElement, TextOverlineBinding> TextOverlineBindings { get; } = new();
-
-        // Elements declaring an em or percentage leading-[…], each with the probe reading its font size. Not
-        // pure for the reason TextOverlineBindings is not: an entry owns live callbacks, which
-        // FiberElementCleaner detaches.
-        public Dictionary<VisualElement, LeadingLengthProbe> LeadingLengthProbes { get; } = new();
-
-        // Text leaves whose shown string differs from their text, each with the callback that notices what it
-        // was built under moving (TextShownWatch). Not pure for the same reason: FiberElementCleaner detaches it.
-        public Dictionary<VisualElement, TextShownWatch> TextShownWatches { get; } = new();
 
         // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
         // store / supports- / Motion applied-classes) — those whose teardown is a plain Remove(element): no
@@ -748,7 +638,7 @@ namespace Velvet
                     var priority = StyleLayerPriority.Stack(outerPriority, innerPriority);
                     m = new StyleStackedVariantManipulator(this, innerKind, innerName,
                         new string?[] { leafPayload }, priority, declaration);
-                    m.SeedInner(VariantManipulators.TryGetValue(target, out var local)
+                    m.SeedInner(Host.Styling.VariantManipulators.TryGetValue(target, out var local)
                         ? local.Holds(innerKind)
                         : StyleVariantManipulator.LiveHolds(target, innerKind));
                     AddStackedVariant(key, m);
@@ -784,31 +674,8 @@ namespace Velvet
         }
 
         public Dictionary<VisualElement, StyleGapManipulator> GapManipulators { get; } = new();
-        public Dictionary<VisualElement, StyleCompositeFlowManipulator> CompositeFlowManipulators { get; } = new();
         public Dictionary<VisualElement, StyleDivideManipulator> DivideManipulators { get; } = new();
         public Dictionary<VisualElement, StyleGridManipulator> GridManipulators { get; } = new();
-        // The line-breaking manipulator of each text leaf whose resolved text-wrap-style is balance or pretty
-        // (StyleTextEffectResolver attaches it). Mirrors GapManipulators / GridManipulators; removed on
-        // cleanup / dispose.
-        public Dictionary<VisualElement, StyleTextBalanceManipulator> TextBalanceManipulators { get; } = new();
-        // The automatic minimum size of a text flex item, one per Label / Button the reconciler creates.
-        // Removed on cleanup / dispose like the manipulators above.
-        public Dictionary<VisualElement, StyleFlexMinSizeManipulator> FlexMinSizeManipulators { get; } = new();
-
-        internal void RescanFlexMinSize(VisualElement element)
-        {
-            if (FlexMinSizeManipulators.TryGetValue(element, out var manipulator))
-            {
-                manipulator.Rescan();
-            }
-        }
-        // Each element whose own class list carries pointer-events-none or pointer-events-auto. Not a pure
-        // side-table: a scope holds picking off across a subtree, released on cleanup / dispose.
-        public Dictionary<VisualElement, PointerEventsScope> PointerEventsScopes { get; } = new();
-        // Above zero from the start of Reconciler.FinishTopLevelPass until the pointer-events walk near its end. In
-        // that span SharedReconcileDepth is already back at zero, while the relational retarget can still toggle
-        // payloads that request a walk (PointerEventsScope.RequestSyncAll).
-        internal int PointerEventsWalkHeld { get; set; }
 
         // Elements a VARIANT currently has a gate token toggled onto, keyed by that element. A gate token is
         // one whose mere presence in a class array decides what a class-driven pass builds; the families are
@@ -824,11 +691,6 @@ namespace Velvet
         // / conditional / relational / child / stacked / has-), since any of them can carry such a payload. A
         // pure side-table (teardown is a plain Remove), so it is enrolled in _pureElementSideTables.
         public ElementSideTable<VariantGateState> VariantGateClasses { get; } = new();
-
-        // The family each element's font layer named or inherited (FiberFontScope). Families is a pure side-table,
-        // enrolled below. Inheritors is not, for the reason TextOverlineBindings is not: an entry holds a class, a sheet
-        // and a callback on its element, which FiberElementCleaner and Reconciler.Dispose take off (Forget, ForgetAll).
-        internal FiberFontScope FontScope { get; } = new();
 
         // Hook to re-run every class-driven pass a variant payload can change (the layout manipulators and
         // the paint layers) against the element's current class source, set by FiberNodePatcher.
@@ -1039,13 +901,6 @@ namespace Velvet
         // cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
 
-        // The theme names this mount's sheets declare (StyleThemeTokens), null before the first reading.
-        internal StyleThemeTokens.Scope? ThemeScope { get; set; }
-
-        // The class list last written to each element holding a class a theme variable can reach. A pure side-table,
-        // enrolled in _pureElementSideTables.
-        internal ElementSideTable<StyleThemeTokens.ThemedClassList> ThemedClasses { get; } = new();
-
         // Per-Motion-element hold on a pending tween swap's inline-resolved tokens (see MotionHeldInline). A
         // pure side-table, enrolled in _pureElementSideTables.
         public ElementSideTable<MotionHeldInline> MotionHeldInline { get; } = new();
@@ -1133,109 +988,6 @@ namespace Velvet
         // has none left.
         public Dictionary<VisualElement, LayoutIdProjection> LayoutIdProjections { get; } = new();
         public Dictionary<VisualElement, IVisualElementScheduledItem> LayoutIdFrames { get; } = new();
-
-        // Per-element box-shadow bookkeeping for the shadow-* className layer, keyed by the element
-        // itself — the shadow needs NO structural wrapper. Like gradient, the shadow is painted
-        // by the element's own generateVisualContent (BoxShadowSilhouette draws the baked shadow texture
-        // BEHIND the content, bleeding outside the box), so it composes as a paint, not a wrapper —
-        // matching CSS box-shadow (non-structural: it neither alters layout nor escapes a transform on the
-        // element). Maintained by FiberNodePatcher's shadow methods and torn down by FiberElementCleaner.
-        public Dictionary<VisualElement, BoxShadowBinding> ShadowBindings { get; } = new();
-
-        // Per-element clip-path bookkeeping for the clip-path-* className layer, keyed by the INNER
-        // (real) element. An entry means the element is wrapped in a stencil-masking clip wrapper
-        // (also present in WrapperToInnerMap) whose baked VectorImage must be destroyed when the
-        // element is cleaned up or the clip class is removed. Maintained by FiberNodePatcher's
-        // clip-path methods and torn down by FiberElementCleaner. The shadow paint is suppressed
-        // while a clip is active (CSS clip-path clips the box-shadow too), but that is a paint gate,
-        // not a wrapper conflict — the clip wrapper still hosts a now-paint-shadow inner fine.
-        public WalkTable<VisualElement, ClipPathBinding> ClipPathBindings { get; } = new();
-
-        // Hook to re-resolve a clipped element's mask from its live class list, set by FiberNodePatcher.
-        // StyleVariantPayload.Apply invokes it after toggling a clip-path payload on a state change
-        // (hover:clip-path-[…] etc.) — a clip class toggle alone does nothing (UITK has no clip-path
-        // property), so the clip wrapper's mask must be re-derived. Null until the patcher wires it.
-        public System.Action<VisualElement> ClipPathReResolve { get; set; } = null!;
-
-        // Per-element ring-* / outline-* bookkeeping, keyed by the element itself. An entry means a
-        // native-border overlay painting the outset (or inset) band is hosted as a reconciler-invisible
-        // sibling of the element (RingOverlay). No GPU resource to dispose (unlike clip), but cleanup must
-        // still remove the overlay from the hierarchy: it lives in the element's parent, so it does not leave
-        // with the element's own subtree. Suppressed by an active clip-path-* (CSS clip-path clips an outline)
-        // — a suppression gate, not a competition for a wrapper, since this layer adds none.
-        public Dictionary<VisualElement, RingBinding> RingBindings { get; } = new();
-
-        // Elements whose ring overlay still needs a host, drained at the top-level reconcile boundary
-        // (Reconciler.FinishTopLevelPass, shared with ContinueReconcile so a time-sliced pass places its
-        // bands at the slice that finishes it) — the first point at which an element created during it is in its
-        // final parent. A create-time attach cannot place the overlay itself: the factory returns the element
-        // for the caller to insert, so element.parent is still null while the binding is being built.
-        public List<VisualElement> PendingRingPlacements { get; } = new();
-
-        // Per-element backdrop-* bookkeeping (BackdropFilterLayer), every entry placed again where
-        // PendingRingPlacements drains. The layer lives in the element's parent, so cleanup has to remove it.
-        public Dictionary<VisualElement, BackdropBinding> BackdropBindings { get; } = new();
-
-        // The elements whose inline rotate and scale slots carry their skew (FiberSkewApplier), by the skew classes
-        // that won on each axis. A pure side-table, enrolled in _pureElementSideTables.
-        public ElementSideTable<(string? X, string? Y)> SkewTransformed { get; } = new();
-
-        // The angles the classes resolve to for an element whose skew a motion play is drawing, which the play's
-        // channels run toward and away from (FiberSkewApplier.Drive). A pure side-table, enrolled in
-        // _pureElementSideTables.
-        public ElementSideTable<(float X, float Y)> SkewDriven { get; } = new();
-
-        // The holds Motion plays take on an element's paint layers (FiberPaintLeases). Set by the wrapper-element
-        // appliers, which own the layers' appliers.
-        public FiberPaintLeases? PaintLeases { get; set; }
-
-        // Dashed / dotted border outline per element (border-dashed / border-dotted), keyed by the element
-        // itself — the outline is painted by the element's own generateVisualContent with no
-        // wrapper (only the border color is suppressed; the fill and width are untouched). Defers to the
-        // shadow when it owns the face. Maintained by FiberWrapperElementAppliers' border-style methods
-        // and torn down by FiberElementCleaner / Reconciler.Dispose.
-        public Dictionary<VisualElement, BorderStyleBinding> BorderStyleBindings { get; } = new();
-
-        // Active gradient background per element (bg-gradient-to-* + from/via/to). Keyed by the element
-        // itself — the gradient is baked to a texture set as the element's own background-image, no
-        // wrapper. The stored spec lets the patch path skip a redundant re-bake, and cleanup clears the
-        // background-image so a pooled element cannot ghost a prior gradient. The binding also holds the
-        // geometry watch a gradient laid out over the box's proportions needs, which cleanup removes.
-        public Dictionary<VisualElement, GradientBinding> GradientBackgrounds { get; } = new();
-
-        // Per-element animate-* motion (animate-gradient / -shimmer / -hue). Keyed by the element itself — the
-        // motion drives the element's own inline style (a background-position pan or a hue-rotate filter) with
-        // no wrapper. The binding holds a recurring scheduled tick, so cleanup must PAUSE it (unlike the pure
-        // side-tables); FiberElementCleaner / Reconciler.Dispose call StyleAnimateDriver.Detach.
-        public Dictionary<VisualElement, StyleAnimateBinding> AnimationBindings { get; } = new();
-
-        // Per-element filter-* transition (the transition-filter class), keyed by the element itself — the tween
-        // drives the element's own inline filter with no wrapper. The binding holds a one-shot scheduled tick,
-        // so cleanup must PAUSE it (unlike the pure side-tables); FiberElementCleaner / Reconciler.Dispose call
-        // StyleFilterTransitionDriver.Detach. The driver's own ConditionalWeakTable is the lookup the resolver
-        // uses during event callbacks (no context there); this dictionary mirrors the bindings made for
-        // transition-filter so the dispose sweep can enumerate them (a CWT is not enumerable).
-        public Dictionary<VisualElement, StyleFilterTransitionBinding> FilterTransitionBindings { get; } = new();
-
-        // Per-SceneView-element bookkeeping (V.SceneView), keyed by the element itself. The binding
-        // owns a live resource pair — the framework-created RenderTexture and the camera targeting it —
-        // so it is NOT a pure side-table: FiberElementCleaner releases both ends on element teardown
-        // (geometry callback unregistered, camera politely untargeted, texture destroyed) and
-        // Reconciler.Dispose sweeps any binding still live at root disposal.
-        public Dictionary<VisualElement, SceneViewBinding> SceneViewBindings { get; } = new();
-
-        // Per-Particles-element bookkeeping (V.Particles), keyed by the element itself. The binding
-        // owns a live GameObject — the hidden simulation host cloned from the source effect — plus a
-        // painter callback and a repaint tick, so it is NOT a pure side-table: FiberElementCleaner
-        // destroys the host on element teardown and Reconciler.Dispose sweeps any binding still live
-        // at root disposal.
-        public Dictionary<VisualElement, ParticlesBinding> ParticlesBindings { get; } = new();
-
-        // Per-Anchored-element bookkeeping (V.Anchored), keyed by the element itself. The binding owns a
-        // live resource — the recurring per-frame projection tick (AnchoredDriver) — so it is NOT a pure
-        // side-table: FiberElementCleaner pauses the tick on element teardown and Reconciler.Dispose sweeps
-        // any binding still live at root disposal.
-        public Dictionary<VisualElement, AnchoredBinding> AnchoredBindings { get; } = new();
 
         // Per-focus-scope bookkeeping (FiberElementProps.FocusScope / V.FocusScope), keyed by the scope
         // root element, or by a V.FocusScope's start sentinel. The binding owns a registered AttachToPanelEvent callback (AutoFocus / lazy
@@ -3815,16 +3567,9 @@ namespace Velvet
             HostCommit = new HostCommitQueue(this);
             _pendingRefAttachesLog = new(_pendingRefAttaches);
             _pendingCompletionsLog = new(PendingCompletions);
-            _pureElementSideTables.Enroll(StructuralVariants);
             _pureElementSideTables.Enroll(WalkPlaces);
             _pureElementSideTables.Enroll(ElementNodes);
-            _pureElementSideTables.Enroll(HasClassVariants);
-            _pureElementSideTables.Enroll(AttributeVariants);
-            _pureElementSideTables.Enroll(DataAttributes);
-            _pureElementSideTables.Enroll(SupportsVariants);
-            _pureElementSideTables.Enroll(CustomPropertyClasses);
             _pureElementSideTables.Enroll(MotionAppliedClasses);
-            _pureElementSideTables.Enroll(ThemedClasses);
             _pureElementSideTables.Enroll(MotionHeldInline);
             _pureElementSideTables.Enroll(MotionInlineExits);
             _pureElementSideTables.Enroll(MotionChildLabel);
@@ -3835,16 +3580,9 @@ namespace Velvet
             _pureElementSideTables.Enroll(LayoutIdFollows);
             _pureElementSideTables.Enroll(LayoutIdExiting);
             _pureElementSideTables.Enroll(LayoutIdRestored);
-            _pureElementSideTables.Enroll(SkewTransformed);
-            _pureElementSideTables.Enroll(SkewDriven);
             Host.Styling.Enroll(_pureElementSideTables);
-            _pureElementSideTables.Enroll(TextRawText);
-            _pureElementSideTables.Enroll(TextWhitespaceOwned);
-            _pureElementSideTables.Enroll(TextRendered);
-            _pureElementSideTables.Enroll(TextNodeElements);
-            _pureElementSideTables.Enroll(ChildVariantOwners);
+            Host.Paint.Enroll(_pureElementSideTables);
             _pureElementSideTables.Enroll(VariantGateClasses);
-            _pureElementSideTables.Enroll(FontScope.Families);
             _pureElementSideTables.Enroll(ZLayerHosts);
             _pureElementSideTables.Enroll(ZLayerMembers);
             _pureElementSideTables.Enroll(StackingFacts);

@@ -74,7 +74,7 @@ namespace Velvet
             {
                 return;
             }
-            if (ctx.PointerEventsWalkHeld > 0)
+            if (ctx.Host.Styling.PointerEventsWalkHeld > 0)
             {
                 return;
             }
@@ -129,11 +129,11 @@ namespace Velvet
 
         internal static void SyncAll(ReconcilerContext ctx)
         {
-            if (ctx.PointerEventsScopes.Count == 0)
+            if (ctx.Host.Styling.PointerEventsScopes.Count == 0)
             {
                 return;
             }
-            foreach (var scope in ctx.PointerEventsScopes.Values)
+            foreach (var scope in ctx.Host.Styling.PointerEventsScopes.Values)
             {
                 scope.Sync();
             }
@@ -147,7 +147,7 @@ namespace Velvet
             {
                 // MUTANT_SURVIVES(equivalent, clause removed): a scope of this context was walked by SyncAll just
                 // before, and walking it again over the same tree takes and drops nothing.
-                if (s_roots.TryGetValue(element, out var scope) && !ctx.PointerEventsScopes.ContainsKey(element))
+                if (s_roots.TryGetValue(element, out var scope) && !ctx.Host.Styling.PointerEventsScopes.ContainsKey(element))
                 {
                     scope.Sync();
                 }

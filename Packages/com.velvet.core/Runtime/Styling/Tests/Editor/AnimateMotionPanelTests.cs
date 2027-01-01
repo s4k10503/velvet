@@ -45,7 +45,7 @@ namespace Velvet.Tests
 
         private StyleAnimateBinding BindingOf(VisualElement element)
         {
-            _mounted!.Root.Reconciler.Context.AnimationBindings.TryGetValue(element, out var binding);
+            _mounted!.Root.Reconciler.Context.Host.Paint.AnimationBindings.TryGetValue(element, out var binding);
             return binding;
         }
 

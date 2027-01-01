@@ -1,4 +1,3 @@
-using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 
@@ -128,7 +127,7 @@ namespace Velvet.Tests
 
             // Assert — the leaf carries no class of its own, so the style reached it by inheritance.
             Assert.That(
-                scope.Reconciler.Context.TextBalanceManipulators.ContainsKey(scope.Root.Q<Label>()), Is.True);
+                scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.ContainsKey(scope.Root.Q<Label>()), Is.True);
         }
 
         [Test]
@@ -139,14 +138,14 @@ namespace Velvet.Tests
             var tree1 = new VNode[] { V.Div(className: "text-balance", V.Label(text: "hello")) };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree1);
             var leaf = scope.Root.Q<Label>();
-            var attached = scope.Reconciler.Context.TextBalanceManipulators.ContainsKey(leaf);
+            var attached = scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.ContainsKey(leaf);
 
             // Act
             var tree2 = new VNode[] { V.Div(className: "", V.Label(text: "hello")) };
             scope.Reconciler.Reconcile(scope.Root, tree1, tree2);
 
             // Assert — the attachment rides along: a reconciler that attached nothing removes nothing.
-            Assert.That((attached, scope.Reconciler.Context.TextBalanceManipulators.ContainsKey(leaf)),
+            Assert.That((attached, scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.ContainsKey(leaf)),
                 Is.EqualTo((true, false)));
         }
 
@@ -165,14 +164,6 @@ namespace Velvet.Tests
         }
 
         private static int GetManipulatorCount(Reconciler reconciler)
-        {
-            var ctxField = typeof(Reconciler).GetField("_ctx", BindingFlags.NonPublic | BindingFlags.Instance);
-            Assert.That(ctxField, Is.Not.Null, "_ctx field not found");
-            var ctx = ctxField.GetValue(reconciler);
-            var prop = ctx.GetType().GetProperty("TextBalanceManipulators");
-            Assert.That(prop, Is.Not.Null, "TextBalanceManipulators property not found");
-            var dict = prop.GetValue(ctx) as System.Collections.IDictionary;
-            return dict?.Count ?? 0;
-        }
+            => ReconcilerContextProbe.Of(reconciler).Host.Styling.TextBalanceManipulators.Count;
     }
 }
