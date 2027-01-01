@@ -419,7 +419,7 @@ namespace Velvet
         // Whether this render shows what a transition's updates come to.
         internal static bool IsRenderingTransitionUpdates => RenderLane == FiberUpdatePriority.Transition && !TransitionsWaitForActions;
 
-        internal static void RequestRenderOfTransition(ComponentFiber fiber)
+        internal static void RequestTransitionRerender(ComponentFiber fiber)
         {
             if (fiber.IsDisposed || !fiber.IsMounted) return;
             if (!TransitionsWaitForActions)
@@ -490,7 +490,7 @@ namespace Velvet
             {
                 var toRetry = fiber.Lanes is { WaitsToRetry: true };
                 if (fiber.Lanes != null) fiber.Lanes.WaitsForActions = fiber.Lanes.WaitsToRetry = false;
-                if (!toRetry) RequestRenderOfTransition(fiber);
+                if (!toRetry) RequestTransitionRerender(fiber);
                 // Shown by now, the children hold what the actions kept from them as updates of their own.
                 else if (fiber.Reconciler?.Context.IsBoundaryShowingFallback(fiber) == true)
                 {
@@ -597,7 +597,7 @@ namespace Velvet
                 // what else asks for the lane, a retry among it, to a transition slot that did not.
                 // The commit of a transition does not wait for what a hidden V.Activity holds.
                 if (!HiddenActivities.Hide(fiber)) MarkTransitionWorkQueued(fiber);
-                RequestRenderOfTransition(fiber);
+                RequestTransitionRerender(fiber);
                 return;
             }
 
@@ -1705,7 +1705,7 @@ namespace Velvet
         private static void QueueTheClear(ComponentFiber fiber, HookTransitionSlot slot)
         {
             fiber.EnrolTransitionSlot(slot);
-            RequestRenderOfTransition(fiber);
+            RequestTransitionRerender(fiber);
         }
 
         // The last writer of a transition unmounting takes its write, and the flag still waits for the actions.
@@ -1738,7 +1738,7 @@ namespace Velvet
                 return;
             }
             slot.PendingError = failure;
-            RequestRenderOfTransition(fiber);
+            RequestTransitionRerender(fiber);
         }
 
         private static void MarkTransitionWorkQueued(ComponentFiber fiber)
@@ -1880,7 +1880,7 @@ namespace Velvet
                     slot.AsyncOwnerDepth--;
                     slot.LeaveOwner();
                     // A render while the action ran showed the flag lit without asking for the one that clears it.
-                    if (slot.LastRenderedPending && !slot.HasActiveOwner && slot.HasQueuedWork) RequestRenderOfTransition(fiber);
+                    if (slot.LastRenderedPending && !slot.HasActiveOwner && slot.HasQueuedWork) RequestTransitionRerender(fiber);
                     if (!slot.HasActiveOwner && !slot.HasQueuedWork) QueueTheClear(fiber, slot);
                 }
             }

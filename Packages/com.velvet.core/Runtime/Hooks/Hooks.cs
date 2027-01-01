@@ -2434,7 +2434,7 @@ namespace Velvet
             }
             if (!FiberWorkLoop.IsRenderingTransitionUpdates && !slot.ClearsWithTheHiddenChildren)
             {
-                FiberWorkLoop.RequestRenderOfTransition(fiber);
+                FiberWorkLoop.RequestTransitionRerender(fiber);
                 return;
             }
             slot.PendingError = null;
@@ -4045,7 +4045,7 @@ namespace Velvet
             // for, so a request made once, when the entry was added, is dropped there.
             if (slot.HasUnownedEntry)
             {
-                FiberWorkLoop.RequestRenderOfTransition(fiber);
+                FiberWorkLoop.RequestTransitionRerender(fiber);
             }
             return (optimisticState, slot.Add);
         }

@@ -638,7 +638,7 @@ namespace Velvet
                     return;
                 case QueuedErrorBoundaryReset.TransitionLane when !FiberWorkLoop.IsRenderingTransitionUpdates
                     && !FiberWorkLoop.HiddenChildrenTookUp(fiber.QueuedResetOrder):
-                    FiberWorkLoop.RequestRenderOfTransition(fiber);
+                    FiberWorkLoop.RequestTransitionRerender(fiber);
                     return;
             }
             fiber.QueuedReset = QueuedErrorBoundaryReset.None;

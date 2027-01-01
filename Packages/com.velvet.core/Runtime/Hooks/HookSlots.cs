@@ -395,7 +395,7 @@ namespace Velvet
             foreach (var slot in OptimisticDependents)
             {
                 slot.Reown(this, null);
-                FiberWorkLoop.RequestRenderOfTransition(slot.Fiber);
+                FiberWorkLoop.RequestTransitionRerender(slot.Fiber);
             }
             OptimisticDependents.Clear();
         }
@@ -521,7 +521,7 @@ namespace Velvet
             {
                 if (ClearsWithTheHiddenChildren || ClearsInTheHiddenTier) ShownCleared = true;
                 else if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
-                else FiberWorkLoop.RequestRenderOfTransition(DeclaringFiber);
+                else FiberWorkLoop.RequestTransitionRerender(DeclaringFiber);
             }
             LastRenderedPending = IsPending && !ShownCleared;
             return LastRenderedPending;
@@ -886,7 +886,7 @@ namespace Velvet
                         newBaseState = state;
                     }
                     newBaseQueue.Add(update);
-                    if (update.Lane == FiberUpdatePriority.Transition) FiberWorkLoop.RequestRenderOfTransition(fiber);
+                    if (update.Lane == FiberUpdatePriority.Transition) FiberWorkLoop.RequestTransitionRerender(fiber);
                     else FiberWorkLoop.ScheduleRerender(fiber, update.Lane);
                     continue;
                 }
