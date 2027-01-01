@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // Reconciler-side bookkeeping for one element carrying backdrop-* utilities, keyed in
-    // ReconcilerContext.BackdropBindings by the element itself.
+    // PaintState.BackdropBindings by the element itself.
     internal sealed class BackdropBinding
     {
         public readonly BackdropFilterLayer Layer;
@@ -81,7 +81,7 @@ namespace Velvet
         // paints the pass.
         public static void DrainPendingPlacements(ReconcilerContext ctx)
         {
-            foreach (var (element, binding) in ctx.BackdropBindings)
+            foreach (var (element, binding) in ctx.Host.Paint.BackdropBindings)
             {
                 Place(element, binding);
             }

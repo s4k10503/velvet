@@ -382,7 +382,7 @@ namespace Velvet.Tests
             yield return WaitRealtimeDraining(0.8, _host.TargetTexture);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ParticlesBindings[element].RepaintTick, Is.Not.Null);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[element].RepaintTick, Is.Not.Null);
         }
 
         // A root that emits nothing over the given children, in the order given.
@@ -486,7 +486,7 @@ namespace Velvet.Tests
             yield return WaitRealtimeDraining(0.8, _host.TargetTexture);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ParticlesBindings[element].RepaintTick, Is.Null);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[element].RepaintTick, Is.Null);
         }
 
         [UnityTest]
@@ -511,7 +511,7 @@ namespace Velvet.Tests
                 V.Particles(effect, className: "w-[400px] h-[400px]", pixelsPerUnit: 2f));
             var element = _host.Root.Q<ParticlesElement>();
             Assume.That(element, Is.Not.Null, "Precondition: the particles element mounted");
-            var host = _mounted.Root.Reconciler.Context.ParticlesBindings[element].Host;
+            var host = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[element].Host;
             for (var column = 0; column < 60; column++)
             {
                 for (var row = 0; row < 50; row++)
@@ -565,7 +565,7 @@ namespace Velvet.Tests
             // The host's panel leaves its target uncleared between frames, so without this the ended
             // particles' pixels from the frames before the write would still read red.
             ((IRuntimePanel)_host.Root.panel).panelSettings.clearColor = true;
-            var host = _mounted.Root.Reconciler.Context.ParticlesBindings[element].Host;
+            var host = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[element].Host;
             for (var column = 0; column < 80; column++)
             {
                 for (var row = 0; row < 50; row++)
@@ -670,7 +670,7 @@ namespace Velvet.Tests
         }
 
         private ParticleSystem MountedHost() =>
-            _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<ParticlesElement>()].Host;
+            _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<ParticlesElement>()].Host;
 
         // Two triangles left of the origin, a unit tall each: the upper one's corners turn clockwise in the
         // xy plane seen from -z, the lower one's counterclockwise.
@@ -1090,7 +1090,7 @@ namespace Velvet.Tests
             return effect;
         }
 
-        private VisualEffect MountedClone() => _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<ParticlesElement>()].EffectHost;
+        private VisualEffect MountedClone() => _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<ParticlesElement>()].EffectHost;
 
         // Bounded in frames rather than seconds, so the frames this fixture's remarks say stall on a GPU-less runner
         // do not end the wait before the graph has been stepped.

@@ -633,7 +633,7 @@ namespace Velvet.Tests
         {
             // Arrange — the opt-in class registers a binding; the bundled sheet resolves a non-zero duration.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             Assume.That(binding.Scheduled, Is.Null, "Precondition: no tween before the change");
             Assume.That(element.resolvedStyle.transitionDuration.First().value, Is.GreaterThan(0f),
                 "Precondition: the transition-filter duration resolved");
@@ -686,7 +686,7 @@ namespace Velvet.Tests
         private VisualElement ElementShowingACustomRegisteredAgain(FilterFunctionDefinition second, out StyleFilterTransitionBinding binding)
         {
             var element = MountResolved("transition-filter");
-            binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             StyleArbitraryValueResolver.ApplyClassToken(element, "filter-[rebind-tween:1]", StyleLayerPriority.Base);
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(@"\[VelvetFilters\].*already registered"));
             VelvetFilters.Register("rebind-tween", second);
@@ -758,7 +758,7 @@ namespace Velvet.Tests
         {
             // Arrange — no opt-in class, so no binding: the opt-in gate must keep the change instant.
             var element = MountResolved("w-[100px] h-[40px]");
-            Assume.That(_mounted.Root.Reconciler.Context.FilterTransitionBindings.ContainsKey(element), Is.False,
+            Assume.That(_mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings.ContainsKey(element), Is.False,
                 "Precondition: no binding without the opt-in class");
 
             // Act
@@ -789,7 +789,7 @@ namespace Velvet.Tests
             // Arrange — a running blur tween, advanced one frame so the LIVE inline filter is mid-flight and
             // differs from where the tween started.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             Assume.That(binding.Scheduled, Is.Not.Null, "Precondition: a tween is running");
             StyleFilterTransitionDriver.ApplyFrame(element, binding, 0.5f);
@@ -810,7 +810,7 @@ namespace Velvet.Tests
         {
             // Arrange — a running filter tween.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             Assume.That(binding.Scheduled, Is.Not.Null, "Precondition: a tween is running");
 
@@ -826,7 +826,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             var expected = 12f * StyleEaseCurve.Evaluate(new BezierCurve(0.4f, 0f, 0.2f, 1f), 0.5f);
 
@@ -843,7 +843,7 @@ namespace Velvet.Tests
             // Arrange — the tween's keyword over the class's; Framer runs filter on the Web Animations API, whose backIn
             // supportedWaapiEasing names.
             var element = MountResolved("transition-filter duration-1000");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             MotionTweenTiming.Begin(element);
             MotionTweenTiming.Write(element, null, new List<EasingFunction> { new(EasingMode.EaseInBack) }, null);
             ForcePanelUpdate(element.panel);
@@ -862,7 +862,7 @@ namespace Velvet.Tests
         {
             // Arrange — a second's tween after half a second's delay.
             var element = MountResolved("transition-filter duration-1000");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             element.style.transitionDelay = new List<TimeValue> { new(0.5f) };
             ForcePanelUpdate(element.panel);
             ApplyBlur(element, 12f);
@@ -917,7 +917,7 @@ namespace Velvet.Tests
         {
             // Arrange — a tween running to blur-12, advanced to a mid-frame so the inline value is neither end.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             // The curve is not under test here: a linear one puts the half-way frame at half the target.
             binding.Easing = EasingMode.Linear;
@@ -939,7 +939,7 @@ namespace Velvet.Tests
         {
             // Arrange — a blur tweened half way in, then cleared, so the tween fades it out from there.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             binding.StartTime -= 0.15;
             EditorPanelTestHelpers.DriveSchedulerOnce(element.panel);
@@ -958,7 +958,7 @@ namespace Velvet.Tests
         {
             // Arrange — a live tween, then the element taken out of the tree past the reconciler.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             var panel = element.panel;
             ApplyBlur(element, 12f);
             var started = binding.Scheduled != null;
@@ -979,7 +979,7 @@ namespace Velvet.Tests
         {
             // Arrange — a live tween whose element is taken out of the tree, and its whole duration then past.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             var panel = element.panel;
             ApplyBlur(element, 12f);
             element.RemoveFromHierarchy();
@@ -1016,7 +1016,7 @@ namespace Velvet.Tests
         {
             // Arrange — an animate-hue motion driving the filter of an element carrying transition-filter.
             var element = MountResolved("transition-filter animate-hue");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
 
             // Act
             ApplyBlur(element, 12f);
@@ -1035,7 +1035,7 @@ namespace Velvet.Tests
             const string animated = "transition-filter animate-hue blur-md";
             const string plain = "transition-filter blur-md";
             var element = MountResolved(animated);
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
 
             // Act
             _mounted.Root.Reconciler.Reconcile(
@@ -1056,7 +1056,7 @@ namespace Velvet.Tests
             const string animated = "transition-filter animate-hue";
             const string plain = "transition-filter";
             var element = MountResolved(animated);
-            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.AnimationBindings[element], 0.25f);
+            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings[element], 0.25f);
 
             // Act
             _mounted.Root.Reconciler.Reconcile(
@@ -1099,7 +1099,7 @@ namespace Velvet.Tests
             const string tweening = "transition-filter duration-300 blur-md";
             const string animated = "transition-filter duration-300 animate-hue blur-md";
             var element = MountResolved(before);
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             Reconcile(before, tweening);
             Reconcile(tweening, animated);
             var startedAt = binding.StartTime;
@@ -1119,7 +1119,7 @@ namespace Velvet.Tests
             const string tweening = "transition-filter duration-300 animate-pulse blur-md";
             const string plain = "transition-filter duration-300 blur-md";
             var element = MountResolved(before);
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             Reconcile(before, tweening);
             var startedAt = binding.StartTime;
 
@@ -1140,7 +1140,7 @@ namespace Velvet.Tests
             var element = MountResolved(before);
             Reconcile(before, tweening);
             Reconcile(tweening, animated);
-            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.AnimationBindings[element], 0.25f);
+            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings[element], 0.25f);
 
             // Act
             Reconcile(animated, tweening);
@@ -1157,8 +1157,8 @@ namespace Velvet.Tests
         {
             // Arrange — an animate-hue frame on an element carrying transition-filter.
             var element = MountResolved("transition-filter animate-hue");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
-            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.AnimationBindings[element], 0.1f);
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
+            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings[element], 0.1f);
 
             // Act — a change the motion's hue-rotate would pair with.
             StyleArbitraryValueResolver.Apply(element, new ArbitraryStyle(ArbitraryProperty.FilterHueRotate, 90f, LengthUnit.Pixel));
@@ -1174,7 +1174,7 @@ namespace Velvet.Tests
             const string animated = "transition-filter animate-hue hue-rotate-90";
             const string plain = "transition-filter hue-rotate-90";
             var element = MountResolved(animated);
-            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.AnimationBindings[element], 0.1f);
+            StyleAnimateDriver.ApplyFrame(element, _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings[element], 0.1f);
 
             // Act
             Reconcile(animated, plain);
@@ -1189,7 +1189,7 @@ namespace Velvet.Tests
         {
             // Arrange — a tween toward blur 12.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
 
             // Act
@@ -1205,7 +1205,7 @@ namespace Velvet.Tests
         {
             // Arrange — a tween toward blur 12.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
 
             // Act — the same blur with a contrast after it.
@@ -1233,7 +1233,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             RunHueLoop(element);
 
@@ -1249,7 +1249,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             RunHueLoop(element);
 
@@ -1272,7 +1272,7 @@ namespace Velvet.Tests
             // write and re-targets its own animation, leaving the PAINTED value near zero while the inline
             // value reads exactly 6.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             // The curve is not under test here: a linear one puts the half-way frame at half the target, and the tick's
             // frame 150 ms on at the same place.
@@ -1299,7 +1299,7 @@ namespace Velvet.Tests
             // resolved property names no filter, so this must stay a discrete change: guards the driver's probe
             // against matching any non-empty transition list.
             var element = MountResolved("transition-filter transition-opacity");
-            Assume.That(_mounted.Root.Reconciler.Context.FilterTransitionBindings.ContainsKey(element), Is.True,
+            Assume.That(_mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings.ContainsKey(element), Is.True,
                 "Precondition: a binding is registered");
             Assume.That(element.resolvedStyle.transitionProperty.Select(p => p.ToString()), Does.Not.Contain("filter"),
                 "Precondition: the resolved transition-property names no filter");
@@ -1379,7 +1379,7 @@ namespace Velvet.Tests
             // same direct-write path a lone filter does, so the tween owns the change exactly as CSS would.
             // Pins the probe as a CONTAINS test: narrowing it to "the only name" would silently snap this.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             element.style.transitionProperty = new StyleList<StylePropertyName>(
                 new List<StylePropertyName> { new StylePropertyName("filter"), new StylePropertyName("opacity") });
             ForcePanelUpdate(element.panel);
@@ -1414,7 +1414,7 @@ namespace Velvet.Tests
             // Assert — the engine's animation toward 12 is half way. Were the tween also to take the change, its
             // start frame (the blur's neutral 0) would be the inline value the engine animates toward instead.
             // Without a binding the tween could not have taken it, so that reads as NaN.
-            var painted = _mounted.Root.Reconciler.Context.FilterTransitionBindings.ContainsKey(element)
+            var painted = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings.ContainsKey(element)
                 ? PaintedFloat(element)
                 : float.NaN;
             Assert.That(painted, Is.EqualTo(6f).Within(1e-3f));
@@ -1437,7 +1437,7 @@ namespace Velvet.Tests
             AdvanceAndPaint(element.panel, 0.15);
 
             // Assert — as above, NaN without a binding.
-            var painted = _mounted.Root.Reconciler.Context.FilterTransitionBindings.ContainsKey(element)
+            var painted = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings.ContainsKey(element)
                 ? PaintedFloat(element)
                 : float.NaN;
             Assert.That(painted, Is.EqualTo(6f).Within(1e-3f));
@@ -1456,7 +1456,7 @@ namespace Velvet.Tests
             AdvanceAndPaint(element.panel, 0.15);
 
             // Assert — the engine's animation toward 12 is half way; NaN without a binding, as above.
-            var painted = _mounted.Root.Reconciler.Context.FilterTransitionBindings.ContainsKey(element)
+            var painted = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings.ContainsKey(element)
                 ? PaintedFloat(element)
                 : float.NaN;
             Assert.That(painted, Is.EqualTo(6f).Within(1e-3f));
@@ -1469,7 +1469,7 @@ namespace Velvet.Tests
             // Arrange — background-size's entry has neither a duration nor a delay, so no transition runs for it
             // and the setter writes a filter change as it is.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             SetInlineTransition(element, new[] { "filter", "background-size" },
                 new[] { new TimeValue(0.3f), new TimeValue(0f) }, new[] { new TimeValue(0f) });
 
@@ -1503,7 +1503,7 @@ namespace Velvet.Tests
             // Arrange — a tween under a list naming background-size on a duration of its own, started 0.15s of
             // filter's 0.3s ago.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             SetInlineTransition(element, new[] { "filter", "background-size" },
                 new[] { new TimeValue(0.3f), new TimeValue(0.2f) }, new[] { new TimeValue(0f) });
             ApplyBlur(element, 12f);
@@ -1522,7 +1522,7 @@ namespace Velvet.Tests
         {
             // Arrange — opacity's entry runs 0.1s and filter's 0.4s; the tween started 0.1s ago.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             SetInlineTransition(element, new[] { "opacity", "filter" },
                 new[] { new TimeValue(0.1f), new TimeValue(0.4f) }, new[] { new TimeValue(0f) });
             ApplyBlur(element, 12f);
@@ -1541,7 +1541,7 @@ namespace Velvet.Tests
         {
             // Arrange — opacity's entry eases in and filter's is linear.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             SetInlineTransition(element, new[] { "opacity", "filter" }, new[] { new TimeValue(0.3f) }, new[] { new TimeValue(0f) });
             element.style.transitionTimingFunction = new StyleList<EasingFunction>(new List<EasingFunction>
             {
@@ -1562,7 +1562,7 @@ namespace Velvet.Tests
         {
             // Arrange — a 0.2s delay before a 0.3s run; the tween started 0.35s ago.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             SetInlineTransition(element, new[] { "filter" }, new[] { new TimeValue(0.3f) }, new[] { new TimeValue(0.2f) });
             ApplyBlur(element, 12f);
             binding.StartTime -= 0.35;
@@ -1580,7 +1580,7 @@ namespace Velvet.Tests
         {
             // Arrange — a 300ms run; the tween started 0.15s ago.
             var element = MountResolved("transition-filter");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             SetInlineTransition(element, new[] { "filter" }, new[] { new TimeValue(300f, TimeUnit.Millisecond) },
                 new[] { new TimeValue(0f) });
             ApplyBlur(element, 12f);
@@ -1600,7 +1600,7 @@ namespace Velvet.Tests
             // Arrange — a contrast tweened in and settled, then cleared, and that tween past its end. Clearing the
             // inline filter under an entry for filter is a write the engine animates itself.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyContrast(element, 1.5f);
             binding.StartTime -= 10;
             EditorPanelTestHelpers.DriveSchedulerOnce(element.panel);
@@ -1621,7 +1621,7 @@ namespace Velvet.Tests
         {
             // Arrange — a blur tweened in and settled, then cleared, and that tween past its end.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             binding.StartTime -= 10;
             EditorPanelTestHelpers.DriveSchedulerOnce(element.panel);
@@ -1643,7 +1643,7 @@ namespace Velvet.Tests
             // Arrange — a live tween, then a list that still names filter but also names background-size, from
             // which moment the setter animates every frame the tick writes.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             var started = binding.Scheduled != null;
             element.style.transitionProperty = new StyleList<StylePropertyName>(
@@ -1665,7 +1665,7 @@ namespace Velvet.Tests
             // own animation and restarted from the painted value, so the tick must hand over instead of
             // ticking on. The fake clock keeps the tick's own elapsed reading irrelevant here.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             Assume.That(binding.Scheduled, Is.Not.Null, "Precondition: a tween is running");
             element.style.transitionProperty = new StyleList<StylePropertyName>(
@@ -1687,7 +1687,7 @@ namespace Velvet.Tests
             // Arrange — a live tween whose transition-property is then rewritten to a list running nothing for
             // filter.
             var element = MountResolved("transition-filter duration-300");
-            var binding = _mounted.Root.Reconciler.Context.FilterTransitionBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings[element];
             ApplyBlur(element, 12f);
             Assume.That(binding.Scheduled, Is.Not.Null, "Precondition: a tween is running");
             element.style.transitionProperty = new StyleList<StylePropertyName>(
@@ -1725,7 +1725,7 @@ namespace Velvet.Tests
         private void MountWithInlineTransition(string className, out VisualElement element, params string[] properties)
         {
             element = MountResolved(className);
-            Assume.That(_mounted.Root.Reconciler.Context.FilterTransitionBindings.ContainsKey(element), Is.False,
+            Assume.That(_mounted.Root.Reconciler.Context.Host.Paint.FilterTransitionBindings.ContainsKey(element), Is.False,
                 "Precondition: the reconciler bound no tween");
             var names = new List<StylePropertyName>();
             foreach (var property in properties)

@@ -43,7 +43,7 @@ namespace Velvet
         // create (the pan reads the live gradient).
         internal void ApplyAnimateOnPatch(VisualElement element, string[] classNames)
         {
-            var bound = _ctx.AnimationBindings.TryGetValue(element, out var binding);
+            var bound = _ctx.Host.Paint.AnimationBindings.TryGetValue(element, out var binding);
             AnimateSpec spec = default;
             var want = StyleAnimateClass.HasAnimateClass(classNames)
                 && StyleAnimateClass.TryExtract(classNames, out spec);
@@ -84,20 +84,20 @@ namespace Velvet
             // Bound but the animate-* classes (or the gradient a pan needs) were removed: tear down.
             var teardownMode = binding.Spec.Mode;
             StyleAnimateDriver.Detach(element, binding);
-            _ctx.AnimationBindings.Remove(element);
+            _ctx.Host.Paint.AnimationBindings.Remove(element);
             SyncGradientBoxScale(element, AnimateMode.None, false);
             RestoreSharedInlineSlot(element, teardownMode);
         }
 
         // A gradient under another image is not the image showing, so there is nothing to pan.
         private bool HasGradientShowing(VisualElement element)
-            => _ctx.GradientBackgrounds.ContainsKey(element) && StyleArbitraryValueResolver.ShowsGradient(element);
+            => _ctx.Host.Paint.GradientBackgrounds.ContainsKey(element) && StyleArbitraryValueResolver.ShowsGradient(element);
 
         private void AttachMotion(VisualElement element, AnimateSpec spec)
         {
             var binding = StyleAnimateDriver.Attach(element, spec, ResolvePanVertical(element, spec),
                 _ctx.StyleAnimationScheduler.Clock);
-            _ctx.AnimationBindings[element] = binding;
+            _ctx.Host.Paint.AnimationBindings[element] = binding;
             SyncGradientBoxScale(element, spec.Mode, binding.PanVertical);
         }
 
@@ -105,7 +105,7 @@ namespace Velvet
         // over that box; every other state paints it over the element's own.
         private void SyncGradientBoxScale(VisualElement element, AnimateMode mode, bool panVertical)
         {
-            if (!_ctx.GradientBackgrounds.TryGetValue(element, out var gradient))
+            if (!_ctx.Host.Paint.GradientBackgrounds.TryGetValue(element, out var gradient))
             {
                 return;
             }
@@ -135,7 +135,7 @@ namespace Velvet
         // gradient (a non-pan motion, or a pan that was already filtered out above).
         private bool ResolvePanVertical(VisualElement element, AnimateSpec spec)
         {
-            if (IsPanMode(spec.Mode) && _ctx.GradientBackgrounds.TryGetValue(element, out var gradient))
+            if (IsPanMode(spec.Mode) && _ctx.Host.Paint.GradientBackgrounds.TryGetValue(element, out var gradient))
             {
                 return StyleAnimateDriver.PanVerticalForAngle(gradient.Spec.AngleDeg);
             }
