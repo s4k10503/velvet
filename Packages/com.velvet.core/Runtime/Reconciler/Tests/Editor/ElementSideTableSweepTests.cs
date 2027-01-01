@@ -43,7 +43,7 @@ namespace Velvet.Tests
         private int RecordedElements()
         {
             var tables = typeof(ReconcilerContext).GetField("_pureElementSideTables", Instance)!.GetValue(_context)!;
-            return ((IDictionary)tables.GetType().GetField("_held", Instance)!.GetValue(tables)!).Count;
+            return ((IDictionary)tables.GetType().GetField("_records", Instance)!.GetValue(tables)!).Count;
         }
 
         // GREEN_ON_BASE(refactor): the base sweeps the same tables and holds none of them on a host section.
@@ -159,6 +159,58 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(RecordedElements(), Is.Zero);
+        }
+
+        // GREEN_ON_BASE(characterization): the base keeps nothing of a torn-down element that another could be given.
+        // Leaving a place set as Sweep lets a record go reddens it.
+        [Test]
+        public void Given_ATornDownElementsRecord_When_AnotherElementIsGivenIt_Then_ItHoldsNoneOfTheOldEntries()
+        {
+            // Arrange
+            _context.Host.Styling.TextRawText[_element] = "a";
+            _context.ClearElementSideTables(_element);
+            var next = new VisualElement();
+
+            // Act
+            _context.Host.Styling.TextNodeElements[next] = true;
+            var others = SideTables().Where(entry => entry.Table.Contains(next)).Select(entry => entry.Name);
+
+            // Assert
+            Assert.That(string.Join(",", others), Is.EqualTo("TextNodeElements"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's tables enumerate what they hold.
+        // Ending the enumeration at Count, which leaves out the places given up, reddens it.
+        [Test]
+        public void Given_ATableWhoseFirstEntryWasRemoved_When_ItsKeysAreRead_Then_TheLastIsAmongThem()
+        {
+            // Arrange
+            var last = new VisualElement();
+            _context.Host.Styling.TextRawText[_element] = "a";
+            _context.Host.Styling.TextRawText[new VisualElement()] = "b";
+            _context.Host.Styling.TextRawText[last] = "c";
+
+            // Act
+            _context.Host.Styling.TextRawText.Remove(_element);
+
+            // Assert
+            Assert.That(_context.Host.Styling.TextRawText.Keys, Does.Contain(last));
+        }
+
+        [Test]
+        public void Given_ARecordedElement_When_AnotherTableIsEnrolled_Then_ItIsRefused()
+        {
+            // Arrange
+            var tables = new ElementSideTables();
+            var table = new ElementSideTable<bool>();
+            tables.Enroll(table);
+            table[_element] = true;
+
+            // Act
+            TestDelegate enroll = () => tables.Enroll(new ElementSideTable<bool>());
+
+            // Assert
+            Assert.That(enroll, Throws.InvalidOperationException);
         }
 
         [Test]
