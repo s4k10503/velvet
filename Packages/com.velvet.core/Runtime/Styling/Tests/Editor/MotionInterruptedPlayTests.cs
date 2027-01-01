@@ -5119,7 +5119,8 @@ namespace Velvet.Tests
             // Act
             Remove();
             Frame(200);
-            Frame(750);
+            Frame(300);
+            Frame(450);
 
             // Assert
             Assert.That(WayOf(element, value), Is.EqualTo(0.225f).Within(0.05f));
