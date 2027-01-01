@@ -219,7 +219,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): on the base the rows around an exiting one are moved by taking them out.
-        // Having ChildListWrites.Move place a row one further on reddens it.
+        // Having LiveRows.Move place a row one further on reddens it.
         [Test]
         public void Given_ARowExitingInAPresence_When_TheRowsOnEitherSideSwap_Then_ItKeepsItsPlaceBetweenThem()
         {
@@ -236,7 +236,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): on the base a moved row leaves the panel and comes back, and ends as a new one would.
-        // Having ChildListWrites.Move place a row one further on reddens it.
+        // Having LiveRows.Move place a row one further on reddens it.
         [Test]
         public void Given_Rows_When_AReorderMovesSome_Then_TheyLookAsIfTheyHadBeenMountedInThatOrder(
             [Values("ends", "gap", "divide", "grid", "peer", "overlap", "layer", "clip", "ring", "presence")] string kind,

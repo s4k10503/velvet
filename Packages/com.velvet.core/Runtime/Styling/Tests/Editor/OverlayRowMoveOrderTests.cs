@@ -93,7 +93,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(refactor): the base places what stands beside a row as the move attaches the row again.
-        // Dropping the Replace call of its kind from ChildListWrites.NoteMoved reddens each.
+        // Dropping the Replace call of its kind from LiveRows.Moved reddens each.
         [TestCase("backdrop-blur-sm", "overlay,r3,overlay,r2,overlay,r1,overlay,r0")]
         [TestCase("ring-2", "r3,overlay,r2,overlay,r1,overlay,r0,overlay")]
         public void Given_RowsTheReorderDoesNotRender_When_TheyAreReversed_Then_WhatStandsBesideARowGoesWithIt(
