@@ -38,7 +38,7 @@ namespace Velvet.Tests
             => _context.StatePropertiesForTest()
                 .Where(state => IsSideTable(state.Property))
                 .Select(state => (state.Property.Name, (IDictionary)state.Property.GetValue(state.Owner)!))
-                .Append((nameof(FiberFontScope.Families), (IDictionary)_context.FontScope.Families));
+                .Append((nameof(FiberFontScope.Families), (IDictionary)_context.Host.Styling.FontScope.Families));
 
         private int RecordedElements()
         {
@@ -98,10 +98,10 @@ namespace Velvet.Tests
         public void Given_AnElementsOnlyEntry_When_ItIsRemoved_Then_TheElementIsNoLongerRecorded()
         {
             // Arrange
-            _context.TextRawText[_element] = "a";
+            _context.Host.Styling.TextRawText[_element] = "a";
 
             // Act
-            _context.TextRawText.Remove(_element);
+            _context.Host.Styling.TextRawText.Remove(_element);
 
             // Assert
             Assert.That(RecordedElements(), Is.Zero);
@@ -111,15 +111,15 @@ namespace Velvet.Tests
         public void Given_AnElementInTwoTables_When_OneEntryIsRemoved_Then_TeardownStillDropsTheOther()
         {
             // Arrange
-            _context.TextRawText[_element] = "a";
-            _context.TextNodeElements[_element] = true;
-            _context.TextRawText.Remove(_element);
+            _context.Host.Styling.TextRawText[_element] = "a";
+            _context.Host.Styling.TextNodeElements[_element] = true;
+            _context.Host.Styling.TextRawText.Remove(_element);
 
             // Act
             _context.ClearElementSideTables(_element);
 
             // Assert
-            Assert.That(_context.TextNodeElements.ContainsKey(_element), Is.False);
+            Assert.That(_context.Host.Styling.TextNodeElements.ContainsKey(_element), Is.False);
         }
 
         [Test]
@@ -139,7 +139,7 @@ namespace Velvet.Tests
         public void Given_ATornDownElement_When_TheRecordIsRead_Then_TheElementIsNoLongerRecorded()
         {
             // Arrange
-            _context.TextRawText[_element] = "a";
+            _context.Host.Styling.TextRawText[_element] = "a";
 
             // Act
             _context.ClearElementSideTables(_element);
@@ -152,7 +152,7 @@ namespace Velvet.Tests
         public void Given_AContextHoldingEntries_When_AllSideTablesAreCleared_Then_NoElementIsRecorded()
         {
             // Arrange
-            _context.TextRawText[_element] = "a";
+            _context.Host.Styling.TextRawText[_element] = "a";
 
             // Act
             _context.ClearAllSideTables();

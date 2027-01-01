@@ -166,7 +166,7 @@ namespace Velvet.Tests
                 float.IsNaN(width) ? VisualElement.MeasureMode.Undefined : VisualElement.MeasureMode.Exactly,
                 float.NaN, VisualElement.MeasureMode.Undefined).y;
 
-        private string RawTextOf(Label label) => _mounted.Root.Reconciler.Context.TextRawText[label];
+        private string RawTextOf(Label label) => _mounted.Root.Reconciler.Context.Host.Styling.TextRawText[label];
 
         private static string LastLine(string text) => text.Substring(text.LastIndexOf('\n') + 1);
 
@@ -365,7 +365,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var (_, balanced, arranged, measured) = MountWithOrphan("e", "", "text-balance");
-            var manipulator = _mounted.Root.Reconciler.Context.TextBalanceManipulators[balanced];
+            var manipulator = _mounted.Root.Reconciler.Context.Host.Styling.TextBalanceManipulators[balanced];
 
             // Act
             balanced.style.unityFontStyleAndWeight = FontStyle.Bold;

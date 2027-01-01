@@ -13,7 +13,7 @@ namespace Velvet
     //   context's relational consumers, which the end of its own passes does already
     //   (StyleRelationalVariantManipulator.RetargetAll).
     // - A child list the application changed re-derives the tree around it (FiberNodePatcher.RestyleTreeAround).
-    // - The poll asks each of the context's checked readers for its controls' values (ReconcilerContext.CheckedReaders),
+    // - The poll asks each of the context's checked readers for its controls' values (StylingState.CheckedReaders),
     //   since a value set without notifying raises no ChangeEvent.
     // - A class the application wrote raises no event either. UI Toolkit's styles updater counts StyleSheet and
     //   TransitionProperty changes, which leave layout and repaint out, in a private field that FieldInfo.GetValue
@@ -197,14 +197,14 @@ namespace Velvet
         {
             ChildListWrites.NoteHierarchyChange(element);
             if (!ChildListWrites.IsOwnWrite(element, removed, reordered)
-                && (_ctx.StructuralVariants.Count > 0 || _ctx.HasClassVariants.Count > 0
-                    || _ctx.HasVariantManipulators.Count > 0)
+                && (_ctx.Host.Styling.StructuralVariants.Count > 0 || _ctx.Host.Styling.HasClassVariants.Count > 0
+                    || _ctx.Host.Styling.HasVariantManipulators.Count > 0)
                 && (reordered ? element : element.hierarchy.parent) is { } container
                 && element.panel is { } panel && _watched.TryGetValue(panel, out var watched))
             {
                 watched.Containers.Add(container);
             }
-            if (_scheduled?.panel != null || _ctx.SharedReconcileDepth > 0 || _ctx.PointerEventsWalkHeld > 0)
+            if (_scheduled?.panel != null || _ctx.SharedReconcileDepth > 0 || _ctx.Host.Styling.PointerEventsWalkHeld > 0)
             {
                 return;
             }
@@ -247,11 +247,11 @@ namespace Velvet
             {
                 return;
             }
-            if (_ctx.CheckedReaders.Count > 0)
+            if (_ctx.Host.Styling.CheckedReaders.Count > 0)
             {
                 PollChecked(panel);
             }
-            var readsClasses = _ctx.HasClassVariants.Count > 0 || _ctx.RelationalVariantManipulators.Count > 0
+            var readsClasses = _ctx.Host.Styling.HasClassVariants.Count > 0 || _ctx.Host.Styling.RelationalVariantManipulators.Count > 0
                 || _ctx.StackedVariantManipulators.Count > 0;
             if (!readsClasses || (watched.Version != null && watched.Seen == watched.Version()))
             {
@@ -271,7 +271,7 @@ namespace Velvet
         // Copied first: a payload a checked edge lights can add or remove a reader.
         private void PollChecked(IPanel panel)
         {
-            _readers.AddRange(_ctx.CheckedReaders);
+            _readers.AddRange(_ctx.Host.Styling.CheckedReaders);
             try
             {
                 foreach (var reader in _readers)
@@ -289,7 +289,7 @@ namespace Velvet
         {
             try
             {
-                foreach (var manipulator in _ctx.RelationalVariantManipulators.Values)
+                foreach (var manipulator in _ctx.Host.Styling.RelationalVariantManipulators.Values)
                 {
                     if (ReferenceEquals(manipulator.target?.panel, panel) && manipulator.SourcesMoved(_scratch, _peers))
                     {
