@@ -39,7 +39,6 @@ namespace Velvet.Tests
             ["Styling/LeadingLengthProbe.cs"] = new[] { "runs only for a line height in viewport units" },
             ["Styling/MotionLayoutIdDriver.cs"] = new[] { DrivesFrames },
             ["Styling/MotionOpacity.cs"] = new[] { DrivesFrames },
-            ["Styling/PanelStyleChanges.cs"] = new[] { OnePerPanel },
             ["Styling/PanelTicker.cs"] = new[] { "is the ticker", "is the ticker" },
             ["Styling/ProjectedCornerFace.cs"] = new[]
             {
