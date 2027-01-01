@@ -88,10 +88,12 @@ namespace Velvet
         internal void ExitChildren(in HostUpdate made)
         {
             if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth--;
-            if (made.Payload is not MotionCreation { Kept: var motion }) return;
-            var node = (MotionNode)made.NewNode!;
-            if (node.LayoutId != null) _ctx.LayoutIdMotionDepth--;
-            _patcher.ExitMotionChildren(node, motion.ChildLabel);
+            if (made.Payload is MotionCreation { Kept: var motion })
+            {
+                var node = (MotionNode)made.NewNode!;
+                if (node.LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                _patcher.ExitMotionChildren(node, motion.ChildLabel);
+            }
         }
 
         private static bool HostsChildVariant(in HostUpdate made)
