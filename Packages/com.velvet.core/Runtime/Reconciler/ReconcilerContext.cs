@@ -3235,6 +3235,11 @@ namespace Velvet
         // null for any other. Same set/restore discipline as PresenceAnchorMotion.
         internal PresenceReturnPlays? PresenceReturns;
 
+        // Whether the walk leaves out no node for being the one the render before it had, nor what a component that did
+        // not render last returned. In a child re-added mid-exit each Motion plays back, and takes its slot among its
+        // siblings, as it is patched.
+        internal bool PatchesEveryNode => PresenceReturns != null;
+
         // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
         // patches them, and played where the commit cancels each one's exit.
         internal sealed class PresenceReturnPlays

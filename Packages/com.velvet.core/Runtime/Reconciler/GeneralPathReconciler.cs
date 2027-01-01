@@ -410,7 +410,7 @@ namespace Velvet
             {
                 var oldNode = oldNodes[oldIndex];
                 var existingDom = commit.OldOccupants.Occupant(oldIndex);
-                if (reusedByOwner && ReferenceEquals(oldNode, node) && node is ElementNode
+                if (reusedByOwner && !_ctx.PatchesEveryNode && ReferenceEquals(oldNode, node) && node is ElementNode
                     && !_ctx.ZLayerPlaceholders.ContainsKey(existingDom.Element())
                     && !_ctx.StackingFacts.ContainsKey(existingDom.Element()))
                 {
@@ -4075,7 +4075,6 @@ namespace Velvet
                 {
                     state.ExitAnchors.Remove(key!);
                 }
-                PlanUnpatchedReturns(state, key, motion, motionElement.ElementOrNull(), site.Returns);
                 // A cancelled exit's reversal returns the same element to rest; a new one enters.
                 var returning = new PresenceReturn(wasExiting && !anchorEmission.Created)
                 {
@@ -4293,56 +4292,6 @@ namespace Velvet
         {
             if (returns?.Of(element) is not { } play) return;
             _patcher.PlayReturn(element, play, _ctx.EnterCompletion(_ctx.MotionNodes[element], boundary));
-        }
-
-        // Plans the returns of key's Motions its emission has not patched, as it leaves a memoized one, and with them those
-        // it has, whose slots they share.
-        private void PlanUnpatchedReturns(ReconcilerContext.PresenceBoundaryState state, string key, MotionNode? anchor,
-            VisualElement? anchorElement, ReconcilerContext.PresenceReturnPlays? returns)
-        {
-            if (returns == null || !state.ChildRoots.TryGetValue(key, out var roots) || !state.ExitWaits.TryGetValue(key, out var wait)
-                || !(LacksAReturn(anchorElement) || wait.Descendants.Exists(exit => LacksAReturn(exit.Element))))
-            {
-                return;
-            }
-            bool LacksAReturn(VisualElement? element)
-                => element != null && _ctx.MotionNodes.TryGetValue(element, out var node) && node.Variants != null
-                    && returns.Of(element) == null;
-            var (previousAnchor, previousReturns, previousEnclosing) =
-                (_ctx.PresenceAnchorMotion, _ctx.PresenceReturns, _ctx.EnclosingPresenceChild);
-            (_ctx.PresenceAnchorMotion, _ctx.PresenceReturns, _ctx.EnclosingPresenceChild) =
-                (anchor, returns, new ReconcilerContext.PresenceChildContext(state, key, IsPresent: true));
-            try
-            {
-                var stack = _ctx.ComponentContextStack;
-                foreach (var root in roots)
-                {
-                    PlanReturnsUnder(root, roots, stack.Get(MotionContext.Orchestration), stack.Get(MotionContext.Playback));
-                }
-            }
-            finally
-            {
-                (_ctx.PresenceAnchorMotion, _ctx.PresenceReturns, _ctx.EnclosingPresenceChild) =
-                    (previousAnchor, previousReturns, previousEnclosing);
-            }
-        }
-
-        private void PlanReturnsUnder(HostInstance element, List<HostInstance> roots, MotionOrchestrationFrame? frame,
-            MotionPlayback? playback)
-        {
-            if (WalkedAs(element, roots) is not { } walked) return;
-            if (!_ctx.MotionNodes.TryGetValue(walked, out var node))
-            {
-                foreach (var child in WalkedBelow(_ctx, walked)) PlanReturnsUnder(child.AsInstance(), roots, frame, playback);
-                return;
-            }
-            var claimed = MotionVariantResolver.IsVariantChild(node) && frame != null ? frame.ClaimNextChildDelaySec() : default;
-            playback = MotionVariantResolver.PlaybackForChildren(node, playback);
-            var planned = _ctx.PresenceReturns!.Of(walked) is { } patched
-                ? _patcher.WithSlot(patched.Motion, walked, node, frame, claimed)
-                : _patcher.PlanUnpatchedReturn(walked, node, frame, claimed, playback);
-            foreach (var child in WalkedBelow(_ctx, walked)) PlanReturnsUnder(child.AsInstance(), roots, planned.ChildOrchestration, playback);
-            _patcher.ReportMotionPlayEnd(walked, planned, node);
         }
 
         // Everything the presence keeps per key besides its committed entry.

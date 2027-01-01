@@ -54,7 +54,7 @@ Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberWrapperElementAppliers.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberZLayerCoordinator.cs	20
 Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.Activity.cs	2
-Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs	12
+Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs	8
 Packages/com.velvet.core/Runtime/Reconciler/HeldPatches.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/HiddenTierPass.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/PanelFocusMemory.cs	5

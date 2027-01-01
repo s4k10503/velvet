@@ -904,6 +904,7 @@ namespace Velvet
         // (DetachedHost.Capture) is taken only where a walk reaches it.
         private bool SkipsIdentical(VNode? node)
         {
+            if (_ctx.PatchesEveryNode) return false;
             if (!FiberPendingWork.MayHoldFiber(node)) return true;
             if (!NothingOwedBelow() || (_ctx.ContextValueChanged && DetachedHost.HeldIn(node))) return false;
             _ctx.CarriedReads.KeepSkipped(_ctx.FiberStack.Current, node);

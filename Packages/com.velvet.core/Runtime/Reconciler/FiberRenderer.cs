@@ -546,8 +546,24 @@ namespace Velvet
         private static bool RebuildsContextSpine(ComponentFiber fiber)
             => fiber.Parent != null && fiber.Reconciler?.Context.SharedReconcileDepth == 0;
 
+        // Patches what a wrapper-mounted fiber last rendered, in the walk under way, without running its body.
+        internal static void WalkCommittedOutput(ComponentFiber fiber)
+        {
+            if (fiber.PreviousTree == null) return;
+            var context = fiber.Reconciler!.Context;
+            try
+            {
+                RenderAndReconcile(fiber, walksCommittedOutput: true);
+            }
+            // As ComponentRegistry.ReconcileExistingFiber's for a row that renders.
+            catch (FiberSuspendSignal) when (context.HoldSuspendInPrimary())
+            {
+            }
+        }
+
         // Returns whether this render's output became the fiber's PreviousTree.
-        internal static bool RenderAndReconcile(ComponentFiber fiber, double frameBudgetMs = 0, bool deferReconcile = false)
+        internal static bool RenderAndReconcile(
+            ComponentFiber fiber, double frameBudgetMs = 0, bool deferReconcile = false, bool walksCommittedOutput = false)
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A render ran with no entry on the stack.");
             if (fiber.IsRendering)
@@ -568,7 +584,7 @@ namespace Velvet
             fiber.RenderUndecided = false;
             var retainedOutput = false;
             var retry = TakeSuspenseRetry(fiber);
-            var walksCommittedOutput = WalksCommittedOutput(fiber, retry);
+            walksCommittedOutput |= WalksCommittedOutput(fiber, retry);
             fiber.WalkedCommittedOutput = walksCommittedOutput && deferReconcile;
 #if UNITY_EDITOR
             // Body output committed by this render, captured for the post-commit double-invoke diagnostic pass.
