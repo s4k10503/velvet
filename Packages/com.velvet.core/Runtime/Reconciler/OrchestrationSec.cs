@@ -6,22 +6,24 @@ namespace Velvet
     // waits that hold it back, which Framer sequences ahead of a play, and the slot behind them (delayChildren and the
     // stagger), which it hands the play as its delay. Held apart, since the slot cannot be told from the sum of the two
     // where a wait never ends.
-    internal readonly record struct OrchestrationStart(OrchestrationSec WaitSec, float SlotSec = 0f)
+    internal readonly record struct OrchestrationStart(OrchestrationSec WaitSec, OrchestrationSec SlotSec = default)
     {
-        public OrchestrationSec Sec => WaitSec + OrchestrationSec.Of(SlotSec);
+        public OrchestrationSec Sec => WaitSec + SlotSec;
 
-        public bool IsZero => WaitSec.IsZero && SlotSec == 0f;
+        public bool IsKnown => WaitSec.IsKnown && SlotSec.IsKnown;
+
+        public bool IsZero => WaitSec.IsZero && SlotSec.IsZero;
 
         // Held back until endSec where that is later.
         public OrchestrationStart NotBefore(OrchestrationSec endSec)
-            => this with { WaitSec = OrchestrationSec.Later(WaitSec, endSec + OrchestrationSec.Of(-SlotSec)) };
+            => this with { WaitSec = OrchestrationSec.Later(WaitSec, endSec - SlotSec) };
 
         public static implicit operator float(OrchestrationStart start) => start.Sec;
     }
 
     // Seconds of child orchestration, part of which a render under way may not be able to measure yet
-    // (MotionOrchestrationWait.HeldSec). Converted to a number they are an estimate, since measuring lays the panel out:
-    // Read does, once the pass's ops have run.
+    // (MotionOrchestrationWait.HeldSec) or count yet (MotionOrchestrationFrame.SlotCountedBack). Converted to
+    // a number they are an estimate, since measuring lays the panel out: Read does, once the pass's ops have run.
     internal readonly struct OrchestrationSec
     {
         private readonly double _known;
@@ -45,10 +47,16 @@ namespace Velvet
         public static OrchestrationSec operator +(OrchestrationSec a, OrchestrationSec b)
             => a.IsKnown && b.IsKnown ? Of(a._known + b._known) : LateSum(a, b);
 
+        public static OrchestrationSec operator -(OrchestrationSec a, OrchestrationSec b)
+            => a.IsKnown && b.IsKnown ? Of(a._known - b._known) : LateDifference(a, b);
+
         public static OrchestrationSec Later(OrchestrationSec a, OrchestrationSec b)
             => a.IsKnown && b.IsKnown ? Of(Math.Max(a._known, b._known)) : LateMax(a, b);
 
         private static OrchestrationSec LateSum(OrchestrationSec a, OrchestrationSec b) => Late(measures => a.Read(measures) + b.Read(measures));
+
+        private static OrchestrationSec LateDifference(OrchestrationSec a, OrchestrationSec b)
+            => Late(measures => a.Read(measures) - b.Read(measures));
 
         private static OrchestrationSec LateMax(OrchestrationSec a, OrchestrationSec b)
             => Late(measures => Math.Max(a.Read(measures), b.Read(measures)));

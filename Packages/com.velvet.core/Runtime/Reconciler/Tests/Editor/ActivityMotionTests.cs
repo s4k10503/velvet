@@ -97,11 +97,12 @@ namespace Velvet.Tests
             => V.Motion(variants: new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "", ["dim"] = "" },
                 initial: "hidden", animate: label, transition: transition, children: below);
 
-        private static StyleTransitionConfig Orchestrating(float stagger = 0f, float delay = 0f, TransitionWhen when = TransitionWhen.Together)
+        private static StyleTransitionConfig Orchestrating(float stagger = 0f, float delay = 0f, TransitionWhen when = TransitionWhen.Together,
+            int direction = 1)
             => new()
             {
                 Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
-                StaggerChildrenSec = stagger, DelayChildrenSec = delay, When = when,
+                StaggerChildrenSec = stagger, StaggerDirection = direction, DelayChildrenSec = delay, When = when,
             };
 
         private static VNode Row(int index) => V.Motion(key: "row" + index, name: "row" + index, variants: s_poses, transition: s_linear);
@@ -342,18 +343,19 @@ namespace Velvet.Tests
             Assert.That(Root.Q<VisualElement>("box")!.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-3f));
         }
 
-        [Test]
-        public void Given_AStaggeredGroupMountedHidden_When_ItIsShown_Then_ItsSecondRowWaitsItsSlot()
+        [TestCase(1, "row1")]
+        [TestCase(-1, "row0")]
+        public void Given_AStaggeredGroupMountedHidden_When_ItIsShown_Then_TheRowPlayedSecondWaitsItsSlot(int direction, string second)
         {
             // Arrange
-            Mount(true, label => Around(label, Orchestrating(stagger: 0.5f), Row(0), Row(1)));
+            Mount(true, label => Around(label, Orchestrating(stagger: 0.5f, direction: direction), Row(0), Row(1)));
 
             // Act
             Set(s_setHidden, false);
             Play(0.75);
 
             // Assert
-            Assert.That(OpacityOf("row1"), Is.EqualTo(0.25f).Within(1e-3f));
+            Assert.That(OpacityOf(second), Is.EqualTo(0.25f).Within(1e-3f));
         }
 
         [Test]

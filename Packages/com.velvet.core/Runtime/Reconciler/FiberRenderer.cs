@@ -800,7 +800,7 @@ namespace Velvet
         // A fiber a retry alone asked to render has its committed output walked in place of its body, unless it has
         // other work of its own or no committed output.
         private static bool WalksCommittedOutput(ComponentFiber fiber, SuspenseRetry retry)
-            => retry == SuspenseRetry.WalkOnly && fiber is { PreviousTree: not null, PendingCaptures: not { Count: > 0 } }
+            => retry == SuspenseRetry.WalkOnly && fiber.PreviousTree != null
                 && !fiber.RenderOwed && !FiberPendingWork.HasOwn(fiber);
 
         // A walk runs no body whose hooks would ask again for the updates this render leaves out (SettleSubsumedFiber), so

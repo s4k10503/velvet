@@ -4,8 +4,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // The readings of child orchestration that follow the children: when a Motion whose transition is AfterChildren
-    // starts its own play, how a variant child reports when its play ends to the frame it claimed from, and the
-    // child count a reversed stagger counts back from.
+    // starts its own play, and how a variant child reports when its play ends to the frame it claimed from.
     internal static class MotionOrchestrationWait
     {
         // Seconds from render-commit time at which a Motion's own play starts. One handed an AfterChildren frame of
@@ -89,35 +88,5 @@ namespace Velvet
             }
             ambientFrame.RecordChildEnd(OrchestrationSec.Later(ownEndSec, ownFrame?.ChildrenEndSec ?? default));
         }
-
-        // The variant children a Motion's declared nodes hold, which a reversed stagger counts back from. A component
-        // or a memo counts as one child, since its output is not known before it renders.
-        public static int CountVariantChildren(VNode?[]? children)
-        {
-            var count = 0;
-            if (children == null)
-            {
-                return count;
-            }
-            foreach (var child in children)
-            {
-                count += CountOf(child);
-            }
-            return count;
-        }
-
-        private static int CountOf(VNode? node)
-            => node switch
-            {
-                MotionNode motion when MotionVariantResolver.IsVariantChild(motion) => 1,
-                MotionNode motion when MotionVariantResolver.IsControlling(motion) => 0,
-                BaseElementNode element => CountVariantChildren(element.Children),
-                FragmentNode fragment => CountVariantChildren(fragment.Children),
-                ContextProviderNode provider => CountVariantChildren(provider.Children),
-                SuspenseNode suspense => CountVariantChildren(suspense.Children),
-                AnimatePresenceNode presence => CountVariantChildren(presence.Children),
-                ComponentNode or MemoNode => 1,
-                _ => 0,
-            };
     }
 }

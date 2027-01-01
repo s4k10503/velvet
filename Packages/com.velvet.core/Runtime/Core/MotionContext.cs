@@ -98,21 +98,20 @@ namespace Velvet
         // index*staggerChildren — see FiberNodePatcher.ResolveChildOrchestration for its contributions, which
         // measure a claim from render-commit time rather than from when the Motion's own delayed swap begins.
         private readonly OrchestrationStart _base;
-        // The count a staggerDirection of -1 numbers the claims back from; null numbers them forward.
-        private int? _reversedOver;
+        private readonly bool _reversed;
         private int _nextChildIndex;
         private OrchestrationSec _childrenEndSec;
         private List<OrchestrationSec>? _lateEnds;
 
         public MotionOrchestrationFrame(float delayChildrenSec, float staggerChildrenSec, OrchestrationStart baseStart,
-            TransitionWhen when, bool tracksEnds, int? reversedOver)
+            TransitionWhen when, bool tracksEnds, bool reversed = false)
         {
             _delayChildrenSec = delayChildrenSec;
             _staggerChildrenSec = staggerChildrenSec;
             _base = baseStart;
             WaitsForChildren = when == TransitionWhen.AfterChildren;
             TracksEnds = WaitsForChildren || tracksEnds;
-            _reversedOver = reversedOver;
+            _reversed = reversed;
         }
 
         // The Motion this frame belongs to starts its own play once the plays of the children claiming from it have
@@ -133,24 +132,14 @@ namespace Velvet
             else (_lateEnds ??= new List<OrchestrationSec>()).Add(endSec);
         }
 
-        // The component whose nodes reversedOver was counted from. One below it counts as one child, whatever it renders.
-        public ComponentFiber? CountedIn { get; init; }
+        // The slots claimed from this frame and the ends reported to it so far.
+        internal readonly record struct Mark(int NextChildIndex, OrchestrationSec ChildrenEndSec, int LateEnds);
 
-        // Corrects the count a reversed stagger numbers back from by what shows in place of nodes it was taken from.
-        public void Recount(ComponentFiber? within, int difference)
-        {
-            if (ReferenceEquals(within, CountedIn)) _reversedOver += difference;
-        }
-
-        // The slots claimed from this frame, the count they number back from and the ends reported to it so far.
-        internal readonly record struct Mark(
-            int NextChildIndex, int? ReversedOver, OrchestrationSec ChildrenEndSec, int LateEnds);
-
-        internal Mark Here => new(_nextChildIndex, _reversedOver, _childrenEndSec, _lateEnds?.Count ?? 0);
+        internal Mark Here => new(_nextChildIndex, _childrenEndSec, _lateEnds?.Count ?? 0);
 
         internal void BackTo(in Mark mark)
         {
-            (_nextChildIndex, _reversedOver, _childrenEndSec) = (mark.NextChildIndex, mark.ReversedOver, mark.ChildrenEndSec);
+            (_nextChildIndex, _childrenEndSec) = (mark.NextChildIndex, mark.ChildrenEndSec);
             _lateEnds?.RemoveRange(mark.LateEnds, _lateEnds.Count - mark.LateEnds);
             if (mark.LateEnds == 0) _lateEnds = null;
         }
@@ -169,8 +158,16 @@ namespace Velvet
         public OrchestrationStart ClaimNextChildDelaySec()
         {
             var index = _nextChildIndex++;
-            var slot = _reversedOver is { } count ? Math.Max(0, count - 1 - index) : index;
-            return _base with { SlotSec = _base.SlotSec + _delayChildrenSec + slot * _staggerChildrenSec };
+            return _base with
+            {
+                SlotSec = _base.SlotSec + (_reversed ? SlotCountedBack(index) : OrchestrationSec.Of(SlotFrom(index))),
+            };
         }
+
+        // Read once the walk is over, since the children behind this one have yet to claim.
+        private OrchestrationSec SlotCountedBack(int index)
+            => OrchestrationSec.Late(_ => SlotFrom(_nextChildIndex - 1 - index));
+
+        private float SlotFrom(int slot) => _delayChildrenSec + slot * _staggerChildrenSec;
     }
 }

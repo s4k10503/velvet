@@ -2054,7 +2054,7 @@ namespace Velvet
                 if (suspended)
                 {
                     primary.Claimed.GiveBack();
-                    ExpandSuspenseFallback(walk, suspense, fallbackPosition, boundaryFiber);
+                    ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
                 }
             }
             finally
@@ -2086,7 +2086,7 @@ namespace Velvet
                 // The old side counted the Providers of the committed primary.
                 walk.NewProviderOrdinal += hidden.Providers;
             }
-            ExpandSuspenseFallback(walk, suspense, fallbackPosition, boundaryFiber);
+            ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
         }
 
         private ReconcilerContext.SuspenseFallbackRecord FallbackRecordOf(
@@ -2413,16 +2413,13 @@ namespace Velvet
         }
 
         private void ExpandSuspenseFallback(
-            InlineWalk walk, SuspenseNode suspense, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
+            InlineWalk walk, VNode? fallback, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
         {
-            var shown = new[] { suspense.Fallback };
-            _ctx.ComponentContextStack.Get(MotionContext.Orchestration)?.Recount(boundaryFiber,
-                MotionOrchestrationWait.CountVariantChildren(shown) - MotionOrchestrationWait.CountVariantChildren(suspense.Children));
-            if (suspense.Fallback == null) return;
+            if (fallback == null) return;
             var enclosingFallbackOwner = _ctx.EnterSuspenseFallback(boundaryFiber);
             try
             {
-                ExpandInlineRecursive(walk, shown, fallbackPosition);
+                ExpandInlineRecursive(walk, new[] { fallback }, fallbackPosition);
             }
             finally
             {
@@ -4728,7 +4725,7 @@ namespace Velvet
             _ctx.PresenceAnchorMotionElement = default;
             _ctx.ComponentContextStack.Push(MotionContext.EntersBlocked, site.SuppressInitial);
             _ctx.PresenceAnchorEnterDelaySec = site.AnchorEnterDelaySec;
-            _ctx.PresenceAnchorEnterStart = new OrchestrationStart(default, site.AnchorEnterDelaySec);
+            _ctx.PresenceAnchorEnterStart = new OrchestrationStart(default, OrchestrationSec.Of(site.AnchorEnterDelaySec));
             _ctx.PresenceAnchorEnterHandled = false;
             _ctx.PresenceAnchorCreated = false;
             try

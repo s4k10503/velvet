@@ -1584,13 +1584,7 @@ namespace Velvet
                         ? new OrchestrationStart(extraDelaySec.Sec + MotionOrchestrationWait.HeldSec(swapTransition,
                             fromClasses, toClasses, element, scheduler))
                         : extraDelaySec,
-                    swapTransition.When, tracksEnds,
-                    reversedOver: swapTransition.StaggerDirection != 1
-                        ? MotionOrchestrationWait.CountVariantChildren(newNode.Children)
-                        : null)
-                {
-                    CountedIn = scheduler?.Context.FiberStack.Current,
-                };
+                    swapTransition.When, tracksEnds, reversed: swapTransition.StaggerDirection != 1);
             }
             if (newNode.Variants == null && !MotionVariantResolver.IsControlling(newNode))
             {
@@ -1600,7 +1594,7 @@ namespace Velvet
             // allocation is spared, unless a play above waits on the ends the claims report.
             return extraDelaySec.IsZero && !tracksEnds
                 ? null
-                : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds, reversedOver: null);
+                : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds);
         }
 
         internal readonly struct MotionChildScope

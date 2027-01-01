@@ -96,10 +96,14 @@ namespace Velvet
         // Behind the commit that shows root and what is below it.
         internal static void Show(ReconcilerContext ctx, VisualElement root)
         {
-            if (ctx.HoldsAnActivity) ctx.Motions!.ShowUnder(root, frame: null, ctx.Motions.PlaybackAbove(root));
+            if (!ctx.HoldsAnActivity) return;
+            var plays = new List<Action>();
+            ctx.Motions!.ShowUnder(root, frame: null, ctx.Motions.PlaybackAbove(root), plays);
+            // Once each Motion has claimed its slot, which a reversed stagger counts back from the last of.
+            plays.ForEach(static play => play());
         }
 
-        private void ShowUnder(VisualElement element, MotionOrchestrationFrame? frame, MotionPlayback? playback)
+        private void ShowUnder(VisualElement element, MotionOrchestrationFrame? frame, MotionPlayback? playback, List<Action> plays)
         {
             if (_ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) element = real;
             if (SuspenseHiddenElements.IsHidden(element)) return;
@@ -111,22 +115,22 @@ namespace Velvet
             if (held) entry!.Held = false;
             if (!_ctx.MotionNodes.TryGetValue(element, out var node))
             {
-                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, frame, playback);
+                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, frame, playback, plays);
                 if (held) entry!.Classic?.Invoke();
                 return;
             }
             var claimed = MotionVariantResolver.IsVariantChild(node) && frame != null ? frame.ClaimNextChildDelaySec() : default;
-            if (entry != null) claimed = claimed with { SlotSec = claimed.SlotSec + entry.PresenceDelaySec };
+            if (entry != null) claimed = claimed with { SlotSec = claimed.SlotSec + OrchestrationSec.Of(entry.PresenceDelaySec) };
             playback = MotionVariantResolver.PlaybackForChildren(node, playback);
             var play = held ? PlayOf(element, node, entry!) : ShownPlay.None;
             var own = _ctx.MotionChildLabel.ContainsKey(element)
                 ? FiberNodePatcher.ResolveChildOrchestration(node, play.Transition, childLabelChanged: true, frame, claimed,
                     play.From, play.To, element, _ctx.StyleAnimationScheduler)
                 : null;
-            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, own, playback);
+            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, own, playback, plays);
             var start = MotionOrchestrationWait.PlayStart(own, claimed);
             _patcher.ReportPlayEnd(element, node, frame, own, play.Moves ? play.Transition : null, start.Sec, play.From, play.To);
-            if (held) PlayShown(element, node, entry!, play, start, playback);
+            if (held) plays.Add(() => PlayShown(element, node, entry!, play, start, playback));
         }
 
         private ShownPlay PlayOf(VisualElement element, MotionNode node, Entry entry)
