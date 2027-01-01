@@ -88,12 +88,13 @@ namespace Velvet
 
         // A list handed back by instance does not ask its renderer for new rows, as React bails an element it is handed
         // again. With nothing owed below it renders no row: a row that reads a changed context is scheduled as every
-        // consumer is (GeneralPathReconciler.NotifyContextValueChange). With work owed below, its rows are patched with
-        // the nodes they were rendered from, so that a row owed a render that no flush gives it is reached.
+        // consumer is (GeneralPathReconciler.NotifyContextValueChange). With work owed below, or where
+        // the walk patches every node (ReconcilerContext.PatchesEveryNode), its rows are patched with the nodes they were rendered from, so that a
+        // row owed a render that no flush gives it, or a Motion's play back, is reached.
         private OwnRows RowsToRender(VNode oldNode, VNode newNode)
         {
             if (!ReferenceEquals(oldNode, newNode)) return OwnRows.Render;
-            return _host.NothingOwedBelow() ? OwnRows.Keep : OwnRows.Revisit;
+            return !_ctx.PatchesEveryNode && _host.NothingOwedBelow() ? OwnRows.Keep : OwnRows.Revisit;
         }
 
         // BaseElementNode children are inline-expanded by both the initial NodeCreateWalk.RenderElement (which routes through
