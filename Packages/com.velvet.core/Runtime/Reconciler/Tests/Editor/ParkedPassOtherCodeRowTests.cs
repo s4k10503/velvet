@@ -48,6 +48,8 @@ namespace Velvet.Tests
             return string.Concat(container.Children().Select(child => child.name));
         }
 
+        // GREEN_ON_BASE(characterization): the base moves the rows React moves, in a render that parks as in any other.
+        // Dropping the call of ChildListWrites.MoveWhatAReorderLeft reddens the three that end in "aecdb".
         [TestCase("abcd", "m", 0, "abcdefgh", "mabcdefgh")]
         [TestCase("abcd", "m", 2, "abcdefgh", "abmcdefgh")]
         [TestCase("abcd", "m", 4, "abcdefgh", "abcdmefgh")]
@@ -56,6 +58,9 @@ namespace Velvet.Tests
         [TestCase("abcde", "m", 3, "ce", "cme")]
         [TestCase("abcd", "m", 1, "xaybzcwd", "xamybzcwd")]
         [TestCase("abcde", "m", 2, "edcba", "medcba")]
+        [TestCase("abcde", "m", 3, "aecdb", "amecdb")]
+        [TestCase("abcde", "m", 4, "aecdb", "amecdb")]
+        [TestCase("abcde", "m", 5, "aecdb", "aemcdb")]
         [TestCase("mabcd", "m", -1, "abcdefgh", "abcdefgh")]
         [TestCase("mabcde", "m", -1, "ce", "ce")]
         [TestCase("mabcd", "m", 4, "abcdefgh", "abcdmefgh")]

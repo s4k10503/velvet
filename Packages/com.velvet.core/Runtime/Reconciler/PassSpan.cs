@@ -19,6 +19,7 @@ namespace Velvet
         private readonly Dictionary<HostInstance, (HostInstance[]? Rows, int? Marked)> _rows = new();
         private readonly Dictionary<HostInstance, (bool Had, HostInstance Parent)> _parents = new();
         private readonly HashSet<HostInstance> _placed = new();
+        private readonly HashSet<HostInstance> _leftInPlace = new();
         private readonly Dictionary<HostInstance, PlacementUnit?> _units = new();
         private readonly Dictionary<HostInstance, bool> _hidesBefore;
         private readonly HashSet<HostInstance> _realignedBefore;
@@ -70,6 +71,8 @@ namespace Velvet
 
         internal void KeepPlaced(HostInstance row) => _placed.Add(row);
 
+        internal void KeepLeftInPlace(HostInstance row) => _leftInPlace.Add(row);
+
         internal void KeepUnit(HostInstance row, PlacementUnit? unit) => _units.TryAdd(row, unit);
 
         internal void Keep()
@@ -80,6 +83,7 @@ namespace Velvet
                 foreach (var (container, before) in _rows) _enclosing._rows.TryAdd(container, before);
                 foreach (var (child, before) in _parents) _enclosing._parents.TryAdd(child, before);
                 _enclosing._placed.UnionWith(_placed);
+                _enclosing._leftInPlace.UnionWith(_leftInPlace);
                 foreach (var (row, before) in _units) _enclosing._units.TryAdd(row, before);
             }
             _keptBefore.UnionWith(_pass.Kept);
@@ -166,6 +170,8 @@ namespace Velvet
                 else _pass.PendingParent.Remove(child);
             }
             _pass.Placed.ExceptWith(_placed);
+            _pass.LeftInPlace.UnionWith(_leftInPlace);
+            _pass.LeftInPlace.ExceptWith(_placed);
             foreach (var (row, unit) in _units)
             {
                 if (unit != null) _pass.PlacedIn[row] = unit;
