@@ -3648,6 +3648,76 @@ namespace Velvet.Tests
             Assert.That(Second, Is.Not.Null);
         }
 
+        // As in motion.dev, where a value both targets give alike goes on with the play that moves it.
+        [Test]
+        public void Given_ARepeatingPlayPartWay_When_ALabelKeepsAValueNoDriverReadsAndTakesTheOpacity_Then_TheValueGoesOn(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType next,
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing, Undriven.GrowByItsShorthand)] Undriven value)
+        {
+            // Arrange
+            var ends = EndsOf(value);
+            var element = EnteringBetween(ends, Returning(type));
+            s_poses["third"] = new MotionVariant("opacity-50 " + ends.After, Exit(next));
+            Frame(FrameMs);
+            Frame(500);
+            var reached = PartWay(WayOf(element, value));
+
+            // Act
+            SetLabel("third");
+            Frame(FrameMs);
+            Frame(200);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(WayOf(element, value) - reached, Is.EqualTo(0.2f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AValueGoingOnUnderANewerPlayWithOneOfItsOwn_When_TheNewerHasEnded_Then_TheFirstStillGoesOn()
+        {
+            // Arrange
+            var ends = EndsOf(Undriven.LetterSpacing);
+            var element = EnteringBetween((ends.Before + " grow-0", ends.After + " grow-0"), Returning(TransitionType.Bezier));
+            s_poses["third"] = new MotionVariant("opacity-50 grow " + ends.After, new StyleTransitionConfig
+            {
+                Type = TransitionType.Bezier, DurationSec = 0.1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+            });
+            Frame(FrameMs);
+            Frame(400);
+            var reached = PartWay(WayOf(element, Undriven.LetterSpacing));
+
+            // Act
+            SetLabel("third");
+            Frame(FrameMs);
+            for (var i = 0; i < 10; i++) Frame(20);
+
+            // Assert — NaN where the first play was not part way or the second has not ended.
+            Assert.That(element.resolvedStyle.flexGrow > 0.99f ? WayOf(element, Undriven.LetterSpacing) - reached : float.NaN,
+                Is.EqualTo(0.2f).Within(0.05f));
+        }
+
+        // As in motion.dev, where the repeat of a play is none of an entry's.
+        [TestCase("letter-spacing")]
+        [TestCase("translate")]
+        public void Given_AnEndlessPlayWithALongerEntry_When_ThePlayHasFoldedItsTime_Then_TheEntryGoesOn(string entry)
+        {
+            // Arrange
+            var (before, after) = EndsOf(Undriven.LetterSpacing);
+            var element = EnteringBetween((before, after + " translate-x-[100px]"), new StyleTransitionConfig
+            {
+                Type = TransitionType.Bezier, DurationSec = 0.5f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+                Repeat = float.PositiveInfinity, RepeatType = TransitionRepeatType.Mirror,
+                PropertyOverrides = new[] { new StylePropertyTransition(entry, durationSec: 4f, easing: EasingMode.Linear) },
+            });
+
+            // Act
+            for (var i = 0; i < 20; i++) Frame(100);
+
+            // Assert
+            var reached = entry == "translate" ? element.resolvedStyle.translate.x / 100f : WayOf(element, Undriven.LetterSpacing);
+            Assert.That(reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
         // The second child half way through an enter of a second to a pose, whose exit names that value too or takes it back.
         private VisualElement PartWayTo(Undriven value, bool back, TransitionType type = TransitionType.Tween)
         {
@@ -5621,6 +5691,23 @@ namespace Velvet.Tests
                 Is.EqualTo(0f));
         }
 
+        // GREEN_ON_BASE(characterization): the base leaves the class whole. Have SetPartsAtOnce hide the values of a class the
+        // Motion's own className names and this reddens: the position falls to relative.
+        [Test]
+        public void Given_APoseNamingAClassOfTheMotionsOwn_When_ThePlayAwayFromItWaits_Then_TheKeywordOfTheClassStays(
+            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-lifted { position: absolute; letter-spacing: 10px; }");
+            s_className = "app-lifted";
+
+            // Act
+            var element = Waiting(play, type, "app-lifted", "");
+
+            // Assert
+            Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Absolute));
+        }
+
         [TestCase(TransitionType.Tween)]
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
@@ -5917,8 +6004,8 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base ranks no pose's class. Have MotionPoseSheets.MarkOf give every copy one mark
-        // and this reddens: the copy the child leaves by reaches the Motion.
+        // GREEN_ON_BASE(characterization): the base ranks no pose's class. Have MotionPoseSheets.MarkOf give every copy one mark and
+        // this reddens: the copy the child leaves by reaches the Motion.
         [Test]
         public void Given_AMotionOfAPoseInAChild_When_TheChildLeavesToAClassOfTheMotionsOwn_Then_TheMotionStaysAtItsPose()
         {
@@ -5950,8 +6037,8 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(0.001f));
         }
 
-        // GREEN_ON_BASE(characterization): the base takes the whole class off. Have MotionPoseSheets.AddOnce keep a class under
-        // the name the pose gives it and this reddens: the class left on for its spacing shows over the exit's.
+        // GREEN_ON_BASE(characterization): the base takes the whole class off. Have MotionPoseSheets.ShowPart keep a class under the
+        // name the pose gives it and this reddens: the class left on for its spacing shows over the exit's.
         [Test]
         public void Given_APoseOfAnApplicationsClass_When_AnExitNamesAnotherAsImportant_Then_TheExitMovesTheValue()
         {

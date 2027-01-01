@@ -1,79 +1,85 @@
 #nullable enable
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Ranks the classes of the pose a Motion shows above its own, at rest as while it plays: Framer Motion writes the value
-    // of a pose into the style attribute, where no class and no style of the element's own outranks it. Two classes only
-    // stylesheets know are ranked by MotionPoseSheets.
+    // Ranks the classes of the pose a Motion rests at above its own (StyleLayerPriority.Pose): Framer Motion writes the
+    // value of a pose into the style attribute, where no class and no style of the element's own outranks it. What a play, a
+    // gesture and an exit put on the element rank above it again, and StyleClassProjection orders them all.
     //
-    // A pose ranks only where something of the element's own writes what it writes. The classes that rank are the ones the
-    // class sync wrote for a pose, less those a play took off the element since.
+    // A pose ranks only where something of the element's own may write what it writes. The classes that rank are the ones
+    // the class sync wrote for a pose, less those a play took off the element since.
     internal static class MotionPoseRanks
     {
         private sealed class Ranks
         {
-            // What the class sync last wrote that is no class of the Motion's own, or is one its pose names too.
+            // What the class sync last wrote that is no class of the Motion's own, or is one its pose names too. A variant
+            // among them is ranked where it is applied (StyleRuleOrder.Posing).
             public string[] Pose = Array.Empty<string>();
             public bool Contested;
-            // Whether those only stylesheets know rank too.
-            public bool Sheets;
             public string[] Ranked = Array.Empty<string>();
         }
 
         private static readonly ConditionalWeakTable<VisualElement, Ranks> s_ranks = new();
 
-        // For the class sync, which wrote classes on element.
-        internal static void Written(ReconcilerContext ctx, VisualElement element, string[] classes)
+        // For the class sync, which wrote classes on element. changed: whether it moved a class.
+        internal static void Written(ReconcilerContext ctx, VisualElement element, string[] classes, bool changed)
         {
-            if (ctx.MotionNodes.GetValueOrDefault(element) is not { Variants: not null } node)
+            if (!ctx.MotionNodes.TryGetValue(element, out var node))
             {
                 if (s_ranks.TryGetValue(element, out var left)) Rank(ctx, element, left, Array.Empty<string>());
                 return;
             }
-            Note(ctx, element, node, classes);
+            Note(ctx, element, node, classes, changed);
         }
 
-        // Apart from Written, as MotionPoseSheets.NotePose is from PoseWritten.
-        private static void Note(ReconcilerContext ctx, VisualElement element, MotionNode node, string[] classes)
+        // Apart from Written, which each element patched comes to and none may allocate in (RetextAllocationTests).
+        private static void Note(ReconcilerContext ctx, VisualElement element, MotionNode node, string[] classes, bool changed)
         {
-            classes = StyleThemeTokens.Decide(classes);
             var own = StyleThemeTokens.Decide(node.ClassNames ?? Array.Empty<string>());
-            var resting = StyleThemeTokens.Decide(ctx.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>());
-            var pose = Array.FindAll(classes, cls => Array.IndexOf(own, cls) < 0 || Array.IndexOf(resting, cls) >= 0);
+            var resting = StyleThemeTokens.Decide(PoseOf(ctx, element));
+            if (changed && (Array.Exists(own, IsOfSheets) || Array.Exists(resting, IsOfSheets))) MotionPoseSheets.Hold(element);
+            if (node.Variants == null)
+            {
+                if (s_ranks.TryGetValue(element, out var left)) Rank(ctx, element, left, Array.Empty<string>());
+                return;
+            }
+            classes = StyleThemeTokens.Decide(classes);
+            var pose = Array.FindAll(classes, cls => !FiberNodePatcher.IsVariantToken(cls)
+                && (Array.IndexOf(own, cls) < 0 || Array.IndexOf(resting, cls) >= 0));
             if (!s_ranks.TryGetValue(element, out var ranks))
             {
                 if (pose.Length == 0) return;
                 ranks = s_ranks.GetOrCreateValue(element);
             }
-            ranks.Pose = WithoutVariants(pose);
-            ranks.Contested = ranks.Sheets || Contests(own, ranks.Pose);
+            ranks.Pose = pose;
+            ranks.Contested = Contests(own, pose);
             Follow(ctx, element, ranks);
         }
 
-        // For a payload of a variant, the element's own or its container's, about to be put on element.
-        internal static void Contest(ReconcilerContext? ctx, VisualElement element, long priority, bool on)
+        // The classes of the pose a Motion of variants rests at.
+        internal static string[] PoseOf(ReconcilerContext ctx, VisualElement element)
+            => ctx.MotionAppliedClasses.TryGetValue(element, out var applied) ? applied.VariantClasses ?? Array.Empty<string>()
+                : Array.Empty<string>();
+
+        private static bool IsOfSheets(string? cls) => cls != null && StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls);
+
+        // For payloads of a variant, the element's own or its container's, or of a gesture, about to be put on element.
+        internal static void Contest(ReconcilerContext? ctx, VisualElement element, string?[] payloads, long priority, bool on)
         {
-            if (!on || ctx == null) return;
-            if (StyleLayerPriority.IsPose(priority) || StyleLayerPriority.IsGesture(priority)) return;
+            if (!on || ctx == null || StyleLayerPriority.IsPose(priority)) return;
+            if (!ctx.MotionNodes.ContainsKey(element)) return;
+            if (!MotionPoseSheets.Holds(element) && Array.Exists(payloads, IsOfSheets)) MotionPoseSheets.Hold(element);
+            if (StyleLayerPriority.IsGesture(priority)) return;
             if (!s_ranks.TryGetValue(element, out var ranks) || ranks.Contested) return;
             ranks.Contested = true;
             Follow(ctx, element, ranks);
         }
 
-        // For a class of the pose only stylesheets know that writes what an inline value of the element's own does.
-        internal static void ContestSheets(ReconcilerContext ctx, VisualElement element)
-        {
-            if (!s_ranks.TryGetValue(element, out var ranks) || ranks.Sheets) return;
-            (ranks.Sheets, ranks.Contested) = (true, true);
-            Follow(ctx, element, ranks);
-        }
-
-        // For a play, which took cls off element or put it back.
+        // For a play, which took cls off element or put it back, or left it there as the Motion's own alone.
         internal static void Moved(ReconcilerContext? ctx, VisualElement element, string cls, bool on)
         {
             if (ctx == null) return;
@@ -98,11 +104,8 @@ namespace Velvet
 
         private static void Follow(ReconcilerContext ctx, VisualElement element, Ranks ranks)
             => Rank(ctx, element, ranks, ranks.Contested
-                ? Array.FindAll(ranks.Pose, cls => MayRank(ranks, cls) && IsOn(element, cls))
+                ? Array.FindAll(ranks.Pose, cls => IsOn(element, cls))
                 : Array.Empty<string>());
-
-        private static bool MayRank(Ranks ranks, string cls)
-            => ranks.Sheets || !StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls);
 
         // A play can have a class of the pose off the element, and puts it back itself (Moved).
         private static bool IsOn(VisualElement element, string cls)
@@ -138,19 +141,11 @@ namespace Velvet
         private static void Toggle(ReconcilerContext ctx, VisualElement element, string cls, bool on)
             => StyleVariantPayload.Apply(element, new[] { cls }, on, StyleLayerPriority.Pose, ctx);
 
-        // A variant of a pose ranks as the variant it is, and so does the plain class it stands over.
-        private static string[] WithoutVariants(string[] pose)
-        {
-            var variants = Array.FindAll(pose, FiberNodePatcher.IsVariantToken);
-            if (variants.Length == 0) return pose;
-            var over = FiberNodePatcher.LonghandsOf(Array.ConvertAll(variants, StyleVariantPayload.PayloadOf));
-            return Array.FindAll(pose, cls => !FiberNodePatcher.IsVariantToken(cls)
-                && !FiberNodePatcher.LonghandsOf(new[] { cls }).Overlaps(over));
-        }
-
         private static bool Contests(string[] own, string[] pose)
         {
             if (pose.Length == 0 || own.Length == 0) return false;
+            // What a class of a stylesheet writes can turn on a state, and on where the element comes to be.
+            if (Array.Exists(own, IsOfSheets) || Array.Exists(pose, IsOfSheets)) return true;
             if (Array.Exists(own, FiberNodePatcher.IsVariantToken)) return true;
             if (Array.Exists(own, IsRead) && Array.Exists(pose, IsRead)) return true;
             return FiberNodePatcher.LonghandsOf(own).Overlaps(FiberNodePatcher.LonghandsOf(pose));

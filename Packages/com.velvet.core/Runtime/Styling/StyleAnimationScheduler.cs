@@ -1143,7 +1143,7 @@ namespace Velvet
                 TakeOff(element, pending.FromClasses, pending.ToClasses!);
                 PutBackWithheld(element, pending);
                 StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, priority, Context,
-                    realiseInline: realiseInline, leaves: priority == StyleLayerPriority.Exit);
+                    realiseInline: realiseInline);
                 LetGoOfValues(element, pending);
                 pending.Hold?.EndAtSwap(host);
                 RunOnSwap(pending);
@@ -1503,7 +1503,7 @@ namespace Velvet
             string[] leaves, lands;
             using (StyleThemeTokens.Use(Context, element))
             {
-                SetPartsAtOnce(element, shown, toClasses);
+                SetPartsAtOnce(element, shown, toClasses, play.IsExit);
                 leaves = Array.FindAll(shown, cls => Array.IndexOf(toClasses, cls) < 0 && MotionAtOnce.Lands(element, cls));
                 lands = Array.FindAll(toClasses, cls => MotionAtOnce.Lands(element, cls));
             }
@@ -1520,18 +1520,20 @@ namespace Velvet
             }
             StyleAnimationClassUtils.AddClasses(element, back, ctx: Context);
             StyleAnimationClassUtils.AddClasses(element, lands, StyleLayerPriority.PlayOf(play.IsExit), Context,
-                realiseInline: play.IsExit, leaves: play.IsExit);
+                realiseInline: play.IsExit);
         }
 
-        // SetAtOnce for a class of an application's that writes values of both kinds, each class listed for one of them.
-        private void SetPartsAtOnce(VisualElement element, string[] shown, string[] toClasses)
+        // SetAtOnce for a class of an application's that writes values of both kinds.
+        private void SetPartsAtOnce(VisualElement element, string[] shown, string[] toClasses, bool exits)
         {
+            var own = Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames ?? Array.Empty<string>();
             foreach (var cls in shown.Union(toClasses).ToArray())
             {
                 var (leaves, lands) = (Array.IndexOf(toClasses, cls) < 0, Array.IndexOf(shown, cls) < 0);
-                if (leaves == lands || !MotionAtOnce.Mixes(element, cls, out var atOnce, out var moved)) continue;
-                if (leaves) StyleAnimationClassUtils.RemoveClasses(element, new[] { cls }, ctx: Context);
-                MotionPoseSheets.ShowPart(element, cls, leaves ? moved : atOnce, filter: leaves);
+                if (leaves == lands) continue;
+                if (!MotionAtOnce.Mixes(element, cls, out var atOnce)) continue;
+                if (lands) MotionPoseSheets.ShowPart(element, cls, atOnce, StyleLayerPriority.PlayOf(exits));
+                else if (Array.IndexOf(own, cls) < 0) MotionPoseSheets.HideOf(element, cls, atOnce);
             }
         }
 
@@ -1640,7 +1642,7 @@ namespace Velvet
             using var batch = new StyleSwapBatch(element, Context);
             TakeOff(element, play.FromClasses, play.ToClasses);
             StyleAnimationClassUtils.AddClasses(element, play.ToClasses,
-                plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context, leaves: play.IsExit);
+                plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context);
             play.OnSwap?.Invoke();
             return play.FromClasses;
         }
@@ -1678,7 +1680,8 @@ namespace Velvet
             }
             else if (pending.Bezier is { } bezier)
             {
-                bezier.LeavesTransitions &= pending.Followed != null || _keptTimings.ContainsKey(element);
+                bezier.LeavesTransitions &= pending.Followed != null || _keptTimings.ContainsKey(element)
+                    || MotionFollowedValues.FollowOn(element);
                 BezierTweenDriver.ApplyCurrentValues(element, bezier);
             }
         }
@@ -1989,14 +1992,18 @@ namespace Velvet
             // Has what the exit leaves of a resting class it takes off head for rest.
             public void LeaveRest(VisualElement element, string cls)
             {
-                if (_rests.TryGetValue(cls, out var left)) MotionPoseSheets.ShowPart(element, cls, left.Longhands, left.Filter);
+                if (_rests.TryGetValue(cls, out var left)) ShowPart(element, cls, left, StyleLayerPriority.Animation);
             }
 
             public void Write(VisualElement element)
             {
                 WriteValues(element, _values);
-                foreach (var (cls, part) in _parts) MotionPoseSheets.ShowPart(element, cls, part.Longhands, part.Filter);
+                foreach (var (cls, part) in _parts) ShowPart(element, cls, part, StyleLayerPriority.Exit);
             }
+
+            private static void ShowPart(VisualElement element, string cls, (StyleLonghandSet Longhands, bool Filter) part, long priority)
+                => MotionPoseSheets.ShowPart(element, cls,
+                    part.Filter ? part.Longhands.Union(StyleLonghandSet.Of(StyleLonghand.Filter)) : part.Longhands, priority);
 
             public void Drop(StyleAnimationScheduler owner, VisualElement element)
             {
@@ -2103,7 +2110,7 @@ namespace Velvet
                 }
             }
             StyleAnimationClassUtils.RemoveClasses(element, classes, kept, Context);
-            MotionPoseSheets.LeftToOwn(element, left);
+            foreach (var cls in left) MotionPoseRanks.Moved(Context, element, cls, on: false);
         }
 
         // Has the classes of a Motion's own that a pose names too, and TakeOff took off once for one writing what they write,
@@ -2990,7 +2997,7 @@ namespace Velvet
                 bindings[element] = BackdropFilterLayer.Attach(element, BackdropSpec.None);
             }
             var endSec = (float)followed.Begin(values.Longhands, bindings?.GetValueOrDefault(element)?.Layer, timed,
-                () => pending.Spring?.ElapsedSec ?? pending.Bezier?.ElapsedSec ?? 0.0);
+                () => pending.Spring?.ElapsedSec ?? pending.Bezier?.OnceSec ?? 0.0);
             if (pending.Spring is { } spring) spring.FollowedEndSec = endSec;
             if (pending.Bezier is { } bezier) bezier.SlowestTimingEndSec = Math.Max(bezier.SlowestTimingEndSec, endSec);
             return followed.Timing;
@@ -3282,7 +3289,7 @@ namespace Velvet
                 return;
             }
 
-            state.LeavesTransitions = kept || follows;
+            state.LeavesTransitions = MotionFollowedValues.FollowOn(element, or: kept || follows);
             BezierTweenDriver.ApplyCurrentValues(element, state);
             ReassertRunning(element);
 
@@ -5181,6 +5188,7 @@ namespace Velvet
                     BezierTweenDriver.ReleaseChannels(element, running.Bezier!, whole);
                 }
                 GestureChannelMask.ReleaseSkewAxes(element, State(running)!, skewX, skewY);
+                (Paint(running) as MotionFollowedValues)?.GiveUp(longhands);
                 if (!DrivesAnything(running)) StopRunning(element, plays, running, landed: false);
             }
             ReapplyBeneath(element, pin);

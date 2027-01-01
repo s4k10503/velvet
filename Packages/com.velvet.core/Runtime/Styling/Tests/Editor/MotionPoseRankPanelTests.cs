@@ -21,6 +21,7 @@ namespace Velvet.Tests
         private static string s_label;
         private static string s_container;
         private static string s_hoverClass;
+        private static string s_tapClass;
         private static Dictionary<string, MotionVariant> s_poses;
         private static StyleTransitionConfig s_transition;
         private static StateUpdater<int> s_render;
@@ -37,7 +38,7 @@ namespace Velvet.Tests
         [SetUp]
         public void SetUpMotion()
         {
-            (s_own, s_label, s_container, s_hoverClass) = ("", "a", "", null);
+            (s_own, s_label, s_container, s_hoverClass, s_tapClass) = ("", "a", "", null, null);
             s_transition = StyleTransitionConfig.None;
         }
 
@@ -55,7 +56,8 @@ namespace Velvet.Tests
             {
                 V.Motion(key: "m", name: "m", className: "w-[20px] h-[20px] " + s_own, variants: s_poses, animate: s_label,
                     transition: s_transition, enterOnMount: false, whileHoverClass: s_hoverClass,
-                    children: new VNode[] { V.Div("w-[10px] h-[10px]"), V.Div("w-[10px] h-[10px]") }),
+                    whileTapClass: s_tapClass,
+                    children: new VNode[] { V.Div("w-[10px] h-[10px] app-title"), V.Div("w-[10px] h-[10px]") }),
             });
         }
 
@@ -165,7 +167,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base ranks a variant of the pose's own over its plain class too. Ranking the
-        // plain class as well (MotionPoseRanks.WithoutVariants) reddens it.
+        // plain class above its variants (StyleLayerPriority.Pose over PoseOf) reddens it.
         [Test]
         public void Given_APoseWithAHoverOpacityOfItsOwn_When_ThePointerIsOverTheMotion_Then_TheHoverOpacityShows()
         {
@@ -309,6 +311,168 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(1e-4f));
+        }
+
+        // As the style Framer Motion writes, which a hover pose takes over and an own style does not.
+        [Test]
+        public void Given_APoseWithAHoverOpacityOverABracketOne_When_ThePointerIsOrIsNotOverIt_Then_AnOpacityOfThePoseShows(
+            [Values] bool over)
+        {
+            // Arrange
+            s_own = "opacity-[0.7]";
+            var element = Rest("opacity-20 hover:opacity-50");
+
+            // Act
+            if (over) Hover(element);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(over ? 0.5f : 0.2f).Within(1e-4f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base ranks no pose's class. Have MotionPoseSheets copy no bundled class and this
+        // reddens: the copy of the pose's shows over the gesture.
+        [Test]
+        public void Given_AnApplicationsPoseOverTheMotionsOwnClass_When_ABundledHoverClassIsOn_Then_TheGesturesShows()
+        {
+            // Arrange
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            (s_own, s_hoverClass) = ("app-solid", "opacity-100");
+            var element = Rest("app-faint");
+
+            // Act
+            Hover(element);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-4f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base ranks no pose's class. Have MotionPoseSheets copy no bundled class and this
+        // reddens: the application's class of the pose shows over the other.
+        [Test]
+        public void Given_APoseOfAnApplicationsClassAndABundledOne_When_TheMotionsOwnContests_Then_ThePosesRankAsTheirStylesheetsDo()
+        {
+            // Arrange — the bundled stylesheet after the application's.
+            AttachSheet(".app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; }");
+            var bundled = AssetDatabase.LoadAssetAtPath<StyleSheet>(StyleSheetPath);
+            _window.rootVisualElement.styleSheets.Remove(bundled);
+            _window.rootVisualElement.styleSheets.Add(bundled);
+            s_own = "app-solid";
+
+            // Act
+            var element = Rest("app-faint opacity-50");
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
+        }
+
+        [Test]
+        public void Given_APoseOfAnApplicationsClass_When_AHoverClassDeclaredAheadOfItIsOn_Then_TheGesturesShows()
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 0.5; } .app-faint { opacity: 0.2; }");
+            s_hoverClass = "app-lit";
+            var element = Rest("app-faint");
+
+            // Act
+            Hover(element);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
+        }
+
+        [Test]
+        public void Given_AHoverClassOfAnApplicationsStylesheet_When_ATapClassDeclaredAheadOfItIsOnToo_Then_TheTapClassShows()
+        {
+            // Arrange
+            AttachSheet(".app-pressed { opacity: 0.3; } .app-lit { opacity: 0.5; } .app-faint { opacity: 0.2; }");
+            (s_hoverClass, s_tapClass) = ("app-lit", "app-pressed");
+            var element = Rest("app-faint");
+            Hover(element);
+
+            // Act
+            using (var down = PointerDownEvent.GetPooled()) element.SimulateEvent(down);
+            ForcePanelUpdate(element.panel);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.3f).Within(1e-4f));
+        }
+
+        [Test]
+        public void Given_APoseWhoseClassStylesAChild_When_ThePlayAwayFromItWaits_Then_TheChildKeepsTheStyle()
+        {
+            // Arrange
+            AttachSheet(".app-open { position: absolute; letter-spacing: 10px; } .app-open .app-title { opacity: 0.5; }");
+            s_transition = new StyleTransitionConfig { DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear };
+            var element = Rest("app-open");
+
+            // Act
+            s_label = "b";
+            Render(element);
+            Advance(element, 16);
+            Advance(element, 100);
+
+            // Assert — NaN where the keyword waits.
+            Assert.That(element.resolvedStyle.position == Position.Relative ? element[0].resolvedStyle.opacity : float.NaN,
+                Is.EqualTo(0.5f).Within(1e-4f));
+        }
+
+        public enum Turn { Hovered, UnderAClass }
+
+        // Has the rules of a pose's class match, or not, with no class written on element.
+        private void SetTurn(VisualElement element, Turn turn, bool on)
+        {
+            if (turn == Turn.UnderAClass)
+            {
+                element.parent.EnableInClassList("app-dark", on);
+            }
+            else
+            {
+                var pseudo = EngineMember.PseudoStates.ResolveProperty()!;
+                var hover = Convert.ToInt32(Enum.Parse(pseudo.PropertyType, "Hover"));
+                var states = Convert.ToInt32(pseudo.GetValue(element));
+                pseudo.SetValue(element, Enum.ToObject(pseudo.PropertyType, on ? states | hover : states & ~hover));
+            }
+            Advance(element, 16);
+            Advance(element, 16);
+        }
+
+        // A pose whose class gives an opacity in one of two states, over one of the Motion's own.
+        private VisualElement Turning(string own)
+        {
+            AttachSheet(".app-faint:hover { opacity: 0.2; } .app-dark .app-faint { opacity: 0.2; } .app-solid { opacity: 0.8; } "
+                + ".app-solid:hover { opacity: 0.8; } .app-dark .app-solid { opacity: 0.8; }");
+            s_own = own;
+            return Rest("app-faint");
+        }
+
+        [Test]
+        public void Given_APoseWhoseClassGivesAnOpacityInAState_When_TheStateTurnsOn_Then_ThePosesShows(
+            [Values] Turn turn, [Values("app-solid", "opacity-[0.8]")] string own)
+        {
+            // Arrange
+            var element = Turning(own);
+
+            // Act
+            SetTurn(element, turn, on: true);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(1e-4f));
+        }
+
+        [Test]
+        public void Given_APoseShowingAnOpacityOfAState_When_TheStateTurnsOff_Then_TheMotionsOwnShows(
+            [Values] Turn turn, [Values("app-solid", "opacity-[0.8]")] string own)
+        {
+            // Arrange
+            var element = Turning(own);
+            SetTurn(element, turn, on: true);
+            var posed = element.resolvedStyle.opacity;
+
+            // Act
+            SetTurn(element, turn, on: false);
+
+            // Assert — NaN where the pose's never showed.
+            Assert.That(posed < 0.21f ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(0.8f).Within(1e-4f));
         }
 
         [Test]

@@ -35,6 +35,8 @@ namespace Velvet
         private MotionTweenTiming.Play? _timing;
         private float _progress;
         private bool _released;
+        // Whether the change of classes had a filter, and may have had a backdrop, that nothing has taken over since.
+        private bool _keepsFilter, _keepsBackdrop;
 
         internal MotionFollowedValues(VisualElement element, IMotionPaintLease? drawn)
         {
@@ -53,7 +55,7 @@ namespace Velvet
         internal double Begin(StyleLonghandSet longhands, BackdropFilterLayer? backdrop, FollowedTiming timed,
             Func<double> elapsedSec)
         {
-            (_backdrop, _elapsedSec) = (backdrop, elapsedSec);
+            (_backdrop, _elapsedSec, _keepsBackdrop) = (backdrop, elapsedSec, backdrop != null);
             FiberLayoutReflow.TryApplyStyles(_element.panel);
             var endSec = 0.0;
             for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
@@ -61,7 +63,7 @@ namespace Velvet
                 var longhand = (StyleLonghand)i;
                 if (!longhands.Contains(longhand)) continue;
                 var curve = CurveOf(DrivenTweenTiming.LastNaming(timed.Overrides, StyleLonghandSet.Of(longhand)), timed, ref endSec);
-                if (longhand == StyleLonghand.Filter) _filter = curve;
+                if (longhand == StyleLonghand.Filter) (_filter, _keepsFilter) = (curve, true);
                 else _followed.Add((new StylePropertyName(StyleUtilityProperties.UssName(longhand)), curve));
             }
             if (_followed.Count == 0) return endSec;
@@ -112,6 +114,13 @@ namespace Velvet
 
         private bool IsOwn(StylePropertyName name) => _followed.Exists(followed => followed.Name == name);
 
+        // Whether values of element follow a play, which a new one may leave running, or are about to.
+        internal static bool FollowOn(VisualElement element, bool or = false)
+        {
+            if (or) return true;
+            return s_following.TryGetValue(element, out var following) ? following.Exists(static values => values.FollowsAny) : false;
+        }
+
         // For a play whose end gave transition-property back to the element's rules.
         internal static void Rewrite(VisualElement element)
         {
@@ -120,13 +129,32 @@ namespace Velvet
             foreach (var values in following) values.Write();
         }
 
-        public bool DrawsAny => _drawn?.DrawsAny == true;
+        public bool DrawsAny => _drawn?.DrawsAny == true || FollowsAny;
+
+        private bool FollowsAny => !_released && (_followed.Count > 0 || _keepsFilter || _keepsBackdrop);
+
+        // Leaves those of longhands to the play that names them.
+        internal void GiveUp(StyleLonghandSet longhands)
+        {
+            if (longhands.Contains(StyleLonghand.Filter)) _keepsFilter = false;
+            for (var i = _followed.Count - 1; i >= 0; i--)
+            {
+                var (name, curve) = _followed[i];
+                if (!MotionNativeTransitionGuard.LonghandsNamed(name.ToString()).Overlaps(longhands)) continue;
+                StyleEaseCurve.Unfollow(_element, name.ToString(), curve);
+                _followed.RemoveAt(i);
+            }
+        }
 
         public bool Draws(string[] classNames) => _drawn?.Draws(classNames) == true;
 
         public void RunOn() => _drawn?.RunOn();
 
-        public void Yield(string[] classNames) => _drawn?.Yield(classNames);
+        public void Yield(string[] classNames)
+        {
+            _drawn?.Yield(classNames);
+            if (StyleBackdropClass.HasBackdropClass(classNames)) _keepsBackdrop = false;
+        }
 
         public void Apply(float progress)
         {
@@ -150,7 +178,9 @@ namespace Velvet
             // The lists of a play that began since stand, and name transition-property too.
             var latest = MotionTweenTiming.IsLatest(_element, _timing);
             MotionTweenTiming.End(_element, _timing);
-            if (latest) MotionNativeTransitionGuard.RestoreAfterForeignWrite(_element);
+            if (!latest) return;
+            MotionNativeTransitionGuard.RestoreAfterForeignWrite(_element);
+            Rewrite(_element);
         }
     }
 }

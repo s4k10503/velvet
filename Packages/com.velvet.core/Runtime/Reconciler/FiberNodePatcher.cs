@@ -383,8 +383,7 @@ namespace Velvet
                 // Two lists decided alike under this theme may be decided apart under the next.
                 TrackThemed(element, declared);
             }
-            MotionPoseRanks.Written(_ctx, element, declared);
-            MotionPoseSheets.PoseWritten(_ctx, element, changed);
+            MotionPoseRanks.Written(_ctx, element, declared, changed);
             StyleResponsiveScope.ObserveMarkers(element);
             // The font layer reads the COMPOSED source, so the class diff answers only half of whether its
             // input moved: applying a variant's payload moves the token set without moving either class
@@ -3408,6 +3407,7 @@ namespace Velvet
             using var themeScope = StyleThemeTokens.Use(_ctx);
             TrackThemed(element, classNames);
             classNames = AsWritten(element, classNames);
+            using var posing = StyleRuleOrder.Posing(MotionPoseRanks.PoseOf(_ctx, element));
             RecordVariantGateSource(element, classNames);
             if (!MayDeclareVariantState(classNames) && !HoldsVariantState(element))
             {

@@ -21,7 +21,9 @@ Spring or Bezier play still running as the state ends moves it on from where the
 styling-variants.md's *Class channels that are not variants* owns the ranking. A variant's classes go on outranking the Motion's own `className` once its play ends, its `hover:` and other variants
 and the `[&>*]:` classes of its container included, as the style Framer Motion writes a value to outranks a class: `opacity-50` in
 the `className` shows only in a pose that gives no opacity, whatever the `className` turns to meanwhile. An important
-utility of the Motion's own still wins. A pose's own `hover:` shows over the pose's plain class.
+utility of the Motion's own still wins. A pose's own `hover:` shows over the pose's plain class. A class of your own
+stylesheet takes the same rank in each of these places, value by value and with every rule that names it: a rule for
+`.card:hover` or `.dark .card` shows while it matches, and leaves the value to the next rank while it does not.
 
 ## Variants & labels
 

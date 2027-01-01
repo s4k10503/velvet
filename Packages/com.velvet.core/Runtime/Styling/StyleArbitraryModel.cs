@@ -149,9 +149,12 @@ namespace Velvet
         public const long Animation = Gesture - 1;
 
         // A class of the pose a Motion shows (MotionPoseRanks), which a play's shows over.
-        public const long Pose = Animation - 1;
+        public const long Pose = 1L << 60;
 
-        public static bool IsPose(long key) => (key & ~Important) == Pose;
+        // A variant of such a pose, which ranks within the pose as it would among the element's own.
+        public static long PoseOf(long priority) => Pose | priority;
+
+        public static bool IsPose(long key) => (RankOf(key) & ~Important) == Pose;
 
         // StyleOverrides, Velvet's style attribute. CSS ranks a declaration there above every rule that is not
         // important, below every important one and below an animation's.

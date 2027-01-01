@@ -83,6 +83,12 @@ namespace Velvet
         // refuses to register all spell a payload that never applies here, and a scan would rank the element
         // by them anyway. A caller that supplies none leaves its payloads ranked behind every declared one in
         // their band, tied among themselves and so ordered by arrival.
+        private static long RankOf(long priority, int declaration, bool important)
+        {
+            if (StyleRuleOrder.IsPoses(declaration)) priority = StyleLayerPriority.PoseOf(priority);
+            return important ? StyleLayerPriority.ImportantOf(priority) : priority;
+        }
+
         public static void Apply(VisualElement target, string?[] payloads, bool on,
             long priority = StyleLayerPriority.Base,
             ReconcilerContext? ctx = null, object? owner = null, int[]? declarations = null)
@@ -92,7 +98,7 @@ namespace Velvet
                 return;
             }
             var control = target;
-            MotionPoseRanks.Contest(ctx, control, priority, on);
+            MotionPoseRanks.Contest(ctx, control, payloads, priority, on);
             VisualElement? box = null;
             var boxChanged = false;
 
@@ -141,7 +147,7 @@ namespace Velvet
                 containerChanged |= IsContainerUtility(core);
                 minimumChanged |= IsMinimumSizeUtility(core);
                 var dest = DestinationOf(ctx, control, core, on);
-                var effectivePriority = important ? StyleLayerPriority.ImportantOf(priority) : priority;
+                var effectivePriority = RankOf(priority, declaration, important);
 
                 var payloadGated = ToggleResolvedPayload(dest, payload, on, effectivePriority, ctx, declaration);
                 if (ReferenceEquals(dest, control))
@@ -186,7 +192,6 @@ namespace Velvet
                 ctx?.Host.Styling.RescanFlexMinSize(control);
             }
 
-            MotionPoseSheets.Gestured(ctx, control, payloads, on, priority);
             SilhouetteFaceStash.NotifyClassesChanged(control);
             if (box != null)
             {

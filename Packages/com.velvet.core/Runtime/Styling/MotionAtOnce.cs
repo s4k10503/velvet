@@ -38,13 +38,13 @@ namespace Velvet
                 : StyleLonghandSet.Empty;
 
         // What of a class only stylesheets know is set at once and what not, false where it is all one or cannot be shown apart.
-        internal static bool Mixes(VisualElement element, string cls, out StyleLonghandSet atOnce, out StyleLonghandSet moved)
+        internal static bool Mixes(VisualElement element, string cls, out StyleLonghandSet atOnce)
         {
-            (atOnce, moved) = (StyleLonghandSet.Empty, StyleLonghandSet.Empty);
+            atOnce = StyleLonghandSet.Empty;
             if (!StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) return false;
             if (!StyleSheetClassRules.TryRead(element, cls, out var writes)) return false;
             if (writes.Variables) return false;
-            moved = StyleTransitionHold.Moved.Except(writes.Longhands, Longhands);
+            var moved = StyleTransitionHold.Moved.Except(writes.Longhands, Longhands);
             atOnce = StyleTransitionHold.Moved.Except(writes.Longhands, moved);
             return !atOnce.IsEmpty && (writes.Filter || !moved.IsEmpty) && MotionPoseSheets.Parts(element, cls, atOnce);
         }
@@ -54,7 +54,7 @@ namespace Velvet
         {
             var written = fromClasses.Concat(toClasses)
                 .Aggregate(StyleLonghandSet.Empty, (all, cls) => all.Union(
-                    Mixes(element, cls, out var atOnce, out _) ? atOnce : Written(element, cls)));
+                    Mixes(element, cls, out var atOnce) ? atOnce : Written(element, cls)));
             return written.IsEmpty ? null
                 : s_longhands.Append(StyleLonghand.UnityFontStyle).Where(longhand => written.Contains(longhand))
                     .Select(static longhand => new StylePropertyName(StyleUtilityProperties.UssName(longhand))).ToList();

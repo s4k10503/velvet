@@ -1970,7 +1970,7 @@ namespace Velvet
         internal static StyleClassProjection.Model GetOrCreateProjection(VisualElement element)
         {
             var map = s_layers.GetValue(element, static _ => new LayerMap());
-            return map.Projection ??= new StyleClassProjection.Model(map);
+            return map.Projection ??= new StyleClassProjection.Model(map) { Ruled = MotionPoseSheets.Holds(element) };
         }
 
         // The element's class projection, or null when nothing has needed one.

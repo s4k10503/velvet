@@ -34,7 +34,7 @@ namespace Velvet
         private static readonly string[] s_names =
         {
             FiberFontScope.MarkerClass, StyleTransitionBehavior.WatchClass, FirstStylePass.MarkerClass,
-            MotionPoseSheets.SheetName,
+            MotionPoseSheets.SheetName, MotionPoseSheets.WatchClass,
         };
 
         internal static bool Builds { get; } = s_builderType != null && s_beginRule != null && s_beginSelector != null
