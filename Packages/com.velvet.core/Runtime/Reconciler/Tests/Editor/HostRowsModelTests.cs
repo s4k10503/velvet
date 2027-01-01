@@ -35,6 +35,8 @@ namespace Velvet.Tests
 
             internal override HostInstance ParentOf(HostInstance instance) => new(Of(instance).Parent);
 
+            internal override bool IsAttached(HostInstance instance) => true;
+
             internal override ComponentFiber? OwnerOf(HostInstance instance) => null;
 
             internal override RowKind Classify(HostInstance instance)

@@ -1,7 +1,6 @@
 using System;
 #nullable enable
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -221,10 +220,10 @@ namespace Velvet
             = new();
 
         // What the ops, z-layer mounts and Portal mounts of a wave's pass threw, for the wave to route (FiberWave): where
-        // the search for its boundary starts, the component it belongs to, the element whose panel decides whether it
-        // is reported, kept only where that element was on a panel as it threw, and the place the wave's captures take
+        // the search for its boundary starts, the component it belongs to, the instance that decides whether it is
+        // reported, by being attached still, kept only where it was as it threw, and the place the wave's captures take
         // it at.
-        internal readonly List<(ComponentFiber? Start, ComponentFiber Owner, System.Exception Error, VisualElement? OnPanel,
+        internal readonly List<(ComponentFiber? Start, ComponentFiber Owner, System.Exception Error, HostInstance Attached,
             long Place)> Failures = new();
 
         // The places a wave makes its captures in the order of (CommitErrors.TakeHeld), g counting the ops of its passes
@@ -266,9 +265,9 @@ namespace Velvet
         // runs that work.
         internal bool RunsTurnEnds => Segments.Count > 0;
 
-        internal void Fail(ComponentFiber? start, ComponentFiber owner, System.Exception error, VisualElement? element,
+        internal void Fail(ComponentFiber? start, ComponentFiber owner, System.Exception error, HostInstance instance,
             long place)
-            => Failures.Add((start, owner, error, element?.panel != null ? element : null, place));
+            => Failures.Add((start, owner, error, Lists.IsAttached(instance) ? instance : default, place));
 
         // The renders of the pass on the stack, which a suspend nothing catches takes back.
         internal FiberPassJournal Journal { get; } = new();

@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -1011,6 +1010,8 @@ namespace Velvet
             s_current = pass;
         }
 
+        internal bool IsAttached(HostInstance instance) => _host.IsAttached(instance);
+
         internal static bool IsCreatedByThePass(HostInstance element)
             => !element.IsNone && s_current != null && s_current.Recording && s_current.Created.Contains(element);
 
@@ -1666,7 +1667,7 @@ namespace Velvet
                 if (pass.Owners.TryGetValue(added, out var rendered))
                 {
                     pass.Fail(ComponentBoundarySearch.PlacementSearchStart(rendered.Owner, rendered.Portal), rendered.Owner,
-                        exception, added.Value as VisualElement, rendered.Place);
+                        exception, added, rendered.Place);
                     return true;
                 }
             }
@@ -1685,7 +1686,7 @@ namespace Velvet
             {
                 return pass.UnmountingFiber != null && CommitErrors.Capture(pass.UnmountingFiber, null, exception);
             }
-            pass.Fail(root, root, exception, element.Value as VisualElement, pass.PlaceNow);
+            pass.Fail(root, root, exception, element, pass.PlaceNow);
             return true;
         }
 
