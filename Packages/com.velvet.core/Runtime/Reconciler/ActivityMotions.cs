@@ -226,13 +226,17 @@ namespace Velvet
 
         private void Play(VisualElement element, MotionNode node, ShownPlay play, OrchestrationStart start, Action? onComplete,
             MotionPlayback? playback)
-            => MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start, measured =>
+        {
+            var (from, besideAnAxis) = _ctx.StyleAnimationScheduler.TakeScopedForShow(element, play.From, play.To,
+                goesOn: !play.Enters);
+            MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start, measured =>
             {
                 _patcher.LandInlineHold(element);
-                var onSwap = _patcher.HoldInlineForEnter(element, node.ClassNames, play.From, play.Transition!, measured);
-                _ctx.StyleAnimationScheduler.PlayVariantEnter(element, play.From, play.To, play.Transition!, onComplete,
-                    measured.SlotSec, onSwap, playback: playback, waitSec: measured.WaitSec);
-            });
+                var onSwap = _patcher.HoldInlineForEnter(element, node.ClassNames, from, play.Transition!, measured);
+                _ctx.StyleAnimationScheduler.PlayVariantEnter(element, from, play.To, play.Transition!, onComplete,
+                    measured.SlotSec, onSwap, playback: playback, waitSec: measured.WaitSec, fromShown: besideAnAxis);
+            }, fromShown: besideAnAxis);
+        }
 
         private MotionPlayback? PlaybackAbove(VisualElement element)
         {
