@@ -14,6 +14,9 @@ namespace Velvet
 
         internal static VisualElement? ParentOf(VisualElement element) => element.hierarchy.parent;
 
+        // Null too where the application wrote a value of its own over the fiber FiberNodeFactory left.
+        internal static ComponentFiber? OwnerOf(VisualElement element) => element.userData as ComponentFiber;
+
         internal static int IndexOf(VisualElement container, VisualElement element) => container.hierarchy.IndexOf(element);
 
         internal static IEnumerable<VisualElement> Of(VisualElement container) => container.hierarchy.Children();

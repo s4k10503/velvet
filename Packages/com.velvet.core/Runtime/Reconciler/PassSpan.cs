@@ -156,6 +156,10 @@ namespace Velvet
             CutTo(_pass.Unfinished, _unfinished);
             CutTo(_pass.Failures, _failures);
             CutTo(_pass.HeldCaptures, _heldCaptures);
+            foreach (var (container, (rows, _)) in _rows)
+            {
+                if (rows == null) ChildListWrites.NoteRowsOfOtherCodeIn(_pass, container);
+            }
             foreach (var (child, (had, parent)) in _parents)
             {
                 if (had) _pass.PendingParent[child] = parent;
