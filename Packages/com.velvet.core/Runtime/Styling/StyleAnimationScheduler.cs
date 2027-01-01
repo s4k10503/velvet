@@ -4149,10 +4149,11 @@ namespace Velvet
         }
 
         // For the play of a Motion a V.Activity shows again, from the classes returned: from, or what an Animator left where
-        // the play goes on from what was shown.
-        internal string[] TakeScopedForShow(VisualElement element, string[] from, string[] to, bool goesOn)
+        // the play goes on from what was shown. BesideAnAxis: an Animator left the other axis of the translate the play moves,
+        // which a play from what the element shows leaves there.
+        internal (string[] From, bool BesideAnAxis) TakeScopedForShow(VisualElement element, string[] from, string[] to, bool goesOn)
         {
-            if (!TakeScopedForEnter(element, fromShown: true, from, to) || !goesOn) return from;
+            if (!TakeScopedForEnter(element, fromShown: true, from, to) || !goesOn) return (from, false);
             var running = _runningOn[element][^1];
             var shown = Drawn(running)!;
             var fed = running.Bezier!.Fed;
@@ -4162,7 +4163,7 @@ namespace Velvet
             var spelled = FiberNodePatcher.LonghandsOf(pose.ToArray());
             using var themeScope = StyleThemeTokens.Use(Context, element);
             pose.AddRange(from.Where(cls => !FiberNodePatcher.LonghandsOf(new[] { cls }).Overlaps(spelled) || IsFed(cls)));
-            return pose.ToArray();
+            return (pose.ToArray(), fed != null);
 
             bool IsFed(string cls) => fed != null && StyleTransitionHold.Moved.TranslateAxisOf(element, new[] { cls }) == fed;
         }

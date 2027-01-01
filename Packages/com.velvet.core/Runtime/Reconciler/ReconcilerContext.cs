@@ -3277,6 +3277,16 @@ namespace Velvet
             return state;
         }
 
+        internal bool HasAnEndedExitToDrop(ComponentFiber boundary)
+        {
+            if (!_presenceBoundaries.Contains(boundary)) return false;
+            foreach (var (key, state) in PresenceStates)
+            {
+                if (ReferenceEquals(key.boundary, boundary) && state.ExitComplete.Count > 0) return true;
+            }
+            return false;
+        }
+
         private void IndexPresence((ComponentFiber? boundary, HostInstance parent, long presenceKey) key)
         {
             if (key.boundary != null) _presenceBoundaries.Add(key.boundary);

@@ -352,6 +352,25 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_APresenceInAnElementHandedToAComponent_When_TheExitOfItsChildEnds_Then_TheChildIsGone()
+        {
+            // Arrange — the Activity is that component: its own render hands the same element back.
+            Mount(false, label => V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(label == "visible" ? new[] { Box(label, key: "child") } : Array.Empty<VNode>()),
+            }));
+            Play(2);
+            Set(s_setLabel, "gone");
+            var leaving = Root.Q<VisualElement>("box");
+
+            // Act
+            Play(1.5);
+
+            // Assert
+            Assert.That(leaving == null ? "gone before" : Root.Q<VisualElement>("box") == null ? "gone" : "there", Is.EqualTo("gone"));
+        }
+
+        [Test]
         public void Given_AMotionWhoseLabelChangedWhileHidden_When_ItIsShown_Then_ItEntersToTheNewPose()
         {
             // Arrange
