@@ -511,6 +511,7 @@ namespace Velvet
             MotionNativeTransitionGuard.ReleaseAll(element);
             StyleAnimateDriver.ForgetHolds(element);
             ScopedValues.Forget(element);
+            MotionPoseRanks.Forget(element);
             MotionPoseSheets.Forget(element);
         }
 

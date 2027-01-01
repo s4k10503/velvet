@@ -665,7 +665,7 @@
         },
         {
           "file": "Packages/com.velvet.core/Runtime/Styling/StyleFilterTransitionDriver.cs",
-          "anchor": "internal static bool TryStartOrRedirect(VisualElement element, List<FilterFunction>? to)",
+          "anchor": "internal static bool TryStartOrRedirect(VisualElement element, List<FilterFunction>? to, WaitingTiming? waiting = null)",
           "neuter": "return false;"
         }
       ]

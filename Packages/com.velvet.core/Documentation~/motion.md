@@ -18,7 +18,10 @@ to an important utility, behind a variant or not. A gesture channel (`whileHover
 ranks gesture states above `animate` and below `exit`: a property such a class sets stays where it puts it while
 the state is on, on every driver, a play other than an exit starting during the state leaves it out, and a
 Spring or Bezier play still running as the state ends moves it on from where the state left it;
-styling-variants.md's *Class channels that are not variants* owns the ranking. A variant's classes rank as the element's own once its play ends.
+styling-variants.md's *Class channels that are not variants* owns the ranking. A variant's classes go on outranking the Motion's own `className` once its play ends, its `hover:` and other variants
+and the `[&>*]:` classes of its container included, as the style Framer Motion writes a value to outranks a class: `opacity-50` in
+the `className` shows only in a pose that gives no opacity, whatever the `className` turns to meanwhile. An important
+utility of the Motion's own still wins. A pose's own `hover:` shows over the pose's plain class.
 
 ## Variants & labels
 
@@ -58,7 +61,7 @@ lists.
 it. A Motion naming any of the three takes neither, as Framer treats a Motion naming any variant label
 as controlling its own; one naming only an `initial` rests at that pose. A coordinator can therefore
 flip one label and drive a whole subtree of inheriting children — that is also what orchestration
-staggers (below).
+staggers (below), as the coordinator mounts as well as on a change, whether or not it has a pose of its own for the label.
 
 ## Enter on mount (`initial` → `animate`)
 
@@ -279,7 +282,7 @@ mount enter plays — no `AnimatePresence` boundary required. "Its transition" i
 swapping into (see *Transition semantics* below):
 
 ```csharp
-V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
+V.Motion(key: "list", animate: label, variants: s_fade, className: "flex flex-col gap-2",
     transition: new StyleTransitionConfig
     {
         DurationSec = 0.2f,          // the parent's own swap
@@ -297,7 +300,7 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   `PropertyOverrides` entry names, the time that entry gives it. A
   pose that only hides the parent (`hidden`, `invisible`, or a class of your own that does) counts for its whole duration. A
   play with no channel to animate, as when an important utility of the element's own keeps the only one
-  out, holds them for its delay. A
+  out, holds them for its delay, and a parent with no pose for the label does not hold them at all. A
   spring's wait is measured from the pose classes at rest, so a spring that interrupts a running
   one, starting where that one stood and with its velocity, can end before or after its children
   start, where Framer's children wait for the animation itself.
@@ -494,8 +497,9 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   written first. [styling-arbitrary-lengths.md](styling-arbitrary-lengths.md) owns that order
   ([a shorthand and its longhand](styling-arbitrary-lengths.md#a-shorthand-and-its-longhand),
   [two utilities of one property](styling-arbitrary-lengths.md#two-inline-utilities-of-one-property)).
-  Classes left in place participate in the cascade of the slots named by the delta. A resting inline
-  value keeps its slot over a plain stylesheet utility, so `pt-[2px]` beside a `p-0` → `p-8` swap keeps its top edge. Running
+  Classes left in place participate in the cascade of the slots named by the delta: those of the pose by the order below,
+  while the Motion's own `className`, important utilities aside, holds no slot a pose names. A resting inline
+  value of the pose keeps its slot over a plain stylesheet utility, so `pt-[2px]` beside a `p-0` → `p-8` swap keeps its top edge. Running
   custom frames and native targets supply current values instead of ordinary resting holders, and
   so do a `space-*` margin, a `divide-*` color or width that is not important, and a dashed divider's masked edge, each of
   which gives way to the element's own classes. Resting
@@ -505,7 +509,7 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   other three toward `p-8`, and `opacity-50 opacity-20` animates toward `opacity-50`. A slot held by a
   class no number is read from (`w-auto`) lands with the swap, and the classes it
   outranks do not drive it. A `scale-[…]` of the per-axis utilities' importance or above holds both scale
-  axes, as the element draws it alone, so `scale-x-[.5] scale-[1.4]` animates toward 1.4. A resting class or value in force under a variant
+  axes, as the element draws it alone, so `scale-x-[.5] scale-[1.4]` animates toward 1.4. A resting class or value of the pose in force under a variant
   (`hover:scale-x-[.5]`, `focus:scale-50`, `focus:translate-8`, `focus:opacity-50`, `focus:bg-red-500`,
   `focus:w-[60px]`) ranks above the swap's classes, so the slots it holds land with the swap, the element drawing
   the resting value. A resting `translate-x-*` or `translate-y-*`, important or not, keeps its
@@ -523,7 +527,7 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   one of the pose an interrupted exit reverses to. A gap, a grid's included, adds to a driven margin, and to an
   important margin of the element's own that outranks the play
   ([styling-flexbox-and-gap.md](styling-flexbox-and-gap.md)). This holds for a play that is planned; a swap whose
-  target a resting holder under a variant outranks plans none for that slot (*Classes on one side* above), as a
+  target a resting holder of the pose's under a variant outranks plans none for that slot (*Classes on one side* above), as a
   class change that leaves the computed value alone starts no transition.
 - **Semantic colours** (`bg-primary`, `text-subtle`, `border-default`, the rest of the sheet's role tokens) are read
   from the live element's `--color-*` custom property when the play starts, so a dark theme or a theme override

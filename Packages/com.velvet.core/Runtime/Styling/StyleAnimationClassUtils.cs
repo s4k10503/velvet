@@ -55,6 +55,7 @@ namespace Velvet
                 }
                 CornerRadiusFit.TrackClass(dest, cls);
                 Add(dest, cls, priority);
+                MotionPoseRanks.Moved(ctx, element, cls, on: true);
                 ranks |= MotionPoseSheets.Added(ctx, element, cls, priority, leaves);
                 if (realiseInline && priority != StyleLayerPriority.Base)
                 {
@@ -137,6 +138,7 @@ namespace Velvet
                 var keep = kept != null && System.Array.IndexOf(kept, cls) >= 0;
                 var dest = StyleVariantPayload.DestinationOf(ctx, element, core, on: keep);
                 var also = Companions.Of(element, dest, core, important);
+                if (!keep) MotionPoseRanks.Moved(ctx, element, cls, on: false);
                 Settle(dest, cls, core, keep, ctx, ref changes);
                 ranks |= MotionPoseSheets.Removed(element, cls);
                 if (keep) ranks |= MotionPoseSheets.Added(ctx, element, cls, StyleLayerPriority.Base, leaves: false);

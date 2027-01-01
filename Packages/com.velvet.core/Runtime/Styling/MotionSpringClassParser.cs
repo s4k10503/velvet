@@ -874,6 +874,8 @@ namespace Velvet
             // Held by a -auto length, which has no magnitude but is not a token the cascade cannot read.
             public bool Auto;
             public ArbitraryStyle Value;
+
+            public bool GivesWayTo(long rank) => !Claimed || Precedence < rank;
         }
 
         private static ArbitraryProperty[] BuildSlots()
@@ -1010,22 +1012,10 @@ namespace Velvet
         private static void ClaimResting(MotionSlotContext context, SlotClaim[] claims, in StyleLonghandSet importantClasses,
             List<MotionPoseToken> pose, string[]? uncovered)
         {
-            var resting = new List<MotionPoseToken>();
-            var posed = pose.ConvertAll(token => token.Class).ToArray();
-            var rests = new List<string>(context.PlannedResting());
-            if (uncovered != null) rests.AddRange(uncovered);
-            var own = rests.ToArray();
-            foreach (var cls in StyleSpacingPrecedence.WithoutOverriddenBase(own, posed))
-            {
-                if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
-                {
-                    context.AddTokens(cls, 0, 0, resting);
-                }
-            }
-            foreach (var token in resting)
-            {
-                Claim(token, claims, in importantClasses, context: context);
-            }
+            var poses = context.PosesOverOwn();
+            ClaimRestingClasses(context, claims, in importantClasses, pose, uncovered);
+            var left = poses == null ? StyleLonghandSet.Empty
+                : FiberNodePatcher.LonghandsOf(Array.ConvertAll(poses, StyleVariantPayload.PayloadOf));
             for (var i = 0; i < claims.Length; i++)
             {
                 if (context.HasImportantInlineOutsideSwap(s_slots[i]) || context.HoldsGesture(s_slots[i]))
@@ -1037,34 +1027,56 @@ namespace Velvet
                 {
                     continue;
                 }
-                // MUTANT_SURVIVES(equivalent, boundary): resting claims never equal this lower inline rank before the comparison.
-                // Scan clears the claims and visits each resting slot once, with token index zero.
-                if (claims[i].Precedence < RestingInlineRank // MUTANT_SURVIVES(equivalent, clause removed): the mask contains only stylesheet contributors, whose higher ranks win the final claim. Resting contributors precede this pass; side-array contributors overwrite it before Scan copies the claims.
+                var under = poses == null || StyleArbitraryLonghands.Of(s_slots[i]).Overlaps(left) ? 0 : UnderPoses;
+                if (claims[i].GivesWayTo(RestingInlineRank + under) // MUTANT_SURVIVES(equivalent, clause removed): the mask contains only stylesheet contributors, whose higher ranks win the final claim. Resting contributors precede this pass; side-array contributors overwrite it before Scan copies the claims.
                     && !IsSubset(StyleArbitraryLonghands.Of(s_slots[i]), importantClasses)
                     && context.HoldsInlineOutsideSwap(s_slots[i]))
                 {
-                    claims[i] = new SlotClaim { Claimed = true, Precedence = RestingInlineRank };
+                    claims[i] = new SlotClaim { Claimed = true, Precedence = RestingInlineRank + under };
                 }
-                if (claims[i].Precedence < RestingAxisTranslateRank
+                if (claims[i].GivesWayTo(RestingAxisTranslateRank + under)
                     && !IsSubset(StyleArbitraryLonghands.Of(s_slots[i]), importantClasses)
                     && context.HoldsRestingAxisTranslate(s_slots[i]))
                 {
-                    claims[i] = new SlotClaim { Claimed = true, Precedence = RestingAxisTranslateRank };
+                    claims[i] = new SlotClaim { Claimed = true, Precedence = RestingAxisTranslateRank + under };
                 }
                 var variantRank = RestingVariantRank(s_slots[i]);
-                if (claims[i].Precedence < variantRank
+                if (claims[i].GivesWayTo(variantRank + under)
                     && !IsSubset(StyleArbitraryLonghands.Of(s_slots[i]), importantClasses)
                     && context.HoldsRestingVariant(s_slots[i]))
                 {
-                    claims[i] = new SlotClaim { Claimed = true, Precedence = variantRank };
+                    claims[i] = new SlotClaim { Claimed = true, Precedence = variantRank + under };
                 }
-                ClaimRestingRejected(context, claims, i, variantRank);
+                ClaimRestingRejected(context, claims, i, variantRank, under);
+            }
+        }
+
+        private static void ClaimRestingClasses(MotionSlotContext context, SlotClaim[] claims,
+            in StyleLonghandSet importantClasses, List<MotionPoseToken> pose, string[]? uncovered)
+        {
+            var resting = new List<MotionPoseToken>();
+            var posed = pose.ConvertAll(token => token.Class).ToArray();
+            var poses = context.PosesOverOwn();
+            var rests = new List<string>(context.PlannedResting());
+            if (uncovered != null) rests.AddRange(uncovered);
+            var own = rests.ToArray();
+            foreach (var cls in StyleSpacingPrecedence.WithoutOverriddenBase(own, posed))
+            {
+                if (!context.TakesResting && !cls.StartsWith("!", StringComparison.Ordinal)) continue;
+                resting.Clear();
+                context.AddTokens(cls, 0, 0, resting);
+                var under = poses != null && Array.IndexOf(poses, cls) < 0 ? UnderPoses : 0;
+                foreach (var token in resting)
+                {
+                    Claim(token, claims, in importantClasses, context: context, under: under);
+                }
             }
         }
 
         // A resting holder of a value the browser rejects, claimed at the rank the claims above give its kind of holder,
         // so a token of the swap that outranks it still takes the slot.
-        private static void ClaimRestingRejected(MotionSlotContext context, SlotClaim[] claims, int i, long variantRank)
+        private static void ClaimRestingRejected(MotionSlotContext context, SlotClaim[] claims, int i, long variantRank,
+            long under)
         {
             var slot = s_slots[i];
             long key;
@@ -1089,12 +1101,16 @@ namespace Velvet
             {
                 return;
             }
-            rank = StyleLayerPriority.UnderVariant(key) ? variantRank : rank;
-            if (claims[i].Precedence <= rank)
+            rank = (StyleLayerPriority.UnderVariant(key) ? variantRank : rank) + under;
+            if (!claims[i].Claimed || claims[i].Precedence <= rank)
             {
                 claims[i] = new SlotClaim { Claimed = true, Precedence = rank, Rejected = true };
             }
         }
+
+        // Added to the rank of a resting holder of the element's own beside a pose of its Motion's (MotionPoseRanks): less
+        // than every token of a pose has, and in the order the holders have among themselves.
+        private const long UnderPoses = -(1L << 55);
 
         private const long RestingInlineRank = InlineRank - 1;
 
@@ -1161,7 +1177,7 @@ namespace Velvet
         }
 
         private static void Claim(MotionPoseToken pose, SlotClaim[] claims,
-            in StyleLonghandSet importantClasses, bool swapped = false, MotionSlotContext? context = null)
+            in StyleLonghandSet importantClasses, bool swapped = false, MotionSlotContext? context = null, long under = 0)
         {
             if (string.IsNullOrEmpty(pose.Class)
                 || !TryRank(pose.Class, pose.Place, out var token))
@@ -1178,13 +1194,13 @@ namespace Velvet
                 var slot = s_slots[i];
                 var slotLonghands = StyleArbitraryLonghands.Of(slot);
                 var writes = token.TranslateAxis is { } sole ? slot == sole : slotLonghands.Overlaps(token.Written);
-                if (!writes || (claims[i].Claimed && claims[i].Precedence > token.Precedence))
+                if (!writes || (claims[i].Claimed && claims[i].Precedence > token.Precedence + under))
                 {
                     continue;
                 }
                 claims[i] = new SlotClaim
                 {
-                    Claimed = true, Precedence = token.Precedence, Swapped = swapped, Rejected = token.Rejected,
+                    Claimed = true, Precedence = token.Precedence + under, Swapped = swapped, Rejected = token.Rejected,
                     Auto = i >= AxisSlotCount && IsSubset(slotLonghands, read.AutoLonghands),
                 };
                 // MUTANT_SURVIVES(equivalent, clause removed): deleting the slot comparison changes no admitted write.

@@ -329,6 +329,15 @@ namespace Velvet
         // The element's own classes that rest on it again once the pose a play leaves is off it.
         public string[] Uncovered { get; private set; } = Array.Empty<string>();
 
+        // The classes of the pose the Motion rests at that the swap leaves in place, null where no pose stands over the
+        // element's own classes: on an element of no Motion with variants, as MotionPoseRanks ranks them.
+        public string[]? PosesOverOwn()
+        {
+            if (_context?.MotionNodes.GetValueOrDefault(_element)?.Variants == null) return null;
+            return Array.FindAll(_context.MotionAppliedClasses.GetValueOrDefault(_element).VariantClasses ?? Array.Empty<string>(),
+                cls => !_swapped.Contains(StyleArbitraryValueResolver.StripImportant(cls, out _)));
+        }
+
         // The resting classes a plan reads, besides what it reads off the element.
         public IEnumerable<string> PlannedResting() => _landedOver ?? RestingClasses();
 

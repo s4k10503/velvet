@@ -10,8 +10,8 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// A tween play's classes against the element's own styling on a real panel: while the play shows them they
-    /// outrank everything but an important utility, as a CSS animation's declarations do, and once it ends they
-    /// rank as the element's own or are gone.
+    /// outrank everything but an important utility, as a CSS animation's declarations do, and once it ends those of a
+    /// variant still outrank the element's own and the others are gone.
     /// </summary>
     internal sealed class PlayClassPrecedencePanelTests : PanelTestBase
     {
@@ -139,7 +139,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AVariantEnterOverABaseBracketOpacity_When_ItEnds_Then_TheBracketComesBack()
+        public void Given_AVariantEnterOverABaseBracketOpacity_When_ItEnds_Then_ThePoseStaysOverTheBracket()
         {
             // Arrange
             var element = MountVariantEnterOverBracketOpacity();
@@ -150,8 +150,8 @@ namespace Velvet.Tests
             Step(element);
             Step(element);
 
-            // Assert — an inline value outranks the resting class as the element's own.
-            Assert.That(shown ? element.style.opacity.value : float.NaN, Is.EqualTo(0.7f));
+            // Assert — NaN where the enter never showed its class.
+            Assert.That(shown ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(1f));
         }
 
         [Test]
@@ -190,7 +190,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ABaseOpacityClass_When_ABezierEnterEnds_Then_TheBaseClassComesBack()
+        public void Given_ABaseOpacityClass_When_ABezierEnterEnds_Then_TheBaseClassStaysOff()
         {
             // Arrange
             var element = MountBezierEnterOverOpacityClass();
@@ -202,8 +202,8 @@ namespace Velvet.Tests
             Step(element);
             Step(element);
 
-            // Assert — read as NaN or null where the arrangement did not hold, which the expected value is not.
-            Assert.That(shown ? element.ClassListContains("opacity-50") : (bool?)null, Is.True);
+            // Assert — null where the arrangement did not hold.
+            Assert.That(shown ? element.ClassListContains("opacity-50") : (bool?)null, Is.False);
         }
 
         // A divided row whose middle child enters from border-red-500 to border-blue-500.

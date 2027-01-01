@@ -326,6 +326,7 @@ namespace Velvet
             {
                 _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedClasses, variantClasses);
             }
+            using (StyleThemeTokens.Use(_ctx)) MotionPoseRanks.Written(_ctx, element, appliedClasses);
             MotionPoseSheets.PoseWritten(_ctx, element, changed: true);
             // Record the label propagated to children now (regardless of whether this Motion currently
             // has any) so the FIRST patch on this element has an accurate baseline: PatchMotionPre diffs
@@ -418,7 +419,8 @@ namespace Velvet
                         else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
                     }
                 }
-                else if (motionNode.Initial != null && motionNode.Animate != null)
+                else if (motionNode.Initial != null && motionNode.Animate != null
+                    && (motionNode.Variants != null || motionNode.Children == null))
                 {
                     // Both labels declared and no enter between them: the initial label is missing from
                     // Variants, or neither the target variant nor this Motion carries a transition to play on.
@@ -503,9 +505,18 @@ namespace Velvet
             var initialLabel = MotionVariantResolver.InitialLabel(motionNode,
                 _ctx.ComponentContextStack.Get(MotionContext.InitialLabel));
             var ambient = _ctx.ComponentContextStack.Get(MotionContext.Orchestration);
-            var resolved = GeneralPathReconciler.TryResolveVariantEnter(motionNode, initialLabel,
-                MotionVariantResolver.LabelForChildren(motionNode, motionAmbient), out var from, out var to,
-                out var transition);
+            var animateLabel = MotionVariantResolver.LabelForChildren(motionNode, motionAmbient);
+            var resolved = GeneralPathReconciler.TryResolveVariantEnter(motionNode, initialLabel, animateLabel,
+                out var from, out var to, out var transition);
+            // A Motion with nothing to enter to still orchestrates its children's enters, as Framer's animateVariant does
+            // where the label resolves no variant.
+            var orchestrates = resolved;
+            if (!resolved && animateLabel != null && animateLabel != initialLabel)
+            {
+                orchestrates = motionNode.Variants != null || MotionVariantResolver.IsControlling(motionNode);
+                transition = motionNode.PoseTransition(motionNode.Variants?.GetValueOrDefault(animateLabel).Transition);
+                (from, to) = (Array.Empty<string>(), Array.Empty<string>());
+            }
             var claims = MotionVariantResolver.IsVariantChild(motionNode) && ambient != null;
             var claimed = claims ? ambient!.ClaimNextChildDelaySec() : default;
             if (ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion))
@@ -515,7 +526,7 @@ namespace Velvet
             return new MountEnter
             {
                 From = from, To = to, Transition = transition, InitialLabel = initialLabel, Ambient = ambient,
-                Resolved = resolved, Claimed = claimed,
+                Resolved = resolved, Orchestrates = orchestrates, Claimed = claimed,
             };
         }
 
@@ -529,7 +540,7 @@ namespace Velvet
                     InitialLabel = enter.InitialLabel,
                     Playback = MotionVariantResolver.PlaybackForChildren(motionNode,
                         _ctx.ComponentContextStack.Get(MotionContext.Playback)),
-                    Transition = enter.Transition, Resolved = enter.Resolved, Ambient = enter.Ambient,
+                    Transition = enter.Transition, Orchestrates = enter.Orchestrates, Ambient = enter.Ambient,
                     Claimed = enter.Claimed, From = enter.From, To = enter.To,
                 },
                 (factory: this, element, children: motionNode.Children, holdsId: motionNode.LayoutId != null,
@@ -565,6 +576,7 @@ namespace Velvet
             internal string? InitialLabel { get; init; }
             internal MotionOrchestrationFrame? Ambient { get; init; }
             internal bool Resolved { get; init; }
+            internal bool Orchestrates { get; init; }
             internal OrchestrationStart Claimed { get; init; }
         }
 

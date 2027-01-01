@@ -64,9 +64,12 @@ namespace Velvet
         {
             // The pose the class sync last wrote.
             public string[] Written = Array.Empty<string>();
-            // Whether the Motion's own className names a class only stylesheets know.
-            public bool Own;
-            // Of the classes only stylesheets know, those on the element for a pose, for a gesture and for an exit under way.
+            public ReconcilerContext? Context;
+            // The Motion's own className, and whether it names a class only stylesheets know.
+            public string[] Own = Array.Empty<string>();
+            public bool OwnSheets;
+            // Those on the element for a pose, for a gesture and for an exit under way: of the classes only stylesheets know,
+            // and beside one of those in the className of the bundled ones.
             public readonly List<string> Poses = new();
             public readonly List<(long Priority, string Class)> Gestures = new();
             public readonly List<string> Exits = new();
@@ -142,14 +145,16 @@ namespace Velvet
             if (!s_held.TryGetValue(element, out var held))
             {
                 if (!changed && !Array.Exists(pose, cls => Array.IndexOf(own, cls) >= 0)) return;
-                if (!Array.Exists(pose, StyleTransitionHold.Moved.IsKnownToSheetsAlone)) return;
+                if (pose.Length == 0) return;
+                if (!Array.Exists(pose, StyleTransitionHold.Moved.IsKnownToSheetsAlone)
+                    && !Array.Exists(own, StyleTransitionHold.Moved.IsKnownToSheetsAlone)) return;
                 held = Hold(element);
             }
-            if (changed) held.Own = Array.Exists(own, StyleTransitionHold.Moved.IsKnownToSheetsAlone);
+            if (changed) NoteOwn(held, ctx, own);
             if (!held.Written.SequenceEqual(pose))
             {
                 foreach (var cls in held.Written) held.Poses.Remove(Listed(cls));
-                foreach (var cls in pose) AddOnce(held.Poses, cls);
+                foreach (var cls in pose) AddOnce(held, held.Poses, cls);
                 held.Written = pose;
             }
             Follow(element);
@@ -158,22 +163,22 @@ namespace Velvet
         // For a class a play puts on element. leaves: it is of the pose an exit has come to.
         internal static bool Added(ReconcilerContext? ctx, VisualElement element, string cls, long priority, bool leaves)
         {
-            if (!Builds || ctx == null || !StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) return false;
+            if (!Builds || ctx == null) return false;
             if (ctx.MotionNodes.GetValueOrDefault(element) is not { Variants: not null } node) return false;
             if (!s_held.TryGetValue(element, out var held))
             {
+                if (!StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) return false;
                 held = Hold(element);
-                held.Own = node.ClassNames != null
-                    && Array.Exists(node.ClassNames, StyleTransitionHold.Moved.IsKnownToSheetsAlone);
+                NoteOwn(held, ctx, node.ClassNames ?? Array.Empty<string>());
             }
             if (leaves)
             {
-                AddOnce(held.Exits, cls);
+                AddOnce(held, held.Exits, cls);
                 return true;
             }
             // What is put back at rest is the Motion's own but for what its pose names.
             var resting = ctx.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>();
-            if (priority == StyleLayerPriority.Animation || Array.IndexOf(resting, cls) >= 0) AddOnce(held.Poses, cls);
+            if (priority == StyleLayerPriority.Animation || Array.IndexOf(resting, cls) >= 0) AddOnce(held, held.Poses, cls);
             return true;
         }
 
@@ -191,7 +196,9 @@ namespace Velvet
             s_held.TryGetValue(element, out var held);
             foreach (var cls in classes)
             {
-                if (cls == null || !StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) continue;
+                if (cls == null) continue;
+                if (held == null && !StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) continue;
+                if (!IsOfASheet(cls)) continue;
                 held ??= Hold(element);
                 held.Gestures.Remove((priority, Listed(cls)));
                 if (on) held.Gestures.Add((priority, Listed(cls)));
@@ -201,9 +208,18 @@ namespace Velvet
 
         private static Held Hold(VisualElement element) => s_held.GetOrCreateValue(element);
 
-        private static void AddOnce(List<string> classes, string cls)
+        private static void NoteOwn(Held held, ReconcilerContext ctx, string[] own)
         {
-            if (!StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) return;
+            (held.Context, held.Own) = (ctx, own);
+            held.OwnSheets = Array.Exists(own, StyleTransitionHold.Moved.IsKnownToSheetsAlone);
+        }
+
+        private static bool IsOfASheet(string cls)
+            => StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls) || StyleUtilityProperties.TryGet(Listed(cls), out _);
+
+        private static void AddOnce(Held held, List<string> classes, string cls)
+        {
+            if (held.OwnSheets ? !IsOfASheet(cls) : !StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) return;
             cls = Listed(cls);
             if (!classes.Contains(cls)) classes.Add(cls);
         }
@@ -237,12 +253,10 @@ namespace Velvet
             if (element.panel == null) return;
             var (wanted, marks) = (new List<StyleSheet>(), new List<string>());
             // Each ranks over what it would otherwise be ordered with by the stylesheets.
-            if (held.Own)
-            {
-                Want("pose", held.Poses, PoseRank);
-                if (held.Poses.Count > 0) Want("gesture", held.Gestures.Select(static gesture => gesture.Class), GestureRank);
-            }
-            if (held.Own || held.Poses.Count > 0) Want("exit", held.Exits, ExitRank);
+            var poses = OverOwn(element, held, held.Poses);
+            Want("pose", poses, PoseRank);
+            if (poses.Count > 0) Want("gesture", held.Gestures.Select(static gesture => gesture.Class), GestureRank);
+            Want("exit", held.Poses.Count > 0 ? held.Exits : OverOwn(element, held, held.Exits), ExitRank);
             if (wanted.SequenceEqual(held.Ranked)) return;
             Detach(element, held.Ranked);
             foreach (var mark in held.Marks) element.RemoveFromClassList(mark);
@@ -259,6 +273,45 @@ namespace Velvet
                 wanted.AddRange(CopiesFor(element, mark, source => Copy(source, classes, mark, rank, null)));
                 marks.Add(mark);
             }
+        }
+
+        // Those of classes that write what a class of the Motion's own does, none that an important one of its own does. Has
+        // MotionPoseRanks rank those that write what an inline value of its own does, which no stylesheet covers.
+        private static List<string> OverOwn(VisualElement element, Held held, List<string> classes)
+        {
+            var over = new List<string>();
+            if (classes.Count == 0) return over;
+            var (sheets, inline, important) = (StyleLonghandSet.Empty, StyleLonghandSet.Empty, StyleLonghandSet.Empty);
+            var unread = false;
+            foreach (var cls in held.Own)
+            {
+                if (StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls))
+                {
+                    var longhands = StyleTransitionHold.Moved.LonghandsAlone(element, cls);
+                    unread |= longhands == null;
+                    sheets = sheets.Union(longhands ?? StyleLonghandSet.Empty);
+                    continue;
+                }
+                var written = FiberNodePatcher.LonghandsOf(new[] { StyleVariantPayload.PayloadOf(cls) });
+                if (cls.StartsWith("!", StringComparison.Ordinal)) important = important.Union(written);
+                else if (FiberNodePatcher.IsInlineResolved(cls)) inline = inline.Union(written);
+                else sheets = sheets.Union(written);
+            }
+            foreach (var cls in classes)
+            {
+                var written = StyleUtilityProperties.TryGet(cls, out var rule) ? rule.Properties
+                    : StyleTransitionHold.Moved.LonghandsAlone(element, cls);
+                if (written is not { } longhands)
+                {
+                    if (held.OwnSheets) over.Add(cls);
+                    continue;
+                }
+                if (longhands.Overlaps(important)) continue;
+                if (unread || longhands.Overlaps(sheets)) over.Add(cls);
+                if (!longhands.Overlaps(inline) || held.Context == null) continue;
+                if (StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) MotionPoseRanks.ContestSheets(held.Context, element);
+            }
+            return over;
         }
 
         // Shows the values of cls that only names and none other of it, whether or not the class is listed; filter: its

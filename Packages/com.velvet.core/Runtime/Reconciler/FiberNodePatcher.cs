@@ -383,6 +383,7 @@ namespace Velvet
                 // Two lists decided alike under this theme may be decided apart under the next.
                 TrackThemed(element, declared);
             }
+            MotionPoseRanks.Written(_ctx, element, declared);
             MotionPoseSheets.PoseWritten(_ctx, element, changed);
             StyleResponsiveScope.ObserveMarkers(element);
             // The font layer reads the COMPOSED source, so the class diff answers only half of whether its
@@ -1567,10 +1568,11 @@ namespace Velvet
             if (childLabelChanged && hasOwnOrchestration)
             {
                 // Framer starts a BeforeChildren Motion's children once its play has ended, delayed by delayChildren
-                // and the stagger alone: everything before that is the wait.
+                // and the stagger alone: everything before that is the wait. One with no pose on either side plays nothing.
+                var playsNothing = fromClasses?.Length == 0 && toClasses?.Length == 0;
                 return new MotionOrchestrationFrame(swapTransition.DelayChildrenSec,
                     swapTransition.StaggerChildrenSec,
-                    swapTransition.When == TransitionWhen.BeforeChildren
+                    swapTransition.When == TransitionWhen.BeforeChildren && !playsNothing
                         ? new OrchestrationStart(extraDelaySec.Sec + MotionOrchestrationWait.HeldSec(swapTransition,
                             fromClasses, toClasses, element, scheduler))
                         : extraDelaySec,
@@ -1595,7 +1597,7 @@ namespace Velvet
             internal string? InitialLabel { get; init; }
             internal MotionPlayback? Playback { get; init; }
             internal StyleTransitionConfig? Transition { get; init; }
-            internal bool Resolved { get; init; }
+            internal bool Orchestrates { get; init; }
             internal MotionOrchestrationFrame? Ambient { get; init; }
             internal OrchestrationStart Claimed { get; init; }
             internal string[]? From { get; init; }
@@ -1611,7 +1613,7 @@ namespace Velvet
             Action<TState> body)
         {
             var childOrchestration = scope.ChildLabel != null
-                ? ResolveChildOrchestration(scope.Node, scope.Transition, scope.Resolved, scope.Ambient, scope.Claimed,
+                ? ResolveChildOrchestration(scope.Node, scope.Transition, scope.Orchestrates, scope.Ambient, scope.Claimed,
                     scope.From, scope.To, scope.Element, _ctx.StyleAnimationScheduler)
                 : null;
             EnterMotionChildren(scope.Node, scope.ChildLabel, scope.InitialLabel, childOrchestration, scope.Playback);
@@ -2183,8 +2185,10 @@ namespace Velvet
                 && !StyleCustomPropertyClass.IsCustomPropertyToken(core);
         }
 
-        private static bool IsEmptyOrVariantToken(string rawCls)
-            => string.IsNullOrEmpty(rawCls) || StyleVariantClass.IsVariant(rawCls)
+        private static bool IsEmptyOrVariantToken(string rawCls) => string.IsNullOrEmpty(rawCls) || IsVariantToken(rawCls);
+
+        internal static bool IsVariantToken(string rawCls)
+            => StyleVariantClass.IsVariant(rawCls)
                 || StyleStructuralVariantClass.IsStructural(rawCls)
                 || StyleHasVariantClass.IsHas(rawCls)
                 || StyleAttributeVariantClass.IsAttribute(rawCls)
@@ -2330,7 +2334,7 @@ namespace Velvet
 
         // The property and layer an inline-resolved class writes, or null for one that writes none or whose
         // layers are not keyed by property (filter-[name:...]).
-        private static (ArbitraryProperty Property, long Priority)? InlineWriteOf(string raw)
+        internal static (ArbitraryProperty Property, long Priority)? InlineWriteOf(string raw)
         {
             if (!TryGetInlineResolvedCore(raw, out var core, out var important))
             {
