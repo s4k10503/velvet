@@ -40,7 +40,7 @@ namespace Velvet
             switch (step)
             {
                 case HostStep.BeforeWrites:
-                    _ctx.PointerEventsWalkHeld++;
+                    _ctx.Host.Styling.PointerEventsWalkHeld++;
                     break;
                 case HostStep.RevealsDone:
                     FocusScopeDriver.FireDeferredAutoFocus(_ctx);
@@ -102,7 +102,7 @@ namespace Velvet
             StyleRelationalVariantManipulator.RetargetAll(_ctx);
             // For the same reason: a Portal's target can sit inside a scope. Every walk
             // requested since the pass started was held for this one.
-            _ctx.PointerEventsWalkHeld--;
+            _ctx.Host.Styling.PointerEventsWalkHeld--;
             PointerEventsScope.OnPassEnd(_ctx, reconciledInto.ElementOrNull());
         }
 
@@ -116,7 +116,7 @@ namespace Velvet
             RingOverlay.DrainPendingPlacements(_ctx);
             BackdropFilterLayer.DrainPendingPlacements(_ctx);
             // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
-            _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
+            _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             _ctx.SyncPortalRowFamilies();
             // After the placement of the Portals' rows, which puts them onto other panels.
             _ctx.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());

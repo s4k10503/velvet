@@ -97,14 +97,14 @@ namespace Velvet.Tests
             var tree = new[] { V.Anchored(_targetGo.transform, camera: _camera, key: "a", name: "anchored") };
             _reconciler.Reconcile(Root, Array.Empty<VNode>(), tree);
             var element = Root.Q<VisualElement>("anchored").parent;
-            var boundWhileMounted = _reconciler.Context.AnchoredBindings.ContainsKey(element);
+            var boundWhileMounted = _reconciler.Context.Host.Scene.AnchoredBindings.ContainsKey(element);
 
             // Act
             _reconciler.Reconcile(Root, tree, Array.Empty<VNode>());
 
             // Assert — the mounted reading is folded in, since an element that never held a binding would
             // otherwise satisfy the released one on its own.
-            Assert.That((boundWhileMounted, _reconciler.Context.AnchoredBindings.ContainsKey(element)),
+            Assert.That((boundWhileMounted, _reconciler.Context.Host.Scene.AnchoredBindings.ContainsKey(element)),
                 Is.EqualTo((true, false)));
         }
 
@@ -266,7 +266,7 @@ namespace Velvet.Tests
                 var before = new[] { V.Anchored(_targetGo.transform, camera: _camera, key: "a", name: "anchored") };
                 _reconciler.Reconcile(Root, Array.Empty<VNode>(), before);
                 var element = Root.Q<VisualElement>("anchored").parent;
-                _reconciler.Context.AnchoredBindings.TryGetValue(element, out var bindingBefore);
+                _reconciler.Context.Host.Scene.AnchoredBindings.TryGetValue(element, out var bindingBefore);
 
                 // Act
                 var after = new[] { V.Anchored(otherTargetGo.transform, camera: _camera, key: "a", name: "anchored") };
@@ -274,7 +274,7 @@ namespace Velvet.Tests
 
                 // Assert — the SAME binding instance is updated in place (its Settings.Target changes),
                 // rather than the element being torn down and a fresh binding attached.
-                _reconciler.Context.AnchoredBindings.TryGetValue(element, out var bindingAfter);
+                _reconciler.Context.Host.Scene.AnchoredBindings.TryGetValue(element, out var bindingAfter);
                 Assert.That((ReferenceEquals(bindingAfter, bindingBefore), bindingAfter?.Settings.Target),
                     Is.EqualTo((true, otherTargetGo.transform)));
             }

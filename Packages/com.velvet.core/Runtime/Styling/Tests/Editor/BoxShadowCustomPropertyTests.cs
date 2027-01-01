@@ -27,7 +27,7 @@ namespace Velvet.Tests
         {
             using var scope = new ReconcilerScope();
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), new VNode[] { V.Div(className: classes) });
-            return scope.Reconciler.Context.ShadowBindings.TryGetValue(scope.Root[0], out var binding)
+            return scope.Reconciler.Context.Host.Paint.ShadowBindings.TryGetValue(scope.Root[0], out var binding)
                 ? string.Join(",", Array.ConvertAll(binding.Layers, Describe))
                 : "none";
         }

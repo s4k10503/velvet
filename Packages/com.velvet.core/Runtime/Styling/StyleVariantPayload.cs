@@ -175,14 +175,14 @@ namespace Velvet
                 // create/patch wrap gate sees the variant clip), so this only swaps the cached mask.
                 if (ctx != null && StyleClipPathClass.IsClipPathClass(core))
                 {
-                    ctx.ClipPathReResolve?.Invoke(dest);
+                    ctx.Host.Paint.ClipPathReResolve?.Invoke(dest);
                 }
             }
 
             SignalToggles(ctx, control, gateChanged, boxChanged ? box : null, positionChanged, containerChanged);
             if (minimumChanged)
             {
-                ctx?.RescanFlexMinSize(control);
+                ctx?.Host.Styling.RescanFlexMinSize(control);
             }
 
             SilhouetteFaceStash.NotifyClassesChanged(control);

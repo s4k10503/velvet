@@ -60,11 +60,11 @@ namespace Velvet
         public static void ForEach<TState>(VisualElement element, ReconcilerContext ctx, TState state,
             Action<IVariantSettleTarget, TState> action)
         {
-            if (ctx.GestureManipulators.TryGetValue(element, out var gesture))
+            if (ctx.Host.Styling.GestureManipulators.TryGetValue(element, out var gesture))
             {
                 action(gesture, state);
             }
-            if (ctx.VariantManipulators.TryGetValue(element, out var variant))
+            if (ctx.Host.Styling.VariantManipulators.TryGetValue(element, out var variant))
             {
                 action(variant, state);
             }
@@ -100,7 +100,7 @@ namespace Velvet
         // which is what keeps the scan off the ordinary render path.
         public static void SettleCheckedFromSource(VisualElement source, ReconcilerContext ctx, bool value)
         {
-            foreach (var kv in ctx.RelationalVariantManipulators)
+            foreach (var kv in ctx.Host.Styling.RelationalVariantManipulators)
             {
                 kv.Value.SettleCheckedFromSource(source, value);
             }
@@ -682,7 +682,7 @@ namespace Velvet
                     var source = new Source(this, element);
                     _sources.Add(source);
                     Index(element).Add(this);
-                    source.Signals.Hook(element, seedChecked, registerChecked, trackDisabled, _ctx.CheckedReaders);
+                    source.Signals.Hook(element, seedChecked, registerChecked, trackDisabled, _ctx.Host.Styling.CheckedReaders);
                 }
             }
         }
