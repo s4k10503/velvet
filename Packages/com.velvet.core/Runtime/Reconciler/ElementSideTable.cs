@@ -6,99 +6,123 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // One record for each element that has an entry in the tables enrolled here: where in each table its entry is, and
-    // which of them hold one, so that an element's teardown visits those alone.
+    // One record for each element that has an entry in the tables enrolled here: a chain naming each table that holds one
+    // and where in it the entry is, so that an element's teardown visits those alone.
     internal sealed class ElementSideTables
     {
-        // One bit of a mask each.
-        private const int Capacity = 64;
+        private struct Link
+        {
+            internal int Table;
+            // Where in the table the entry is, or -1 once Sweep has dropped it.
+            internal int Place;
+            // The next link of the element, or of those given up, or -1.
+            internal int Next;
+        }
 
-        private readonly List<IElementSideTable> _tables = new(Capacity);
+        private readonly List<IElementSideTable> _tables = new();
+        // The first link of each element, the same one for as long as it has an entry.
         private readonly Dictionary<VisualElement, int> _records = new();
-        private readonly Stack<int> _free = new();
-        // Per record, a bit for each table that holds an entry, and a run of _tables.Count places, each one past the entry
-        // in that table and zero where it holds none.
-        private ulong[] _held = Array.Empty<ulong>();
-        private int[] _places = Array.Empty<int>();
-        private int _made;
+        private Link[] _links = Array.Empty<Link>();
+        private int _used;
+        private int _free = -1;
 
         internal void Enroll(IElementSideTable table)
         {
-            if (_tables.Count == Capacity)
-            {
-                throw new InvalidOperationException($"a context sweeps at most {Capacity} side tables");
-            }
-            if (_made > 0) throw new InvalidOperationException("a table is enrolled ahead of the first record");
             table.Enroll(this, _tables.Count);
             _tables.Add(table);
         }
 
         // The place of element's entry in the table, or -1.
         internal int Find(VisualElement element, int table)
-            => _records.TryGetValue(element, out var record) ? _places[record * _tables.Count + table] - 1 : -1;
+        {
+            if (!_records.TryGetValue(element, out var link)) return -1;
+            for (; link >= 0; link = _links[link].Next)
+            {
+                if (_links[link].Table == table) return _links[link].Place;
+            }
+            return -1;
+        }
 
+        // For an entry the table has just taken in.
         internal void Mark(VisualElement element, int table, int place)
         {
-            if (!_records.TryGetValue(element, out var record))
+            var made = Make();
+            if (_records.TryGetValue(element, out var first))
             {
-                record = _free.Count > 0 ? _free.Pop() : Make();
-                _records.Add(element, record);
+                _links[made] = new Link { Table = table, Place = place, Next = _links[first].Next };
+                _links[first].Next = made;
+                return;
             }
-            _held[record] |= 1UL << table;
-            _places[record * _tables.Count + table] = place + 1;
+            _links[made] = new Link { Table = table, Place = place, Next = -1 };
+            _records.Add(element, made);
         }
 
         private int Make()
         {
-            if (_made == _held.Length)
+            if (_free >= 0)
             {
-                var records = Math.Max(16, _made * 2);
-                Array.Resize(ref _held, records);
-                Array.Resize(ref _places, records * _tables.Count);
+                var link = _free;
+                _free = _links[link].Next;
+                return link;
             }
-            return _made++;
+            if (_used == _links.Length) Array.Resize(ref _links, Math.Max(16, _used * 2));
+            return _used++;
+        }
+
+        private void Give(int link)
+        {
+            _links[link].Next = _free;
+            _free = link;
         }
 
         // For an entry the table holds.
         internal void Unmark(VisualElement element, int table)
         {
-            var record = _records[element];
-            _places[record * _tables.Count + table] = 0;
-            _held[record] &= ~(1UL << table);
-            if (_held[record] == 0) Release(element, record);
-        }
-
-        private void Release(VisualElement element, int record)
-        {
-            _records.Remove(element);
-            _free.Push(record);
+            var link = _records[element];
+            var next = _links[link].Next;
+            if (_links[link].Table != table)
+            {
+                while (_links[next].Table != table) (link, next) = (next, _links[next].Next);
+                _links[link].Next = _links[next].Next;
+                Give(next);
+            }
+            else if (next >= 0)
+            {
+                _links[link] = _links[next];
+                Give(next);
+            }
+            else
+            {
+                _records.Remove(element);
+                Give(link);
+            }
         }
 
         internal void Sweep(VisualElement element)
         {
-            if (!_records.TryGetValue(element, out var record)) return;
-            var mask = _held[record];
-            for (var i = 0; mask != 0; i++, mask >>= 1)
+            if (!_records.TryGetValue(element, out var first)) return;
+            for (var link = first; link >= 0; link = _links[link].Next)
             {
-                if ((mask & 1) == 0) continue;
-                ref var place = ref _places[record * _tables.Count + i];
-                _tables[i].Dropping(element);
-                _tables[i].Drop(place - 1);
-                place = 0;
-                _tables[i].Dropped(element);
+                var table = _tables[_links[link].Table];
+                table.Dropping(element);
+                table.Drop(_links[link].Place);
+                _links[link].Place = -1;
+                table.Dropped(element);
             }
-            _held[record] = 0;
-            Release(element, record);
+            _records.Remove(element);
+            while (first >= 0)
+            {
+                var next = _links[first].Next;
+                Give(first);
+                first = next;
+            }
         }
 
         internal void Clear()
         {
             foreach (var table in _tables) table.DropAll();
             _records.Clear();
-            _free.Clear();
-            Array.Clear(_held, 0, _made);
-            Array.Clear(_places, 0, _made * _tables.Count);
-            _made = 0;
+            (_used, _free) = (0, -1);
         }
     }
 
@@ -145,6 +169,9 @@ namespace Velvet
             }
         }
 
+        // A table that holds nothing is asked for every element of a page that does not use what it is for.
+        private int PlaceOf(VisualElement element) => Count == 0 ? -1 : Owner.Find(element, _index);
+
         public int Count => _used - _free.Count;
 
         public KeyView Keys => new(this);
@@ -168,7 +195,7 @@ namespace Velvet
 
         private void Put(VisualElement element, TValue value)
         {
-            var place = Owner.Find(element, _index);
+            var place = PlaceOf(element);
             if (place < 0)
             {
                 place = _free.Count > 0 ? _free.Pop() : Make();
@@ -205,7 +232,7 @@ namespace Velvet
 
         public bool Remove(VisualElement element, out TValue value)
         {
-            var place = Owner.Find(element, _index);
+            var place = PlaceOf(element);
             if (place < 0)
             {
                 value = default!;
@@ -246,11 +273,11 @@ namespace Velvet
             _used = 0;
         }
 
-        public bool ContainsKey(VisualElement element) => Owner.Find(element, _index) >= 0;
+        public bool ContainsKey(VisualElement element) => PlaceOf(element) >= 0;
 
         public bool TryGetValue(VisualElement element, out TValue value)
         {
-            var place = Owner.Find(element, _index);
+            var place = PlaceOf(element);
             value = place >= 0 ? _values[place] : default!;
             return place >= 0;
         }
@@ -272,7 +299,7 @@ namespace Velvet
         void IWalkLogged<VisualElement, TValue>.Write(VisualElement element, bool has, TValue value)
         {
             if (has) Put(element, value);
-            else if (Owner.Find(element, _index) is var place and >= 0) Give(element, place);
+            else if (PlaceOf(element) is var place and >= 0) Give(element, place);
         }
 
         public Enumerator GetEnumerator() => new(this);

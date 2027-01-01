@@ -161,24 +161,6 @@ namespace Velvet.Tests
             Assert.That(RecordedElements(), Is.Zero);
         }
 
-        // GREEN_ON_BASE(characterization): the base keeps nothing of a torn-down element that another could be given.
-        // Leaving a place set as Sweep lets a record go reddens it.
-        [Test]
-        public void Given_ATornDownElementsRecord_When_AnotherElementIsGivenIt_Then_ItHoldsNoneOfTheOldEntries()
-        {
-            // Arrange
-            _context.Host.Styling.TextRawText[_element] = "a";
-            _context.ClearElementSideTables(_element);
-            var next = new VisualElement();
-
-            // Act
-            _context.Host.Styling.TextNodeElements[next] = true;
-            var others = SideTables().Where(entry => entry.Table.Contains(next)).Select(entry => entry.Name);
-
-            // Assert
-            Assert.That(string.Join(",", others), Is.EqualTo("TextNodeElements"));
-        }
-
         // GREEN_ON_BASE(characterization): the base's tables enumerate what they hold.
         // Ending the enumeration at Count, which leaves out the places given up, reddens it.
         [Test]
@@ -197,34 +179,43 @@ namespace Velvet.Tests
             Assert.That(_context.Host.Styling.TextRawText.Keys, Does.Contain(last));
         }
 
+        // GREEN_ON_BASE(characterization): the base's tables and its record of them grow with what they hold.
+        // Keeping the links at their first length reddens it.
         [Test]
-        public void Given_ARecordedElement_When_AnotherTableIsEnrolled_Then_ItIsRefused()
+        public void Given_ManyElementsInTwoTables_When_EachIsRead_Then_EachHasItsOwnEntries()
         {
             // Arrange
-            var tables = new ElementSideTables();
-            var table = new ElementSideTable<bool>();
-            tables.Enroll(table);
-            table[_element] = true;
+            var elements = Enumerable.Range(0, 100).Select(_ => new VisualElement()).ToList();
+            for (var i = 0; i < elements.Count; i++)
+            {
+                _context.Host.Styling.TextRawText[elements[i]] = "raw" + i;
+                _context.MotionChildLabel[elements[i]] = "label" + i;
+            }
 
             // Act
-            TestDelegate enroll = () => tables.Enroll(new ElementSideTable<bool>());
+            var read = elements.Select(element => _context.Host.Styling.TextRawText[element] + _context.MotionChildLabel[element]);
 
             // Assert
-            Assert.That(enroll, Throws.InvalidOperationException);
+            Assert.That(read, Is.EqualTo(Enumerable.Range(0, 100).Select(i => "raw" + i + "label" + i)));
         }
 
+        // GREEN_ON_BASE(characterization): the base puts an entry back by its element alone.
+        // Keeping the torn-down element's record reddens it.
         [Test]
-        public void Given_EveryRecordBitTaken_When_AnotherTableIsEnrolled_Then_ItIsRefused()
+        public void Given_ATornDownElementsRecordTakenByAnother_When_ItsEntryIsPutBack_Then_EachHasItsOwn()
         {
             // Arrange
-            var tables = new ElementSideTables();
-            for (var i = 0; i < 64; i++) tables.Enroll(new ElementSideTable<bool>());
+            var table = _context.Host.Styling.TextRawText;
+            var next = new VisualElement();
+            table[_element] = "first";
+            _context.ClearElementSideTables(_element);
+            table[next] = "next";
 
             // Act
-            TestDelegate enroll = () => tables.Enroll(new ElementSideTable<bool>());
+            ((IWalkLogged<VisualElement, string>)table).Write(_element, true, "first");
 
             // Assert
-            Assert.That(enroll, Throws.InvalidOperationException);
+            Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
     }
 }
