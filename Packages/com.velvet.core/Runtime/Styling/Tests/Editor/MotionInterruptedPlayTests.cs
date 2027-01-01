@@ -5072,10 +5072,11 @@ namespace Velvet.Tests
         [Test]
         public void Given_ADrivenEnterWaitingForItsSlot_When_AnExitOmitsAValueNoDriverReads_Then_ItPlaysOnTheEntersCurve(
             [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit,
-            [Values(Undriven.Blur, Undriven.Backdrop)] Undriven value)
+            [Values(Undriven.Blur, Undriven.Backdrop)] Undriven value, [Values] bool fromNone)
         {
             // Arrange
             var (before, after) = EndsOf(value);
+            if (fromNone) before = "";
             s_transition = new StyleTransitionConfig
             {
                 Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 1f, BezierX2 = 1f, BezierY2 = 0f,

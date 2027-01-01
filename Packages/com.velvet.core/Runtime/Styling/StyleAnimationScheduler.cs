@@ -906,6 +906,7 @@ namespace Velvet
                 LandInline = landInline,
             };
 
+            TimeWaitingPaint(in play);
             if (ExitBeside(in play, config) is { } carried)
             {
                 ReleaseHeld(element);
@@ -3875,11 +3876,83 @@ namespace Velvet
             var waits = runsOn && element.panel != null;
             runsOn = runsOn && (!_pendingEnters.TryGetValue(element, out var pending) || CanRunOn(element, pending));
             if (ReadInterrupted(element, runsOn) is { } interrupted) _interruptedEnters[element] = interrupted;
-            if (waits) LetBesideWait(element);
+            if (waits)
+            {
+                LetBesideWait(element);
+                LetPaintWait(element);
+            }
             CancelPending(_pendingEnters, element, runsOn: runsOn);
             if (!teardown) return;
             StopRunning(element);
             _covered.Remove(element);
+        }
+
+        // What starts as the commit ends of a cancelled enter's filter and backdrop-filter, by element.
+        private readonly Dictionary<VisualElement, WaitingPaint> _waitingPaint = new();
+
+        private sealed class WaitingPaint
+        {
+            public BackdropBinding? Backdrop;
+            public WaitingTiming? FilterTiming;
+            public WaitingTiming? BackdropTiming;
+        }
+
+        // Leaves the filter and the backdrop-filter that the cancel of an enter ahead of its swap puts back to the commit's
+        // end, when the exit that replaces it has said what times them (TimeWaitingPaint) and its inline values have landed.
+        private void LetPaintWait(VisualElement element)
+        {
+            var pending = _pendingEnters.GetValueOrDefault(element);
+            if (pending is not { ShowsFromClasses: true, RestingClasses: { } resting } || Context is not { } context) return;
+            if (_waitingPaint.ContainsKey(element)) return;
+            var bindings = context.Host.Paint.BackdropBindings;
+            if (!bindings.ContainsKey(element) && StyleBackdropClass.HasBackdropClass(resting))
+            {
+                bindings[element] = BackdropFilterLayer.Attach(element, BackdropSpec.None);
+            }
+            var backdrop = bindings.GetValueOrDefault(element);
+            var filters = StyleFilterTransitionDriver.BeginSwap(element, starts: true);
+            var paint = new WaitingPaint { Backdrop = backdrop?.Layer.BeginSwap(starts: true) == true ? backdrop : null };
+            _waitingPaint[element] = paint;
+            context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
+            {
+                _waitingPaint.Remove(element);
+                if (filters) StyleFilterTransitionDriver.EndSwap(element, paint.FilterTiming);
+                if (paint.Backdrop == null || bindings.GetValueOrDefault(element) != paint.Backdrop) return;
+                BackdropFilterLayer.EndSwap(paint.Backdrop, paint.BackdropTiming);
+            }, null, null));
+        }
+
+        // Has what an exit leaves of the filter and the backdrop-filter of the enter it replaces start when that enter's swap
+        // was due.
+        private void TimeWaitingPaint(in VariantPlay play)
+        {
+            if (!_waitingPaint.TryGetValue(play.Element, out var paint)) return;
+            if (play.Replaced is not { FromClasses: { } from, RestingClasses: { } to, Timing: { AllProperties: true } enter })
+            {
+                return;
+            }
+            StyleTransitionHold.Moved left;
+            using (StyleThemeTokens.Use(Context, play.Element))
+            {
+                left = StyleTransitionHold.Moved.Between(play.Element, from, to, RestingClassesOf(play.Element));
+            }
+            var moved = MovedFromEnter(in play)!;
+            if (left.Filter && !moved.Filter) paint.FilterTiming = TimingOf(in enter, "filter");
+            if (left.Backdrop && !moved.Backdrop) paint.BackdropTiming = TimingOf(in enter, "backdrop-filter");
+        }
+
+        private static WaitingTiming TimingOf(in TweenSpec enter, string property)
+        {
+            var entry = property == "filter"
+                ? DrivenTweenTiming.LastNaming(enter.PropertyOverrides, StyleLonghandSet.Of(StyleLonghand.Filter)) : null;
+            var easing = entry?.EasingOrDefault ?? enter.Easing;
+            if (entry is { } own)
+            {
+                return new WaitingTiming(own.DurationOrDefaultSec, own.OwnDelaySec(enter.OrchestrationSec) + enter.DelayOffsetSec,
+                    easing, MotionEasing.FunctionOf(easing, accelerated: true));
+            }
+            return new WaitingTiming(enter.DurationSec, enter.DelaySec + enter.DelayOffsetSec, easing,
+                enter.Curve ?? MotionEasing.FunctionOf(easing, property == "filter" && enter.Repeat.KeepsWebAnimations));
         }
 
         // Has what the driver moves of a tween enter cancelled before its swap start when that swap was due.
@@ -3982,12 +4055,7 @@ namespace Velvet
             }
             var entries = new List<StylePropertyTransition>(spec.PropertyOverrides ?? Array.Empty<StylePropertyTransition>());
             var orchestrationSec = float.IsInfinity(spec.OrchestrationSec) ? 0f : spec.OrchestrationSec;
-            var curves = new StyleEaseCurve.WaitingCurves
-            {
-                Curve = enter.Curve,
-                Backdrop = left.Backdrop && !moved.Backdrop
-                    ? (enter.DurationSec, enter.DelaySec + enter.DelayOffsetSec, enter.Easing) : null,
-            };
+            var curves = new StyleEaseCurve.WaitingCurves { Curve = enter.Curve };
             for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
             {
                 var longhand = (StyleLonghand)i;

@@ -412,26 +412,17 @@ namespace Velvet
             return property == null || !binding.HasEntryFor(property) ? binding.TweenCurve : null;
         }
 
-        // The timing of a backdrop-filter change that a waiting play the tween on element replaced still makes, its delay
-        // from the swap; null where there is none.
-        internal static (float DurationSec, float DelaySec, EasingMode Easing)? WaitingBackdrop(VisualElement element)
-        {
-            if (!MotionTweenTiming.PlaysCurve(element)) return null;
-            return s_bindings.TryGetValue(element, out var binding) ? binding.Waiting?.Backdrop : null;
-        }
-
         // What a play's transitions take from the play it replaced ahead of that one's swap and no entry of a transition
-        // list can say: the curve it eases by, and a backdrop-filter change.
+        // list can say: the curve it eases by.
         internal sealed class WaitingCurves
         {
             private readonly List<string> _curved = new();
 
             public EaseFunction? Curve { get; init; }
-            public (float DurationSec, float DelaySec, EasingMode Easing)? Backdrop { get; init; }
 
             public void Add(string property) => _curved.Add(property);
 
-            public bool Names(string property) => property == "backdrop-filter" ? Backdrop != null : _curved.Contains(property);
+            public bool Names(string property) => _curved.Contains(property);
         }
 
         private static bool RanAtTween(VisualElement element, string property, double startSec)

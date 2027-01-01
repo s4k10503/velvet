@@ -54,7 +54,8 @@ namespace Velvet
             AddToClassList(MarkerClass);
         }
 
-        internal bool Transitioning => _transition != null;
+        // So does one whose change waits for the end of a swap.
+        internal bool Transitioning => _transition != null || _swapping;
 
         // Attached at none and changed to spec, so an element gaining its first backdrop-* class on a panel
         // transitions from none as CSS does; one created off a panel takes spec at once.
@@ -106,7 +107,7 @@ namespace Velvet
         // A change of the declared backdrop-filter: transitioned where an entry runs for it, by CSS's interpolation
         // (BackdropFilterSteps); landed at once otherwise. transition-property names it only through `all`, since a
         // name UI Toolkit has no property for reads back as none of them (StyleFilterTransitionDriver.TryFindTransition).
-        internal void ChangeTo(BackdropSpec spec)
+        internal void ChangeTo(BackdropSpec spec, WaitingTiming? waiting = null)
         {
             if (_swapping)
             {
@@ -120,33 +121,35 @@ namespace Velvet
             {
                 return;
             }
+            var timing = default(WaitingTiming);
             if (_element.panel == null
-                || !TryFindTiming(out var timing)
+                || !TryFindTiming(waiting, out timing)
                 || BackdropFilterSteps.Same(shown, target)
                 || !BackdropFilterSteps.TryPair(shown, target, out var from, out var to))
             {
                 _transition = null;
                 return;
             }
-            _transition = Started(from, to, timing.DurationSec, timing.DelaySec, timing.Easing);
+            _transition = Started(from, to, timing);
         }
 
-        private bool TryFindTiming(out (float DurationSec, float DelaySec, EasingMode Easing) timing)
+        private bool TryFindTiming(WaitingTiming? waiting, out WaitingTiming timing)
         {
-            if (StyleEaseCurve.WaitingBackdrop(_element) is { } waiting)
+            if (waiting is { } given)
             {
-                timing = waiting;
-                return waiting.DurationSec + waiting.DelaySec > 0f;
+                timing = given;
+                return given.DurationSec + given.DelaySec > 0f;
             }
             var found = StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter",
                 MotionNativeTransitionGuard.NamedByAllAlone, out var durationMs, out var delayMs, out var easing);
-            timing = (durationMs / 1000f, delayMs / 1000f, easing);
+            timing = new WaitingTiming(durationMs / 1000f, delayMs / 1000f, easing,
+                StyleEaseCurve.CurveFor(_element, easing, "backdrop-filter"));
             return found;
         }
 
-        private BackdropTransition Started(BackdropStep[] from, BackdropStep[] to, float duration, float delay,
-            EasingMode easing)
+        private BackdropTransition Started(BackdropStep[] from, BackdropStep[] to, in WaitingTiming timing)
         {
+            var (duration, delay, easing, curve) = timing;
             var next = new BackdropTransition
             {
                 From = from,
@@ -154,7 +157,7 @@ namespace Velvet
                 ReversingStart = from,
                 Clock = MotionClock.Of(_element),
                 Easing = easing,
-                Curve = StyleEaseCurve.CurveFor(_element, easing, "backdrop-filter"),
+                Curve = curve,
             };
             next.StartSec = next.Clock.NowSec;
             // CSS's reversing shortening: a change back to where the running transition started runs for the part of
@@ -180,9 +183,9 @@ namespace Velvet
             => _transition != null ? _transition.Now : BackdropFilterSteps.Resolve(_spec, _element);
 
         // StyleFilterTransitionDriver.BeginSwap's and EndSwap's counterparts.
-        internal bool BeginSwap()
+        internal bool BeginSwap(bool starts = false)
         {
-            if (_transition == null || _swapping)
+            if (_swapping || (_transition == null && !starts))
             {
                 return false;
             }
@@ -190,14 +193,14 @@ namespace Velvet
             return true;
         }
 
-        internal static void EndSwap(BackdropBinding binding)
+        internal static void EndSwap(BackdropBinding binding, WaitingTiming? timing = null)
         {
             var layer = binding.Layer;
             layer._swapping = false;
             if (layer._swapped is { } spec)
             {
                 layer._swapped = null;
-                layer.ChangeTo(spec);
+                layer.ChangeTo(spec, timing);
                 // The applier released the element ahead of this change, which nothing may time by now.
                 layer.SettledToNone(binding);
             }
@@ -233,10 +236,10 @@ namespace Velvet
         internal void Restart()
         {
             if (_transition is not { Clock: MotionClock.Stopped } held) return;
-            if (!TryFindTiming(out var timing)) return;
+            if (!TryFindTiming(null, out var timing)) return;
             var from = held.Now;
             _transition = null;
-            _transition = Started(from, held.To, timing.DurationSec, timing.DelaySec, timing.Easing);
+            _transition = Started(from, held.To, timing);
         }
 
         internal float Resume()
