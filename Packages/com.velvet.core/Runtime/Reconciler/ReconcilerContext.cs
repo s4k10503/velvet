@@ -1388,8 +1388,7 @@ namespace Velvet
                 : null;
         }
 
-        // HostConfig.SlotHolderOf for a walk up through ChildLists.ParentOf, which meets the container of a staged Portal: the
-        // host knows none, and none is kept elsewhere.
+        // HostConfig.SlotHolderOf where at can be a Portal's container, which is no instance of the host's.
         internal HostInstance SlotHolderOf(HostInstance at)
             => at.Value is PortalContainer ? at : HostConfig.SlotHolderOf(at);
 
