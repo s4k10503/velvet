@@ -19,6 +19,9 @@ namespace Velvet
             public StyleScale Scale;
             // The rotate and scale the slots were last composed from, which a restyle is compared against.
             public (float Degrees, Vector2 Scale) Composed;
+            // Those of before the class list moved, until the element is styled or one is written: a play plans ahead of that.
+            public float? ShownDegrees;
+            public Vector2? ShownScale;
         }
 
         // Carries the custom property that makes UI Toolkit send CustomStyleResolvedEvent on a restyle, the way
@@ -57,7 +60,7 @@ namespace Velvet
                 element.style.rotate = value;
                 return;
             }
-            state.Rotate = value;
+            (state.Rotate, state.ShownDegrees) = (value, null);
             Write(element, state);
         }
 
@@ -68,7 +71,7 @@ namespace Velvet
                 element.style.scale = value;
                 return;
             }
-            state.Scale = value;
+            (state.Scale, state.ShownScale) = (value, null);
             Write(element, state);
         }
 
@@ -95,6 +98,11 @@ namespace Velvet
             if (s_states.TryGetValue(element, out var state))
             {
                 element.AddToClassList(MarkerClass);
+                if (element.panel != null)
+                {
+                    state.ShownDegrees ??= state.Composed.Degrees;
+                    state.ShownScale ??= state.Composed.Scale;
+                }
                 Write(element, state);
             }
         }
@@ -104,10 +112,9 @@ namespace Velvet
         private static void OnStyleResolved(CustomStyleResolvedEvent evt)
         {
             var element = (VisualElement)evt.currentTarget;
-            if (s_states.TryGetValue(element, out var state) && Unskewed(element, state) != state.Composed)
-            {
-                Write(element, state);
-            }
+            if (!s_states.TryGetValue(element, out var state)) return;
+            (state.ShownDegrees, state.ShownScale) = (null, null);
+            if (Unskewed(element, state) != state.Composed) Write(element, state);
         }
 
         // Puts the slots back to what the writers intend. A pooled element's reset calls it too, to drop the record
@@ -179,7 +186,7 @@ namespace Velvet
         // it where the resolved one is the composite.
         public static Rotate ResolvedRotate(VisualElement element)
             => s_states.TryGetValue(element, out var state)
-                ? new Rotate(new Angle(Unskewed(element, state).Degrees, AngleUnit.Degree))
+                ? new Rotate(new Angle(state.ShownDegrees ?? Unskewed(element, state).Degrees, AngleUnit.Degree))
                 : element.resolvedStyle.rotate;
 
         public static Scale ResolvedScale(VisualElement element)
@@ -188,7 +195,7 @@ namespace Velvet
             {
                 return element.resolvedStyle.scale;
             }
-            var axes = Unskewed(element, state).Scale;
+            var axes = state.ShownScale ?? Unskewed(element, state).Scale;
             return new Scale(new Vector3(axes.x, axes.y, 1f));
         }
     }
