@@ -1937,13 +1937,13 @@ namespace Velvet
 
         internal HostCommitQueue HostCommit { get; }
 
-        // Callback-ref bookkeeping per element (BaseElementNode.RefCallback): the callback identity
+        // Callback-ref bookkeeping per element (BaseElementNode.HostRef): the callback identity
         // that installed the current ref plus its returned cleanup. The identity is stored so a
         // patch can tell a STABLE ref apart from a swapped one — a ref cycles
         // (cleanup, then setup) only when its identity changes or the element remounts. The cleanup
         // fires when the element detaches from the DOM, releasing resources such as resetting
         // Ref<T>.Current to null.
-        public WalkTable<HostInstance, (System.Func<VisualElement, System.Action> Callback, System.Action? Cleanup,
+        public WalkTable<HostInstance, (System.Delegate Callback, System.Action? Cleanup,
             ComponentFiber? Owner)> RefCallbacks { get; } = new();
 
         // Ref setups queued and not yet run, in the order the walks reached them, keyed for replacement
@@ -1952,11 +1952,11 @@ namespace Velvet
         // (TakeRefAttaches); a hole (a default entry) is one an element's departure cancelled or one already
         // run, left in place so the indices either side of it stay addressable until the compaction that ends
         // the drain or the commit.
-        private readonly List<(HostInstance Element, System.Func<VisualElement, System.Action>? Callback,
+        private readonly List<(HostInstance Element, System.Delegate? Callback,
             ComponentFiber? Owner, Reconciler? Pass)> _pendingRefAttaches = new();
 
         private readonly WalkTable<HostInstance, int> _pendingRefAttachIndex = new();
-        private readonly WalkCopy<(HostInstance Element, System.Func<VisualElement, System.Action>? Callback,
+        private readonly WalkCopy<(HostInstance Element, System.Delegate? Callback,
             ComponentFiber? Owner, Reconciler? Pass)> _pendingRefAttachesLog;
 
         private bool _drainingRefAttaches;
@@ -1997,11 +1997,11 @@ namespace Velvet
         // cleaned up at once. A patch carrying the SAME callback delegate is a no-op —
         // unconditionally re-invoking made any state write in a ref cleanup a per-patch mid-flush write,
         // forcing consumers into deferred-correction workarounds.
-        internal void SyncRefCallback(HostInstance element, System.Func<VisualElement, System.Action>? refCallback)
+        internal void SyncRefCallback(HostInstance element, System.Delegate? refCallback)
             => SyncRefCallback(element, refCallback, FiberStack.Current);
 
         private void SyncRefCallback(
-            HostInstance element, System.Func<VisualElement, System.Action>? refCallback, ComponentFiber? owner)
+            HostInstance element, System.Delegate? refCallback, ComponentFiber? owner)
         {
             if (refCallback != null) RefsRemoved.Remove(element.Element());
             if (RefCallbacks.TryGetValue(element, out var installed)
@@ -2083,7 +2083,7 @@ namespace Velvet
         // each with the callback that attaches it again on the reveal and the component that rendered the element, which
         // the reveal need not reach and which places the setup in the layout commit (FiberRefPlacement).
         private readonly Dictionary<HostInstance,
-            (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)> _refsDetachedWhileHidden = new();
+            (System.Delegate Callback, ComponentFiber? Owner)> _refsDetachedWhileHidden = new();
 
         // A setup still queued is taken back with the installed one. A render of the Suspense hiding an element
         // patches it like any other, queueing a setup where its callback changed, and the hide that render ends with
@@ -2115,7 +2115,7 @@ namespace Velvet
             for (var i = 0; i < ChildLists.HierarchyCount(element); i++)
             {
                 var child = ChildLists.HierarchyChild(element, i);
-                if (!SuspenseHiddenElements.IsHidden(child.Element())) AttachRefsHiddenUnder(child);
+                if (!HiddenInstances.IsHidden(child)) AttachRefsHiddenUnder(child);
             }
         }
 
@@ -2233,7 +2233,7 @@ namespace Velvet
             => SharedReconcileDepth == 0 && HeldRowLayoutEffects.Count == 0 && !_drainingRefAttaches;
 
         private static bool IsAttachable(
-            (HostInstance Element, System.Func<VisualElement, System.Action>? Callback, ComponentFiber? Owner,
+            (HostInstance Element, System.Delegate? Callback, ComponentFiber? Owner,
                 Reconciler? Pass) entry)
             => !entry.Element.IsNone && entry.Callback != null && entry.Pass is not { HasPendingWork: true };
 
@@ -2290,7 +2290,7 @@ namespace Velvet
         internal StrictMounts StrictMounts { get; } = new();
 
         // The detach and attach halves of the StrictMode double invocation of one element's ref (StrictMounts).
-        internal (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)? TakeRefDown(
+        internal (System.Delegate Callback, ComponentFiber? Owner)? TakeRefDown(
             HostInstance element)
         {
             if (!RefCallbacks.TryGetValue(element, out var installed)) return null;
@@ -2298,7 +2298,7 @@ namespace Velvet
             return (installed.Callback, installed.Owner);
         }
 
-        internal void PutRefBack(HostInstance element, System.Func<VisualElement, System.Action> callback,
+        internal void PutRefBack(HostInstance element, System.Delegate callback,
             ComponentFiber? owner)
         {
             // Gone where the element left, or another ref replaced this one, while the others were taken down.
@@ -2323,7 +2323,7 @@ namespace Velvet
 #endif
         }
 
-        private void SetRefUp(HostInstance element, System.Func<VisualElement, System.Action> callback,
+        private void SetRefUp(HostInstance element, System.Delegate callback,
             ComponentFiber? owner)
         {
             RefCallbacks[element] = (callback, null, owner);
@@ -2332,7 +2332,8 @@ namespace Velvet
             System.Action? cleanup = null;
             try
             {
-                cleanup = InOwnersFrame(owner, callback, element);
+                cleanup = InOwnersFrame(owner, (Host: HostConfig, element, callback),
+                    static s => s.Host.AttachRef(s.element, s.callback));
             }
             catch (System.Exception exception)
             {
@@ -2346,13 +2347,13 @@ namespace Velvet
 
         // A ref callback runs with its owner on the ambient stack, as it did when the pass attached it, so a hook
         // called from it is refused by name (HookGuard.ThrowIfNotRendering) rather than as an anonymous component.
-        private static System.Action? InOwnersFrame(
-            ComponentFiber? owner, System.Func<VisualElement, System.Action?> callback, HostInstance element)
+        private static System.Action? InOwnersFrame<TState>(
+            ComponentFiber? owner, TState state, System.Func<TState, System.Action?> run)
         {
             if (owner != null) FiberAmbientStack.Push(owner);
             try
             {
-                return callback(element.Element());
+                return run(state);
             }
             finally
             {
@@ -2376,7 +2377,7 @@ namespace Velvet
         }
 
         private void RunReplacedRefCleanup(
-            HostInstance element, System.Func<VisualElement, System.Action> callback, ComponentFiber? owner)
+            HostInstance element, System.Delegate callback, ComponentFiber? owner)
         {
             if (!RefCallbacks.TryGetValue(element, out var installed)) return;
             var replaced = installed.Cleanup;
@@ -2387,7 +2388,7 @@ namespace Velvet
             // Its failure goes where a setup's does, and the setup still runs.
             try
             {
-                InOwnersFrame(owner, _ => { replaced(); return null; }, element);
+                InOwnersFrame(owner, replaced, static cleanup => { cleanup(); return null; });
             }
             catch (System.Exception exception)
             {

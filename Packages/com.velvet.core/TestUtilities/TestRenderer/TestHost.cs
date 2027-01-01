@@ -68,14 +68,14 @@ namespace Velvet.TestUtilities.Rendering
             if (written.Text != text) _rows.Record("text", written, "=" + written.Text);
         }
 
-        internal void SetHidden(HostInstance instance, bool hidden)
+        internal override void SetHidden(HostInstance instance, bool hidden)
         {
             var changed = Unwrap(instance);
             changed.Hidden = hidden;
             _rows.Record(hidden ? "hide" : "unhide", changed);
         }
 
-        internal Action? AttachRef(HostInstance instance, Delegate callback)
+        internal override Action? AttachRef(HostInstance instance, Delegate callback)
             => ((Func<TestNode, Action?>)callback)(Unwrap(instance));
 
         internal TestNode RegisterPortalTarget(string id) => _portalTargets[id] = TestNode.Container();

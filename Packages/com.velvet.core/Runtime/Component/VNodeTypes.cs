@@ -96,7 +96,15 @@ namespace Velvet
         /// The returned <c>Action</c> is invoked as cleanup when the element is detached from the DOM.
         /// Return null if no cleanup is needed. Coordinates with <c>UseRef</c> and <see cref="Ref{T}.SetElement"/>.
         /// </summary>
-        public Func<VisualElement, Action>? RefCallback { get; init; }
+        public Func<VisualElement, Action>? RefCallback
+        {
+            get => HostRef as Func<VisualElement, Action>;
+            init => HostRef = value;
+        }
+
+        // What the core queues and compares, and HostConfig.AttachRef runs: RefCallback, or what a host of another kind
+        // takes in its place.
+        internal Delegate? HostRef { get; set; }
 
         /// <summary>CSS class(es) applied on pointer hover (space-separated).</summary>
         public string? WhileHoverClass { get; init; }

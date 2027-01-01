@@ -105,6 +105,18 @@ namespace Velvet.Tests
                 _inner.ExitRender();
             }
 
+            internal override void SetHidden(HostInstance instance, bool hidden)
+            {
+                _log.Add(hidden ? "Hide" : "Show");
+                _inner.SetHidden(instance, hidden);
+            }
+
+            internal override Action? AttachRef(HostInstance instance, Delegate callback)
+            {
+                _log.Add("AttachRef");
+                return _inner.AttachRef(instance, callback);
+            }
+
             internal override void PrepareLayoutRead(HostInstance instance)
             {
                 _log.Add("PrepareLayoutRead");
@@ -157,6 +169,10 @@ namespace Velvet.Tests
             internal override void EnterRender() => _inner.EnterRender();
 
             internal override void ExitRender() => _inner.ExitRender();
+
+            internal override void SetHidden(HostInstance instance, bool hidden) => _inner.SetHidden(instance, hidden);
+
+            internal override Action? AttachRef(HostInstance instance, Delegate callback) => _inner.AttachRef(instance, callback);
 
             internal override void PrepareLayoutRead(HostInstance instance) => throw new InvalidOperationException("measure");
 
@@ -390,7 +406,45 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(log.ToString(), Does.Contain("BeforeWrites RevealsDone WritesApplied"));
+            Assert.That(log.ToString(), Does.Contain("RevealsDone WritesApplied"));
+        }
+
+        // Dropping the SetHidden call in HiddenInstances.HideHeld reddens it.
+        [Test]
+        public void Given_ASuspenseShowingItsChildren_When_OneOfThemSuspends_Then_TheHostHidesItOnceTheWritesBegin()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(SuspenseHost, new Gate())));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Block").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("BeforeWrites Hide"));
+        }
+
+        // Attaching the ref ahead of LayoutReads.Prepare in ReconcilerContext.SetRefUp reddens it.
+        [Test]
+        public void Given_AComponentWithACallbackRef_When_ACommitAttachesIt_Then_TheHostLaysOutAheadOfIt()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(RefPerCount)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Count").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("LayoutEffectsNext PrepareLayoutRead AttachRef LayoutEffectsDone"));
         }
 
         // Dropping the catch around PrepareLayoutRead for a fiber in LayoutReads reddens it.

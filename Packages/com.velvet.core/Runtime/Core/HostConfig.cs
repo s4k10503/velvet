@@ -89,6 +89,14 @@ namespace Velvet
 
         internal virtual bool FollowsRows => false;
 
+        // In the commit, behind the layout cleanups and ref detaches below instance for a hide, and ahead of the refs coming
+        // back for a show. A hidden instance is still updated and given children, and an update does not show it.
+        internal abstract void SetHidden(HostInstance instance, bool hidden);
+
+        // Runs callback, a node's HostRef, on what the host shows its users for instance, and returns the cleanup. What it
+        // throws goes to the boundary of the component that owns the ref.
+        internal abstract Action? AttachRef(HostInstance instance, Delegate callback);
+
         // Ahead of a ref callback on instance, and of the layout effects and handles of a component mounted at it,
         // either of which can read a box. What the host's own computation throws reaches the boundary of the component
         // the read is for.

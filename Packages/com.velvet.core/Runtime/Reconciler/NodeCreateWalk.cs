@@ -109,7 +109,7 @@ namespace Velvet
                     host.ExitChildren(made);
                 }
             }
-            _ctx.SyncRefCallback(made.Instance, node.RefCallback);
+            _ctx.SyncRefCallback(made.Instance, node.HostRef);
         }
 
         private void RenderUnderProvider(in HostUpdate made, ContextProviderNode provider)

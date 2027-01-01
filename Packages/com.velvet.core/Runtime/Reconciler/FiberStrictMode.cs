@@ -383,7 +383,7 @@ namespace Velvet
 
         private static void Run(ReconcilerContext ctx, List<Mounted> down, List<Mounted> up)
         {
-            var refs = new Dictionary<VisualElement, (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)>();
+            var refs = new Dictionary<VisualElement, (System.Delegate Callback, ComponentFiber? Owner)>();
             foreach (var (fiber, element, layout, _) in down)
             {
                 if (element != null)

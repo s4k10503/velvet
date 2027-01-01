@@ -124,7 +124,7 @@ namespace Velvet
                 // In the walk rather than with the update, since SyncRefCallback queues the setup under the fiber and
                 // pass current at the call and sends a dropped ref's cleanup failure to that fiber's boundary, which a
                 // call deferred past the walk would read as whatever is current then.
-                _ctx.SyncRefCallback(instance, node.RefCallback);
+                _ctx.SyncRefCallback(instance, node.HostRef);
             }
             finally
             {

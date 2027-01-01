@@ -2610,7 +2610,7 @@ namespace Velvet
             for (var ve = mount; ; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (roots.Contains(ve)) return walk.HiddenPrimaryElements.Contains(ve);
-                if (SuspenseHiddenElements.IsHiddenInTheWalk(ve.Element())) return true;
+                if (HiddenInstances.IsHiddenInTheWalk(ve)) return true;
             }
         }
 

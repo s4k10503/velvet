@@ -2330,8 +2330,6 @@ namespace Velvet
 
         internal static bool RemovalThrew(VisualElement element) => RemovalThrew(element.AsInstance());
 
-        internal static bool? HideDecided(VisualElement element) => HideDecided(element.AsInstance());
-
         internal static PortalContainer? PortalOf(VisualElement row)
             => OfElements.PortalOf(row.AsInstance());
 

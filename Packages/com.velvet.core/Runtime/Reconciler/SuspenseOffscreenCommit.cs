@@ -52,7 +52,7 @@ namespace Velvet
                     if (!hidden || _lastEntry[element] != i) continue;
                     _hidden.Add(element);
                     _hiddenSet.Add(element);
-                    SuspenseHiddenElements.HoldForHide(element.Element());
+                    HiddenInstances.HoldForHide(element);
                 }
             }
             // The walk takes a fiber's first hide out of the list's order, so what the list holds for that fiber
@@ -77,7 +77,7 @@ namespace Velvet
                 }
             }
             Disappear();
-            foreach (var element in _hidden) SuspenseHiddenElements.HideHeld(element.Element());
+            foreach (var element in _hidden) HiddenInstances.HideHeld(Ctx.HostConfig, element);
             // After the hides: a reveal attaches the refs below it short of an element a Suspense hides, and the walk
             // has just taken those of the elements hidden here off.
             if (displayChanges != null)
@@ -86,7 +86,7 @@ namespace Velvet
                 {
                     var (_, element, hidden) = displayChanges[i];
                     if (hidden || _lastEntry[element] != i) continue;
-                    SuspenseHiddenElements.Reveal(element.Element());
+                    HiddenInstances.Reveal(Ctx.HostConfig, element);
                     Ctx.AttachRefsHiddenUnder(element);
                 }
                 Ctx.HostConfig.At(HostStep.RevealsDone);
@@ -106,7 +106,7 @@ namespace Velvet
                 _root = root;
                 // Not a root that a commit nested in a cleanup above hid or returned to the pool, which drops its hold:
                 // that commit decided later.
-                if (SuspenseHiddenElements.IsHeldForHide(root.Element())) Visit(root);
+                if (HiddenInstances.IsHeldForHide(root)) Visit(root);
             }
             // A fiber taken down above returns at once.
             foreach (var fiber in _hiddenFibers) FiberEffects.HideLayoutEffects(fiber);
@@ -121,7 +121,7 @@ namespace Velvet
         // Where a commit nested in a cleanup the walk ran took the root's hold, the rest of the root is left to it, as
         // Disappear leaves a root whose hold such a commit took before the walk got there: what the walk has still to
         // reach can be back in the pool, or rented again for an element that commit mounted.
-        protected override bool WalksOn() => SuspenseHiddenElements.IsHeldForHide(_root.Element());
+        protected override bool WalksOn() => HiddenInstances.IsHeldForHide(_root);
 
         protected override void Clear()
         {
