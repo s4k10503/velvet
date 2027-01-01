@@ -2447,7 +2447,7 @@ namespace Velvet
         // or (gap, grid, divide) to claim the children it writes to.
         private interface IManipulatorOp<TManip> where TManip : Manipulator
         {
-            Dictionary<VisualElement, TManip> Table(ReconcilerContext ctx);
+            ElementSideTable<TManip> Table(ReconcilerContext ctx);
             TManip Create(ReconcilerContext ctx);
             void Update(TManip manipulator);
         }
@@ -2505,7 +2505,7 @@ namespace Velvet
                 _declarations = declarations;
             }
 
-            public Dictionary<VisualElement, StyleVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.VariantManipulators;
 
             public StyleVariantManipulator Create(ReconcilerContext ctx)
@@ -2532,7 +2532,7 @@ namespace Velvet
                 _darkDeclarations = darkDeclarations;
             }
 
-            public Dictionary<VisualElement, StyleConditionalVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleConditionalVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.ConditionalVariantManipulators;
 
             public StyleConditionalVariantManipulator Create(ReconcilerContext ctx)
@@ -2552,7 +2552,7 @@ namespace Velvet
                 _bindings = bindings;
             }
 
-            public Dictionary<VisualElement, StyleContainerVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleContainerVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.ContainerVariantManipulators;
 
             public StyleContainerVariantManipulator Create(ReconcilerContext ctx)
@@ -2571,7 +2571,7 @@ namespace Velvet
                 _configs = configs;
             }
 
-            public Dictionary<VisualElement, StyleRelationalVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleRelationalVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.RelationalVariantManipulators;
 
             public StyleRelationalVariantManipulator Create(ReconcilerContext ctx)
@@ -2597,7 +2597,7 @@ namespace Velvet
                 _focusDeclarations = focusDeclarations;
             }
 
-            public Dictionary<VisualElement, StyleHasVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleHasVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.HasVariantManipulators;
 
             public StyleHasVariantManipulator Create(ReconcilerContext ctx)
@@ -2621,7 +2621,7 @@ namespace Velvet
                 _inputBoxOnly = inputBoxOnly;
             }
 
-            public Dictionary<VisualElement, StyleChildVariantManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleChildVariantManipulator> Table(ReconcilerContext ctx)
                 => ctx.ChildVariantManipulators;
 
             public StyleChildVariantManipulator Create(ReconcilerContext ctx)
@@ -2640,7 +2640,7 @@ namespace Velvet
                 _spec = spec;
             }
 
-            public Dictionary<VisualElement, StyleGapManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleGapManipulator> Table(ReconcilerContext ctx)
                 => ctx.GapManipulators;
 
             public StyleGapManipulator Create(ReconcilerContext ctx)
@@ -2652,7 +2652,7 @@ namespace Velvet
 
         private readonly struct CompositeFlowOp : IManipulatorOp<StyleCompositeFlowManipulator>
         {
-            public Dictionary<VisualElement, StyleCompositeFlowManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleCompositeFlowManipulator> Table(ReconcilerContext ctx)
                 => ctx.Host.Styling.CompositeFlowManipulators;
 
             public StyleCompositeFlowManipulator Create(ReconcilerContext ctx)
@@ -2671,7 +2671,7 @@ namespace Velvet
                 _spec = spec;
             }
 
-            public Dictionary<VisualElement, StyleDivideManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleDivideManipulator> Table(ReconcilerContext ctx)
                 => ctx.DivideManipulators;
 
             public StyleDivideManipulator Create(ReconcilerContext ctx)
@@ -2690,7 +2690,7 @@ namespace Velvet
                 _spec = spec;
             }
 
-            public Dictionary<VisualElement, StyleGridManipulator> Table(ReconcilerContext ctx)
+            public ElementSideTable<StyleGridManipulator> Table(ReconcilerContext ctx)
                 => ctx.GridManipulators;
 
             public StyleGridManipulator Create(ReconcilerContext ctx)

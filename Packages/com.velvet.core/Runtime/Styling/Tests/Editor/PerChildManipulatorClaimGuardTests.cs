@@ -52,6 +52,11 @@ namespace Velvet.Tests
         private static bool KeyedByElement(Type type, out Type value)
         {
             value = typeof(void);
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ElementSideTable<>))
+            {
+                value = type.GetGenericArguments()[0];
+                return true;
+            }
             if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Dictionary<,>))
             {
                 return false;
@@ -165,8 +170,8 @@ namespace Velvet.Tests
             Assert.That((claimed, Claimed(ctx, child)), Is.EqualTo((true, false)));
         }
 
-        // GREEN_ON_BASE(refactor): the base holds the same claim tables, all of them on its context. Leaving one out of
-        // StylingState.Enroll reddens it.
+        // GREEN_ON_BASE(refactor): the base sweeps the same claim tables, from the record that holds the pure ones alone.
+        // Leaving one out of StylingState.Enroll reddens it.
         [Test]
         public void Given_EveryPerChildClaimTable_When_AClaimedElementIsTornDown_Then_NoneStillHoldsIt()
         {
@@ -193,7 +198,7 @@ namespace Velvet.Tests
 
             // Assert — the table count rides along, on the same ratchet as above.
             Assert.That((tables.Count >= 3, string.Join("\n", loose)), Is.EqualTo((true, string.Empty)),
-                "enroll each in _pureElementSideTables so a claim dies with the element that carries it");
+                "enroll each in _elementSideTables so a claim dies with the element that carries it");
         }
     }
 }

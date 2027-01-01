@@ -1108,7 +1108,7 @@ namespace Velvet
             {
                 LeadingLengthProbe.Detach(_ctx, element, probe);
             }
-            foreach (var element in new List<VisualElement>(_ctx.Host.Styling.TextShownWatches.Keys))
+            foreach (var (element, _) in new List<KeyValuePair<VisualElement, TextShownWatch>>(_ctx.Host.Styling.TextShownWatches))
             {
                 TextShownWatch.Detach(_ctx, element);
             }
@@ -1196,7 +1196,7 @@ namespace Velvet
             // state, moving a gate token signals the variant re-sync, which re-derives an element's passes
             // into the paint and driver tables — and those were emptied before this method ran, so the
             // re-derivation re-runs the whole pass tail against those tables; the paint and driver ones
-            // are the cost that lasts, nothing sweeping them again.
+            // are the cost that lasts, nothing detaching what they hold again.
             // Emptying it here makes every turn-off below inert on that path. A width token still re-derives
             // the layout manipulators through the re-sync's other trigger, which the loops at the end of this
             // method sweep.
@@ -1299,7 +1299,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent): a disposed context runs no pass that walks the table, and a second
             // Release of a scope still listed drops nothing.
             _ctx.Host.Styling.PointerEventsScopes.Clear();
-            // Empties every pure side-table in one call, mirroring the per-element ClearElementSideTables
+            // Empties every enrolled side-table in one call, mirroring the per-element ClearElementSideTables
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
             // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and
