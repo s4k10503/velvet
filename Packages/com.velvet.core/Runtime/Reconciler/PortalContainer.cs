@@ -9,8 +9,8 @@ namespace Velvet
     //
     // Staged, it is their parent (StagedRows): from the render that mounts the Portal until ChildReconciler moves them to
     // the target, as the pass applies its writes or once it has (ReconcilerContext.PendingPortalMounts). The target cannot
-    // take them in the walk: a layer's or a world-space panel's host is made from the panel the placeholder joins. The host
-    // is handed no PortalContainer. ChildListWrites.ParentOf answers the placeholder for it.
+    // take them in the walk: a layer's or a world-space panel's host is made from the panel the placeholder joins. It is
+    // no instance of the host's. ChildListWrites.ParentOf answers the placeholder for it.
     internal sealed class PortalContainer
     {
         internal PortalContainer(HostInstance placeholder, VNode? node, HostInstance target)
