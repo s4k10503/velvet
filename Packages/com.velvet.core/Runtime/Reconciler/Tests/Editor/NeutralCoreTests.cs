@@ -154,8 +154,8 @@ namespace Velvet.Tests
             internal static bool Is(object value) => value is FiberNodePatcher;
         }
 
-        // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Dropping the IsPublic clause of
-        // NamingAnInternalTypeOfTheHost reddens it, and so does either scan answering nothing.
+        // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Drop
+        // `!IsPublic(named)` from NamingAnInternalTypeOfTheHost and this is what reddens.
         [Test]
         public void Given_ThreeTypesThatNameOneWithElementMembers_When_TheyAreRead_Then_TheOneThatNamesItsPublicTypeAlonePasses()
         {

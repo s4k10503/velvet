@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // The child lists of UI Toolkit, for code that works on elements: each member is ChildListWrites' of the same name.
+    // The child lists of UI Toolkit, for code that works on elements: each hands its elements to ChildListWrites.
     internal static class ElementLists
     {
         internal static ChildListWrites Lists => LiveRows.Instance.Writes;

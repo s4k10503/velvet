@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Velvet
 {
     // The container the children of a Portal or a WorldSpace are rendered into, whose slots are theirs alone, whatever
-    // else their target holds. The target holds them among its own children and other Portals' (ElementLists.PortalOf),
+    // else their target holds. The target holds them among its own children and other Portals' (ChildListWrites.PortalOf),
     // in the order of their slots.
     //
     // Staged, it is their parent (StagedRows): from the render that mounts the Portal until ChildReconciler moves them to
