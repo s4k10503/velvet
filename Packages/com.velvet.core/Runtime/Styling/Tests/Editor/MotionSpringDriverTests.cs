@@ -697,7 +697,7 @@ namespace Velvet.Tests
             ctx.StyleAnimationScheduler.CancelEnter(element);
 
             // Assert
-            Assert.That((ctx.SkewTransformed.ContainsKey(element), ctx.SkewDriven.ContainsKey(element)),
+            Assert.That((ctx.Host.Paint.SkewTransformed.ContainsKey(element), ctx.Host.Paint.SkewDriven.ContainsKey(element)),
                 Is.EqualTo((false, false)));
         }
 

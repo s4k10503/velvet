@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // Reconciler-side bookkeeping for one border-dashed / border-dotted element, keyed in
-    // ReconcilerContext.BorderStyleBindings by the element itself (no structural wrapper — the dashed outline
+    // PaintState.BorderStyleBindings by the element itself (no structural wrapper — the dashed outline
     // is painted by the element's own generateVisualContent). Holds the resolved spec, the registered
     // callbacks (so they can be unregistered on detach), and a BORDER-ONLY face stash: the native border color
     // is suppressed with a sentinel and re-painted as a dashed / dotted stroke, so its effective color must be

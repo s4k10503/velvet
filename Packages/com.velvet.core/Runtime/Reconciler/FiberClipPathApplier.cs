@@ -54,7 +54,7 @@ namespace Velvet
         // and pure shadow/ring are unaffected.
         internal bool ApplyClipPathOnPatch(VisualElement element, string[] classNames)
         {
-            var wrapped = _ctx.ClipPathBindings.TryGetValue(element, out var binding);
+            var wrapped = _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var binding);
             // Wrap whenever a clip can apply (base OR a variant) — the wrapper is persistent so a hover toggle
             // never wraps/unwraps; the active shape is the live cascade, resolved below.
             var wantWrap = StyleClipPathClass.WantsClipWrapper(classNames);
@@ -128,7 +128,7 @@ namespace Velvet
         // The element's clip-path wrapper binding, a layoutId correction's not being one.
         private ClipPathBinding? ClipBindingOf(VisualElement element)
         {
-            _ctx.ClipPathBindings.TryGetValue(element, out var binding);
+            _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var binding);
             return binding?.Correction == false ? binding : null;
         }
 
@@ -152,7 +152,7 @@ namespace Velvet
         // swaps the mask — the per-binding bake cache makes a return to a previously-seen shape re-bake-free.
         internal void ReResolveClipPathLive(VisualElement element)
         {
-            if (!_ctx.ClipPathBindings.TryGetValue(element, out var binding) || binding.Correction)
+            if (!_ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var binding) || binding.Correction)
             {
                 return;
             }
@@ -190,7 +190,7 @@ namespace Velvet
             }
 
             if (live && ChildListWrites.Undoable) UnwrapOnDiscard(element, binding);
-            _ctx.ClipPathBindings[element] = binding;
+            _ctx.Host.Paint.ClipPathBindings[element] = binding;
             _ctx.WrapperToInnerMap[wrapper] = element;
             if (live) _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => ClipPathLayoutBox.Adopt(element, binding));
             else ClipPathLayoutBox.Adopt(element, binding);
@@ -208,7 +208,7 @@ namespace Velvet
             {
                 if (binding.OnGeometry != null) element.UnregisterCallback(binding.OnGeometry);
                 binding.DisposeImage();
-                _ctx.ClipPathBindings.Remove(element);
+                _ctx.Host.Paint.ClipPathBindings.Remove(element);
                 _ctx.WrapperToInnerMap.Remove(binding.Wrapper);
             });
 
@@ -236,19 +236,19 @@ namespace Velvet
 
         internal void WrapLayoutIdCorrectionInPlace(VisualElement element)
         {
-            if (!_ctx.ClipPathBindings.ContainsKey(element)) WrapClipPathInPlace(element, null, correction: true);
+            if (!_ctx.Host.Paint.ClipPathBindings.ContainsKey(element)) WrapClipPathInPlace(element, null, correction: true);
         }
 
         internal void UnwrapLayoutIdCorrectionInPlace(VisualElement element)
         {
-            if (_ctx.ClipPathBindings.TryGetValue(element, out var binding) && binding.Correction)
+            if (_ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var binding) && binding.Correction)
             {
                 UnwrapClipPathInPlace(element, binding);
             }
         }
 
         internal bool HasLayoutIdCorrection(VisualElement element)
-            => _ctx.ClipPathBindings.TryGetValue(element, out var binding) && binding.Correction;
+            => _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var binding) && binding.Correction;
 
         // Removes the clip wrapper, destroying the baked VectorImage, and restores the inner at the
         // same slot.
@@ -263,7 +263,7 @@ namespace Velvet
                 element.UnregisterCallback(binding.OnGeometry);
                 if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => element.RegisterCallback(binding.OnGeometry));
             }
-            _ctx.ClipPathBindings.Remove(element);
+            _ctx.Host.Paint.ClipPathBindings.Remove(element);
             _ctx.WrapperToInnerMap.Remove(wrapper);
             _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => ClipPathLayoutBox.Release(element, binding));
             WrapperInfrastructure.RemoveWrapperRestoreInner(element, wrapper);

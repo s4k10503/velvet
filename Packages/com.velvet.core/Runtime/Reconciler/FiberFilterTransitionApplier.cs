@@ -26,12 +26,12 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.FilterTransitionBindings[element] = StyleFilterTransitionDriver.Bind(element);
+            _ctx.Host.Paint.FilterTransitionBindings[element] = StyleFilterTransitionDriver.Bind(element);
         }
 
         internal void ApplyFilterTransitionOnPatch(VisualElement element, string[] classNames)
         {
-            var bound = _ctx.FilterTransitionBindings.TryGetValue(element, out var binding);
+            var bound = _ctx.Host.Paint.FilterTransitionBindings.TryGetValue(element, out var binding);
             var want = HasFilterTransitionClass(classNames);
             if (!bound && !want)
             {
@@ -41,12 +41,12 @@ namespace Velvet
             {
                 if (!bound)
                 {
-                    _ctx.FilterTransitionBindings[element] = StyleFilterTransitionDriver.Bind(element);
+                    _ctx.Host.Paint.FilterTransitionBindings[element] = StyleFilterTransitionDriver.Bind(element);
                 }
                 return;
             }
             StyleFilterTransitionDriver.Detach(element, binding);
-            _ctx.FilterTransitionBindings.Remove(element);
+            _ctx.Host.Paint.FilterTransitionBindings.Remove(element);
         }
 
         // True when the class list carries transition-filter in the base classes OR any state variant (peeling
