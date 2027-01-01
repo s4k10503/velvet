@@ -1168,7 +1168,7 @@ Portals sharing one target. Updating a suspended primary keeps its fallback visi
 resolves. A boundary that has shown its children and suspends again keeps them in the tree, hidden with an
 inline `display: none` ahead of the fallback, as React hides them: the outermost elements of its children
 are hidden, the children of a Portal among them included, and each gets back the inline `display` it had
-when the boundary reveals them. Their elements are kept rather than created again, and the components in
+when the boundary reveals them, or the one Velvet gave it while it was hidden, as it does for a `V.Anchored` or a `V.DragOverlay`. Their elements are kept rather than created again, and the components in
 them keep their state. A query over the tree finds those hidden elements too. The commit that shows the
 fallback takes down their layout effects, imperative handles and element refs, as React 18 does; the commit that
 reveals them sets the effects, handles and refs up again. A focused element inside them blurs at the panel's next

@@ -29,10 +29,12 @@ namespace Velvet.Tests
         private static StateUpdater<int> s_setStep;
         private static StateUpdater<bool> s_setWaits;
         private static VelvetTaskCompletionSource<int> s_source = null!;
+        private static int s_layoutEffects;
 
         [SetUp]
         public void SetUp()
         {
+            s_layoutEffects = 0;
             _host = new HeadlessEditorPanelHost();
             _cameraGo = new GameObject("HiddenRowDisplayTestsCamera", typeof(Camera));
             _cameraGo.transform.SetPositionAndRotation(new Vector3(0f, 0f, -10f), Quaternion.identity);
@@ -79,6 +81,17 @@ namespace Velvet.Tests
             s_setWaits = setWaits;
             Hooks.Use<int>(_ => waits ? (s_source = new VelvetTaskCompletionSource<int>()).Task : VelvetTask.FromResult(0), waits);
             return V.Label(text: "reader");
+        }
+
+        [Component]
+        private static VNode InsideRender()
+        {
+            Hooks.UseLayoutEffect(() =>
+            {
+                s_layoutEffects++;
+                return () => s_layoutEffects--;
+            }, Array.Empty<object>());
+            return V.Label(text: "inside");
         }
 
         private void Mount(Func<int, VNode> row)
@@ -327,6 +340,25 @@ namespace Velvet.Tests
             Assert.That(unwrapped ? Row.style.display.keyword : (StyleKeyword?)null, Is.EqualTo(StyleKeyword.Null));
         }
 
+        // ComponentFiber.HiddenUnder. A row's component is hidden and revealed with the row, whichever element stands for it.
+        [TestCase(null, Clip)]
+        [TestCase(Clip, null)]
+        public void Given_AComponentInAHiddenRow_When_AClipComesOrGoesMeanwhile_Then_TheRevealSetsItsLayoutEffectUpAgain(
+            string? before, string? after)
+        {
+            // Arrange
+            Mount(step => V.Div(name: "row", key: "row", className: step == 0 ? before : after,
+                children: new VNode[] { V.Component(InsideRender, key: "inside") }));
+            Hide();
+
+            // Act
+            RenderStep(1);
+            Reveal();
+
+            // Assert
+            Assert.That(s_layoutEffects, Is.EqualTo(1));
+        }
+
         // SuspenseHiddenElements.Hide. React hides a tree where its visibility changed, so what the application writes
         // to a hidden element stays.
         [Test]
@@ -344,18 +376,20 @@ namespace Velvet.Tests
             Assert.That(Row.style.display.value, Is.EqualTo(DisplayStyle.Flex));
         }
 
-        // They write an overlay, a panel's root, a sentinel being constructed or an element going back to its pool;
+        // They write a Portal's placeholder being created, an overlay, a panel's root, a sentinel being constructed or an element going back to its pool;
         // ClipPathLayoutBox takes the hide along with the display it moves.
         private static readonly string[] s_writersOfTheirOwn =
         {
             "BackdropFilterLayer.cs", "FaceBorderOverlay.cs", "RingOverlay.cs", "SelectionTextOverlay.cs",
-            "VelvetStyleUtilities.cs", "FocusScopeRange.cs", "FiberElementPoolReset.cs", "ClipPathLayoutBox.cs",
+            "VelvetStyleUtilities.cs", "FocusScopeRange.cs", "FiberNodeFactory.cs", "FiberElementPoolReset.cs", "ClipPathLayoutBox.cs",
             "SuspenseHiddenElements.cs",
         };
 
-        private static readonly Regex s_displayWrite = new(@"\.display\s*=(?!=)", RegexOptions.Compiled);
+        private static readonly Regex s_displayWrite = new(
+            @"(?:\.|[{,]\s*)display\s*=(?![=>])|\([^;()]*\.display\b[^;()]*\)\s*=(?![=>])", RegexOptions.Compiled);
 
-        // Writing style.display in another file of Runtime reddens it.
+        // An assignment to display in another file of Runtime, an object initializer's or a deconstruction's included,
+        // reddens it.
         [Test]
         public void Given_TheRuntimeSources_When_TheirDisplayWritesAreRead_Then_ARowsGoesThroughTheHide()
         {
