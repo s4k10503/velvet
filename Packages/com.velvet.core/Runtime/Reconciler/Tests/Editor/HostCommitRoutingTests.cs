@@ -211,7 +211,7 @@ namespace Velvet.Tests
         private static bool IsForElements(MethodDefinition method)
             => method.IsStatic && method.DeclaringType.FullName == typeof(ChildListWrites).FullName;
 
-        private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort" };
+        private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort", "Rearrange" };
 
         // GREEN_ON_BASE(characterization): on the base none of the model sites, now including the clip-path wrapper sites and the two z-layer relocators, calls an applier name the set keeps in its own body.
         [Test]
@@ -227,7 +227,7 @@ namespace Velvet.Tests
             var offenders = sites.Where(site => site.Method != null)
                 .SelectMany(site => site.Method!.Body.Instructions
                     .Select(instruction => instruction.Operand as MethodReference)
-                    .Where(callee => callee != null && callee.DeclaringType.FullName == typeof(ChildListWrites).FullName
+                    .Where(callee => callee != null && callee.DeclaringType.Name is nameof(ChildListWrites) or nameof(LiveRows)
                         && Appliers.Contains(callee.Name))
                     .Select(callee => $"{site.Site.Type.Name}.{site.Site.Method} calls {callee!.Name}"))
                 .Distinct()

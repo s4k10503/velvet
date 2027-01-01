@@ -544,6 +544,7 @@ namespace Velvet.Tests
                 + $"viewport={Read("_viewport")} region={Read("Region")}";
         }
 
+        // GREEN_ON_BASE(refactor): the count is read through ChildListWrites, which answered it on the base too.
         [Test]
         public void Given_ABackdropElementBetweenSiblings_When_Mounted_Then_ItsLayerSitsBeforeItAndTakesNoSlot()
         {
@@ -561,7 +562,7 @@ namespace Velvet.Tests
 
             // Assert — four children, three slots, and the layer at the glass's own index less one.
             var glass = row.Q<VisualElement>("glass");
-            Assert.That((row.childCount, LogicalChildSlots.Count(row), LayerBefore(glass) != null),
+            Assert.That((row.childCount, ChildListWrites.RenderedCount(row), LayerBefore(glass) != null),
                 Is.EqualTo((4, 3, true)));
         }
 

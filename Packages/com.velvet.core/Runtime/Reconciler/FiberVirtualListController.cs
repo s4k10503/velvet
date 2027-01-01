@@ -751,7 +751,7 @@ namespace Velvet
         // slot. What holds no slot of its own (LogicalChildSlots.IsInvisible) is left standing — a row
         // FiberZLayerCoordinator relocated, whose placeholder holds its slot, an element retired for the end of the
         // range or of the pass it renders in to release, and a band or layer hosted beside a row. A row put at a slot
-        // lands after what the row before it hosts after itself (LogicalChildSlots.ToPhysical), and a moved row's own
+        // lands after what the row before it hosts after itself (ChildListWrites.ToPhysical), and a moved row's own
         // band and layer go back beside it from its attach callback. A backdrop layer, which stands before its row, is
         // left ahead of a row put at that row's slot and is placed again where the range or its pass ends
         // (BackdropFilterLayer.DrainPendingPlacements), and the coordinator arranges the relocated rows again at that

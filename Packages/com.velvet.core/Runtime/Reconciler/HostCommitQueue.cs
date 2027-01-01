@@ -29,7 +29,7 @@ namespace Velvet
             _ctx.ChildLists.Insert(parent, physical, child);
         }
 
-        // Where LogicalChildSlots.ToPhysical puts a child at the slot.
+        // Where ChildListWrites.ToPhysical puts a child at the slot.
         internal void InsertAtSlot(HostInstance parent, int slot, HostInstance child)
         {
             using var queued = ChildListWrites.QueueWrite();
