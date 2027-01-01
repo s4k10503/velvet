@@ -450,6 +450,7 @@ namespace Velvet
         private void CleanupDescendants(HostInstance element, HostInstance excluded, DeletionPlan? plan)
         {
             var host = _ctx.HostConfig;
+            if (!host.HoldsRows(element)) return;
             var content = host.ContainerOf(element);
             for (var i = 0; i < _ctx.ChildLists.HierarchyCount(content); i++)
             {
