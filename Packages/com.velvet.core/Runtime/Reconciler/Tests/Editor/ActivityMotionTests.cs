@@ -570,6 +570,37 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", completed), Is.EqualTo("b"));
         }
 
+        // GREEN_ON_BASE(characterization): the base lets go of an enter only for the Motion it was put there for.
+        // Letting go of it for the Motion torn down, whoever it is for, is the cut.
+        [Test]
+        public void Given_AnExitingWrapperReAddedAroundAnotherMotion_When_ItIsShownAgain_Then_TheNewMotionEnters()
+        {
+            // Arrange
+            var completed = new List<string>();
+            _clock = null;
+            VNode Page(string page) => V.Motion(key: page, duration: 1f, onEnterComplete: () => completed.Add(page));
+            VNode Wrapper(string page) => V.Div(key: "wrapper", className: "z-10", children: new[] { Page(page) });
+            Mount(false, label => V.AnimatePresence(label switch
+            {
+                "dim" => Array.Empty<VNode>(),
+                "back" => new[] { Wrapper("b") },
+                _ => new[] { Wrapper("a") },
+            }));
+            AdvancePast(1f);
+            Set(s_setLabel, "dim");
+            Set(s_setLabel, "back");
+            AdvancePast(1f);
+            Set(s_setHidden, true);
+            completed.Clear();
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(1f);
+
+            // Assert
+            Assert.That(string.Join(" ", completed), Is.EqualTo("b"));
+        }
+
         // A pooled element: the Motion elsewhere takes the one the removed Motion had.
         [Test]
         public void Given_APresetMotionRemovedFromAWrapper_When_AnotherMotionTookItsElementAndTheWrapperIsShownAgain_Then_TheOtherDoesNotEnterForIt()
