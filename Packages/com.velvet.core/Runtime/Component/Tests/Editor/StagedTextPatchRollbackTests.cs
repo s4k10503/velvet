@@ -52,7 +52,8 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the label sits in a Div of its own, patched before the next Div expands the
+        // GREEN_ON_BASE(refactor): it reads the same element off the table's entries, where the base's text reads the keys.
+        // The label sits in a Div of its own, patched before the next Div expands the
         // component that throws. The base writes the text at the patch and the boundary then cleans the label, so no
         // table entry outlives it; the case pins that the text write recorded for that label leaves none either.
         [Test]

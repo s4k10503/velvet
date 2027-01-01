@@ -40,7 +40,7 @@ namespace Velvet.Tests
                 .Where(state => IsSideTable(state.Property))
                 .Select(state => (state.Property.Name, (IDictionary)state.Property.GetValue(state.Owner)!))
                 .Append((nameof(FiberFontScope.Families), (IDictionary)_context.Host.Styling.FontScope.Families))
-                // RelationalSourceSet.DropDeparted takes the sources' entries out.
+                // RelationalSourceSet.DropDeparted takes the sources' entries out, so the sweep is not to.
                 .Where(entry => !Released().Contains(entry.Item2)
                     && !ReferenceEquals(entry.Item2, _context.Host.Styling.RelationalVariantSources));
 
@@ -231,6 +231,7 @@ namespace Velvet.Tests
             Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
 
+        // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.
         // Making one of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
         // entry of theirs goes where the element it names is retired.
         [Test]
@@ -245,6 +246,23 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(", ", keyed), Is.Empty);
+        }
+
+        // GREEN_ON_BASE(characterization): the base looks for an entry in the one table it is asked of.
+        // Taking out whatever entry the element's record names first reddens it.
+        [Test]
+        public void Given_AnElementInAnotherTable_When_ItIsRemovedFromOneItIsNotIn_Then_NothingIsRemoved()
+        {
+            // Arrange
+            _context.Host.Styling.TextRawText[_element] = "raw";
+            _context.Host.Styling.TextRawText[new VisualElement()] = "other";
+            _context.MotionChildLabel[new VisualElement()] = "label";
+
+            // Act
+            var removed = _context.MotionChildLabel.Remove(_element);
+
+            // Assert
+            Assert.That(removed, Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base's sweep knows nothing of a table whose entries are released.
@@ -289,8 +307,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var tables = new ElementSideTables();
+            var earlier = new ElementSideTable<string>();
             var later = new ElementSideTable<string>();
             tables.Enroll(later, TeardownStage.Drivers, static (_, _, _) => { });
+            tables.Enroll(earlier, TeardownStage.Paint, static (_, _, _) => { });
+            earlier[_element] = "earlier";
             later[_element] = "later";
 
             // Act

@@ -39,6 +39,8 @@ namespace Velvet
         private Link[] _links = Array.Empty<Link>();
         private int _used;
         private int _free = -1;
+        // How many entries the tables of each stage hold between them.
+        private readonly int[] _entries = new int[(int)TeardownStage.DragAndDrop + 1];
 
         internal void Enroll(IElementSideTable table)
         {
@@ -65,18 +67,26 @@ namespace Velvet
             return -1;
         }
 
-        // For an entry the table has just taken in.
-        internal void Mark(object element, int table, int place)
+        // Where element's entry in the table is, for the table to write, or -1 for one this call made. The reference holds
+        // until the next entry is made or given up.
+        internal ref int Enter(object element, int table)
         {
-            var made = Make();
-            if (_records.TryGetValue(element, out var first))
+            var next = -1;
+            var recorded = _records.TryGetValue(element, out var first);
+            if (recorded)
             {
-                _links[made] = new Link { Table = table, Place = place, Next = _links[first].Next };
-                _links[first].Next = made;
-                return;
+                for (var link = first; link >= 0; link = _links[link].Next)
+                {
+                    if (_links[link].Table == table) return ref _links[link].Place;
+                }
+                next = _links[first].Next;
             }
-            _links[made] = new Link { Table = table, Place = place, Next = -1 };
-            _records.Add(element, made);
+            var made = Make();
+            _links[made] = new Link { Table = table, Place = -1, Next = next };
+            if (recorded) _links[first].Next = made;
+            else _records.Add(element, made);
+            _entries[(int)_tables[table].Stage]++;
+            return ref _links[made].Place;
         }
 
         private int Make()
@@ -97,27 +107,35 @@ namespace Velvet
             _free = link;
         }
 
-        // For an entry the table holds.
-        internal void Unmark(object element, int table)
+        // Takes element's entry in the table out of its record, and returns where it is, or -1 where there is none.
+        internal int Leave(object element, int table)
         {
-            var link = _records[element];
-            var next = _links[link].Next;
-            if (_links[link].Table != table)
+            if (!_records.TryGetValue(element, out var link)) return -1;
+            var before = -1;
+            while (_links[link].Table != table)
             {
-                while (_links[next].Table != table) (link, next) = (next, _links[next].Next);
-                _links[link].Next = _links[next].Next;
-                Give(next);
+                before = link;
+                link = _links[link].Next;
+                if (link < 0) return -1;
+            }
+            var place = _links[link].Place;
+            var next = _links[link].Next;
+            if (before >= 0)
+            {
+                _links[before].Next = next;
             }
             else if (next >= 0)
             {
                 _links[link] = _links[next];
-                Give(next);
+                link = next;
             }
             else
             {
                 _records.Remove(element);
-                Give(link);
             }
+            Give(link);
+            _entries[(int)_tables[table].Stage]--;
+            return place;
         }
 
         // Drops the element's entry in each table whose teardown that is.
@@ -131,6 +149,7 @@ namespace Velvet
                 table.Dropping(element);
                 table.Drop(_links[link].Place);
                 _links[link].Place = -1;
+                _entries[(int)stage]--;
                 table.Dropped(element);
             }
             var kept = -1;
@@ -149,20 +168,24 @@ namespace Velvet
         // one can write the element's other entries.
         internal void Release(ReconcilerContext ctx, object element, TeardownStage stage)
         {
-            for (var table = Next(element, stage, -1); table >= 0; table = Next(element, stage, table))
+            for (var table = Next(element, stage, -1, out var place); table >= 0; table = Next(element, stage, table, out place))
             {
-                _tables[table].Table.Release(ctx, element);
+                _tables[table].Table.Release(ctx, element, place);
             }
         }
 
-        private int Next(object element, TeardownStage stage, int after)
+        private int Next(object element, TeardownStage stage, int after, out int place)
         {
-            var next = -1;
+            (var next, place) = (-1, -1);
+            if (_entries[(int)stage] == 0) return next;
             if (!_records.TryGetValue(element, out var link)) return next;
             for (; link >= 0; link = _links[link].Next)
             {
                 var table = _links[link].Table;
-                if (table > after && (next < 0 || table < next) && _tables[table].Stage == stage) next = table;
+                if (table > after && (next < 0 || table < next) && _tables[table].Stage == stage)
+                {
+                    (next, place) = (table, _links[link].Place);
+                }
             }
             return next;
         }
@@ -172,6 +195,7 @@ namespace Velvet
             foreach (var (table, _) in _tables) table.DropAll();
             _records.Clear();
             (_used, _free) = (0, -1);
+            Array.Clear(_entries, 0, _entries.Length);
         }
     }
 
@@ -190,7 +214,7 @@ namespace Velvet
         void DropAll();
 
         // For a table enrolled with a release.
-        void Release(ReconcilerContext ctx, object element);
+        void Release(ReconcilerContext ctx, object element, int place);
     }
 
     // A table keyed by element whose entries are found through the record the ElementSideTables it is enrolled in keeps
@@ -250,12 +274,11 @@ namespace Velvet
 
         private void Put(TKey element, TValue value)
         {
-            var place = PlaceOf(element);
+            ref var place = ref Owner.Enter(element, _index);
             if (place < 0)
             {
                 place = _free.Count > 0 ? _free.Pop() : Make();
                 _keys[place] = element;
-                Owner.Mark(element, _index, place);
             }
             _values[place] = value;
         }
@@ -287,24 +310,22 @@ namespace Velvet
 
         public bool Remove(TKey element, out TValue value)
         {
-            var place = PlaceOf(element);
-            if (place < 0)
+            value = default!;
+            // Writing reads the entry, so it goes ahead of the taking out.
+            if (_log != null || ChildListWrites.UndoablePass != null)
             {
-                value = default!;
-                return false;
+                if (!ContainsKey(element)) return false;
+                Writing(element);
             }
+            var place = Take(element);
+            if (place < 0) return false;
             value = _values[place];
-            Writing(element);
-            Give(element, place);
+            Drop(place);
             _log?.Wrote(element);
             return true;
         }
 
-        private void Give(TKey element, int place)
-        {
-            Drop(place);
-            Owner.Unmark(element, _index);
-        }
+        private int Take(TKey element) => Count == 0 ? -1 : Owner.Leave(element, _index);
 
         private void Drop(int place)
         {
@@ -316,7 +337,7 @@ namespace Velvet
         // For the end of the context, which leaves no pass to go back to.
         public void Clear()
         {
-            foreach (var element in Keys) Owner.Unmark(element, _index);
+            foreach (var element in Keys) Owner.Leave(element, _index);
             DropAll();
         }
 
@@ -344,10 +365,10 @@ namespace Velvet
         internal void Enroll(ElementSideTables owner, int index, Action<ReconcilerContext, TKey, TValue> release)
             => (_owner, _index, _release) = (owner, index, release);
 
-        void IElementSideTable.Release(ReconcilerContext ctx, object element)
+        void IElementSideTable.Release(ReconcilerContext ctx, object element, int place)
         {
             var key = (TKey)element;
-            _release!(ctx, key, this[key]);
+            _release!(ctx, key, _values[place]);
             Remove(key);
         }
 
@@ -364,7 +385,7 @@ namespace Velvet
         void IWalkLogged<TKey, TValue>.Write(TKey element, bool has, TValue value)
         {
             if (has) Put(element, value);
-            else if (PlaceOf(element) is var place and >= 0) Give(element, place);
+            else if (Take(element) is var place and >= 0) Drop(place);
         }
 
         public Enumerator GetEnumerator() => new(this);
