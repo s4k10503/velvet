@@ -429,15 +429,18 @@ namespace Velvet
                     var fiber = _hooks[i].Fiber;
                     if (!fiber.IsDisposed && fiber.IsMounted) FiberHookCommit.CommitSuspenseRender(_hooks[i]);
                 }
+                ReconcilerContext? context = null;
+                foreach (var (fiber, lanes) in _writes.Renders)
+                {
+                    context = fiber.Reconciler?.Context ?? context;
+                    fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, lanes);
+                }
+                // Behind every settle above: what is kept is what an update still to render wants.
                 foreach (var (fiber, lanes) in _writes.Renders)
                 {
                     fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, lanes);
                 }
-                // Behind every drop above, which asks what the updates still wait for.
-                foreach (var (fiber, lanes) in _writes.Renders)
-                {
-                    fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, lanes);
-                }
+                context?.CarriedReads.DropUnwaited();
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();
                 _holdingReplacedReads.RemoveWhere(static fiber =>
                 {

@@ -18,6 +18,33 @@ namespace Velvet
             // The reads the updates waiting now stopped at.
             internal readonly List<IFiberAsyncResource> StoppedAt = new();
 
+            // The updates asked for again and not rendered yet, and the reads they had stopped at.
+            private readonly List<(ComponentFiber Fiber, FiberUpdatePriority Lane)> _retried = new();
+            private readonly List<IFiberAsyncResource> _retriedAt = new();
+
+            internal void Retry(ComponentFiber fiber, FiberUpdatePriority lane)
+            {
+                ForgetRendered();
+                _retried.Add((fiber, lane));
+                foreach (var read in StoppedAt)
+                {
+                    if (!_retriedAt.Contains(read)) _retriedAt.Add(read);
+                }
+            }
+
+            internal bool WaitsFor(IFiberAsyncResource read)
+            {
+                ForgetRendered();
+                return (Updates.Count > 0 && StoppedAt.Contains(read)) || _retriedAt.Contains(read);
+            }
+
+            private void ForgetRendered()
+            {
+                _retried.RemoveAll(static retried =>
+                    retried.Fiber.IsDisposed || !retried.Fiber.IsMounted || !retried.Fiber.LaneQueue.Contains(retried.Lane));
+                if (_retried.Count == 0) _retriedAt.Clear();
+            }
+
             // A disposed read never settles.
             internal void DropDisposedReads() => Reads.RemoveAll(static read => read.OnCompleted == null);
         }
@@ -58,6 +85,8 @@ namespace Velvet
             if (!_hidden.TryGetValue(activity, out var waiting)) _hidden.Add(activity, waiting = new Waiting());
             return waiting;
         }
+
+        internal IFiberAsyncResource[] ReadsStoppedAtIn(FiberUpdatePriority lane) => Of(lane).StoppedAt.ToArray();
 
         internal void WaitFor(IFiberAsyncResource read, FiberUpdatePriority lane) => WaitFor(Of(lane), read);
 
@@ -108,8 +137,11 @@ namespace Velvet
             return false;
         }
 
-        // Whether the updates outside every transition and deferred value, which wait now, stopped at the read.
-        internal bool UrgentWaitsFor(IFiberAsyncResource read) => _urgent.StoppedAt.Contains(read);
+        // Whether an update is still to render that stopped at one of the reads.
+        internal bool AwaitAny(IFiberAsyncResource[] reads) => System.Array.Exists(reads, Await);
+
+        private bool Await(IFiberAsyncResource read)
+            => _urgent.WaitsFor(read) || _transition.WaitsFor(read) || _deferred.WaitsFor(read);
 
         internal bool HoldsATransition => _transition.Updates.Count > 0;
 
@@ -160,14 +192,18 @@ namespace Velvet
 
         private static void Release(Waiting waiting)
         {
-            waiting.StoppedAt.Clear();
-            if (waiting.Updates.Count == 0) return;
-            var updates = waiting.Updates.ToArray();
-            waiting.Updates.Clear();
-            foreach (var (fiber, lane) in updates)
+            if (waiting.Updates.Count > 0)
             {
-                if (!fiber.IsDisposed && fiber.IsMounted) FiberWorkLoop.Enrol(fiber, lane);
+                var updates = waiting.Updates.ToArray();
+                waiting.Updates.Clear();
+                foreach (var (fiber, lane) in updates)
+                {
+                    if (fiber.IsDisposed || !fiber.IsMounted) continue;
+                    FiberWorkLoop.Enrol(fiber, lane);
+                    waiting.Retry(fiber, lane);
+                }
             }
+            waiting.StoppedAt.Clear();
         }
 
         // Called for a render that is kept: what it rendered waits no longer, and what it left for a lane now queued
@@ -192,6 +228,7 @@ namespace Velvet
                 if (ReferenceEquals(held, fiber) && (rendered || fiber.LaneQueue.Contains(lane)))
                 {
                     waiting.Updates.RemoveAt(i);
+                    if (fiber.LaneQueue.Contains(lane)) waiting.Retry(fiber, lane);
                 }
             }
             if (waiting.Updates.Count == 0) waiting.StoppedAt.Clear();

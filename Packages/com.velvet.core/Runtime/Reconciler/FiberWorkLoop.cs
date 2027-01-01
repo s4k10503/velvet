@@ -1450,7 +1450,8 @@ namespace Velvet
                 }
             }
             var mounted = new List<MountedInPass>(pass.Mounted);
-            context.CarriedReads.Carry(mounted, !suspended || FiberLane.IsOfATransition(context.SuspendedLane));
+            context.CarriedReads.Carry(mounted, !suspended || FiberLane.IsOfATransition(context.SuspendedLane),
+                stoppedAt: suspended ? context.HeldUpdates.ReadsStoppedAtIn(context.SuspendedLane) : null);
             pass.TakeBackDownTo(0);
             foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
             context.DeferredInlineLayoutEffectFibers.Clear();

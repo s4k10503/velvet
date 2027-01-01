@@ -21,6 +21,8 @@ namespace Velvet
             internal bool InTransition;
             // The pass that carried it (FiberPassJournal.PassesEnded).
             internal int CarriedIn;
+            // What the render that made it stopped at, where that render waits with its updates.
+            internal IFiberAsyncResource[]? StoppedAt;
             internal AsyncReads Reads;
             internal ComponentFiber? Retries;
             internal List<Mount>? Below;
@@ -35,15 +37,6 @@ namespace Velvet
                 if (Below == null) return unwanted;
                 foreach (var mount in Below) unwanted &= mount.LetGo(lanes);
                 return unwanted;
-            }
-
-            internal bool IsWaitedForIn(HeldUpdates held)
-            {
-                foreach (var read in Reads.All())
-                {
-                    if (held.UrgentWaitsFor(read)) return true;
-                }
-                return Below?.Exists(below => below.IsWaitedForIn(held)) == true;
             }
 
             internal void Dispose()
@@ -74,7 +67,8 @@ namespace Velvet
         // Called before the discard disposes the mounts, which would dispose what they read. retries is the component
         // rendering the Suspense that hides the primary they were mounted in, where the rest of the pass goes on. Where all
         // of it is discarded, what an earlier pass carried for such a component is carried for it again.
-        internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null)
+        internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null,
+            IFiberAsyncResource[]? stoppedAt = null)
         {
             if (mounted.Count == 0) return;
             var mounts = new Dictionary<ComponentFiber, Taken>();
@@ -91,6 +85,7 @@ namespace Velvet
                 mount.Identity = identity;
                 mount.Under = under;
                 mount.InTransition = inTransition;
+                mount.StoppedAt = stoppedAt;
                 mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
                 mount.Retries = retries ?? mount.Retries;
                 if (mount.Retries is { } retriedBy) mount.Reads.BindTo(() => OnSettled(retriedBy));
@@ -323,13 +318,43 @@ namespace Velvet
             {
                 var mount = mounts[i];
                 if (mount.CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
-                if (mount.InTransition ? background.Count == 0 || !mount.LetGo(background) : !lanes.Contains(FiberUpdatePriority.Normal)) continue;
-                // An update that waits for the read mounts the place again when it renders.
-                if (mount.IsWaitedForIn(_ctx.HeldUpdates)) continue;
+                if (mount.InTransition && (background.Count == 0 || !mount.LetGo(background))) continue;
+                // What is still to render that stopped at the read mounts the place again.
+                if (IsAwaited(mount))
+                {
+                    mount.InTransition = false;
+                    continue;
+                }
                 mounts.RemoveAt(i);
                 mount.Dispose();
             }
             if (mounts.Count == 0) _below.Remove(rendered);
+        }
+
+        private bool IsAwaited(Mount mount) => mount.StoppedAt != null && _ctx.HeldUpdates.AwaitAny(mount.StoppedAt);
+
+        // The same for the mounts of an update that waited, where the component above the place bailed out.
+        internal void DropUnwaited()
+        {
+            if (_below.Count == 0) return;
+            List<Mount>? dropped = null;
+            foreach (var mounts in _below.Values)
+            {
+                for (var i = mounts.Count - 1; i >= 0; i--)
+                {
+                    var mount = mounts[i];
+                    if (mount.InTransition || mount.Retries != null || mount.StoppedAt == null
+                        || mount.CarriedIn == _ctx.Pass.Journal.PassesEnded || IsAwaited(mount)) continue;
+                    mounts.RemoveAt(i);
+                    (dropped ??= new()).Add(mount);
+                }
+            }
+            if (dropped == null) return;
+            foreach (var parent in new List<ComponentFiber>(_below.Keys))
+            {
+                if (_below[parent].Count == 0) _below.Remove(parent);
+            }
+            foreach (var mount in dropped) mount.Dispose();
         }
 
         internal void DisposeBelow(ComponentFiber unmounted)

@@ -11,3 +11,5 @@
   of one of them while another's deferred value is still loading.
 - An update that waits for a read renders again after each commit, as React has every suspended lane do. Before, one that
   a transition's commit had left behind could stay unshown until another update, and the read it waited for was given up.
+- A transition and an update that stopped at the same `Hooks.Use` read no longer start it twice where another update takes
+  the first one back.
