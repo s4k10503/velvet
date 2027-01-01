@@ -446,8 +446,8 @@ namespace Velvet
             // DOM touch (LogicalChildSlots): an interleaved invisible child is skipped rather than counted.
             // Against the older trailing-only machinery this desynced slot indexing outright.
             //
-            // Re-placing on every sync, not just when the host changes: an insert or a keyed move among the
-            // siblings shifts the element without notifying this binding.
+            // Re-placing on every sync, not just when the host changes: an insert among the siblings shifts
+            // the element without notifying this binding.
             // A face border overlay (FaceBorderOverlay) sits between the element and its band.
             var after = FaceBorderOverlay.HasOverlay(element) ? 2 : 1;
             if (ChildListWrites.PhysicalIndexOf(host, binding.Overlay) != ChildListWrites.PhysicalIndexOf(host, element) + after)

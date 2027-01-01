@@ -74,6 +74,10 @@ namespace Velvet
         internal readonly HashSet<HostInstance> LeftInPlace = new();
         // The rows whose next write is none of React's placements.
         private readonly HashSet<HostInstance> _movedForFewer = new();
+        // The rows a reorder leaves where React places them, or moves where React leaves them.
+        private readonly HashSet<HostInstance> _departed = new();
+
+        internal bool DepartsFromReact(HostInstance row) => _departed.Contains(row);
 
         // False where the pass has written it there already.
         internal bool Place(HostInstance row)
@@ -91,6 +95,7 @@ namespace Velvet
 
         internal void LeaveInPlace(HostInstance row)
         {
+            _departed.Add(row);
             if (!Placed.Add(row)) return;
             Span?.KeepPlaced(row);
             LeftInPlace.Add(row);
@@ -98,6 +103,7 @@ namespace Velvet
 
         internal void MoveForFewer(HostInstance row)
         {
+            _departed.Add(row);
             if (!Placed.Contains(row)) _movedForFewer.Add(row);
         }
 
@@ -114,6 +120,7 @@ namespace Velvet
             PlacedIn.Clear();
             LeftInPlace.Clear();
             _movedForFewer.Clear();
+            _departed.Clear();
         }
 
         // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in

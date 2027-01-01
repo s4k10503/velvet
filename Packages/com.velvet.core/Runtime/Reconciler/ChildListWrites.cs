@@ -2434,7 +2434,39 @@ namespace Velvet
             {
                 if (!pass.PendingContainers.ContainsKey(container) || StandsAs(container, before)) continue;
                 FindRowsByElement(pass, container);
-                if (Peek(container) is { } rows) SeatRowsOfOtherCode(pass, container, rows);
+                if (Peek(container) is not { } rows) continue;
+                SeatRowsOfOtherCode(pass, container, rows);
+                MoveWhatAReorderLeft(pass, container, rows);
+            }
+        }
+
+        // A reorder that moves fewer rows than React comes to React's order only among the rows it knew of. Behind its ops,
+        // each row React places goes ahead of the one behind it in the model, from the last on, for that one to be in place.
+        private void MoveWhatAReorderLeft(ReconcilePass pass, HostInstance container, ContainerRows rows)
+        {
+            var order = new HostInstance[rows.TotalCount];
+            rows.CopyTo(order);
+            if (!Array.Exists(order, pass.DepartsFromReact)) return;
+            for (var i = order.Length - 1; i >= 0; i--)
+            {
+                var row = order[i];
+                if (!pass.Placed.Contains(row) && !pass.DepartsFromReact(row)) continue;
+                pass.Ops.Add(new ReconcilePass.Op { Write = () => MoveToItsPlace(pass, container, row), Kind = ReconcilePass.OpKind.Write });
+            }
+        }
+
+        private void MoveToItsPlace(ReconcilePass pass, HostInstance container, HostInstance row)
+        {
+            if (_host.ParentOf(row) != container) return;
+            var at = new ReconcilePass.Op { Container = container, Child = row };
+            try
+            {
+                Move(pass, at, at);
+            }
+            catch
+            {
+                ReadAgainWhereTheMoveThrew(container);
+                throw;
             }
         }
 
