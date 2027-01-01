@@ -7,6 +7,7 @@
   target, whichever other Portal or the target itself has it. That is where `createPortal` puts it on a target with no
   child of other code's. A child the target gains is placed the same way. Before, each Portal's rows were kept in one
   unbroken run, behind the target's own.
-- A keyed reorder leaves in place the children React leaves: each one that no child now ahead of it stood behind. Where
-  two swap, the one that was first moves. Before, Velvet moved as few children as it could, which could be others, so
-  the rows of Portals sharing a target ended in another order than React's.
+- A keyed reorder moves as few children as the new order takes and, among as few, the ones React moves. Beside rows of a
+  Portal, or where an effect, a cleanup or a ref would see the children half placed, it moves the ones React moves even
+  where those are more. Before, which ones moved could differ from React's in both cases, so the rows of Portals sharing
+  a target ended in another order than React's.

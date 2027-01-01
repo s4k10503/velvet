@@ -55,6 +55,8 @@ namespace Velvet
         {
             public HostInstance Parent;
             public int SlotStart;
+            // See ChildElementPlacement.PlacementRange.
+            public int FirstOp;
             public VNode?[]? OldNodes;
             // The key each OldNodes entry was emitted under, index-aligned with it and owned by the fiber
             // OldOwners names from the map build on.
@@ -189,6 +191,7 @@ namespace Velvet
             {
                 Parent = parent,
                 SlotStart = slotStart,
+                FirstOp = _ctx.Pass.Ops.Count,
                 OldNodes = oldNodes,
                 OldKeys = pairing.OldKeys,
                 OldKeyMap = pool.RentOldKeyMap(),
@@ -880,6 +883,7 @@ namespace Velvet
                 ScanStart = slotStart,
                 OldLen = oldNodes.Length,
                 LogicalNewLen = newElements.Count,
+                FirstOp = commit.FirstOp,
             };
             var reordered = _placement.Reorder(parent, newElements, in range, commit.Committed, commit.LastUnit);
 

@@ -49,6 +49,20 @@ namespace Velvet
             }
         }
 
+        // Whether nothing can tell which of parent's rows a reorder moves from the order it leaves them in: no row of a Portal
+        // stands among them, and nothing the walk recorded from firstOp on runs with some of them placed and others not.
+        internal bool ShowsOnlyTheFinalOrder(HostInstance parent, int firstOp)
+            => !ChildListWrites.HoldsPortalRows(parent.Element()) && !ChildListWrites.PlacesRowsAhead(_ctx.Pass, firstOp);
+
+        // Where the reorder departs from React's placements, for PortalRowOrder to go by those should a Portal bring a row
+        // later in the pass: a row React places that stays, or one it leaves that moves.
+        internal void DepartFromReact(HostInstance row, bool stays)
+        {
+            if (!_ctx.Pass.Recording) return;
+            if (stays) _ctx.Pass.LeaveInPlace(row.Element());
+            else _ctx.Pass.MoveForFewer(row.Element());
+        }
+
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done
         // where element is no longer parent's child. owner is the component whose output held element (OwnerOfARemoval),
         // and turn where the walk that lets it go began (OldSlotOccupants.TurnPlace).

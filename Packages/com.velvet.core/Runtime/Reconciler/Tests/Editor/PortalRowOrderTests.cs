@@ -150,6 +150,24 @@ namespace Velvet.Tests
             Assert.That(RowsShown(), Is.EqualTo(expected));
         }
 
+        // GREEN_ON_BASE(characterization): the base writes every row React moves, so a row that comes later finds them placed.
+        // Dropping either half of HostCommitQueue.DepartFromReact reddens one.
+        [TestCase("r1 r2 r3 | r3 p9[r5] r1 r2", "r3 r5 r1 r2")]
+        [TestCase("p9 r1 r2 r3 | p9[r5] r3 r1 r2", "r3 r5 r1 r2")]
+        public void Given_RowsWithNoPortalsAmongThem_When_ARenderTurnsThemRoundAndAPortalBringsOne_Then_TheyStandWhereReactPutsThem(
+            string trees, string expected)
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TheContainer));
+            PortalsGoTo(Target.TheContainer);
+
+            // Act
+            foreach (var tree in trees.Split('|')) Render(mounted, tree);
+
+            // Assert
+            Assert.That(RowsShown(), Is.EqualTo(expected));
+        }
+
         [TestCase("s0[p5[f1[r1 r4 p2[r3]] f6]]", "s0[p5[f6 f1[r1 r4 p2[r3]]] z8 x9]", "s0[p5[f1[r4 r1 p2[r3 r10]] f6]]")]
         [TestCase("s0[s7[p5[f1[r1 r4 p2[r3]] f6]]]", "s0[s7[p5[f6 f1[r1 r4 p2[r3]]]] z8 x9]", "s0[s7[p5[f1[r4 r1 p2[r3 r10]] f6]]]")]
         public void Given_ASuspenseGivenUpAfterMovingAPortalsFragment_When_TheSameFlushRendersItAgainInItsOldPlace_Then_TheRowsStandWhereReactPutsThem(

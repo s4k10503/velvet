@@ -4,9 +4,8 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
-    // Element placement for the keyed/general child-diff commit: which of the committed elements React's placeChild leaves
-    // where they are, and the re-placing of the rest. Its own collaborator, distinct from the diff that decides what is
-    // committed.
+    // Element placement for the keyed/general child-diff commit: which of the committed elements stay where they are, and
+    // the re-placing of the rest. Its own collaborator, distinct from the diff that decides what is committed.
     internal sealed class ChildElementPlacement
     {
         private readonly ReconcilerBufferPool _pool;
@@ -30,6 +29,8 @@ namespace Velvet
             internal int ScanStart { get; init; }
             internal int OldLen { get; init; }
             internal int LogicalNewLen { get; init; }
+            // The ops the pass held as the walk of the range began.
+            internal int FirstOp { get; init; }
         }
 
         // The synchronous keyed and general commits. The time-sliced one keeps the set across the boundary between two of its
@@ -72,6 +73,7 @@ namespace Velvet
                 ReadPlaces(parent, newElements, in range, places);
                 if (lastUnit != null) ReadPlacesByOldIndex(places, rows!, range.OldLen, starts);
                 StayInOrder(places, starts, staying, lastUnit);
+                if (_host.ShowsOnlyTheFinalOrder(parent, range.FirstOp)) MoveTheFewest(newElements, places, staying);
             }
             finally
             {
@@ -144,6 +146,68 @@ namespace Velvet
                 last = places[i] + 1;
             }
             _units.Clear();
+        }
+
+        // React moves every child that a child from behind it goes ahead of: in a swap, each one between the two. Where that
+        // is more than the order takes, this moves the ones outside a longest run in order instead.
+        private void MoveTheFewest(List<(HostInstance element, bool isExisting)> newElements, List<int> places,
+            HashSet<int> staying)
+        {
+            var kept = 0;
+            foreach (var place in places)
+            {
+                if (place >= 0) kept++;
+            }
+            if (staying.Count == kept) return;
+            var longest = _pool.RentIntSet();
+            try
+            {
+                AddLongestInOrder(places, longest);
+                if (longest.Count <= staying.Count) return;
+                for (var i = 0; i < places.Count; i++)
+                {
+                    var stays = longest.Contains(i);
+                    if (stays != staying.Contains(i)) _host.DepartFromReact(newElements[i].element, stays);
+                }
+                staying.Clear();
+                staying.UnionWith(longest);
+            }
+            finally
+            {
+                _pool.ReturnIntSet(longest);
+            }
+        }
+
+        // tails holds the index whose place is the lowest a run of each length can end at.
+        private void AddLongestInOrder(List<int> places, HashSet<int> longest)
+        {
+            var tails = _pool.RentIntList();
+            var aheadOf = _pool.RentIntList();
+            try
+            {
+                for (var i = 0; i < places.Count; i++)
+                {
+                    aheadOf.Add(-1);
+                    if (places[i] < 0) continue;
+                    var low = 0;
+                    var high = tails.Count;
+                    while (low < high)
+                    {
+                        var middle = (low + high) / 2;
+                        if (places[tails[middle]] < places[i]) low = middle + 1;
+                        else high = middle;
+                    }
+                    if (low > 0) aheadOf[i] = tails[low - 1];
+                    if (low < tails.Count) tails[low] = i;
+                    else tails.Add(i);
+                }
+                for (var i = tails.Count > 0 ? tails[^1] : -1; i >= 0; i = aheadOf[i]) longest.Add(i);
+            }
+            finally
+            {
+                _pool.ReturnIntList(tails);
+                _pool.ReturnIntList(aheadOf);
+            }
         }
 
         private static int StartOf(PlacementUnit unit, List<int> places, List<int> starts)

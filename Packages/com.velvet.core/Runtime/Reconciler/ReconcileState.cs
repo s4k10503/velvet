@@ -107,6 +107,8 @@ namespace Velvet
         // delete a following sibling's rows. Captured once at the fresh keyed start (the recovery only runs
         // there), so it does not need re-basing across resume slices.
         public int SlotLimit { get; set; }
+        // See ChildElementPlacement.PlacementRange.
+        public int FirstOp { get; init; }
 
         #endregion
 

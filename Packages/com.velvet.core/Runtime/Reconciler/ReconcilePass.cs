@@ -67,13 +67,35 @@ namespace Velvet
         // in one, the outermost among those of its container (PortalRowOrder).
         internal readonly HashSet<VisualElement> Placed = new();
         internal readonly Dictionary<VisualElement, PlacementUnit> PlacedIn = new();
+        // Those of Placed that the pass has written nowhere, since the order needed no write of them.
+        internal readonly HashSet<VisualElement> LeftInPlace = new();
+        // The rows whose next write is none of React's placements.
+        private readonly HashSet<VisualElement> _movedForFewer = new();
 
-        // False where the pass had put it there already.
+        // False where the pass has written it there already.
         internal bool Place(VisualElement row)
         {
-            if (!Placed.Add(row)) return false;
-            Span?.KeepPlaced(row);
+            if (_movedForFewer.Remove(row)) return true;
+            if (Placed.Add(row))
+            {
+                Span?.KeepPlaced(row);
+                return true;
+            }
+            if (!LeftInPlace.Remove(row)) return false;
+            Span?.KeepLeftInPlace(row);
             return true;
+        }
+
+        internal void LeaveInPlace(VisualElement row)
+        {
+            if (!Placed.Add(row)) return;
+            Span?.KeepPlaced(row);
+            LeftInPlace.Add(row);
+        }
+
+        internal void MoveForFewer(VisualElement row)
+        {
+            if (!Placed.Contains(row)) _movedForFewer.Add(row);
         }
 
         internal void PlaceIn(VisualElement row, PlacementUnit unit)
@@ -87,6 +109,8 @@ namespace Velvet
         {
             Placed.Clear();
             PlacedIn.Clear();
+            LeftInPlace.Clear();
+            _movedForFewer.Clear();
         }
 
         // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in

@@ -1825,6 +1825,17 @@ namespace Velvet
             return last;
         }
 
+        // Whether an op recorded from first on has the rows due ahead of its turn placed there (TurnPlacements.PlaceAheadOf).
+        internal static bool PlacesRowsAhead(ReconcilePass pass, int first)
+        {
+            for (var i = first <= pass.Ops.Count ? first : 0; i < pass.Ops.Count; i++)
+            {
+                var op = pass.Ops[i];
+                if (op.Kind is not (ReconcilePass.OpKind.Teardown or ReconcilePass.OpKind.Presence) && Observes(op)) return true;
+            }
+            return false;
+        }
+
         private static bool Observes(ReconcilePass.Op op)
             => op.Kind is ReconcilePass.OpKind.RefDetach or ReconcilePass.OpKind.Teardown or ReconcilePass.OpKind.Presence
                 || (op.Kind == ReconcilePass.OpKind.FiberEnd && FiberEffects.HasTurnEndWork(op.Fiber!))
