@@ -73,7 +73,10 @@ namespace Velvet
                 ReadPlaces(parent, newElements, in range, places);
                 if (lastUnit != null) ReadPlacesByOldIndex(places, rows!, range.OldLen, starts);
                 StayInOrder(places, starts, staying, lastUnit);
-                if (_host.ShowsOnlyTheFinalOrder(parent, range.FirstOp)) MoveTheFewest(newElements, places, staying);
+                if (MovesARow(places, staying) && _host.ShowsOnlyTheFinalOrder(parent, range.FirstOp))
+                {
+                    MoveTheFewest(newElements, places, staying);
+                }
             }
             finally
             {
@@ -153,12 +156,6 @@ namespace Velvet
         private void MoveTheFewest(List<(HostInstance element, bool isExisting)> newElements, List<int> places,
             HashSet<int> staying)
         {
-            var kept = 0;
-            foreach (var place in places)
-            {
-                if (place >= 0) kept++;
-            }
-            if (staying.Count == kept) return;
             var longest = _pool.RentIntSet();
             try
             {
@@ -176,6 +173,16 @@ namespace Velvet
             {
                 _pool.ReturnIntSet(longest);
             }
+        }
+
+        private static bool MovesARow(List<int> places, HashSet<int> staying)
+        {
+            var kept = 0;
+            foreach (var place in places)
+            {
+                if (place >= 0) kept++;
+            }
+            return staying.Count < kept;
         }
 
         // tails holds the index whose place is the lowest a run of each length can end at.
