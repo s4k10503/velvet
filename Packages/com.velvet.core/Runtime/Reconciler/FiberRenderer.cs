@@ -541,9 +541,10 @@ namespace Velvet
             if (passContext == null || fiber.IsBeingDeleted) return;
             // A mark left from work that has since rendered would keep every identity skip of this reconcile off.
             FiberPendingWork.Below(fiber);
-            // The retried Suspense can sit in an element handed back by instance, which an unmarked fiber's reconcile
-            // skips. A deferred render leaves the mark for the walk around it.
-            if (retriesSuspense)
+            // The retried Suspense, or the presence that has a child to drop, can sit in an element handed back by
+            // instance, which an unmarked fiber's reconcile skips. A deferred render leaves the mark for the walk around
+            // it.
+            if (retriesSuspense || passContext.HasAnEndedExitToDrop(fiber))
             {
                 fiber.PendingWorkBelow = true;
                 FiberPendingWork.MarkAncestors(fiber);

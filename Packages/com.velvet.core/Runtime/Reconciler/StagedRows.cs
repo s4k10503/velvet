@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace Velvet
 {
@@ -75,6 +76,28 @@ namespace Velvet
         internal void ClearEmpty(HostInstance parent)
         {
             if (parent.Value is not PortalContainer) _host.ClearEmpty(parent);
+        }
+
+        internal void Move(HostInstance container, int from, int to)
+        {
+            if (container.Value is not PortalContainer staging)
+            {
+                _host.Move(container, from, to);
+                return;
+            }
+            var row = staging.Waiting[from];
+            staging.Waiting.RemoveAt(from);
+            staging.Waiting.Insert(to, row);
+        }
+
+        internal bool Arranges(HostInstance container, int moves)
+            => container.Value is not PortalContainer && _host.Arranges(container, moves);
+
+        internal void Arrange(HostInstance container, List<HostInstance> order) => _host.Arrange(container, order);
+
+        internal void Moved(HostInstance row)
+        {
+            if (StagingOf(row) == null) _host.Moved(row);
         }
 
         internal void Exchange(HostInstance container, int atA, int atB)

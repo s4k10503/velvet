@@ -182,11 +182,14 @@ namespace Velvet.Tests
             _context.Host.Styling.TextRawText[new VisualElement()] = "b";
             _context.Host.Styling.TextRawText[last] = "c";
 
-            // Act
             _context.Host.Styling.TextRawText.Remove(_element);
 
+            // Act
+            var keys = new List<VisualElement>();
+            foreach (var key in _context.Host.Styling.TextRawText.Keys) keys.Add(key);
+
             // Assert
-            Assert.That(_context.Host.Styling.TextRawText.Keys, Does.Contain(last));
+            Assert.That(keys, Does.Contain(last));
         }
 
         // GREEN_ON_BASE(characterization): the base's tables and its record of them grow with what they hold.
@@ -228,12 +231,14 @@ namespace Velvet.Tests
             Assert.That(table[_element] + " " + table[next], Is.EqualTo("first next"));
         }
 
-        // Making one of them a Dictionary<VisualElement, ...> again reddens it.
+        // Making one of them a Dictionary<VisualElement, ...> again reddens it. Those of OccupantState are no side tables: an
+        // entry of theirs goes where the element it names is retired.
         [Test]
         public void Given_TheHostSections_When_TheirFieldsAreRead_Then_NoneIsAMapOfItsOwnKeyedByElement()
         {
             // Act
             var keyed = typeof(UIToolkitHostContext).GetFields(Instance)
+                .Where(static section => section.FieldType != typeof(OccupantState))
                 .SelectMany(static section => section.FieldType.GetFields(Instance | BindingFlags.Public))
                 .Where(static field => field.FieldType.GetGenericArguments() is var of && of.Length > 1 && of[0] == typeof(VisualElement))
                 .Select(static field => field.Name);

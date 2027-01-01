@@ -51,6 +51,21 @@ namespace Velvet
             }
         }
 
+        // Whether nothing can tell which of parent's rows a reorder moves from the order it leaves them in: no row of a Portal
+        // or of other code stands among them, and nothing the walk recorded from firstOp on runs with some of them placed
+        // and others not.
+        internal bool ShowsOnlyTheFinalOrder(HostInstance parent, int firstOp)
+            => !_ctx.ChildLists.HoldsRowsOfOthers(parent) && !ChildListWrites.PlacesRowsAhead(_ctx.Pass, firstOp);
+
+        // Where the reorder departs from React's placements, for PortalRowOrder to go by those should a Portal bring a row
+        // later in the pass: a row React places that stays, or one it leaves that moves.
+        internal void DepartFromReact(HostInstance row, bool stays)
+        {
+            if (!_ctx.Pass.Recording) return;
+            if (stays) _ctx.Pass.LeaveInPlace(row);
+            else _ctx.Pass.MoveForFewer(row);
+        }
+
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done
         // where element is no longer parent's to remove. owner is the component whose output held element (OwnerOfARemoval),
         // and turn where the walk that lets it go began (OldSlotOccupants.TurnPlace).
@@ -98,7 +113,7 @@ namespace Velvet
         // Both lookups are by ELEMENT and are answered by the container's row model rather than by a scan of its
         // children (KeyedReorderRowReadScalingTests).
         //
-        // What a move's detach or attach throws is captured from the component that rendered the moved row, as React
+        // What a move throws is captured from the component that rendered the moved row, as React
         // captures a placement's error from above the fiber it places: rows names it where the walk expanded components
         // into one container, and the component on the stack otherwise.
         internal void Reorder(
@@ -302,6 +317,12 @@ namespace Velvet
         {
             var shown = PortalContainer.HostOf(parent);
             if (shown.Value is not PortalContainer) host.CommitChildren(shown);
+        }
+
+        // target is PortalContainer.HostOf's answer: a Portal given up while staged put no row in a target.
+        internal static void RowsTakenOut(HostConfig host, HostInstance target)
+        {
+            if (target.Value is not PortalContainer) host.RowsTakenOut(target);
         }
 
         private RecordedUpdate Recorded(in HostUpdate update) => new(_ctx, update, _ctx.CleanupSerial);

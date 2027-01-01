@@ -985,15 +985,13 @@ namespace Velvet.Tests
                 Is.EqualTo(Visibility.Visible));
         }
 
-        // Phase 1 fades the list in, phase 2 moves its first item to the end and phase 3 fades it out.
+        // Phase 1 fades the list in and phase 2 fades it out.
         [Component]
-        private static VNode ReorderedScreen()
+        private static VNode ListScreen()
         {
             var phase = Hooks.UseStore(s_phase, s => s.Value);
-            return V.Div(name: "list", className: (phase is 1 or 2 ? "transition-all visible " : "transition-all invisible ")
-                + OneSecond, children: phase < 2
-                ? new[] { ListItem("a"), ListItem("b"), ListItem("c") }
-                : new[] { ListItem("b"), ListItem("c"), ListItem("a") });
+            return V.Div(name: "list", className: (phase == 1 ? "transition-all visible " : "transition-all invisible ")
+                + OneSecond, children: new[] { ListItem("a"), ListItem("b"), ListItem("c") });
         }
 
         private static VNode ListItem(string key)
@@ -1005,22 +1003,23 @@ namespace Velvet.Tests
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
         }
 
-        // GREEN_ON_BASE(characterization): the base moves the first item too, and restarts its transition there.
+        // GREEN_ON_BASE(characterization): the base restarts the transition of an element put back into its panel too.
+        // Returning at once from StyleInheritedTransition.Follow reddens it.
         [Test]
-        public void Given_AnItemMovedWhileItFadesIn_When_ItsListFadesOut_Then_ItRunsItsWholeDuration()
+        public void Given_AnItemTakenOutAndPutBackWhileItFadesIn_When_ItsListFadesOut_Then_ItRunsItsWholeDuration()
         {
-            // Arrange — the list fades in at 0s, its items with it; the first item is moved to the end at 0.2s, and the
+            // Arrange — the list fades in at 0s, its items with it; the first item is taken out and put back at 0.2s, and the
             // list fades out at 0.5s.
             s_phase = new PhaseStore();
-            _mounted = V.Mount(_window.rootVisualElement, V.Component(ReorderedScreen, key: "screen"));
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(ListScreen, key: "screen"));
             var list = Attached(_window.rootVisualElement.Q<VisualElement>("list"));
             var moved = list.Q<VisualElement>("a");
             ToPhase(1);
             RunFor(list, 0.1);
             RunFor(list, 0.1);
-            ToPhase(2);
+            moved.TakeOutAndPutBack();
             RunFor(list, 0.3);
-            ToPhase(3);
+            ToPhase(2);
             RunFor(list, 0.1);
             RunFor(list, 0.41);
             RunFor(list, 0.1);
