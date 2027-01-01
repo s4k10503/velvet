@@ -821,7 +821,7 @@ namespace Velvet
             ChildListWrites.Reclassify(element);
         }
 
-        // The other flip of what ChildListWrites.Classify answers for an element: it holds no role any more.
+        // The other flip of what HostRows.Classify answers for an element: it holds no role any more.
         private static void Release(VisualElement element)
         {
             s_held.Remove(element);
