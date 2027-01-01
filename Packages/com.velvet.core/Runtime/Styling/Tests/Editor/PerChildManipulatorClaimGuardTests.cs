@@ -170,8 +170,8 @@ namespace Velvet.Tests
             Assert.That((claimed, Claimed(ctx, child)), Is.EqualTo((true, false)));
         }
 
-        // GREEN_ON_BASE(refactor): the base holds the same claim tables, all of them on its context. Leaving one out of
-        // StylingState.Enroll reddens it.
+        // GREEN_ON_BASE(refactor): the base sweeps the same claim tables, from the record that holds the pure ones alone.
+        // Leaving one out of StylingState.Enroll reddens it.
         [Test]
         public void Given_EveryPerChildClaimTable_When_AClaimedElementIsTornDown_Then_NoneStillHoldsIt()
         {
