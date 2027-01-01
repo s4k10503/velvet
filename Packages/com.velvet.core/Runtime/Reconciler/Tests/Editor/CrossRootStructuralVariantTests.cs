@@ -12,7 +12,7 @@ namespace Velvet.Tests
     /// userData the application wrote over, one of them the top element of a root mounted into a third root's element.
     /// A change one root makes to the element's rows re-derives the rows of the other, whose rules it did not register,
     /// as CSS's structural pseudo-classes read the whole child list whatever placed it. The rules are <c>only:</c>, which
-    /// holds wherever the other root's rows land.
+    /// holds wherever the other root's rows land, but for the budgeted case, whose <c>nth-4:</c> waits for the last of them.
     /// </summary>
     [TestFixture]
     internal sealed class CrossRootStructuralVariantTests
