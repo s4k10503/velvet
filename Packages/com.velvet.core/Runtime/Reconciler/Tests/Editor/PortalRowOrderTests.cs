@@ -180,7 +180,8 @@ namespace Velvet.Tests
             s_treeSetInRender = again;
 
             // Act
-            Render(mounted, tree);
+            s_setTree.Invoke(tree);
+            mounted.DrainForTest();
 
             // Assert
             Assert.That(RowsShown(), Is.EqualTo(expected));
