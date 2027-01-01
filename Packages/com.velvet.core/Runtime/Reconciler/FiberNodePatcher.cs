@@ -130,7 +130,7 @@ namespace Velvet
             {
                 EnterMotionChildren((MotionNode)node, motion.ChildLabel, motion.InitialLabel, motion.ChildOrchestration,
                     motion.Playback);
-                if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth++;
+                if (((MotionNode)node).LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth++;
             }
             if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.ChildVariantHostDepth++;
         }
@@ -141,7 +141,7 @@ namespace Velvet
             if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.ChildVariantHostDepth--;
             if (update.Payload is MotionUpdate { Patch: var motion })
             {
-                if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                if (((MotionNode)node).LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth--;
                 ExitMotionChildren((MotionNode)node, motion.ChildLabel);
             }
         }

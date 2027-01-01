@@ -563,19 +563,19 @@ namespace Velvet.Tests
             var document = LayerDocument;
             var oldRoot = document.rootVisualElement;
             var oldPanel = oldRoot.panel;
-            var moving = Context.LayoutIdProjections.Count == 1;
+            var moving = Context.Host.LayoutId.LayoutIdProjections.Count == 1;
 
             // Act
             yield return ReplaceRoot(document);
             var replaced = Replaced(document.rootVisualElement, oldRoot, oldPanel);
             var deadline = Time.realtimeSinceStartupAsDouble + 5.0;
-            while (Context.LayoutIdProjections.Count > 0 && Time.realtimeSinceStartupAsDouble < deadline)
+            while (Context.Host.LayoutId.LayoutIdProjections.Count > 0 && Time.realtimeSinceStartupAsDouble < deadline)
             {
                 yield return null;
             }
 
             // Assert — -1 where nothing was moving or the host kept its panel.
-            Assert.That(moving && replaced ? Context.LayoutIdProjections.Count : -1, Is.Zero);
+            Assert.That(moving && replaced ? Context.Host.LayoutId.LayoutIdProjections.Count : -1, Is.Zero);
         }
 
         [UnityTest]

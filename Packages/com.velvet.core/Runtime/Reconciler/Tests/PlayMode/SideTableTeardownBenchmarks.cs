@@ -35,7 +35,7 @@ namespace Velvet.Tests.Performance
             _context.Host.Styling.SupportsVariants[held] = new();
             _context.Host.Styling.CustomPropertyClasses[held] = new();
             _context.MotionChildLabel[held] = "a";
-            _context.ElementToLayoutId[held] = "a";
+            _context.Host.LayoutId.ElementToLayoutId[held] = "a";
             _context.Host.Paint.SkewDriven[held] = default;
             _context.Host.Styling.TextRawText[held] = "a";
             _context.Host.Styling.TextRendered[held] = ("a", "a");

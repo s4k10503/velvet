@@ -12,6 +12,7 @@ namespace Velvet
         internal StylingState Styling { get; } = new();
         internal PaintState Paint { get; } = new();
         internal SceneState Scene { get; } = new();
+        internal LayoutIdState LayoutId { get; } = new();
 
         // The tables whose entries hold something on their element, in the order its teardown lets go of them. Those of
         // ctx stand among them for their place in it.
@@ -398,6 +399,67 @@ namespace Velvet
         // side-table: FiberElementCleaner pauses the tick on element teardown and Reconciler.Dispose sweeps
         // any binding still live at root disposal.
         public ElementSideTable<AnchoredBinding> AnchoredBindings { get; } = new();
+    }
+
+    internal sealed class LayoutIdState
+    {
+        // The element a V.Motion(layoutId:) id is registered to, and the box MotionLayoutIdDriver falls
+        // back to when that element gives none. A null element marks a torn-down element's box, which stays until
+        // another Motion takes the id. Keyed by the id string, not an element, so it
+        // cannot be enrolled with the pure side tables (their sweep clears entries keyed BY
+        // a departing element, not entries that happen to reference one as a value) — ElementToLayoutId
+        // is the reverse index that makes manual cleanup possible: when an element is torn down, look up
+        // its id here, and only then touch the LayoutIdRegistry entry IF it still points at this exact
+        // element (a replacement created before the old element's teardown has already taken it over).
+        public Dictionary<string, (VisualElement? Element, LayoutIdBox? Box)> LayoutIdRegistry { get; } = new();
+        public ElementSideTable<string> ElementToLayoutId { get; } = new();
+        // How many layoutId Motions the children being created are inside, which a Motion created with no parent yet
+        // reads as an ancestor (MotionLayoutIdDriver.Corrects).
+        internal int LayoutIdMotionDepth;
+
+        // The ids whose entry holds a box read under each parent, and the ids whose entry lost its element, oldest
+        // first (MotionLayoutIdDriver.SetEntry).
+        public Dictionary<VisualElement, HashSet<string>> LayoutIdBoxParents { get; } = new();
+        public Queue<string> LayoutIdSnapshotOrder { get; } = new();
+
+        // The live elements holding each id, in the order they joined it; LayoutIdRegistry names the lead among
+        // them. Each member's layout transition, for a lead it takes without a patch of its own; the inline
+        // visibility each member another leads held before it followed that lead; and the members inside a
+        // V.AnimatePresence child whose exit is running, with the element that child's exit started on.
+        public Dictionary<string, List<VisualElement>> LayoutIdMembers { get; } = new();
+        public ElementSideTable<LayoutIdTiming> LayoutIdTimings { get; } = new();
+        public ElementSideTable<StyleEnum<Visibility>> LayoutIdFollows { get; } = new();
+        // The ids of the Motions a V.Activity hides, which hold them again when they are shown.
+        public ElementSideTable<string> LayoutIdsHidden { get; } = new();
+        public ElementSideTable<VisualElement> LayoutIdExiting { get; } = new();
+        // The relegated presence children waiting for a lead to land (MotionLayoutIdDriver.Relegate).
+        public List<LayoutIdLanding> LayoutIdLandings { get; } = new();
+        // The translate, in pixels, the scale and the rotate, in degrees, a projection ended inside this render handed back
+        // to its element, which the element's resolved style shows only after the next style pass
+        // (MotionLayoutIdDriver.CreateProjection).
+        public ElementSideTable<(UnityEngine.Vector3? Translate, UnityEngine.Vector3? Scale, float? Rotate)> LayoutIdRestored { get; } = new();
+
+        // The GeometryChangedEvent callback a layoutId patch waits on for its new rect, with the box it
+        // tweens from. A registered callback, so it is removed explicitly at teardown like
+        // LayoutIdProjections below rather than enrolled.
+        public Dictionary<VisualElement, LayoutIdPendingSettle> LayoutIdPendingSettles { get; } = new();
+
+        // The layoutId Motions whose inline translate and scale MotionLayoutIdDriver currently writes, and
+        // the frame that steps and writes them, keyed by the tree it runs on (PanelHostContent.TreeOf). An element's
+        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its tree
+        // has none left.
+        public Dictionary<VisualElement, LayoutIdProjection> LayoutIdProjections { get; } = new();
+        public Dictionary<VisualElement, IVisualElementScheduledItem> LayoutIdFrames { get; } = new();
+
+        internal void Enroll(ElementSideTables pure)
+        {
+            pure.Enroll(ElementToLayoutId);
+            pure.Enroll(LayoutIdTimings);
+            pure.Enroll(LayoutIdFollows);
+            pure.Enroll(LayoutIdsHidden);
+            pure.Enroll(LayoutIdExiting);
+            pure.Enroll(LayoutIdRestored);
+        }
     }
 
     internal sealed class DragAndDropState

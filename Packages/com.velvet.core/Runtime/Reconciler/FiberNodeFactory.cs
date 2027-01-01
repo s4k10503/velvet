@@ -80,7 +80,7 @@ namespace Velvet
                 var node = (MotionNode)made.NewNode!;
                 _patcher.EnterMotionChildren(node, motion.ChildLabel, motion.Enter.InitialLabel, motion.ChildOrchestration,
                     motion.Playback);
-                if (node.LayoutId != null) _ctx.LayoutIdMotionDepth++;
+                if (node.LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth++;
             }
             if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth++;
         }
@@ -91,7 +91,7 @@ namespace Velvet
             if (made.Payload is MotionCreation { Kept: var motion })
             {
                 var node = (MotionNode)made.NewNode!;
-                if (node.LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                if (node.LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth--;
                 _patcher.ExitMotionChildren(node, motion.ChildLabel);
             }
         }
@@ -520,7 +520,7 @@ namespace Velvet
         {
             if (clipActive || motionNode.LayoutId == null || !MotionLayoutIdDriver.Corrects(appliedClasses)) return false;
             var parent = _ctx.ReconcileParent.Value is PortalContainer portal ? portal.Target : _ctx.ReconcileParent;
-            return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent.ElementOrNull(), _ctx);
+            return _ctx.Host.LayoutId.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent.ElementOrNull(), _ctx);
         }
 
         // The variant enter a Motion plays as it mounts, from its own labels or inherited ones. Claimed is the
