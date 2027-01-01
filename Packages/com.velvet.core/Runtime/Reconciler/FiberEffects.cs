@@ -397,6 +397,11 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent, boundary): an empty list leaves a turn end nothing to run.
             => fiber.PendingInsertionEffects is { Count: > 0 } || fiber.PendingLayoutEffects is { Count: > 0 };
 
+        // Counts what the mutation phase of any commit has reached.
+        private static long s_turnsReached;
+
+        internal static void ReachTurn(ComponentFiber fiber) => fiber.MutationTurn = ++s_turnsReached;
+
         // A fiber's turn end (ChildListWrites.RecordTurnEnd), where React's mutation phase reaches a function component
         // it updates or places: what the cleanup pass runs of the fiber, which then finds it run, at commit depth as
         // there. It passes over a fiber that pass would not take (TakeBatch), one the wave is deleting among them. A
@@ -598,9 +603,7 @@ namespace Velvet
         }
 
         // Of two branches under one parent, the one earlier in its child list precedes. A fiber and its ancestor
-        // or descendant read false both ways, as do two fibers with no common ancestor, one of which is a staged
-        // deletion's Start that has unmounted since: a drain's fiber never meets it, so that deletion runs ahead of the
-        // fiber (RunStagedDeletions).
+        // or descendant read false both ways, as do two fibers with no common ancestor.
         internal static bool PrecedesInTreeOrder(ComponentFiber a, ComponentFiber b)
             => TryBranchesUnderOneParent(a, b, out var branchOfA, out var branchOfB)
                 && ComesFirstInTheChildChain(branchOfA, branchOfB);
@@ -664,15 +667,14 @@ namespace Velvet
         // The deletion walk runs this for the fiber in the order it reached it (DeletionCommit), and the fiber's unmount calls it too
         // (FiberRenderer.Unmount). Each CleanupAll empties the lists it runs, so whichever call comes second finds
         // nothing left.
-        internal static void CleanUpDeleted(
-            ComponentFiber fiber, HostInstance container = default, HostInstance portal = default)
+        internal static void CleanUpDeleted(ComponentFiber fiber)
         {
             FiberWorkLoop.RunAsMutationOrLayoutWork(fiber, static deleted =>
             {
                 CleanupAllInsertionEffects(deleted);
                 CleanupAllLayoutEffects(deleted);
             });
-            StageDeletedPassiveCleanups(fiber, container, portal);
+            StageDeletedPassiveCleanups(fiber);
         }
 
         // Schedules RunEffects exactly once at the next frame boundary.
@@ -913,10 +915,10 @@ namespace Velvet
                 var fiber = ordered[i];
                 fiber.EffectFlushScheduled = false;
                 if (!fiber.IsMounted) continue;
-                nextDeletion = RunStagedDeletions(context, deletions, nextDeletion, fiber);
+                nextDeletion = RunStagedDeletions(deletions, nextDeletion, fiber);
                 HookEffectExecutor.RunCleanups(fiber, fiber.PendingEffects);
             }
-            RunStagedDeletions(context, deletions, nextDeletion, updated: null);
+            RunStagedDeletions(deletions, nextDeletion, updated: null);
 
             // Phase 2: all setups, post-order, after every cleanup.
             for (var i = 0; i < ordered.Count; i++)
@@ -1141,24 +1143,20 @@ namespace Velvet
         }
 
         // A deleted component's UseEffect cleanups, taken off it where its deletion reached it. Start is the nearest
-        // component outside the deletion, where the search for what a cleanup throws starts; Container is the element
-        // whose children the deletion took the component's output out of, where one was named.
+        // component outside the deletion, where the search for what a cleanup throws starts; Turn is the last turn the
+        // mutation phase had reached when it took the component down.
         internal readonly struct StagedDeletion
         {
             internal readonly ComponentFiber Fiber;
             internal readonly ComponentFiber? Start;
-            internal readonly HostInstance Container;
-            // The placeholder of the Portal whose children the deleting reconcile was of, if it was one's.
-            internal readonly HostInstance Portal;
+            internal readonly long Turn;
             internal readonly Action[] Cleanups;
 
-            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, HostInstance container,
-                HostInstance portal, Action[] cleanups)
+            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, long turn, Action[] cleanups)
             {
                 Fiber = fiber;
                 Start = start;
-                Container = container;
-                Portal = portal;
+                Turn = turn;
                 Cleanups = cleanups;
             }
         }
@@ -1166,8 +1164,7 @@ namespace Velvet
         // React runs a deleted component's passive cleanups in the passive phase after the commit's layout effects,
         // so they wait for the context's next passive drain (RunStagedDeletions). The delegates leave the fiber now: a
         // remount of it builds its effect list afresh.
-        internal static void StageDeletedPassiveCleanups(
-            ComponentFiber fiber, HostInstance container, HostInstance portal)
+        internal static void StageDeletedPassiveCleanups(ComponentFiber fiber)
         {
             fiber.EffectFlushScheduled = false;
             fiber.PendingEffects?.Clear();
@@ -1192,7 +1189,7 @@ namespace Velvet
                 effect.Cleanup = null;
             }
             effects.Clear();
-            var staged = new StagedDeletion(fiber, NearestAncestorLeftMounted(fiber), container, portal, cleanups);
+            var staged = new StagedDeletion(fiber, NearestAncestorLeftMounted(fiber), s_turnsReached, cleanups);
             var context = fiber.Reconciler?.Context;
             if (context == null)
             {
@@ -1216,82 +1213,17 @@ namespace Velvet
             return start;
         }
 
-        // From the first, each ahead of the first of the drain's updated fibers that does not come first
-        // (UpdatedComesFirst). updated is null for the rest. Returns the index of the first left to run.
+        // From the first, each the mutation phase reached ahead of updated, as React's passive unmount walks the tree
+        // the way its mutation phase does. updated is null for the rest. Returns the index of the first left to run.
         private static int RunStagedDeletions(
-            ReconcilerContext context, StagedDeletion[] staged, int from, ComponentFiber? updated)
+            StagedDeletion[] staged, int from, ComponentFiber? updated)
         {
             for (; from < staged.Length; from++)
             {
-                if (updated != null && UpdatedComesFirst(context, staged[from], updated)) break;
+                if (updated != null && updated.MutationTurn <= staged[from].Turn) break;
                 RunStagedDeletion(staged[from]);
             }
             return from;
-        }
-
-        // The deletion's place is the element PlaceElement names, and otherwise Start. An updated fiber comes first
-        // where its output comes before that element (one below Start), or where it precedes Start in tree order. A
-        // Start that has unmounted since precedes no fiber of the drain, so its deletion runs ahead. The tree is read
-        // afresh for each comparison, since a cleanup run between two of them can change it.
-        private static bool UpdatedComesFirst(ReconcilerContext context, in StagedDeletion deletion, ComponentFiber updated)
-        {
-            var start = deletion.Start;
-            if (start == null) return false;
-            var tree = LogicalElementTree.Rent(context);
-            var element = PlaceElement(context, tree, deletion, start);
-            var updatedFirst = false;
-            if (element.IsNone || !IsBelow(updated, start))
-            {
-                updatedFirst = PrecedesInTreeOrder(updated, start);
-            }
-            else
-            {
-                var place = tree.PlaceOf(updated, out var behindLast);
-                if (!place.IsNone)
-                {
-                    updatedFirst = tree.PlaceComesAfter(element, atEnd: false, place, behindLast)
-                        || StandsInFrontOf(updated, element, place, behindLast);
-                }
-            }
-            tree.Return();
-            return updatedFirst;
-        }
-
-        // A fiber holding no rows stands in front of the row its slot holds, which is ahead of that row itself, though
-        // PlaceOf names the two alike.
-        private static bool StandsInFrontOf(
-            ComponentFiber fiber, HostInstance element, HostInstance place, bool behindLast)
-        {
-            if (behindLast) return false;
-            // MUTANT_SURVIVES(equivalent, clause removed): a fiber below start that holds rows does not start at an
-            // element start rendered.
-            return fiber.MountSlotCount == 0 && place == element;
-        }
-
-        // What stands for React's parent of the deletion: the container where start's rows hold it, and for a child of
-        // a Portal the Portal's placeholder, which stands where the Portal was declared. Null where neither lies under
-        // the element start's rows are children of.
-        private static HostInstance PlaceElement(
-            ReconcilerContext context, LogicalElementTree tree, in StagedDeletion deletion, ComponentFiber start)
-        {
-            var element = deletion.Container.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : deletion.Container;
-            if (element.IsNone || !start.IsMounted || start.MountPoint.IsNone) return default;
-            var rowParent = tree.RowParentOf(start);
-            if (element == rowParent) return default;
-            for (var e = tree.ParentOf(element); !e.IsNone; e = tree.ParentOf(e))
-            {
-                if (e == rowParent) return element;
-            }
-            return default;
-        }
-
-        private static bool IsBelow(ComponentFiber fiber, ComponentFiber ancestor)
-        {
-            for (var f = fiber.Parent; f != null; f = f.Parent)
-            {
-                if (ReferenceEquals(f, ancestor)) return true;
-            }
-            return false;
         }
 
         // Where the owner of a context disposes it, as React flushes the passive effects of a root's unmount as its
@@ -1302,7 +1234,7 @@ namespace Velvet
             {
                 var staged = context.PendingPassiveDeletions.ToArray();
                 context.PendingPassiveDeletions.Clear();
-                RunStagedDeletions(context, staged, 0, updated: null);
+                RunStagedDeletions(staged, 0, updated: null);
             }
         }
 
@@ -1376,7 +1308,7 @@ namespace Velvet
             return false;
         }
 
-        private static bool HoldsACleanup(List<HookEffectSlot>? pending)
+        internal static bool HoldsACleanup(List<HookEffectSlot>? pending)
         {
             if (pending == null) return false;
             foreach (var effect in pending)

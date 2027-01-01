@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine.UIElements;
 
@@ -42,7 +43,72 @@ namespace Velvet
         {
             if (container is PortalContainer { Staged: false }) return RowKind.Rendered;
             var kind = Classify(element);
-            return kind == RowKind.Rendered && s_portalOf.TryGetValue(element, out _) ? RowKind.Portal : kind;
+            return kind == RowKind.Rendered && (s_portalOf.TryGetValue(element, out _) || IsOfOtherCode(element))
+                ? RowKind.Outside : kind;
+        }
+
+        // The rows other code put into a container, from when a model first meets them.
+        private static readonly ConditionalWeakTable<VisualElement, object> s_ofOtherCode = new();
+        private static readonly object s_marked = new();
+        private static readonly HashSet<VisualElement> s_known = new();
+        // Read ahead of the table, which has nothing to answer until other code puts a row somewhere.
+        private static bool s_metOtherCode;
+
+        private static bool IsOfOtherCode(VisualElement element)
+            => s_metOtherCode && s_ofOtherCode.TryGetValue(element, out _);
+
+        // Every write of Velvet's own is in the model as it is made, so what the live list holds and neither the model nor
+        // a pass with writes to apply knows was put there by other code, and what the model alone holds was taken out by it.
+        // An element Velvet rendered is its own wherever other code puts it.
+        private static void NoteRowsOfOtherCode(VisualElement container, ContainerRows? known, ReconcilePass? pass = null)
+        {
+            if (container is PortalContainer { Staged: false }) return;
+            known?.CopyTo(s_known);
+            foreach (var row in s_known)
+            {
+                if (!ReferenceEquals(LiveRows.ParentOf(row), container)) NoteTakenOut(row);
+            }
+            for (var i = 0; i < LiveRows.Count(container); i++)
+            {
+                var child = LiveRows.At(container, i);
+                if (s_known.Contains(child) || LiveRows.OwnerOf(child) != null || IsRecorded(known, pass, child)) continue;
+                s_ofOtherCode.AddOrUpdate(child, s_marked);
+                s_metOtherCode = true;
+            }
+            s_known.Clear();
+        }
+
+        // The rows other code took out of the container they were rendered into.
+        private static readonly ConditionalWeakTable<VisualElement, object> s_takenOut = new();
+
+        // Read ahead of the table, as s_metOtherCode is.
+        private static bool s_anyTakenOut;
+
+        private static void NoteTakenOut(VisualElement row)
+        {
+            s_takenOut.AddOrUpdate(row, s_marked);
+            s_anyTakenOut = true;
+        }
+
+        // Whether a row a walk lets go of is container's to remove or was taken out of it by other code, which leaves the
+        // row's cleanup to the walk still. Answers the second once for each time the row is taken out.
+        internal static bool HoldsOrLost(VisualElement container, VisualElement row)
+        {
+            var content = ContentOf(container);
+            if (s_rows.TryGetValue(content, out _)) Synced(content, -1);
+            return (s_anyTakenOut && s_takenOut.Remove(row)) || PhysicalIndexOf(container, row) >= 0;
+        }
+
+        // Whether the pass, or one parked with writes into the container rows is the model of, has a write of row to apply.
+        private static bool IsRecorded(ContainerRows? rows, ReconcilePass? pass, VisualElement row)
+        {
+            if (pass?.PendingParent.ContainsKey(row) == true) return true;
+            if (rows?.ParkedWriters is not { } parked) return false;
+            foreach (var writer in parked)
+            {
+                if (writer.PendingParent.ContainsKey(row)) return true;
+            }
+            return false;
         }
 
         // The Portal container each row was last put into a target through, until it is put anywhere else.
@@ -50,10 +116,10 @@ namespace Velvet
 
         // The live children of a container, which for a Portal's are the rows it holds in its target.
         private static int LiveCount(VisualElement container)
-            => container is PortalContainer { Staged: false } portal ? portal.Rows.Count : container.hierarchy.childCount;
+            => container is PortalContainer { Staged: false } portal ? portal.Rows.Count : LiveRows.Count(container);
 
         internal static VisualElement LiveChild(VisualElement container, int index)
-            => container is PortalContainer { Staged: false } portal ? portal.Rows[index].Element() : container.hierarchy[index];
+            => container is PortalContainer { Staged: false } portal ? portal.Rows[index].Element() : LiveRows.At(container, index);
 
         // The child count of a container: the live list's, or the model's where a write is recorded and not yet applied.
         private static int CountOf(VisualElement content)
@@ -112,6 +178,7 @@ namespace Velvet
         {
             LeavePortal(pass, row);
             NamePortal(row, into);
+            if (IsOfOtherCode(row)) s_ofOtherCode.Remove(row);
             if (into == null) return;
             if (into.Staged)
             {
@@ -200,14 +267,14 @@ namespace Velvet
         {
             if (rows == null)
             {
+                NoteRowsOfOtherCode(container, null);
                 rows = new ContainerRows();
                 s_rows.Add(container, rows);
                 Fill(rows, container);
             }
             else if (s_open == 0 && rows.Pending == 0 && !Agrees(rows, container, readAt))
             {
-                rows.Clear();
-                Fill(rows, container);
+                Refill(rows, container);
             }
             return rows;
         }
@@ -231,14 +298,24 @@ namespace Velvet
 
         // Whether the row still stands in the Portal's target, out of which other code can take it.
         private static bool Holds(PortalContainer portal, VisualElement row)
-            => ReferenceEquals(row.hierarchy.parent, ContentOf(portal));
+            => ReferenceEquals(LiveRows.ParentOf(row), ContentOf(portal));
 
         private static void DropRowsTakenOut(PortalContainer portal)
         {
             for (var i = portal.Rows.Count - 1; i >= 0; i--)
             {
-                if (!Holds(portal, portal.Rows[i].Element())) portal.Rows.RemoveAt(i);
+                var row = portal.Rows[i].Element();
+                if (Holds(portal, row)) continue;
+                NoteTakenOut(row);
+                portal.Rows.RemoveAt(i);
             }
+        }
+
+        private static void Refill(ContainerRows rows, VisualElement container)
+        {
+            NoteRowsOfOtherCode(container, rows);
+            rows.Clear();
+            Fill(rows, container);
         }
 
         private static void Fill(ContainerRows rows, VisualElement container)
@@ -262,7 +339,7 @@ namespace Velvet
                 if (!ReferenceEquals(write.Element, element)) continue;
                 if (reordered
                         ? write.From == null && write.Into == null
-                        : ReferenceEquals(element.hierarchy.parent, removed ? write.From : write.Into))
+                        : ReferenceEquals(LiveRows.ParentOf(element), removed ? write.From : write.Into))
                 {
                     return true;
                 }
@@ -278,13 +355,13 @@ namespace Velvet
             if (s_open > 0)
             {
                 NoteDuringOp(element);
-                NoteDuringOp(element.hierarchy.parent);
+                NoteDuringOp(LiveRows.ParentOf(element));
                 NoteDuringOp(s_portalOf.TryGetValue(element, out var held) ? held : null);
                 return;
             }
             if (s_portalOf.TryGetValue(element, out var portal) && s_rows.TryGetValue(portal, out var portals)) portals.Stale = true;
             if (s_rows.TryGetValue(element, out var own)) own.Stale = true;
-            var parent = element.hierarchy.parent;
+            var parent = LiveRows.ParentOf(element);
             if (parent != null && s_rows.TryGetValue(parent, out var rows)) rows.Stale = true;
         }
 
@@ -339,8 +416,7 @@ namespace Velvet
         {
             if (!s_rows.TryGetValue(container, out var rows) || rows.Pending > 0) return;
             if (full ? Compare(rows, container) == null : Agrees(rows, container, -1)) return;
-            rows.Clear();
-            Fill(rows, container);
+            Refill(rows, container);
         }
 
         // What LogicalChildSlots.Count answers, from the model of the container's content element, which is built here when
@@ -425,8 +501,7 @@ namespace Velvet
 
         private static ContainerRows Rebuilt(ContainerRows rows, VisualElement content)
         {
-            rows.Clear();
-            Fill(rows, content);
+            Refill(rows, content);
             return rows;
         }
 
@@ -439,8 +514,8 @@ namespace Velvet
         internal static int HierarchyIndexOf(VisualElement container, VisualElement element)
             => SyncedIfAny(container, -1)?.PhysicalIndexOf(element) ?? -1;
 
-        internal static bool HoldsPortalRows(VisualElement container)
-            => SyncedIfAny(ContentOf(container), -1)?.HoldsPortalRows ?? false;
+        internal static bool HoldsRowsOfOthers(VisualElement container)
+            => SyncedIfAny(ContentOf(container), -1)?.HoldsRowsOfOthers ?? false;
 
         // Appends the rendered children at slots [slotStart, end) to into, as OldSlotOccupants reads them.
         internal static void Rows(HostInstance container, int slotStart, int end, List<HostInstance> into)
@@ -513,7 +588,7 @@ namespace Velvet
         internal static void DropSubtree(VisualElement root)
         {
             Drop(root);
-            foreach (var child in root.hierarchy.Children()) DropSubtree(child);
+            foreach (var child in LiveRows.Of(root)) DropSubtree(child);
         }
 
         internal static void Insert(VisualElement parent, int index, VisualElement child, RowKind? kind = null)
@@ -551,12 +626,12 @@ namespace Velvet
                 RecordInsert(pass, container, index, child, into, kind);
                 return;
             }
-            var left = child.hierarchy.parent;
+            var left = LiveRows.ParentOf(child);
             // MUTANT_SURVIVES(equivalent, arithmetic): readAt reaches only the probe in Agrees, and past the last child that probe repeats the last-child comparison made before it.
-            var rows = Enter(container, Math.Min(index, container.hierarchy.childCount - 1), new(child, left, container));
+            var rows = Enter(container, Math.Min(index, LiveRows.Count(container) - 1), new(child, left, container));
             try
             {
-                if (index >= 0 && index <= container.hierarchy.childCount)
+                if (index >= 0 && index <= (rows.Pending > 0 ? rows.TotalCount : LiveRows.Count(container)))
                 {
                     if (left != null && s_rows.TryGetValue(left, out var leftRows))
                     {
@@ -566,6 +641,7 @@ namespace Velvet
                     index = Math.Min(index, rows.TotalCount);
                     MoveToPortal(null, child, into.Portal, index);
                     rows.Insert(index, child, ClassifyIn(container, child));
+                    if (rows.Pending > 0) index = LiveIndexAmongParked(rows, container, index, child);
                 }
                 if (into.ViaHierarchy) container.hierarchy.Insert(index, child);
                 else into.Caller.Insert(index, child);
@@ -576,6 +652,33 @@ namespace Velvet
             }
             ForgetRemovalThrew(child);
             if (left != null && !ReferenceEquals(left, container)) PruneIfEmpty(left);
+        }
+
+        // Where the live list takes the child the model holds at the index, which counts what parked passes have yet to
+        // write: ahead of the next row none of them places, or at the end.
+        private static int LiveIndexAmongParked(ContainerRows rows, VisualElement container, int index, VisualElement child)
+        {
+            var at = LiveRows.Count(container);
+            for (var i = index + 1; i < rows.TotalCount; i++)
+            {
+                var row = rows.ElementAt(i);
+                if (!ReferenceEquals(LiveRows.ParentOf(row), container) || IsPlacedByAParked(rows, row)) continue;
+                at = LiveRows.IndexOf(container, row);
+                break;
+            }
+            // The child leaves the list before it takes the index.
+            var left = LiveRows.IndexOf(container, child);
+            return left >= 0 && left < at ? at - 1 : at;
+        }
+
+        private static bool IsPlacedByAParked(ContainerRows rows, VisualElement row)
+        {
+            if (rows.ParkedWriters is not { } parked) return false;
+            foreach (var writer in parked)
+            {
+                if (writer.Placed.Contains(row)) return true;
+            }
+            return false;
         }
 
         internal static void Remove(VisualElement parent, VisualElement child)
@@ -595,7 +698,7 @@ namespace Velvet
             var rows = Enter(container, -1, new(child, container));
             try
             {
-                if (ReferenceEquals(child.hierarchy.parent, container))
+                if (ReferenceEquals(LiveRows.ParentOf(child), container))
                 {
                     rows.Remove(child);
                     LeavePortal(null, child);
@@ -656,7 +759,7 @@ namespace Velvet
             var rows = Enter(parent, -1, new(child, parent));
             try
             {
-                if (ReferenceEquals(child.hierarchy.parent, parent))
+                if (ReferenceEquals(LiveRows.ParentOf(child), parent))
                 {
                     rows.Remove(child);
                     LeavePortal(null, child);
@@ -687,7 +790,14 @@ namespace Velvet
                 RecordRemoveAt(holding, container, parent, index);
                 return;
             }
-            var child = index >= 0 && index < container.hierarchy.childCount ? container.hierarchy[index] : null;
+            var shared = Peek(container);
+            if (shared != null && shared.Pending > 0 && index >= 0 && index < shared.TotalCount)
+            {
+                // The index counts what parked passes have yet to write.
+                index = LiveRows.IndexOf(container, shared.ElementAt(index));
+                if (index < 0) return;
+            }
+            var child = index >= 0 && index < LiveRows.Count(container) ? LiveRows.At(container, index) : null;
             var rows = Enter(container, index, child != null ? new(child, container) : default);
             try
             {
@@ -721,7 +831,7 @@ namespace Velvet
                 RecordRemoveChild(holding, child);
                 return;
             }
-            var parent = child.hierarchy.parent;
+            var parent = LiveRows.ParentOf(child);
             if (parent == null)
             {
                 // MUTANT_SURVIVES(equivalent, line removed): this branch runs only where child.hierarchy.parent is null, and RemoveFromHierarchy does nothing without one.
@@ -754,7 +864,7 @@ namespace Velvet
                 RecordClear(recording, container, parent);
                 return;
             }
-            if (container.hierarchy.childCount == 0)
+            if (LiveRows.Count(container) == 0)
             {
                 parent.Clear();
                 return;
@@ -765,9 +875,9 @@ namespace Velvet
             {
                 rows.Clear();
                 // A child at a time, in order, so one whose removal throws leaves the ones after it to be removed.
-                for (var left = container.hierarchy.childCount; left > 0; left--)
+                for (var left = LiveRows.Count(container); left > 0; left--)
                 {
-                    var child = container.hierarchy[0];
+                    var child = LiveRows.At(container, 0);
                     s_writing[s_writing.Count - 1] = new(child, container);
                     LeavePortal(null, child);
                     try
@@ -777,7 +887,7 @@ namespace Velvet
                     catch (Exception exception)
                     {
                         // A throw ahead of the child leaving the list leaves it where the next round would take it again.
-                        if (ReferenceEquals(child.hierarchy.parent, container)) throw;
+                        if (ReferenceEquals(LiveRows.ParentOf(child), container)) throw;
                         if (!FileRemovalFailure(child, exception))
                         {
                             first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
@@ -854,6 +964,12 @@ namespace Velvet
         internal static void Suspend(ReconcilePass pass)
         {
             UnityEngine.Debug.Assert(ReferenceEquals(s_current, pass), "A pass that is not recording was suspended.");
+            foreach (var container in pass.PendingContainers.Keys)
+            {
+                if (container is PortalContainer) continue;
+                if (s_rows.TryGetValue(container, out var rows) && !(rows.ParkedWriters ??= new()).Contains(pass)) rows.ParkedWriters.Add(pass);
+                if (!pass.LiveAtThePark.ContainsKey(container)) pass.LiveAtThePark.Add(container, LiveRows.Of(container).ToArray());
+            }
             pass.Recording = false;
             s_current = null;
         }
@@ -895,17 +1011,17 @@ namespace Velvet
         // What element.hierarchy.childCount and element.hierarchy[index] answer where nothing is recorded, and what the
         // model holds where a write is: a read of a descendant that builds no model.
         internal static int HierarchyCount(VisualElement? element)
-            => element == null ? 0 : s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.TotalCount : element.hierarchy.childCount;
+            => element == null ? 0 : s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.TotalCount : LiveRows.Count(element);
 
         internal static VisualElement HierarchyChild(VisualElement element, int index)
-            => s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.ElementAt(index) : element.hierarchy[index];
+            => s_rows.TryGetValue(element, out var rows) && rows.Pending > 0 ? rows.ElementAt(index) : LiveRows.At(element, index);
 
         internal static VisualElement? ParentOf(VisualElement element)
         {
             if (element is PortalContainer portal) return portal.Placeholder;
             var pass = s_current;
-            if (pass == null) return element.hierarchy.parent;
-            return pass.PendingParent.TryGetValue(element, out var parent) ? parent : element.hierarchy.parent;
+            if (pass == null) return LiveRows.ParentOf(element);
+            return pass.PendingParent.TryGetValue(element, out var parent) ? parent : LiveRows.ParentOf(element);
         }
 
         // The child at the physical index of the container's model, which is the live list where nothing is recorded.
@@ -932,25 +1048,79 @@ namespace Velvet
         private static void KeepParent(ReconcilePass pass, VisualElement child)
             => pass.Span?.KeepParent(child, pass.PendingParent.TryGetValue(child, out var parent), parent);
 
+        // Ahead of what PutBackRows does, while the pass still has what it recorded: a container read again from its live
+        // list has no other record of which of its children other code put there.
+        internal static void NoteRowsOfOtherCodeIn(ReconcilePass pass, VisualElement container)
+        {
+            if (s_rows.TryGetValue(container, out var rows)) NoteRowsOfOtherCode(container, rows, pass);
+        }
+
         // Puts back what KeepRows read. A container the pass had recorded nothing into goes back to being read from its
         // live list.
         internal static void PutBackRows(ReconcilePass pass, VisualElement container, VisualElement[]? rows, int? marked)
         {
-            if (marked is not { } count)
+            s_rows.TryGetValue(container, out var model);
+            if (model != null) model.Pending += (marked ?? 0) - pass.PendingContainers.GetValueOrDefault(container);
+            if (marked is { } count) pass.PendingContainers[container] = count;
+            else pass.PendingContainers.Remove(container);
+            if (model == null) return;
+            if (rows == null)
             {
-                pass.PendingContainers.Remove(container);
-                s_rows.Remove(container);
-                return;
-            }
-            pass.PendingContainers[container] = count;
-            if (rows == null || !s_rows.TryGetValue(container, out var model))
-            {
-                s_rows.Remove(container);
+                ReadAgain(container, pass);
                 return;
             }
             model.Clear();
             for (var i = 0; i < rows.Length; i++) model.Insert(i, rows[i], ClassifyIn(container, rows[i]));
-            model.Pending = count;
+        }
+
+        // Fills the model from the live list once more, where the pass that wrote it gives it up, and puts back what other
+        // passes have to apply.
+        private static void ReadAgain(VisualElement container, ReconcilePass givenUp)
+        {
+            if (!s_rows.TryGetValue(container, out var rows)) return;
+            var held = System.Array.Empty<VisualElement>();
+            if (rows.Pending > 0)
+            {
+                held = new VisualElement[rows.TotalCount];
+                rows.CopyTo(held);
+            }
+            rows.Clear();
+            Fill(rows, container);
+            if (rows.Pending > 0) PutBackWhatOthersRecorded(container, rows, held, givenUp);
+            PruneIfEmpty(container);
+        }
+
+        // Each row recorded into the container goes ahead of the one of its own list held has behind it, as React inserts a
+        // row ahead of its next sibling: past what other code or another root put there, and past what the pass given up
+        // moved there. One with none goes to the end, in the order of held.
+        private static void PutBackWhatOthersRecorded(
+            VisualElement container, ContainerRows rows, VisualElement[] held, ReconcilePass givenUp)
+        {
+            if (rows.ParkedWriters is not { } parked) return;
+            var recorded = new HashSet<VisualElement>();
+            foreach (var writer in parked)
+            {
+                if (ReferenceEquals(writer, givenUp)) continue;
+                foreach (var (row, parent) in writer.PendingParent)
+                {
+                    if (ReferenceEquals(parent, container)) recorded.Add(row);
+                    rows.Remove(row);
+                }
+            }
+            var behind = new Dictionary<VisualElement, VisualElement>();
+            VisualElement? atTheEnd = null;
+            for (var i = held.Length - 1; i >= 0; i--)
+            {
+                var row = held[i];
+                var list = PortalOf(row) ?? container;
+                if (recorded.Contains(row))
+                {
+                    if (!behind.TryGetValue(list, out var ahead)) (ahead, atTheEnd) = (atTheEnd, row);
+                    rows.Insert(ahead != null ? rows.PhysicalIndexOf(ahead) : rows.ToPhysical(int.MaxValue), row, ClassifyIn(container, row));
+                }
+                else if (!rows.Contains(row) || IsOfOtherCode(row) || givenUp.Placed.Contains(row)) continue;
+                behind[list] = row;
+            }
         }
 
         // The elements the pass created since from whose insert applies nowhere, for a span that is taken back.
@@ -959,7 +1129,7 @@ namespace Velvet
             for (var i = from; i < pass.Ops.Count; i++)
             {
                 var op = pass.Ops[i];
-                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) into.Add(op.Child.AsInstance());
+                if (op.Kind == ReconcilePass.OpKind.Insert && LiveRows.ParentOf(op.Child) == null) into.Add(op.Child.AsInstance());
             }
         }
 
@@ -988,7 +1158,7 @@ namespace Velvet
                 if (left != null)
                 {
                     var leftRows = ReferenceEquals(left, container) ? rows
-                        : left.hierarchy.childCount > 0 || s_rows.TryGetValue(left, out _) ? Synced(left, -1) : null;
+                        : LiveRows.Count(left) > 0 || s_rows.TryGetValue(left, out _) ? Synced(left, -1) : null;
                     if (leftRows != null && leftRows.Contains(child))
                     {
                         KeepRows(pass, left);
@@ -1219,7 +1389,7 @@ namespace Velvet
         private static bool Holds(ReconcilePass pass, VisualElement? container, VisualElement? child)
             => (container != null && pass.PendingContainers.ContainsKey(container))
                 || (child != null && (pass.PendingParent.ContainsKey(child)
-                    || (child.hierarchy.parent is { } live && pass.PendingContainers.ContainsKey(live))));
+                    || (LiveRows.ParentOf(child) is { } live && pass.PendingContainers.ContainsKey(live))));
 
         private static ReconcilePass? ApplyingPass(VisualElement? container, VisualElement? child)
             => s_current is { Applying: true } pass && (!pass.TearingDown || Holds(pass, container, child)) ? pass : null;
@@ -1373,6 +1543,7 @@ namespace Velvet
             pass.Shifted.Clear();
             pass.RemovalSkew = 0;
             pass.PlacedAhead.Clear();
+            pass.LiveAtThePark.Clear();
             pass.Turns.Clear();
             pass.LastObserver = null;
             pass.Anchors.Clear();
@@ -1380,7 +1551,12 @@ namespace Velvet
             pass.Realigned.Clear();
             foreach (var (container, marked) in pass.PendingContainers)
             {
-                if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
+                if (!s_rows.TryGetValue(container, out var rows)) continue;
+                rows.Pending = Math.Max(0, rows.Pending - marked);
+                rows.ParkedWriters?.Remove(pass);
+                // What they recorded counts rows of this pass, or came ahead of its writes to the live list.
+                if (rows.ParkedWriters == null) continue;
+                foreach (var writer in rows.ParkedWriters) FindRowsByElement(writer, container);
             }
             foreach (var container in pass.PendingContainers.Keys)
             {
@@ -1400,17 +1576,18 @@ namespace Velvet
             var created = new HashSet<HostInstance>();
             foreach (var op in pass.Ops)
             {
-                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) created.Add(op.Child.AsInstance());
+                if (op.Kind == ReconcilePass.OpKind.Insert && LiveRows.ParentOf(op.Child) == null) created.Add(op.Child.AsInstance());
             }
             foreach (var element in pass.Unfinished)
             {
-                if (element.hierarchy.parent == null) created.Add(element.AsInstance());
+                if (LiveRows.ParentOf(element) == null) created.Add(element.AsInstance());
             }
             var written = new List<VisualElement>(pass.PendingContainers.Keys);
             try
             {
+                foreach (var container in written) NoteRowsOfOtherCodeIn(pass, container);
                 Forget(pass);
-                foreach (var container in written) s_rows.Remove(container);
+                foreach (var container in written) ReadAgain(container, pass);
             }
             finally
             {
@@ -1429,7 +1606,7 @@ namespace Velvet
             if (removed != null)
             {
                 NoteRemovalThrew(removed);
-                if (op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) pass.Shifted.Add(op.Container);
+                if (op.Container != null && ReferenceEquals(LiveRows.ParentOf(removed), op.Container)) pass.Shifted.Add(op.Container);
             }
             var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
             var owned = removed != null || op.Kind == ReconcilePass.OpKind.Presence;
@@ -1552,7 +1729,7 @@ namespace Velvet
         // Whether the removal of element, or of an element above it, threw.
         internal static bool RemovalThrewAbove(VisualElement element)
         {
-            for (VisualElement? at = element; at != null; at = at.hierarchy.parent)
+            for (VisualElement? at = element; at != null; at = LiveRows.ParentOf(at))
             {
                 if (RemovalThrew(at)) return true;
             }
@@ -1583,11 +1760,16 @@ namespace Velvet
         }
 
         // Records where a fiber's turn ends among the ops, behind everything its walk recorded, for a pass whose wave runs
-        // turn ends to run its insertion effects and layout cleanups at (FiberEffects.RunTurnEnd).
+        // turn ends to run its insertion effects and layout cleanups at (FiberEffects.RunTurnEnd). Where no pass is recording
+        // the walk's writes have been made, so its turn is now.
         internal static void RecordTurnEnd(ComponentFiber fiber)
         {
-            if (s_current is not { Recording: true, Applying: false } pass) return;
-            if (!FiberEffects.HasTurnEndWork(fiber)) return;
+            if (!FiberEffects.HasTurnEndWork(fiber) && !FiberEffects.HoldsACleanup(fiber.PendingEffects)) return;
+            if (s_current is not { Recording: true, Applying: false } pass)
+            {
+                FiberEffects.ReachTurn(fiber);
+                return;
+            }
             pass.Ops.Add(new ReconcilePass.Op { Fiber = fiber, Unit = pass.Around, Kind = ReconcilePass.OpKind.FiberEnd });
         }
 
@@ -1718,6 +1900,7 @@ namespace Velvet
             }
             if (op.Kind == ReconcilePass.OpKind.FiberEnd)
             {
+                FiberEffects.ReachTurn(op.Fiber!);
                 if (pass.RunsTurnEnds) FiberEffects.RunTurnEnd(op.Fiber!);
                 return;
             }
@@ -1763,11 +1946,14 @@ namespace Velvet
             if (insert && pass.PlacedAhead.Contains(op.Container)) index = AnchorsFor(pass, op.Container).IndexFor(op.Child);
             s_open++;
             s_flight.Add(op.Container);
-            s_writing.Add(new(op.Child, op.Child.hierarchy.parent, insert ? op.Container : null));
+            s_writing.Add(new(op.Child, LiveRows.ParentOf(op.Child), insert ? op.Container : null));
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
-                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(pass, op));
+                else if (op.Kind == ReconcilePass.OpKind.RemoveAt)
+                {
+                    if (LiveIndex(pass, op) is >= 0 and var at) op.Caller.RemoveAt(at);
+                }
                 else if (op.ViaHierarchy) op.Container.hierarchy.Insert(index, op.Child);
                 else op.Caller.Insert(index, op.Child);
             }
@@ -2169,12 +2355,12 @@ namespace Velvet
         }
 
         // Searches for the row only in a container whose live list is not the one the index was recorded against
-        // (ReconcilePass.Shifted).
+        // (ReconcilePass.Shifted). Below zero where other code has taken the row out already.
         private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
         {
             if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
-            var live = PlacementAnchors.IndexNear(op.Container.hierarchy, op.Index + pass.RemovalSkew, op.Child);
-            if (live < 0) return op.Index;
+            var live = PlacementAnchors.IndexNear(op.Container, op.Index + pass.RemovalSkew, op.Child);
+            if (live < 0) return live;
             pass.RemovalSkew = live - op.Index;
             return live;
         }
@@ -2191,12 +2377,12 @@ namespace Velvet
         // (RecordSwap), and HierarchySort rebuilds it from the sorted list.
         private static void ApplySwap(VisualElement parent, VisualElement a, VisualElement b)
         {
-            var atA = parent.hierarchy.IndexOf(a);
-            var atB = parent.hierarchy.IndexOf(b);
+            var atA = LiveRows.IndexOf(parent, a);
+            var atB = LiveRows.IndexOf(parent, b);
             if (atA < 0 || atB < 0 || atA == atB) return;
             try
             {
-                for (var i = 0; i < parent.hierarchy.childCount; i++) s_swapRank[parent.hierarchy[i]] = i;
+                for (var i = 0; i < LiveRows.Count(parent); i++) s_swapRank[LiveRows.At(parent, i)] = i;
                 (s_swapRank[a], s_swapRank[b]) = (atB, atA);
                 HierarchySort(parent, s_compareSwap);
             }
@@ -2216,6 +2402,7 @@ namespace Velvet
             pass.ForgetLogs();
             try
             {
+                TakeInWhatChangedWhileParked(pass);
                 PortalRowOrder.Settle(pass);
                 Apply(pass);
             }
@@ -2224,6 +2411,54 @@ namespace Velvet
                 pass.Created.Clear();
                 pass.ReleaseAnchors();
                 s_current = null;
+            }
+        }
+
+        // For a container whose live list is not the one the pass recorded its indices against.
+        private static void FindRowsByElement(ReconcilePass pass, VisualElement container)
+        {
+            pass.PlacedAhead.Add(container);
+            pass.Shifted.Add(container);
+        }
+
+        // Ahead of whatever reads the order the ops are to leave: PortalRowOrder, and the anchors of the inserts.
+        private static void TakeInWhatChangedWhileParked(ReconcilePass pass)
+        {
+            foreach (var (container, marked) in pass.PendingContainers)
+            {
+                if (s_rows.TryGetValue(container, out var rows) && rows.Pending > marked) FindRowsByElement(pass, container);
+            }
+            foreach (var (container, before) in pass.LiveAtThePark)
+            {
+                if (!pass.PendingContainers.ContainsKey(container) || LiveRows.Of(container).SequenceEqual(before)) continue;
+                FindRowsByElement(pass, container);
+                if (Peek(container) is { } rows) SeatRowsOfOtherCode(pass, container, rows);
+            }
+        }
+
+        // Puts each row of other code behind the live row ahead of it that the pass leaves where it is, and lets go of the
+        // rows other code took out.
+        private static void SeatRowsOfOtherCode(ReconcilePass pass, VisualElement container, ContainerRows rows)
+        {
+            NoteRowsOfOtherCode(container, rows, pass);
+            var held = new VisualElement[rows.TotalCount];
+            rows.CopyTo(held);
+            foreach (var row in held)
+            {
+                var isTakenOut = !ReferenceEquals(LiveRows.ParentOf(row), container) && !IsRecorded(rows, pass, row);
+                if (isTakenOut) LeavePortal(null, row);
+                if (isTakenOut || IsOfOtherCode(row)) rows.Remove(row);
+            }
+            var next = 0;
+            foreach (var child in LiveRows.Of(container))
+            {
+                if (IsOfOtherCode(child))
+                {
+                    rows.Insert(next++, child, ClassifyIn(container, child));
+                    continue;
+                }
+                var at = pass.Placed.Contains(child) ? -1 : rows.PhysicalIndexOf(child);
+                if (at >= 0) next = at + 1;
             }
         }
 
@@ -2243,8 +2478,7 @@ namespace Velvet
             try
             {
                 parent.hierarchy.Sort(comparison);
-                rows.Clear();
-                Fill(rows, parent);
+                Refill(rows, parent);
             }
             finally
             {
@@ -2298,8 +2532,7 @@ namespace Velvet
                 if (!s_rows.TryGetValue(container, out var rows) || rows.Pending > 0) continue;
                 if (rows.Stale || (carried && rows.TotalCount != LiveCount(container)))
                 {
-                    rows.Clear();
-                    Fill(rows, container);
+                    Refill(rows, container);
                     continue;
                 }
                 if (keep != null && Agrees(rows, container, -1)) continue;
@@ -2307,8 +2540,7 @@ namespace Velvet
                 if (difference == null) continue;
                 UnityEngine.Debug.LogAssertion(
                     $"ContainerRows drifted from the live child list of '{container.name}' ({container.GetType().Name}): {difference}");
-                rows.Clear();
-                Fill(rows, container);
+                Refill(rows, container);
             }
             keep?.UnionWith(s_touched);
             s_touched.Clear();

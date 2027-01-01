@@ -144,7 +144,8 @@ namespace Velvet
             for (var i = 0; i < _poolReturns; i++) _ctx.PendingPoolReturns.Enqueue(returns[i]);
             for (var i = _unfinished; i < _pass.Unfinished.Count; i++)
             {
-                if (_pass.Unfinished[i].hierarchy.parent == null) created.Add(_pass.Unfinished[i].AsInstance());
+                var unfinished = _pass.Unfinished[i].AsInstance();
+                if (_ctx.HostConfig.ParentOf(unfinished).IsNone) created.Add(unfinished);
             }
         }
 
@@ -159,6 +160,10 @@ namespace Velvet
             CutTo(_pass.Unfinished, _unfinished);
             CutTo(_pass.Failures, _failures);
             CutTo(_pass.HeldCaptures, _heldCaptures);
+            foreach (var (container, (rows, _)) in _rows)
+            {
+                if (rows == null) ChildListWrites.NoteRowsOfOtherCodeIn(_pass, container);
+            }
             foreach (var (child, (had, parent)) in _parents)
             {
                 if (had) _pass.PendingParent[child] = parent;
