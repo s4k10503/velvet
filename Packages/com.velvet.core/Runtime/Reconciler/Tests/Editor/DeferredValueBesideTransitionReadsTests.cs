@@ -219,7 +219,8 @@ namespace Velvet.Tests
             var shown = ShownAfterEach(mode, "t=y>q=x>Tq=x>!");
 
             // Assert
-            Assert.That(shown.EndsWith("x/panel:y,x", StringComparison.Ordinal) ? s_started.FindAll(static key => key == "y").Count : -1, Is.EqualTo(1));
+            Assert.That(shown.EndsWith("x/panel:y,x", StringComparison.Ordinal) ? s_started.FindAll(static key => key == "y").Count : -1, Is.EqualTo(1),
+                shown + ", started: " + string.Join(" ", s_started));
         }
     }
 }
