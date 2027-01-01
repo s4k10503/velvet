@@ -29,6 +29,17 @@ namespace Velvet.TestUtilities.Rendering
             return new TestRenderer(mounted, host!, core!);
         }
 
+        /// <summary>
+        /// Mounts <paramref name="root"/> on a host of its own and renders it, as <see cref="FiberRenderer.Mount"/> does on
+        /// an element: for a case that mounts one root again, which the handle of a tree cannot.
+        /// </summary>
+        internal static void MountRoot(ComponentFiber root)
+        {
+            FiberRenderer.SetupRoot(root, static _ => new TestHost(new EventLog()), null, null);
+            FiberExecutionContext.Enter(root.Reconciler!.Context.BatchScheduler, root,
+                static mounted => FiberRenderer.RenderMountedWork(mounted, opensWave: true));
+        }
+
         internal TestHost Host { get; }
 
         /// <inheritdoc cref="TestHostScheduler.Act"/>

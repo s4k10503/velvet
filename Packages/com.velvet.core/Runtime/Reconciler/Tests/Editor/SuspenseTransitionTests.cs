@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 using Velvet.TestUtilities.Rendering;
 
@@ -240,36 +239,34 @@ namespace Velvet.Tests
         public void Given_ATransitionWhoseLaterSliceSuspendsARevealedPrimary_When_TheResourceResolves_Then_TheNewContentIsShown()
         {
             // Arrange
-            s_slicedTarget = new VisualElement();
-            using var mounted = V.Mount(new VisualElement(), V.Component(SlicedHostRender, key: "host"));
-            mounted.FlushEffectsForTest();
+            s_slicedTarget = TestNode.Container();
+            using var mounted = TestRenderer.Create(V.Component(SlicedHostRender, key: "host"));
+            mounted.Act();
+            mounted.Host.Passes.AsksPerSlice = 1;
             s_start.Invoke(() => s_setKey.Invoke(1));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            s_hostFiber.FlushStateWithTinyBudgetForTest();
+            while (!s_hostFiber.HasPendingReconcileWorkForTest() && mounted.Step())
+            {
+            }
             var readInTheFirstSlice = s_sources.Count != 0;
             for (var slices = 0; slices < 100 && s_hostFiber.HasPendingReconcileWorkForTest() && s_sources.Count == 0; slices++)
             {
-                FiberWorkLoop.ContinueReconcile(s_hostFiber);
+                mounted.Step();
             }
             var keptWhileSuspended = !readInTheFirstSlice && s_sources.Count == 1
-                && s_slicedTarget.DisplayedLabelTexts("|") == "value:0";
+                && s_slicedTarget.DisplayedTexts("|") == "value:0";
 
             s_readerKeys.Clear();
 
             // Act — the retry reads the key's resource again, and that read is settled too
             for (var settled = 0; settled < 3 && settled < s_sources.Count; settled++)
             {
-                s_sources[settled].TrySetResult(7);
-                mounted.FlushStateForTest();
-                s_hostFiber.DrainTimeSlicedReconcileForTest();
-                mounted.FlushStateForTest();
-                mounted.FlushEffectsForTest();
+                mounted.Act(() => s_sources[settled].TrySetResult(7));
             }
 
             // Assert — the retry renders the key the transition wrote, and never the one it replaced on the way. A pass
             // that did not suspend in a later slice with the primary kept, or that never shows the resolved content,
             // reads as a key no render can hold.
-            var keys = keptWhileSuspended && s_slicedTarget.DisplayedLabelTexts("|") == "value:7"
+            var keys = keptWhileSuspended && s_slicedTarget.DisplayedTexts("|") == "value:7"
                 ? string.Join(",", s_readerKeys.Distinct())
                 : "-1";
             Assert.That(keys, Is.EqualTo("1"));
@@ -366,7 +363,7 @@ namespace Velvet.Tests
         // The transition mounts rows ahead of a Portal holding the boundary, so the slices park among the rows and
         // the boundary is reached in a later one; the case reads whether it was.
         private const int SlicedRows = 30;
-        private static VisualElement s_slicedTarget;
+        private static TestNode s_slicedTarget;
         private static readonly List<int> s_readerKeys = new();
 
         [Component]
@@ -380,12 +377,17 @@ namespace Velvet.Tests
             var rows = key == 0 ? 0 : SlicedRows;
             var children = new VNode[rows + 1];
             for (var i = 0; i < rows; i++) children[i] = V.Label(text: "row-" + i, key: "row-" + i);
-            children[rows] = V.Portal(s_slicedTarget, key: "boundary", children: new VNode[]
+            children[rows] = new PortalNode
             {
-                V.Suspense(
-                    fallback: V.Label(text: "loading"),
-                    children: new VNode[] { V.Component(ReaderRender, key, key: "reader") }),
-            });
+                HostTarget = s_slicedTarget,
+                Key = "boundary",
+                Children = new VNode[]
+                {
+                    V.Suspense(
+                        fallback: V.Label(text: "loading"),
+                        children: new VNode[] { V.Component(ReaderRender, key, key: "reader") }),
+                },
+            };
             return V.Fragment(children: children);
         }
 

@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 using Velvet.TestUtilities.Rendering;
 
@@ -231,9 +230,8 @@ namespace Velvet.Tests
             // that, reusing the slot and taking the first-render branch both answer "seed" and the case
             // decides nothing.
             s_initialValueInput = "beta";
-            var root = new VisualElement();
             var fiber = FiberRenderer.CreateRoot(InitialValueDeferredRender);
-            FiberRenderer.Mount(fiber, root);
+            TestRenderer.MountRoot(fiber);
             FiberWorkLoop.FlushState(fiber);
             Assume.That(s_initialValueObserved, Is.EqualTo("beta"),
                 "Precondition: the transition committed, so the slot no longer holds initialValue");
@@ -241,7 +239,7 @@ namespace Velvet.Tests
             FiberRenderer.Unmount(fiber);
 
             // Act
-            FiberRenderer.Mount(fiber, root);
+            TestRenderer.MountRoot(fiber);
 
             // Assert — the render count rides along because the observed value survives the unmount, so a
             // remount that rendered nothing at all would report the first mount's answer as its own.

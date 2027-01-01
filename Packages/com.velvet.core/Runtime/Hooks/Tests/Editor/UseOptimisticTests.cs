@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 using Velvet.TestUtilities.Rendering;
 
@@ -515,10 +514,9 @@ namespace Velvet.Tests
             // so its settle reaches the remounted fiber only through a slot the unmount left enrolled
             s_passthrough = "base";
             var starter = FiberRenderer.CreateRoot(StarterRender);
-            FiberRenderer.Mount(starter, new VisualElement());
-            var root = new VisualElement();
+            TestRenderer.MountRoot(starter);
             var optimistic = FiberRenderer.CreateRoot(OptimisticRender);
-            FiberRenderer.Mount(optimistic, root);
+            TestRenderer.MountRoot(optimistic);
             var gate = new VelvetTaskCompletionSource();
             s_childStart.Invoke(async () =>
             {
@@ -527,7 +525,7 @@ namespace Velvet.Tests
             });
             FiberWorkLoop.FlushState(optimistic);
             FiberRenderer.Unmount(optimistic);
-            FiberRenderer.Mount(optimistic, root);
+            TestRenderer.MountRoot(optimistic);
             var afterRemount = s_observed;
             var rendersBefore = s_renderCount;
 
