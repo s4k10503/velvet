@@ -742,7 +742,7 @@ namespace Velvet.Tests
             var removals = RemovalsOf(static _ => FiberPortalRegistry.Register("host-removal-target", new VisualElement()));
 
             // Assert
-            Assert.That(removals, Is.EqualTo("TearDown:held ReleaseTarget:first Release:held"));
+            Assert.That(removals, Is.EqualTo("ReleaseTarget:first TearDown:held Release:held"));
         }
 
         [Component]

@@ -275,7 +275,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base schedules a next slice each time a resume leaves work pending. Drop
-        // `ScheduleNextSlice(mountPoint.Element(), fiber);` and the tick finds nothing registered by the slices before it. A
+        // `ScheduleNextSlice(fiber);` and the tick finds nothing registered by the slices before it. A
         // slice run by hand stands in for the one the parked pass's own registration would have run, so the case
         // does not also depend on that registration.
         [Test]
@@ -297,6 +297,30 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(host.Root.childCount, Is.EqualTo(400));
+        }
+
+        [Test]
+        public void Given_AParkedPassOfAComponentAtTheTopOfAPortal_When_ThePanelSchedulerTicks_Then_TheResumesCommitTheList()
+        {
+            // Arrange
+            using var host = new HeadlessEditorPanelHost();
+            var root = new VisualElement();
+            var target = new VisualElement();
+            host.Root.Add(root);
+            host.Root.Add(target);
+            s_flatListCount = 3;
+            using var mounted = V.Mount(root,
+                V.Portal(target, children: new VNode[] { V.Component(FlatListRender, key: "list") }));
+            var fiber = s_flatListFiber;
+            s_flatListCount = 400;
+            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            fiber.FlushStateWithTinyBudgetForTest();
+
+            // Act
+            DriveTheSchedulerUntilTheCommit(host, fiber);
+
+            // Assert
+            Assert.That(target.childCount, Is.EqualTo(400));
         }
 
         // The bound ends a run whose slices stop being scheduled, which the assertion then reads as uncommitted.

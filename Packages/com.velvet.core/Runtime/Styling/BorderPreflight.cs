@@ -137,7 +137,7 @@ namespace Velvet
             {
                 SnappedBorderSheets.FollowRootOf(element);
             }
-            // An element that left the panel and came back (a keyed move) shows its colours again at once.
+            // An element that left the panel and came back shows its colours again at once.
             if (state.Detached)
             {
                 state.Detached = false;

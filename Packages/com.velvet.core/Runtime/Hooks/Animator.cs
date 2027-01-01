@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -136,12 +135,16 @@ namespace Velvet
         /// <summary>True once every value has reached its last keyframe.</summary>
         public bool IsFinished { get; private set; }
 
-        /// <summary>True once <see cref="Stop"/> or <see cref="Cancel"/> ended it, or its scope unmounted.</summary>
+        /// <summary>
+        /// True once <see cref="Stop"/> or <see cref="Cancel"/> ended it, its scope unmounted, or the last of its values ended
+        /// where a play of an element's Motion, or a later call, had taken one of them.
+        /// </summary>
         public bool IsStopped { get; private set; }
 
         /// <summary>
         /// Completes when the animation finishes (Framer's <c>finished</c>). It never settles once <see cref="Stop"/> or
-        /// <see cref="Cancel"/> ends the animation first, as Framer's promise does not.
+        /// <see cref="Cancel"/> ends the animation first, or something else takes one of its values (<see cref="IsStopped"/>),
+        /// as Framer's promise does not.
         /// </summary>
         public VelvetTask Finished => _done.Task;
 
@@ -172,9 +175,10 @@ namespace Velvet
                 return;
             }
             IsStopped = true;
-            if (restore)
+            foreach (var track in _tracks)
             {
-                foreach (var track in _tracks) track.Restore();
+                if (restore) track.Restore();
+                track.Leave();
             }
             _thens.Clear();
         }
@@ -195,6 +199,12 @@ namespace Velvet
             {
                 return false;
             }
+            if (_tracks.Exists(track => track.IsTaken))
+            {
+                Stop();
+                return true;
+            }
+            foreach (var track in _tracks) track.Leave();
             IsFinished = true;
             _done.TrySetResult();
             var thens = _thens.ToArray();
@@ -250,6 +260,7 @@ namespace Velvet
         {
             var tracks = new List<ScopedTrack>();
             var end = ScopedTimeline.Place(sequence, ElementsOf, tracks, kind);
+            ScopedTrack.Claim(tracks);
             var controls = new AnimateControls(tracks, end);
             if (!controls.Tick(0f))
             {
@@ -383,7 +394,7 @@ namespace Velvet
             => (entry.DelaySec ?? 0f) != 0f ? entry.DelaySec!.Value : transition.DelaySec;
 
 #pragma warning disable CS8524 // no discard arm: a new channel has to say which property names it
-        private static StyleLonghand LonghandOf(AnimateChannel channel) => channel switch
+        internal static StyleLonghand LonghandOf(AnimateChannel channel) => channel switch
         {
             AnimateChannel.Opacity => StyleLonghand.Opacity,
             AnimateChannel.X => StyleLonghand.Translate,
@@ -392,21 +403,6 @@ namespace Velvet
             AnimateChannel.Rotate => StyleLonghand.Rotate,
         };
 #pragma warning restore CS8524
-    }
-
-    // The translate an element's x and y tracks compose into one inline value.
-    internal sealed class ScopedPose
-    {
-        private static readonly ConditionalWeakTable<VisualElement, ScopedPose> s_poses = new();
-
-        public float X;
-        public float Y;
-
-        public static ScopedPose Of(VisualElement element) => s_poses.GetValue(element, static e =>
-        {
-            var shown = e.resolvedStyle.translate;
-            return new ScopedPose { X = float.IsNaN(shown.x) ? 0f : shown.x, Y = float.IsNaN(shown.y) ? 0f : shown.y };
-        });
     }
 
     // One value of one element over a stretch of the timeline.
@@ -439,6 +435,9 @@ namespace Velvet
         private readonly bool _easesWholeRun;
         private bool _begun;
         private float _initial;
+        private float _rest;
+        private int _takes;
+        private (double Sec, float Value)? _last;
 
         public ScopedTrack(VisualElement element, AnimateChannel channel, float[] keys, StyleTransitionConfig? transition,
             double startSec, ScopedTimeline.Kind kind)
@@ -488,6 +487,30 @@ namespace Velvet
         }
 
         public double EndSec => _startSec + _totalSec;
+
+        // Whether a play of the element's Motion, or a later call, has taken the value.
+        public bool IsTaken
+        {
+            get
+            {
+                var values = ScopedValues.Of(_element);
+                return _takes != values.TakesOf(_channel) || values.HasLost(_channel);
+            }
+        }
+
+        // Takes each value of tracks, all of one call, from what moved it.
+        public static void Claim(List<ScopedTrack> tracks)
+        {
+            var claims = new Dictionary<(VisualElement, AnimateChannel), int>();
+            foreach (var track in tracks)
+            {
+                if (!claims.TryGetValue((track._element, track._channel), out var takes))
+                {
+                    claims[(track._element, track._channel)] = takes = ScopedValues.Of(track._element).Claim(track._channel);
+                }
+                track._takes = takes;
+            }
+        }
 
         // Whether Framer runs the value on the Web Animations API (supportsBrowserAnimation): opacity, the one AnimateChannel
         // accelerated-values.ts names, unless a single call's repeat keeps it off (MotionRepeat.KeepsWebAnimations) or its
@@ -546,6 +569,10 @@ namespace Velvet
         public bool HasEnded(double timeSec)
         {
             var local = timeSec - _startSec;
+            if (IsTaken)
+            {
+                return true;
+            }
             if (!float.IsPositiveInfinity(_passSec))
             {
                 return local >= _totalSec;
@@ -586,6 +613,7 @@ namespace Velvet
         private void Begin()
         {
             _begun = true;
+            _rest = Read();
             if (_keys.Length == 1)
             {
                 _keys = new[] { Read(), _keys[0] };
@@ -604,15 +632,28 @@ namespace Velvet
             {
                 Begin();
             }
-            Write(ValueAt(local));
+            if (IsTaken)
+            {
+                return;
+            }
+            var value = ValueAt(local);
+            var velocity = _last is { } last && local > last.Sec ? (float)((value - last.Value) / (local - last.Sec)) : 0f;
+            _last = (local, value);
+            Write(value, velocity, moving: !HasEnded(timeSec));
         }
 
         public void Restore()
         {
-            if (_begun)
+            if (_begun && !IsTaken)
             {
-                Write(_initial);
+                Write(_initial, 0f, moving: false);
             }
+        }
+
+        // Leaves the value where it is.
+        public void Leave()
+        {
+            if (!IsTaken) ScopedValues.Of(_element).Settle(_channel);
         }
 
         private float ValueAt(double local)
@@ -669,16 +710,27 @@ namespace Velvet
             return _channel switch
             {
                 AnimateChannel.Opacity => shown.opacity,
-                AnimateChannel.X => ScopedPose.Of(_element).X,
-                AnimateChannel.Y => ScopedPose.Of(_element).Y,
+                AnimateChannel.X => ScopedValues.Of(_element).ValueOf(AnimateChannel.X) ?? OrZero(shown.translate.x),
+                AnimateChannel.Y => ScopedValues.Of(_element).ValueOf(AnimateChannel.Y) ?? OrZero(shown.translate.y),
                 AnimateChannel.Scale => shown.scale.value.x,
                 AnimateChannel.Rotate => shown.rotate.angle.ToDegrees(),
             };
 #pragma warning restore CS8524
         }
 
-        private void Write(float value)
+        private static float OrZero(float shown) => float.IsNaN(shown) ? 0f : shown;
+
+        private void Write(float value, float velocity, bool moving)
         {
+            var values = ScopedValues.Of(_element);
+            var fed = values.Feed(_element, _channel, value, moving ? velocity : 0f);
+            if (fed)
+            {
+                values.Write(_channel, value, velocity, _rest, moving);
+                return;
+            }
+            if (_channel is AnimateChannel.X or AnimateChannel.Y) HoldOtherAxis(values);
+            values.Write(_channel, value, velocity, _rest, moving);
             switch (_channel)
             {
                 case AnimateChannel.Opacity:
@@ -686,7 +738,8 @@ namespace Velvet
                     break;
                 case AnimateChannel.X:
                 case AnimateChannel.Y:
-                    WriteTranslate(value);
+                    _element.style.translate = new Translate(new Length(values.ValueOf(AnimateChannel.X)!.Value),
+                        new Length(values.ValueOf(AnimateChannel.Y)!.Value));
                     break;
                 case AnimateChannel.Scale:
                     AuthoredTransform.SetScale(_element, new Scale(new Vector2(value, value)));
@@ -697,12 +750,14 @@ namespace Velvet
             }
         }
 
-        private void WriteTranslate(float value)
+        // The inline translate writes both axes, so the one no track has moved is written where it is shown.
+        private void HoldOtherAxis(ScopedValues values)
         {
-            var pose = ScopedPose.Of(_element);
-            if (_channel == AnimateChannel.X) pose.X = value;
-            else pose.Y = value;
-            _element.style.translate = new Translate(new Length(pose.X), new Length(pose.Y));
+            var other = _channel == AnimateChannel.X ? AnimateChannel.Y : AnimateChannel.X;
+            if (values.ValueOf(other) != null) return;
+            var shown = _element.resolvedStyle.translate;
+            var at = OrZero(other == AnimateChannel.X ? shown.x : shown.y);
+            values.Write(other, at, 0f, at, moving: false);
         }
     }
 }
