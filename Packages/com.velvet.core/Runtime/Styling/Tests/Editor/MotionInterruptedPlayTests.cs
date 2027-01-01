@@ -141,7 +141,7 @@ namespace Velvet.Tests
             };
             return V.Motion(name: "app-parent", variants: parent, initial: initial, animate: label, transition: orchestration,
                 enterOnMount: initial != null,
-                children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
+                children: new VNode[] { V.Motion(name: "b", className: s_className, variants: s_poses, transition: s_transition) });
         }
 
         // A Motion created, and its enter with it, ahead of its insertion into the tree.
@@ -5765,7 +5765,7 @@ namespace Velvet.Tests
         // Motion's own className names and this reddens: the position falls to relative.
         [Test]
         public void Given_APoseNamingAClassOfTheMotionsOwn_When_ThePlayAwayFromItWaits_Then_TheKeywordOfTheClassStays(
-            [Values(Play.Enter, Play.Exit)] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
             AttachSheet(".app-lifted { position: absolute; letter-spacing: 10px; }");
@@ -5993,6 +5993,65 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That($"{before:0.0} then {Second.resolvedStyle.opacity:0.0}", Is.EqualTo("0.2 then 0.5"));
+        }
+
+        // b, leaving as s_setShown says.
+        [Component(Compiler = false)]
+        private static VNode GesturedLeaving()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.AnimatePresence(children: shown
+                ? new VNode[]
+                {
+                    V.Motion(key: "b", name: "b", variants: s_poses, animate: "visible", exit: "gone", transition: s_transition,
+                        enterOnMount: false, whileHoverClass: s_gesture),
+                }
+                : Array.Empty<VNode>());
+        }
+
+        // blur: of no channel a driver has, which so lands with the exit's pose.
+        [Test]
+        public void Given_AHoveredMotion_When_ItExitsToAnInlineValueOfAPose_Then_ItGoesFromTheHoversToTheExits(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values] bool blur)
+        {
+            // Arrange
+            s_gesture = blur ? "blur-[16px]" : "opacity-[0.5]";
+            s_poses = Poses("", "opacity-[1] blur-[0px]", blur ? "opacity-[1] blur-[8px]" : "opacity-[0] blur-[0px]", Exit(type));
+            MountAtRest(GesturedLeaving);
+            var element = Second;
+            Send<PointerOverEvent>(element);
+            Frame(2000);
+            var hovered = blur ? Blur(element) / 16f : element.resolvedStyle.opacity / 0.5f;
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(950);
+
+            // Assert — NaN where the hover did not show.
+            var shown = blur ? Blur(element) - 8f : element.resolvedStyle.opacity;
+            Assert.That(Math.Abs(hovered - 1f) < 1e-3f ? shown / (blur ? 8f : 0.5f) : float.NaN, Is.EqualTo(0f).Within(0.2f));
+        }
+
+        [TestCase("", "app-soft")]
+        [TestCase("app-soft", "")]
+        public void Given_AMotionBlurredOnAFilterTransitionOfItsOwn_When_APoseWhoseClassBlursItMoreComesOrGoes_Then_ItGoesFromTheOneToTheOther(
+            string from, string to)
+        {
+            // Arrange
+            AttachSheet(".app-soft { filter: blur(10px); }");
+            (s_className, s_transition) = ("blur-[2px] transition-filter duration-1000 ease-linear", StyleTransitionConfig.None);
+            s_poses = Poses(from, to, "");
+            MountAtRest(Gestured);
+
+            // Act
+            SetLabel("visible");
+            Frame(500);
+
+            // Assert
+            Assert.That(Blur(Second), Is.EqualTo(6f).Within(0.4f));
         }
 
         // b, whose change of pose a sibling that never loads gives up.

@@ -4635,7 +4635,35 @@ namespace Velvet
                 }
                 return;
             }
+            if (LeavesFilterToARule(map))
+            {
+                StyleFilterTransitionDriver.GiveWay(element);
+                return;
+            }
             WriteComposedFilter(element, functions);
+        }
+
+        // Whether the element has filter utilities and a rule outranks every one.
+        private static bool LeavesFilterToARule(LayerMap map)
+        {
+            var outranked = false;
+            foreach (var property in s_filterSet)
+            {
+                if (!map.TryGetValue(property, out var layers)) continue;
+                if (layers.Count == 0) continue;
+                if (FilterLayers(map, property) != null) return false;
+                outranked = true;
+            }
+            if (map.Customs == null) return outranked;
+            var floor = FilterFloor(map, ArbitraryProperty.FilterCustom);
+            foreach (var (_, stack) in map.Customs)
+            {
+                var top = TopAcceptedLayer(stack);
+                if (top < 0) continue;
+                if (stack.Keys[top] > floor) return false;
+                outranked = true;
+            }
+            return outranked;
         }
 
         private static void WriteComposedFilter(VisualElement element, List<FilterFunction>? functions)

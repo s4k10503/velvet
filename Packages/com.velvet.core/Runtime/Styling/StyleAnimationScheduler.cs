@@ -1143,13 +1143,31 @@ namespace Velvet
             {
                 TakeOff(element, pending.FromClasses, pending.ToClasses!);
                 PutBackWithheld(element, pending);
-                StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, priority, Context,
-                    realiseInline: realiseInline);
+                AddPose(element, pending.ToClasses!, priority, realiseInline, pending.IsExit && pending.RestingClasses != null);
                 LetGoOfValues(element, pending);
                 pending.Hold?.EndAtSwap(host);
                 RunOnSwap(pending);
             }
             ReassertRunning(element);
+        }
+
+        // variantExit: an exit to a pose of the Motion's own, whose inline values PlanInlineExit writes at the pose's rank,
+        // beneath a gesture state's. They show at the exit's, but for what the exit's pin decides.
+        private void AddPose(VisualElement element, string[] classes, long priority, bool realiseInline, bool variantExit)
+        {
+            if (!variantExit)
+            {
+                StyleAnimationClassUtils.AddClasses(element, classes, priority, Context, realiseInline: realiseInline);
+                return;
+            }
+            string[] left;
+            using (StyleThemeTokens.Use(Context, element)) left = PresencePopLayoutPin.LeftOf(element, classes);
+            if (left.Length < classes.Length)
+            {
+                StyleAnimationClassUtils.AddClasses(element, Array.FindAll(classes, cls => Array.IndexOf(left, cls) < 0),
+                    priority, Context);
+            }
+            StyleAnimationClassUtils.AddClasses(element, left, priority, Context, realiseInline: true);
         }
 
         // Has UI Toolkit run what the pose about to land moves for the play's own duration, back to where a running
@@ -1429,8 +1447,9 @@ namespace Velvet
                 {
                     TakeOff(element, Array.FindAll(other, cls => Array.IndexOf(shown, cls) < 0 && Moved(cls)), shown);
                 }
-                StyleAnimationClassUtils.AddClasses(element, Rewritten(shown, shownBefore),
-                    StyleLayerPriority.PlayOf(_pendingExits.ContainsKey(element)), Context, realiseInline: !variant);
+                var exits = _pendingExits.ContainsKey(element);
+                AddPose(element, Rewritten(shown, shownBefore), StyleLayerPriority.PlayOf(exits), realiseInline: !variant,
+                    variantExit: variant && exits && !pending.ShowsFromClasses);
             });
             pending.HeldValues?.Write(element);
             DrawOver(element, pending);
@@ -1642,8 +1661,8 @@ namespace Velvet
             LandUnkept(element, moved);
             using var batch = new StyleSwapBatch(element, Context);
             TakeOff(element, play.FromClasses, play.ToClasses);
-            StyleAnimationClassUtils.AddClasses(element, play.ToClasses,
-                plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context);
+            AddPose(element, play.ToClasses, plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base,
+                realiseInline: false, variantExit: plays && play.IsExit && play.RestingClasses != null);
             play.OnSwap?.Invoke();
             return play.FromClasses;
         }

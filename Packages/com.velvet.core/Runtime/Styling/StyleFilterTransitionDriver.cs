@@ -36,7 +36,7 @@ namespace Velvet
         public List<FilterFunction>? Target;
         // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they compose to.
         public bool Swapping;
-        public (List<FilterFunction>? To, bool Deferred) Swapped;
+        public (List<FilterFunction>? To, bool Deferred, bool GivesWay) Swapped;
         // Whether the running tween goes by a WaitingTiming, whatever the element's transition lists say.
         public bool Waited;
         // Of the play the filter was last put under: the value it gives, and what times a change back to that value.
@@ -181,10 +181,43 @@ namespace Velvet
                 return;
             }
             b.Swapping = false;
-            if (b.Swapped.Deferred && !TryStartOrRedirect(element, b.Swapped.To, timing))
+            if (!b.Swapped.Deferred) return;
+            if (b.Swapped.GivesWay)
+            {
+                GiveWay(element);
+            }
+            else if (!TryStartOrRedirect(element, b.Swapped.To, timing))
             {
                 StyleFilterEngineWrite.Write(element, b.Swapped.To);
             }
+        }
+
+        private static bool Defers(StyleFilterTransitionBinding? b, List<FilterFunction>? to, bool givesWay)
+        {
+            if (b == null) return false;
+            if (!b.Swapping) return false;
+            b.Swapped = (to, !StyleFilterEngineWrite.TransitionsWithheld, givesWay);
+            return b.Swapped.Deferred;
+        }
+
+        // Leaves the filter to the stylesheet rule that outranks every utility of the element, whose value only the style
+        // pass knows, and the change to it to the engine.
+        internal static void GiveWay(VisualElement element)
+        {
+            if (s_bindings.TryGetValue(element, out var b))
+            {
+                if (Defers(b, null, givesWay: true)) return;
+                Cancel(b);
+            }
+            StyleFilterEngineWrite.Uncover(element);
+        }
+
+        // What a change starts from: the inline list, or where there is none, what a rule or the engine's transition shows.
+        private static List<FilterFunction>? Shown(VisualElement element)
+        {
+            if (element.style.filter.value is { } inline) return inline;
+            var shown = element.resolvedStyle.filter?.ToList();
+            return shown?.Count > 0 ? shown : null;
         }
 
         // The write hook, called from ApplyCombinedFilter with the freshly composed target list (null = clear).
@@ -193,12 +226,7 @@ namespace Velvet
         internal static bool TryStartOrRedirect(VisualElement element, List<FilterFunction>? to, WaitingTiming? waiting = null)
         {
             s_bindings.TryGetValue(element, out var bound);
-            if (bound is { Swapping: true })
-            {
-                var deferred = !StyleFilterEngineWrite.TransitionsWithheld;
-                bound.Swapped = (to, deferred);
-                if (deferred) return true;
-            }
+            if (Defers(bound, to, givesWay: false)) return true;
             // The value a running tween heads for is no change to it: it runs on, and its frame is written back over
             // whatever the element shows now.
             if (bound?.Scheduled != null && SameList(bound.Target, to))
@@ -227,8 +255,9 @@ namespace Velvet
                 && Times(element, clock, waiting, out durationMs, out delayMs, out easing);
             // Read the CURRENT applied list as the from-side. During an in-flight tween this is last frame's
             // interpolated list, so a redirect starts from where the eye is — not the tween's original start.
+            var from = Shown(element);
             if (!runs || ChangeIsDiscrete(element.style.filter.value, element.resolvedStyle.filter, to)
-                || !TryBuildChannels(element.style.filter.value, to, out channels))
+                || !TryBuildChannels(from, to, out channels))
             {
                 // Nothing runs for the tween, or the change does not interpolate: a discrete instant write.
                 if (bound != null)
@@ -253,7 +282,7 @@ namespace Velvet
             // Transitions' reversing shortening, whose factor is the running tween's eased output weighted by that
             // tween's own factor, and which shortens the duration and a negative delay.
             var factor = 1f;
-            var adjustedStart = Copy(element.style.filter.value);
+            var adjustedStart = Copy(from);
             if (bound?.Scheduled != null && SameList(bound.AdjustedStart, to))
             {
                 var eased = Eased(bound, Progress(bound));
@@ -272,6 +301,8 @@ namespace Velvet
             {
                 (b.DurationSec, b.DelaySec, b.Easing, b.Curve) = given;
             }
+            // The engine's transition of a rule's filter would go on over the frames.
+            if (element.style.filter.value == null) MotionSlotContext.CancelNativeTransition(element, StyleLonghand.Filter);
             // Write the start frame now so there is no one-frame flash of the pre-change value.
             ApplyFrame(element, b, Progress(b));
             // Reuse a running tick — resetting StartTime/Channels/Target redirects it in place (the tick reads

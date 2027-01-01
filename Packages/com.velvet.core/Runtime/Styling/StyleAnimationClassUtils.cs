@@ -17,9 +17,9 @@ namespace Velvet
     // so a play's gap-*, shadow-* or skew-* applies while the play shows it. A bracket value a preset play shows
     // (realiseInline) is applied as an inline layer at the play's priority beside its list entry. A Motion's own
     // poses leave theirs to the reconciler's inline hold (FiberNodePatcher.HoldInlineForEnter, PlanInlineExit),
-    // which writes them at the base priority. A theme class (StyleThemeClass) is on no class list, so a play puts none
-    // there either: a preset play shows what the class resolves to on the element, and a Motion's own pose leaves it to
-    // that hold.
+    // which writes them at the base priority; an exit's show at the exit's besides (StyleAnimationScheduler.AddPose). A
+    // theme class (StyleThemeClass) is on no class list, so a play puts none there either: a preset play shows what the
+    // class resolves to on the element, and a Motion's own pose leaves it to that hold.
     internal static class StyleAnimationClassUtils
     {
         // The bracket values each element shows as an inline layer for a play, by the class each came from, so only a
