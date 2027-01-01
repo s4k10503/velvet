@@ -62,6 +62,26 @@ namespace Velvet
             _playbackOrigin = _playbackOrigin,
         };
 
+        private const float InstantPassSec = 0.0001f;
+
+        private StyleTransitionConfig? _passing;
+
+        // The config with a pass a driver can run in place of one of no duration, where the repeat waits between passes.
+        // Framer shows the target through such a pass whichever way time runs, so a reversed one is a loop, but for
+        // the from-pose an odd repeat ends on.
+        internal StyleTransitionConfig Passing
+        {
+            get
+            {
+                if (Type == TransitionType.Spring || DurationSec != 0f || Repeat == 0f || RepeatDelaySec == 0f) return this;
+                if (_passing != null) return _passing;
+                var turnsBack = RepeatType == TransitionRepeatType.Reverse && Repeat % 2f == 1f;
+                return _passing = Copy(InstantPassSec, Easing, ExitEasing, DelaySec, turnsBack ? 1f : Repeat, _defined,
+                    RepeatType == TransitionRepeatType.Reverse && !turnsBack ? TransitionRepeatType.Loop : RepeatType,
+                    turnsBack ? RepeatDelaySec * Repeat : RepeatDelaySec);
+            }
+        }
+
         /// <summary>USS class string for the initial enter state. Use the parsed array <see cref="EnterFromClasses"/> at runtime.</summary>
         internal string? EnterFromClass
         {
@@ -551,7 +571,7 @@ namespace Velvet
         internal StyleTransitionConfig WithoutRepeat() => Copy(_durationSec, Easing, ExitEasing, DelaySec, 0f, _defined);
 
         private StyleTransitionConfig Copy(float? durationSec, EasingMode easing, EasingMode? exitEasing, float delaySec,
-            float repeat, bool defined)
+            float repeat, bool defined, TransitionRepeatType? repeatType = null, float? repeatDelaySec = null)
         {
             return new StyleTransitionConfig
             {
@@ -564,8 +584,7 @@ namespace Velvet
                 ExitEasing = exitEasing,
                 DelaySec = delaySec,
                 // Passed through unchanged: a copy's callers choose only the top-level timing and the repeat count,
-                // not per-property overrides, the child-orchestration knobs, the spring model, the repeat's type and
-                // delay, or the transition a layoutId move takes.
+                // not per-property overrides, the child-orchestration knobs, the spring model, or the transition a layoutId move takes.
                 PropertyOverrides = PropertyOverrides,
                 Layout = Layout,
                 StaggerChildrenSec = StaggerChildrenSec,
@@ -585,8 +604,8 @@ namespace Velvet
                 ExitBezier = ExitBezier,
                 ExitSpring = ExitSpring,
                 Repeat = repeat,
-                RepeatType = RepeatType,
-                RepeatDelaySec = RepeatDelaySec,
+                RepeatType = repeatType ?? RepeatType,
+                RepeatDelaySec = repeatDelaySec ?? RepeatDelaySec,
                 // Class names are identical, so share the parsed arrays (avoids re-parsing).
                 _enterFromClasses = _enterFromClasses,
                 _enterToClasses = _enterToClasses,
