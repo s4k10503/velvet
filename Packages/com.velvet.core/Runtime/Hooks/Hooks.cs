@@ -2213,6 +2213,7 @@ namespace Velvet
                 }
             }
 
+            resource.WantIn(FiberWorkLoop.RenderLane);
             switch (resource.Status)
             {
                 case FiberAsyncResourceStatus.Success:

@@ -429,8 +429,9 @@ namespace Velvet
                 }
                 foreach (var (fiber, lanes) in _writes.Renders)
                 {
-                    var inTransition = lanes.Contains(FiberUpdatePriority.Transition) || lanes.Contains(FiberUpdatePriority.DeferredValue);
-                    fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, inTransition);
+                    var background = lanes;
+                    background.RetainAll(FiberLane.BackgroundLanesOf(FiberLane.Hidden));
+                    fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, background);
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, lanes);
                 }
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();

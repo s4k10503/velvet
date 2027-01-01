@@ -419,7 +419,8 @@ namespace Velvet
         private Dictionary<int, IFiberAsyncResource>? _stashedAsync;
 
         // Resources out of their slot by index: Replaced, where the render that asked for another is yet to be kept or
-        // given up, and otherwise asked for by a render that was given up, whose retry takes its own back.
+        // given up, and otherwise asked for by a render that was given up, whose retry takes its own back, or moved from the
+        // stash by a resource of another lane.
         private List<(int Index, IFiberAsyncResource Resource, bool Replaced)>? _setAsideAsync;
 
         // Replaces the slot's resource, which presented another key than the one now asked for. Returns the resource of
@@ -440,7 +441,8 @@ namespace Velvet
             if (existing != null && WaitsForALaterRender(existing, renderLane)
                 && existing.Status == FiberAsyncResourceStatus.Pending)
             {
-                Replace(index, stashed);
+                if (stashed != null && stashed.IsWantedBeside(existing.WantedIn)) SetAside(index, stashed, replaced: false);
+                else Replace(index, stashed);
                 stashed = existing;
             }
             else
@@ -463,21 +465,24 @@ namespace Velvet
 
         private void Replace(int index, IFiberAsyncResource? resource)
         {
-            if (resource != null) (_setAsideAsync ??= new()).Add((index, resource, Replaced: true));
+            if (resource != null) SetAside(index, resource, replaced: true);
         }
 
-        // Whether the retry of a render behind this one is to take the resource back: a transition's or a deferred value's
-        // behind an update's render, and a transition's behind a deferred value's, which leaves the transition's updates.
+        private void SetAside(int index, IFiberAsyncResource resource, bool replaced)
+            => (_setAsideAsync ??= new()).Add((index, resource, replaced));
+
+        // Whether the retry of another render is to take the resource back: a transition's or a deferred value's, where this
+        // one is not of that lane.
         private static bool WaitsForALaterRender(IFiberAsyncResource resource, FiberUpdatePriority renderLane)
-            => resource.StartedIn >= FiberUpdatePriority.Transition
-                && (renderLane < FiberUpdatePriority.Transition
-                    || (renderLane == FiberUpdatePriority.DeferredValue && resource.StartedIn == FiberUpdatePriority.Transition));
+            => resource.IsWantedBeside(FiberLane.BackgroundLanesOf(renderLane));
 
         private void DisposeSetAside(int index, FiberUpdatePriority renderLane)
         {
+            var lanes = FiberLane.BackgroundLanesOf(renderLane);
+            if (_stashedAsync != null && _stashedAsync.TryGetValue(index, out var stashed)) stashed.LetGo(lanes);
             _setAsideAsync?.RemoveAll(aside =>
             {
-                if (aside.Index != index || (!aside.Replaced && WaitsForALaterRender(aside.Resource, renderLane))) return false;
+                if (aside.Index != index || (!aside.Resource.LetGo(lanes) && !aside.Replaced)) return false;
                 aside.Resource.Dispose();
                 return true;
             });
@@ -1310,6 +1315,9 @@ namespace Velvet
         /// time-sliced path and expands them on resume.
         /// </summary>
         internal FiberUpdatePriority PendingReconcileLane { get; set; } = FiberUpdatePriority.Normal;
+
+        /// <summary>What a resume restores <c>FiberWorkLoop.HiddenLanes</c> to, as <see cref="PendingReconcileLane"/>.</summary>
+        internal HiddenLanes PendingReconcileHiddenLanes { get; set; }
 
         /// <summary>Sentinel indicating whether the asynchronous effect flush has been scheduled via schedule.Execute.</summary>
         internal bool EffectFlushScheduled { get; set; }

@@ -42,6 +42,15 @@ namespace Velvet
         internal static bool IsOfATransition(FiberUpdatePriority lane)
             => lane is FiberUpdatePriority.Transition or FiberUpdatePriority.DeferredValue;
 
+        // The lanes of React's transition lanes that a render of the lane commits the work of.
+        internal static FiberLaneSet BackgroundLanesOf(FiberUpdatePriority lane)
+        {
+            var lanes = default(FiberLaneSet);
+            if (lane is FiberUpdatePriority.Transition or Hidden) lanes.Add(FiberUpdatePriority.Transition);
+            if (lane is FiberUpdatePriority.DeferredValue or Hidden) lanes.Add(FiberUpdatePriority.DeferredValue);
+            return lanes;
+        }
+
         internal static bool IsExpired(ComponentFiber fiber, FiberUpdatePriority lane)
         {
             var pendingSince = lane switch

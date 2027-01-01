@@ -92,6 +92,32 @@ namespace Velvet.Tests
             return V.Div();
         }
 
+        [Component(Compiler = false)]
+        private static VNode DeferringHost()
+            => V.Div(children: V.Activity(ActivityMode.Hidden, new VNode[] { V.Component(DefersItsRows, key: "hidden") }));
+
+        [Component(Compiler = false)]
+        private static VNode DefersItsRows()
+        {
+            var (value, set) = Hooks.UseState(0);
+            s_setHidden = set;
+            var deferred = Hooks.UseDeferredValue(value, 0);
+            var rows = new VNode[Rows];
+            for (var i = 0; i < Rows; i++)
+            {
+                rows[i] = V.Div(key: "row" + i, children: deferred == 0 ? V.Div() : V.Component(RowThatDefers, i, key: "row"));
+            }
+            return V.Fragment(rows);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RowThatDefers(int index)
+        {
+            s_log.Add("row" + index + ":" + Hooks.UseDeferredValue("value", "initial"));
+            Busy();
+            return V.Div();
+        }
+
         private static void Busy()
         {
             var watch = Stopwatch.StartNew();
@@ -210,6 +236,22 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(" ", s_log), Is.EqualTo("row0"));
+        }
+
+        [Test]
+        public void Given_AHiddenRenderOfADeferredValue_When_ItGoesOnInLaterFrames_Then_EachRowItMountsTakesItsValueAtOnce()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Component(DeferringHost));
+            Frames(8);
+            s_log.Clear();
+            s_setHidden.Invoke(1);
+
+            // Act
+            Frames(12);
+
+            // Assert
+            Assert.That(string.Join(" ", s_log), Is.EqualTo("row0:value row1:value row2:value row3:value"));
         }
 
         // The hidden tier's work reads as queued that many seconds ago.

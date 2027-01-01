@@ -16,7 +16,8 @@ namespace Velvet.Tests
         {
             public FiberAsyncResourceStatus Status { get; init; } = FiberAsyncResourceStatus.Pending;
             public object ResourceKey { get; init; } = "fake";
-            public FiberUpdatePriority StartedIn { get; init; }
+            public FiberUpdatePriority StartedIn { init => WantedIn = FiberLane.BackgroundLanesOf(value); }
+            public FiberLaneSet WantedIn { get; set; }
             public System.Action? OnCompleted { get; set; }
             public int Disposals { get; private set; }
 
@@ -134,6 +135,59 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(stashed.Disposals, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AStashedResourceOfADeferredValue_When_ATransitionsRenderAsksForAnotherKey_Then_ItIsNotDisposed()
+        {
+            // Arrange
+            var fiber = new ComponentFiber();
+            var stashed = new FakeResource { ResourceKey = "a", StartedIn = FiberUpdatePriority.DeferredValue };
+            Stash(fiber)[0] = stashed;
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
+
+            // Act
+            fiber.RestoreOrRetireAsync<int>(0, new FakeResource { ResourceKey = "b" }, "c");
+
+            // Assert
+            Assert.That(stashed.Disposals, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AStashedResourceOfADeferredValue_When_ATransitionsIsStashedInItsPlace_Then_TheDeferredRenderTakesItBack()
+        {
+            // Arrange
+            var fiber = new ComponentFiber();
+            var stashed = new FiberAsyncResource<int>("a") { StartedIn = FiberUpdatePriority.DeferredValue };
+            Stash(fiber)[0] = stashed;
+            fiber.RestoreOrRetireAsync<int>(
+                0, new FakeResource { ResourceKey = "b", StartedIn = FiberUpdatePriority.Transition }, "c");
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.DeferredValue;
+
+            // Act
+            var restored = fiber.RestoreOrRetireAsync<int>(0, new FakeResource { ResourceKey = "c" }, "a");
+
+            // Assert
+            Assert.That(restored, Is.SameAs(stashed));
+        }
+
+        [Test]
+        public void Given_AResourceATransitionAndADeferredValueAskedFor_When_BothCommitAnotherKey_Then_ItIsDisposed()
+        {
+            // Arrange
+            var fiber = new ComponentFiber();
+            var shared = new FakeResource { ResourceKey = "a", StartedIn = FiberUpdatePriority.Transition };
+            shared.WantIn(FiberUpdatePriority.DeferredValue);
+            Stash(fiber)[0] = shared;
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
+            fiber.RestoreOrRetireAsync<int>(0, new FakeResource { ResourceKey = "b" }, "c");
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.DeferredValue;
+
+            // Act
+            fiber.RestoreOrRetireAsync<int>(0, new FakeResource { ResourceKey = "c" }, "d");
+
+            // Assert
+            Assert.That(shared.Disposals, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(characterization): the base already stashes, restores and disposes as asserted here; no case asserted it before.

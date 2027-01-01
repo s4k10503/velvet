@@ -239,12 +239,15 @@ namespace Velvet
 
         // As in React, hidden children are not tried with a deferred value's new one while a transition of the tree waits for
         // a read: an attempt would have whatever reveals them wait for what that value reads. Their reveal asks for it again.
+        // It tries children it has never shown.
         private static bool DropsTheDeferredAttempt(ComponentFiber boundary)
         {
+            var context = boundary.Reconciler?.Context;
             if (boundary.LaneQueue.Count == 0 || boundary.LaneQueue.Min != FiberUpdatePriority.DeferredValue
                 || !boundary.RetryLanes.Contains(FiberUpdatePriority.DeferredValue)
                 || boundary.RetryBodyLanes.Contains(FiberUpdatePriority.DeferredValue)
-                || boundary.Reconciler?.Context.HeldUpdates.HoldsATransition != true)
+                || context?.HeldUpdates.HoldsATransition != true
+                || context.IsBoundaryYetToShowAPrimary(boundary))
             {
                 return false;
             }
@@ -978,10 +981,16 @@ namespace Velvet
             // lane chose, and answers the deferred-commit question the same way this pass does.
             fiber.PendingReconcileBudgetMs = flushBudget;
             fiber.PendingReconcileLane = FiberLane.SchedulesOnImmediateTier(renderLane) ? FiberUpdatePriority.Normal : renderLane;
+            fiber.PendingReconcileHiddenLanes = HiddenLanesToStartFrom(renderLane, lanesBefore.Queue);
             if (!opensWave) FlushInEnclosingWork(fiber, flushBudget, renderLane, lanesBefore);
             else FlushAsWave(fiber, context!, flushBudget, renderLane, lanesBefore);
             if (!endsEnclosingCommit) FiberEffects.CommitStrandedLayoutWork(context!);
         }
+
+        // As in React, the hidden tier renders what a deferred value put off in an earlier pass apart from updates.
+        private static HiddenLanes HiddenLanesToStartFrom(FiberUpdatePriority renderLane, FiberLaneSet queued)
+            => renderLane == FiberLane.Hidden && HoldsADeferredValueAlone(queued)
+                ? new HiddenLanes(Transitions: 0, DeferredWork: true) : default;
 
         private static (double BudgetMs, FiberUpdatePriority RenderLane) HowToFlush(ComponentFiber fiber, double timeSlicedBudgetMs)
         {
@@ -1034,7 +1043,7 @@ namespace Velvet
                 bool completed;
                 try
                 {
-                    completed = RenderFlushedFiber(fiber, flushBudget, renderLane, lanesBefore);
+                    completed = RenderFlushedFiber(fiber, flushBudget, renderLane);
                 }
                 finally
                 {
@@ -1054,7 +1063,7 @@ namespace Velvet
             FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
             fiber.Reconciler?.Context.Pass.Journal.RecordLanes(fiber, lanesBefore);
-            if (!RenderFlushedFiber(fiber, flushBudget, renderLane, lanesBefore)) return;
+            if (!RenderFlushedFiber(fiber, flushBudget, renderLane)) return;
             CommitFlushedFiber(fiber);
         }
 
@@ -1078,14 +1087,12 @@ namespace Velvet
         // Renders the flushed fiber and, where its pass completed, settles the transition it landed and renders what
         // that settle owes, all of it ahead of the effect commit. Returns whether the pass completed.
         private static bool RenderFlushedFiber(
-            ComponentFiber fiber, double flushBudget, FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
+            ComponentFiber fiber, double flushBudget, FiberUpdatePriority renderLane)
         {
             var wasTransitionDrainFiber = TransitionDrainFiber;
             var wasRenderLane = RenderLane;
             var wasHiddenLanes = HiddenLanes;
-            // As in React, the hidden tier renders what a deferred value put off in an earlier pass apart from updates.
-            var deferredAlone = renderLane == FiberLane.Hidden && HoldsADeferredValueAlone(lanesBefore.Queue);
-            HiddenLanes = deferredAlone ? new HiddenLanes(Transitions: 0, DeferredWork: true) : default;
+            HiddenLanes = fiber.PendingReconcileHiddenLanes;
             TransitionDrainFiber = renderLane == FiberUpdatePriority.Transition ? fiber : null;
             RenderLane = renderLane;
             var context = fiber.Reconciler?.Context;
@@ -1546,7 +1553,7 @@ namespace Velvet
             var wasTransitionDrainFiber = TransitionDrainFiber;
             var wasRenderLane = RenderLane;
             var wasHiddenLanes = HiddenLanes;
-            HiddenLanes = default;
+            HiddenLanes = fiber.PendingReconcileHiddenLanes;
             TransitionDrainFiber = fiber.PendingReconcileLane == FiberUpdatePriority.Transition ? fiber : null;
             RenderLane = fiber.PendingReconcileLane;
             // A resume continues the pass whose output is already this fiber's PreviousTree, so the

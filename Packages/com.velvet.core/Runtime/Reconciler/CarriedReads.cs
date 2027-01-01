@@ -27,6 +27,16 @@ namespace Velvet
 
             internal bool IsEmpty => Reads.IsEmpty && Below is not { Count: > 0 };
 
+            // As FiberAsyncResourceLanes.LetGo, of each read here and below.
+            internal bool LetGo(FiberLaneSet lanes)
+            {
+                var unwanted = true;
+                foreach (var read in Reads.All()) unwanted &= read.LetGo(lanes);
+                if (Below == null) return unwanted;
+                foreach (var mount in Below) unwanted &= mount.LetGo(lanes);
+                return unwanted;
+            }
+
             internal void Dispose()
             {
                 Reads.Dispose();
@@ -293,15 +303,17 @@ namespace Velvet
             return false;
         }
 
-        // A committed render that did not mount a place again has no use for what was read there, but for a transition's,
-        // which a render of another lane does not decide, and one this very pass carried, whose retry is still to come.
-        internal void DropUnclaimed(ComponentFiber rendered, bool inTransition)
+        // A committed render that did not mount a place again has no use for what was read there, but for what a transition or
+        // a deferred value reads, which a render of another lane does not decide, and what this very pass carried, whose
+        // retry is still to come.
+        internal void DropUnclaimed(ComponentFiber rendered, FiberLaneSet lanes)
         {
             if (!_below.TryGetValue(rendered, out var mounts)) return;
             for (var i = mounts.Count - 1; i >= 0; i--)
             {
-                if (mounts[i].InTransition && !inTransition || mounts[i].CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
                 var mount = mounts[i];
+                if (mount.CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
+                if (mount.InTransition && (lanes.Count == 0 || !mount.LetGo(lanes))) continue;
                 mounts.RemoveAt(i);
                 mount.Dispose();
             }
@@ -342,32 +354,28 @@ namespace Velvet
         internal bool IsEmpty => Slots is not { Count: > 0 } && Stashed is not { Count: > 0 }
             && SetAside is not { Count: > 0 };
 
-        internal void BindTo(Action onCompleted)
+        internal IEnumerable<IFiberAsyncResource> All()
         {
             if (Slots != null)
             {
-                foreach (var read in Slots) read.OnCompleted = onCompleted;
+                foreach (var read in Slots) yield return read;
             }
             if (SetAside != null)
             {
-                foreach (var aside in SetAside) aside.Resource.OnCompleted = onCompleted;
+                foreach (var aside in SetAside) yield return aside.Resource;
             }
-            if (Stashed == null) return;
-            foreach (var read in Stashed.Values) read.OnCompleted = onCompleted;
+            if (Stashed == null) yield break;
+            foreach (var read in Stashed.Values) yield return read;
+        }
+
+        internal void BindTo(Action onCompleted)
+        {
+            foreach (var read in All()) read.OnCompleted = onCompleted;
         }
 
         internal void Dispose()
         {
-            if (Slots != null)
-            {
-                foreach (var read in Slots) read.Dispose();
-            }
-            if (SetAside != null)
-            {
-                foreach (var aside in SetAside) aside.Resource.Dispose();
-            }
-            if (Stashed == null) return;
-            foreach (var read in Stashed.Values) read.Dispose();
+            foreach (var read in All()) read.Dispose();
         }
     }
 

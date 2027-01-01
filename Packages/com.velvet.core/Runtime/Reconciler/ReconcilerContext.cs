@@ -2505,6 +2505,10 @@ namespace Velvet
             => _suspenseFallbackKeys.TryGetValue(boundary, out var keys)
                 && System.Linq.Enumerable.Any(keys.Values, record => record.HidesPrimary);
 
+        internal bool IsBoundaryYetToShowAPrimary(ComponentFiber boundary)
+            => _suspenseFallbackKeys.TryGetValue(boundary, out var keys)
+                && System.Linq.Enumerable.Any(keys.Values, record => !record.HidesPrimary);
+
         internal SuspenseFallbackRecord? SuspenseRecordAt(ComponentFiber? boundary, HostInstance container,
             HostInstance portalScope, long positionKey)
         {
