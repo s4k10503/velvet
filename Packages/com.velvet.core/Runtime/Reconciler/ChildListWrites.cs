@@ -97,8 +97,8 @@ namespace Velvet
         internal bool HoldsOrLost(HostInstance container, HostInstance row)
         {
             var content = ContentOf(container);
-            if (s_rows.TryGetValue(content, out _)) Synced(content, -1);
-            return (s_anyTakenOut && s_takenOut.Remove(row)) || PhysicalIndexOf(container, row) >= 0;
+            var synced = s_rows.TryGetValue(content, out var rows) ? Synced(content, -1, rows) : SyncedIfAny(content, -1);
+            return (s_anyTakenOut && s_takenOut.Remove(row)) || synced?.Contains(row) == true;
         }
 
         // Whether the pass, or one parked with writes into the container rows is the model of, has a write of row to apply.
@@ -1221,9 +1221,10 @@ namespace Velvet
         // live index instead of the recorded one it left one row off.
         internal void RemoveRow(HostInstance parent, HostInstance element)
         {
-            var at = PhysicalIndexOf(parent, element);
+            var content = ContentOf(parent);
+            var at = SyncedIfAny(content, -1)?.PhysicalIndexOf(element) ?? -1;
             if (at < 0) return;
-            if (RecordingPass(ContentOf(parent), element) is { } pass) RecordRemoveAt(pass, ContentOf(parent), parent, at);
+            if (RecordingPass(content, element) is { } pass) RecordRemoveAt(pass, content, parent, at);
             else RemoveAt(parent, at);
         }
 

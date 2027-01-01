@@ -1121,7 +1121,7 @@ namespace Velvet
         internal List<QueuedSettle> PendingSettles { get; } = new();
 
         // The cleanup each element a recording pass has cleaned went through, by its place in the order of cleanups, so
-        // a patch op recorded before it can tell the element was cleaned since (PendingPatch.Serial).
+        // a patch op recorded before it can tell the element was cleaned since (RecordedUpdate.Outdated).
         internal Dictionary<HostInstance, int> CleanedElements { get; } = new();
         internal int CleanupSerial;
 
