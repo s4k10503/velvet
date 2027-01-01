@@ -2227,8 +2227,13 @@ namespace Velvet
             var next = 0;
             foreach (var child in container.hierarchy.Children())
             {
-                if (IsOfOtherCode(child)) rows.Insert(next++, child, ClassifyIn(container, child));
-                else if (!pass.Placed.Contains(child) && rows.PhysicalIndexOf(child) is >= 0 and var at) next = at + 1;
+                if (IsOfOtherCode(child))
+                {
+                    rows.Insert(next++, child, ClassifyIn(container, child));
+                    continue;
+                }
+                var at = pass.Placed.Contains(child) ? -1 : rows.PhysicalIndexOf(child);
+                if (at >= 0) next = at + 1;
             }
         }
 
