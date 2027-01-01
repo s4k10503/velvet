@@ -5409,6 +5409,7 @@ namespace Velvet.Tests
 
         // The enter's curve is at 0.52 three quarters of the way, where no keyword's is under 0.75 and the exit's own timing
         // would have the value at 0.38.
+        // GREEN_ON_BASE(refactor): the rows are the ones the base runs, with the arrangement moved into WaitingOnACurve.
         [Test]
         public void Given_ADrivenEnterWaitingForItsSlot_When_AnExitOmitsAValueNoDriverReads_Then_ItPlaysOnTheEntersCurve(
             [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit,
@@ -5447,6 +5448,7 @@ namespace Velvet.Tests
         }
 
         // On the enter's timing the value would be at 0.52.
+        // GREEN_ON_BASE(characterization): the base plays a value the exit names on the exit's timing too.
         [Test]
         public void Given_ADrivenEnterWaitingForItsSlot_When_AnExitNamesAValueNoDriverReads_Then_ItPlaysInTheExitsSlot(
             [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit,
@@ -5488,6 +5490,7 @@ namespace Velvet.Tests
             });
         }
 
+        // GREEN_ON_BASE(characterization): the base lands the value too as the child leaves the panel.
         [Test]
         public void Given_ADrivenEnterWaitingForItsSlot_When_TheChildIsTakenOffThePanelAsTheExitCommits_Then_TheValueItOmitsLands(
             [Values(Undriven.Blur, Undriven.Backdrop)] Undriven value)
@@ -5778,6 +5781,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Absolute));
         }
 
+        // GREEN_ON_BASE(characterization): the base has what the exit leaves of the enter's class head for rest too.
         [TestCase(TransitionType.Tween)]
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
@@ -6053,9 +6057,9 @@ namespace Velvet.Tests
             Remove();
             Frame(500);
 
-            // Assert
-            var style = Second.resolvedStyle;
-            var shown = hover[0] switch
+            // Assert — NaN where the child has left already.
+            var style = Second?.resolvedStyle;
+            var shown = style == null ? float.NaN : hover[0] switch
             {
                 'o' => style.opacity, 's' => style.scale.value.x, 't' => style.translate.x, _ => style.width,
             };
@@ -6131,6 +6135,7 @@ namespace Velvet.Tests
                 : Array.Empty<VNode>());
         }
 
+        // GREEN_ON_BASE(characterization): the base shows the pose's opacity again too, whichever exit it comes back with.
         [TestCase("scale-[0.5]")]
         [TestCase(null)]
         public void Given_AMotionWhoseExitEndedAheadOfItsChilds_When_ItComesBackWithAnotherExit_Then_TheOldOneLetsItGo(string other)
@@ -6739,6 +6744,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f).Within(0.001f));
         }
 
+        // GREEN_ON_BASE(characterization): the base brings the re-added child to its pose too.
         [Test]
         public void Given_ACompletedExitToAClassOfTheMotionsOwn_When_TheChildIsReAddedBeforeItIsDropped_Then_ItRestsAtItsPose()
         {
@@ -6929,6 +6935,8 @@ namespace Velvet.Tests
             Frame(FrameMs);
         }
 
+        // GREEN_ON_BASE(characterization): a repeating play on the base lands such a value with its pose. The
+        // hover's shows over it there too.
         [Test]
         public void Given_AnEndlessPlay_When_AHoverClassTakesAValueThatFollowsIt_Then_ItStaysWhereTheHoverHasIt(
             [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value, [Values] bool same)
@@ -6962,6 +6970,8 @@ namespace Velvet.Tests
             Assert.That(WayOf(element, value), Is.EqualTo((held + 1f) / 2f).Within(0.05f));
         }
 
+        // GREEN_ON_BASE(characterization): a repeating play on the base lands such a value with its pose. It
+        // goes back there too as the hover ends.
         [Test]
         public void Given_AValueAHoverClassTookOutOfAnEndlessPlay_When_ItHasGoneBackToThePose_Then_ItStaysThere(
             [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
@@ -6982,6 +6992,8 @@ namespace Velvet.Tests
             Assert.That(Math.Abs(shown - held) < 0.05f ? WayOf(element, value) : float.NaN, Is.EqualTo(1f).Within(0.02f));
         }
 
+        // GREEN_ON_BASE(characterization): a repeating play on the base lands such a value with its pose. The
+        // important class shows over it there too.
         [Test]
         public void Given_AnEndlessPlay_When_AnImportantClassTakesAValueThatFollowsIt_Then_ItStaysWhereTheClassHasIt()
         {
@@ -7016,6 +7028,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.3f).Within(0.01f));
         }
 
+        // GREEN_ON_BASE(characterization): the base shows the class of the gesture still on too.
         [TestCase(true, 30f)]
         [TestCase(false, 20f)]
         public void Given_AValueAHoverAndATapClassBothTake_When_OneOfTheGesturesEnds_Then_ItStaysWhereTheOtherHasIt(
@@ -7037,6 +7050,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.letterSpacing, Is.EqualTo(expected).Within(0.1f));
         }
 
+        // GREEN_ON_BASE(characterization): the base shows the hover's value at once after such a play too.
         [Test]
         public void Given_AValueThatFollowedAPlay_When_AHoverClassTakesItAfterTheEnd_Then_ItIsThereAtOnce(
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
@@ -7056,6 +7070,7 @@ namespace Velvet.Tests
         }
 
         // The keyword of the class is set ahead of the delay, and the length is not.
+        // GREEN_ON_BASE(characterization): the base ends at the third label's pose too, and sets no part of a class ahead.
         [TestCase("opacity-50", "Relative 0")]
         [TestCase("opacity-50 app-lifted", "Absolute 10")]
         public void Given_AnApplicationsClassOfAKeywordAndALengthThatWaits_When_AThirdLabelCutsTheDelayShort_Then_ItEndsAsTheThirdHasIt(
@@ -7090,6 +7105,7 @@ namespace Velvet.Tests
             });
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with both values too, and sets no part of a class ahead.
         [Test]
         public void Given_AnApplicationsClassOfAKeywordAndALengthThatWaits_When_ItsActivityHidesAndShows_Then_ItEndsWithBoth()
         {

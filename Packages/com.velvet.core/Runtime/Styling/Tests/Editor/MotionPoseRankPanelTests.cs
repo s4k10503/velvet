@@ -329,8 +329,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(over ? 0.5f : 0.2f).Within(1e-4f));
         }
 
-        // GREEN_ON_BASE(characterization): the base ranks no pose's class. Have MotionPoseSheets copy no bundled class and this
-        // reddens: the copy of the pose's shows over the gesture.
         [Test]
         public void Given_AnApplicationsPoseOverTheMotionsOwnClass_When_ABundledHoverClassIsOn_Then_TheGesturesShows()
         {
@@ -365,6 +363,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
         }
 
+        // GREEN_ON_BASE(characterization): the base shows the hover's class over the pose's too.
         [Test]
         public void Given_APoseOfAnApplicationsClass_When_AHoverClassDeclaredAheadOfItIsOn_Then_TheGesturesShows()
         {
@@ -380,6 +379,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
         }
 
+        // GREEN_ON_BASE(characterization): the base shows the tap's class over the hover's too.
         [Test]
         public void Given_AHoverClassOfAnApplicationsStylesheet_When_ATapClassDeclaredAheadOfItIsOnToo_Then_TheTapClassShows()
         {
@@ -475,6 +475,7 @@ namespace Velvet.Tests
             Assert.That(posed < 0.21f ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(0.8f).Within(1e-4f));
         }
 
+        // GREEN_ON_BASE(characterization): the base spaces the children by the pose's gap too.
         [Test]
         public void Given_AMotionWhoseClassNameGivesAGap_When_ItRestsAtAPoseThatGivesAnother_Then_ThePosesSpacesTheChildren()
         {
