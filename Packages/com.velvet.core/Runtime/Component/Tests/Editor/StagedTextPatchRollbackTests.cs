@@ -52,6 +52,7 @@ namespace Velvet.Tests
             });
         }
 
+        // GREEN_ON_BASE(refactor): it reads the same element off the table's entries, where the base's text reads the keys.
         // GREEN_ON_BASE(characterization): the label sits in a Div of its own, patched before the next Div expands the
         // component that throws. The base writes the text at the patch and the boundary then cleans the label, so no
         // table entry outlives it; the case pins that the text write recorded for that label leaves none either.
@@ -69,7 +70,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            var stray = mounted.Root.Reconciler.Context.Host.Styling.FlexMinSizeManipulators.Keys.Count(element => !root.Contains(element));
+            var stray = mounted.Root.Reconciler.Context.Host.Styling.FlexMinSizeManipulators.Count(entry => !root.Contains(entry.Key));
             Assert.That(stray, Is.Zero);
         }
     }
