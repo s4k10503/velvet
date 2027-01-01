@@ -75,11 +75,6 @@ namespace Velvet.Tests
         private void Describe(object target, Reading reading, List<string> lines)
         {
             var name = Id(target);
-            if (target is ElementSideTables tables)
-            {
-                DescribeTables(name, tables, reading, lines);
-                return;
-            }
             if (target is IEnumerable items)
             {
                 DescribeItems(name, items, reading, lines);
@@ -97,25 +92,6 @@ namespace Velvet.Tests
                     var owner = $"{name}.{member}";
                     lines.Add($"{reading.Named(name)}.{member} = {Value(field.GetValue(target), reading, owner)}");
                 }
-            }
-        }
-
-        // The elements recorded and the tables each is in, whose own items are its values there. Where a record and a place
-        // are kept is storage, which an element put back can find elsewhere.
-        private void DescribeTables(string name, ElementSideTables tables, Reading reading, List<string> lines)
-        {
-            const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
-            var enrolled = (IList)typeof(ElementSideTables).GetField("_tables", members)!.GetValue(tables)!;
-            var records = (IDictionary)typeof(ElementSideTables).GetField("_records", members)!.GetValue(tables)!;
-            foreach (var table in enrolled) lines.Add($"{reading.Named(name)} enrolls {Value(table, reading, name)}");
-            foreach (VisualElement element in records.Keys)
-            {
-                var held = new StringBuilder();
-                for (var i = 0; i < enrolled.Count; i++)
-                {
-                    if (tables.Find(element, i) >= 0) held.Append(' ').Append(Id(enrolled[i]));
-                }
-                lines.Add($"{reading.Named(name)}[{Id(element)}] ={held}");
             }
         }
 
