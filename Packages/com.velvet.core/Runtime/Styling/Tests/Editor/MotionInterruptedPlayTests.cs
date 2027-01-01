@@ -4312,7 +4312,8 @@ namespace Velvet.Tests
         {
             var (label, setLabel) = Hooks.UseState(s_firstLabel);
             s_setLabel = setLabel;
-            return V.Motion(initial: "gone", animate: label, transition: s_family, children: new VNode[]
+            var poses = new Dictionary<string, MotionVariant> { ["visible"] = "opacity-100", ["gone"] = "opacity-50" };
+            return V.Motion(initial: "gone", animate: label, transition: s_family, variants: poses, children: new VNode[]
             {
                 V.Suspense(s_waitingNode, new[] { GrowingChild("a"), V.Component(Reader, key: "reader") }), GrowingChild("b"),
             });

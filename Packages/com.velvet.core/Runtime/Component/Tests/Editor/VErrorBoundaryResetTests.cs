@@ -169,8 +169,6 @@ namespace Velvet.Tests
             return V.Div(children: new VNode[] { boundary });
         }
 
-        // GREEN_ON_BASE(characterization): the base asks again for the transition at the walk, where it reads the reset.
-        // Drop the lanes FiberRenderer.WalksForTheRetry asks for, and the fallback stays.
         [Test]
         public void Given_AHelperBoundaryResetInATransition_When_ItsHostsRenderRetriesTheSuspenseInItsFallback_Then_TheTransitionRendersItsChildren()
         {
