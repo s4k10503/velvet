@@ -207,9 +207,18 @@ namespace Velvet
 
         internal void HiddenPassEnded() => _hidden?.PassEnded();
 
-        internal void HiddenPassDiscarded() => _hidden?.ForgetIfIdle();
+        // From the throwing away of a parked pass until what it was due is queued again.
+        private bool _discardsHiddenPass;
 
-        private bool HoldsAHiddenPass() => RendersHiddenTier || ParkedHiddenPass != null;
+        internal void HiddenPassDiscarding() => _discardsHiddenPass = true;
+
+        internal void HiddenPassDiscarded()
+        {
+            _discardsHiddenPass = false;
+            _hidden?.ForgetIfIdle();
+        }
+
+        private bool HoldsAHiddenPass() => RendersHiddenTier || ParkedHiddenPass != null || _discardsHiddenPass;
 
         internal void ScheduleHidden(ComponentFiber fiber) => _hidden?.Enqueue(fiber);
 
@@ -251,7 +260,6 @@ namespace Velvet
             finally
             {
                 _drainsHiddenTier = false;
-                _hidden?.ForgetIfIdle();
             }
             if (_immediateWorkArrivedMidDrain && _immediateOrder.Count > 0) DrainImmediateWork();
         }

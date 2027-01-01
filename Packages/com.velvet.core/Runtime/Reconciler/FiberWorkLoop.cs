@@ -1367,8 +1367,14 @@ namespace Velvet
             context.ForgetTheGiveUp();
             var hidden = context.BatchScheduler.ParkedHiddenPass;
             hidden?.Interrupt();
-            DiscardRecordedPass(context, suspended: false);
-            hidden?.QueueTheRest();
+            try
+            {
+                DiscardRecordedPass(context, suspended: false);
+            }
+            finally
+            {
+                hidden?.QueueTheRest();
+            }
         }
 
         // React commits nothing of a render that suspends with no boundary to catch it: the screen keeps what it

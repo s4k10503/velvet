@@ -172,14 +172,16 @@ namespace Velvet.Tests
             Assert.That(string.Join(" | ", frames), Is.EqualTo("row0 | row1 | row2 | row3"));
         }
 
-        [TestCase(3, false)]
-        [TestCase(6, true)]
+        [TestCase(3, false, false)]
+        [TestCase(6, false, true)]
+        [TestCase(6, true, true)]
         public void Given_ASlowHiddenRenderLeftPartway_When_AVisibleComponentUpdatesEachFrame_Then_ItEndsOnceItHasWaitedAsLongAsATransitionMay(
-            int waitedSeconds, bool ends)
+            int waitedSeconds, bool mountsRows, bool ends)
         {
             // Arrange
             Mount();
             s_whileRendering = Busy;
+            if (mountsRows) s_rows = Rows + 2;
             s_setHidden.Invoke(1);
             Tick();
             Age(waitedSeconds);
@@ -188,7 +190,7 @@ namespace Velvet.Tests
             Frames(8, static () => s_setVisible.Invoke(static last => last + 1));
 
             // Assert
-            Assert.That(s_log.Contains("row3"), Is.EqualTo(ends));
+            Assert.That(s_log.Contains("row" + (s_rows - 1)), Is.EqualTo(ends));
         }
 
         [Test]

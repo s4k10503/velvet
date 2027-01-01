@@ -20,6 +20,7 @@ namespace Velvet
         // When what waits for the tier was first queued, 0 for nothing waiting. Kept through the passes other work throws
         // away: a frame runs one slice, so an update in each frame would throw away every pass of more.
         private long _pendingSince;
+        private bool _rendering;
 
         internal HiddenTierQueue(IHostScheduler host, HostInstance anchor, Func<bool> otherTiersHoldWork, Func<bool> holdsAPass,
             Action<List<ComponentFiber>> render)
@@ -52,7 +53,7 @@ namespace Velvet
 
         internal void ForgetIfIdle()
         {
-            if (_queued.Count == 0 && !_holdsAPass()) _pendingSince = 0;
+            if (_queued.Count == 0 && !_rendering && !_holdsAPass()) _pendingSince = 0;
         }
 
         // At the end of a callback of another tier. A pass put off is behind that callback in the host's next pass too, where
@@ -75,7 +76,16 @@ namespace Velvet
             // Into a list of its own, so what the render queues waits for a pass of its own.
             var due = _queued;
             _queued = new List<ComponentFiber>();
-            _render(due);
+            _rendering = true;
+            try
+            {
+                _render(due);
+            }
+            finally
+            {
+                _rendering = false;
+                ForgetIfIdle();
+            }
             return true;
         }
 

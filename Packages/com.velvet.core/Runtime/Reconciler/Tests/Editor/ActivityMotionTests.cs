@@ -484,6 +484,103 @@ namespace Velvet.Tests
             Assert.That(completed, Is.EqualTo(expected));
         }
 
+        [TestCase(false, false, "visible dim")]
+        [TestCase(true, false, "visible dim")]
+        [TestCase(false, true, "dim")]
+        [TestCase(true, true, "dim")]
+        public void Given_APresetPresenceChildRenderedAgain_When_ItIsShown_Then_ItEntersAsItsLatestRenderHasIt(
+            bool inAWrapper, bool mountedHidden, string expected)
+        {
+            // Arrange
+            var completed = new List<string>();
+            _clock = null;
+            Mount(mountedHidden, label =>
+            {
+                var motion = V.Motion(key: "child", duration: label == "dim" ? 0.2f : 1f, onEnterComplete: () => completed.Add(label));
+                return V.AnimatePresence(new VNode[] { inAWrapper ? V.Div(key: "wrapper", children: new VNode[] { motion }) : motion });
+            });
+            AdvancePast(1f);
+            Set(s_setLabel, "dim");
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            AdvancePast(0.2f);
+
+            // Assert
+            Assert.That(string.Join(" ", completed), Is.EqualTo(expected));
+        }
+
+        // A staggered group at label around rows in an Activity of their own.
+        private static VNode PanelIn(string label, bool hidden, params VNode[] rows)
+            => Around(label, Orchestrating(stagger: 0.5f), Row(0), V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, rows, key: "panel"));
+
+        [Test]
+        public void Given_AGroupAroundAShownPanel_When_OnlyItsLabelChanges_Then_TheRowWaitsItsSlot()
+        {
+            // Arrange
+            Mount(false, label => PanelIn(label, false, Row(1)));
+            Play(3);
+
+            // Act
+            Set(s_setLabel, "dim");
+            Play(0.75);
+
+            // Assert
+            Assert.That(OpacityOf("row1"), Is.EqualTo(0.85f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AGroupAtRestAroundAHiddenPanel_When_OnlyThePanelIsShown_Then_TheRowStartsAtOnce()
+        {
+            // Arrange
+            Mount(false, label => PanelIn("visible", label == "visible", Row(1)));
+            Play(3);
+
+            // Act
+            Set(s_setLabel, "dim");
+            Play(0.25);
+
+            // Assert
+            Assert.That(OpacityOf("row1"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_APanelWithAHiddenActivityInIt_When_ThePanelIsShownAndThenThatActivity_Then_ItsRowEntersAtItsOwnShow()
+        {
+            // Arrange
+            Mount(false, label => PanelIn(label == "visible" ? "hidden" : "visible", label == "visible", Row(1),
+                V.Activity(label == "gone" ? ActivityMode.Visible : ActivityMode.Hidden, new[] { Row(2) }, key: "inner")));
+            Play(3);
+            Set(s_setLabel, "dim");
+            Play(3);
+
+            // Act
+            Set(s_setLabel, "gone");
+            Play(0.25);
+
+            // Assert
+            Assert.That(OpacityOf("row2"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AnOpenPanel_When_ItClosesAndOpensInConsecutiveUpdates_Then_ItsRowStaysAtItsPose()
+        {
+            // Arrange
+            VelvetStyleUtilities.AttachTo(Root);
+            Mount(false, label => PanelIn(label == "dim" ? "hidden" : "visible", label == "dim", Row(1)));
+            Play(3);
+
+            // Act
+            s_setLabel.Invoke("dim");
+            _mounted!.FlushStateForTest();
+            Set(s_setLabel, "visible");
+            Play(0.25);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("row1")!.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-3f));
+        }
+
         [Test]
         public void Given_AStaggeredGroupHiddenPartWay_When_ItIsShown_Then_ItsSecondRowWaitsItsSlotAgain()
         {

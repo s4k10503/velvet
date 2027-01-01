@@ -1,7 +1,9 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 
 namespace Velvet.Tests
@@ -143,6 +145,27 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(_host.RunPass() + ": " + Log, Is.EqualTo("0: a"));
+        }
+
+        // As a passive effect the entry runs, or the throwing away of the pass, takes fibers off and queues them again.
+        [Test]
+        public void Given_AFiberThatHasWaitedItsTime_When_ThePassTakesItOffAndQueuesItAgain_Then_ItHasStillWaited()
+        {
+            // Arrange
+            _queue.Enqueue(_a);
+            typeof(HiddenTierQueue).GetField("_pendingSince", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(_queue, Stopwatch.GetTimestamp() - 6 * Stopwatch.Frequency);
+            _whileRendering = () =>
+            {
+                _queue.Remove(_a);
+                _queue.Enqueue(_a);
+            };
+
+            // Act
+            _queue.Drain();
+
+            // Assert
+            Assert.That(_queue.HasExpired, Is.True);
         }
 
         private string Log => string.Join(", ", _log);

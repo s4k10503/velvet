@@ -15,6 +15,7 @@ namespace Velvet
         private readonly Dictionary<HostInstance, int> _lastEntry = new();
         private readonly List<HostInstance> _hidden = new();
         private readonly HashSet<HostInstance> _hiddenSet = new();
+        private readonly List<HostInstance> _revealed = new();
         private readonly List<ComponentFiber> _hiddenFibers = new();
         private readonly HashSet<ComponentFiber> _hiding = new();
         private readonly List<(ComponentFiber Fiber, bool Hidden)> _afterTheWalk = new();
@@ -101,14 +102,9 @@ namespace Velvet
                 if (hidden || _lastEntry[element] != i) continue;
                 SuspenseHiddenElements.Reveal(element.Element());
                 Ctx.AttachRefsHiddenUnder(element);
+                _revealed.Add(element);
             }
-            // Behind every reveal, since the walk of one element goes on into a Portal's rows, which have entries of
-            // their own here.
-            for (var i = 0; i < displayChanges.Count; i++)
-            {
-                var (_, element, hidden) = displayChanges[i];
-                if (!hidden && _lastEntry[element] == i) ActivityMotions.Show(Ctx, element.Element());
-            }
+            ActivityMotions.Show(Ctx, _revealed);
             Ctx.HostConfig.At(HostStep.RevealsDone);
         }
 
@@ -152,6 +148,7 @@ namespace Velvet
             _lastEntry.Clear();
             _hidden.Clear();
             _hiddenSet.Clear();
+            _revealed.Clear();
             _hiddenFibers.Clear();
             _hiding.Clear();
             _afterTheWalk.Clear();

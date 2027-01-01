@@ -79,6 +79,7 @@ namespace Velvet
         // Ahead of the discard of the wave, which takes back what the open parts recorded with the rest.
         internal void Interrupt()
         {
+            _scheduler.HiddenPassDiscarding();
             _scheduler.ParkedHiddenPass = null;
             KeepTheOpenParts();
         }

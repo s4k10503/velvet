@@ -4544,16 +4544,18 @@ namespace Velvet
             {
                 // As for the variant enter above; of the classic enters, only one that moves classes cancels it.
                 var target = ClassicTarget(anchor.Element(), motionElement.ElementOrNull());
-                var completion = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
+                var owner = pass.BoundaryFiber;
                 void PlayFrom(PresenceReturn left, OrchestrationStart at)
                 {
-                    if (motion.Transition != null
-                        && StyleAnimationScheduler.MovesClassicEnter(motion.Transition, at.Sec))
+                    // A V.Activity plays this again after later renders of the Motion.
+                    var current = motionElement.ElementOrNull() is { } element ? _ctx.MotionNodes.GetValueOrDefault(element) ?? motion : motion;
+                    if (current.Transition != null
+                        && StyleAnimationScheduler.MovesClassicEnter(current.Transition, at.Sec))
                     {
                         _patcher.LandInlineHold(target);
                     }
-                    _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                        completion, at.Sec, fromShown: left.Interrupted,
+                    _ctx.StyleAnimationScheduler.PlayEnter(target, current.Transition,
+                        _ctx.EnterCompletion(current, owner), at.Sec, fromShown: left.Interrupted,
                         shown: left.Shown);
                 }
                 WriteEnter(target, new ActivityMotions.Entry

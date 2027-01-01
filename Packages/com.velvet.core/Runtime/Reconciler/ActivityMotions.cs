@@ -118,21 +118,27 @@ namespace Velvet
             ctx.Motions!.Stop(element, ctx.Motions.EntryOf(element));
         }
 
-        // Behind the commit that shows root and what is below it.
-        internal static void Show(ReconcilerContext ctx, VisualElement root)
+        // Behind the commit that shows roots and what is below them. The walk of one goes on into the rows of a Portal
+        // below it, which are roots of their own, so it takes all of them once all are revealed, and each element once.
+        internal static void Show(ReconcilerContext ctx, List<HostInstance> roots)
         {
             if (!ctx.HoldsAnActivity) return;
             var plays = new List<Action>();
-            ctx.Motions!.ShowUnder(root, frame: null, ctx.Motions.PlaybackAbove(root), plays);
+            var shown = new HashSet<VisualElement>();
+            foreach (var root in roots)
+            {
+                ctx.Motions!.ShowUnder(root.Element(), frame: null, ctx.Motions.PlaybackAbove(root.Element()), plays, shown);
+            }
             // Once each Motion has claimed its slot, which a reversed stagger counts back from the last of.
             plays.ForEach(static play => play());
         }
 
-        private void ShowUnder(VisualElement element, MotionOrchestrationFrame? frame, MotionPlayback? playback, List<Action> plays)
+        private void ShowUnder(VisualElement element, MotionOrchestrationFrame? frame, MotionPlayback? playback, List<Action> plays,
+            HashSet<VisualElement> shown)
         {
             if (_ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) element = real;
             if (SuspenseHiddenElements.IsHidden(element)) return;
-            if (HiddenActivities.Hide(OwnerOf(element))) return;
+            if (HiddenActivities.Hide(OwnerOf(element)) || !shown.Add(element)) return;
             MotionLayoutIdDriver.Show(element, _ctx);
             DndActivityDriver.Show(element, _ctx);
             var entry = _ctx.MotionsInActivities.GetValueOrDefault(element);
@@ -140,7 +146,7 @@ namespace Velvet
             if (held) entry!.Held = false;
             if (!_ctx.MotionNodes.TryGetValue(element, out var node))
             {
-                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, frame, playback, plays);
+                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, frame, playback, plays, shown);
                 if (held) entry!.Classic?.Invoke();
                 return;
             }
@@ -154,7 +160,7 @@ namespace Velvet
                 ? FiberNodePatcher.ResolveChildOrchestration(node, play.Transition, childLabelChanged: true, frame, claimed,
                     play.From, play.To, element, _ctx.StyleAnimationScheduler)
                 : null;
-            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, own, playback, plays);
+            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element)) ShowUnder(child, own, playback, plays, shown);
             var start = MotionOrchestrationWait.PlayStart(own, claimed);
             _patcher.ReportPlayEnd(element, node, frame, own, play.Moves ? play.Transition : null, start.Sec, play.From, play.To);
             if (held) plays.Add(() => PlayShown(element, node, entry!, play, start, playback));

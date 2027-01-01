@@ -42,7 +42,7 @@ namespace Velvet.Tests
 
         // "slot", in an Activity of its own, and "other" share a rect the item reaches 150px to the right.
         [Component(Compiler = false)]
-        private static VNode Scene(bool withOther)
+        private static VNode Scene((bool WithOther, VisualElement? Portal) options)
         {
             var (item, hideItem) = Hooks.UseState(false);
             var (slot, hideSlot) = Hooks.UseState(false);
@@ -64,17 +64,20 @@ namespace Velvet.Tests
                     {
                         V.Draggable("item", name: "item", className: "absolute left-[0px] top-[0px] w-[50px] h-[50px]"),
                     }, key: "item"),
-                    V.Activity(slot ? ActivityMode.Hidden : ActivityMode.Visible, new VNode[]
+                    V.Activity(slot ? ActivityMode.Hidden : ActivityMode.Visible, new VNode?[]
                     {
-                        V.Droppable("slot", whileDragActiveClass: "live", name: "slot", className: Place),
+                        options.Portal is { } target ? V.Portal(target, new[] { Slot(Place) }) : Slot(Place),
+                        options.Portal == null ? null : V.Droppable("behind", key: "behind", className: Place),
                     }, key: "slot"),
-                    withOther ? V.Droppable("other", key: "other", name: "other", className: Place) : null,
+                    options.WithOther ? V.Droppable("other", key: "other", name: "other", className: Place) : null,
                 });
         }
 
-        private void Mount(bool withOther = false)
+        private static VNode Slot(string place) => V.Droppable("slot", key: "slot", whileDragActiveClass: "live", name: "slot", className: place);
+
+        private void Mount(bool withOther = false, VisualElement? portal = null)
         {
-            _mounted = V.Mount(_host.Root, V.Component(Scene, withOther, key: "root"));
+            _mounted = V.Mount(_host.Root, V.Component(Scene, (withOther, portal), key: "root"));
             EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
         }
 
@@ -154,6 +157,23 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_offered, Is.EqualTo("other,slot"));
+        }
+
+        [Test]
+        public void Given_ADroppableInAPortalAheadOfAnother_When_AnActivityHidesAndShowsBoth_Then_TheyKeepTheirOrder()
+        {
+            // Arrange
+            var target = new VisualElement();
+            _host.Root.Add(target);
+            Mount(portal: target);
+            Set(s_hideSlot, true);
+            Set(s_hideSlot, false);
+
+            // Act
+            DragOverTheSlot();
+
+            // Assert
+            Assert.That(s_offered, Is.EqualTo("slot,behind"));
         }
     }
 }
