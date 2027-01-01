@@ -149,11 +149,11 @@ namespace Velvet.Tests
         {
             var (tick, setTick) = Hooks.UseState(0);
             SetTick = setTick;
-            return V.Div(name: name, refCallback: _ =>
+            return V.Div(name: name, refCallback: (Func<object, Action>)(_ =>
             {
                 if (tick > 0) Hooks.UseState(0);
                 return null;
-            });
+            }));
         }
     }
 

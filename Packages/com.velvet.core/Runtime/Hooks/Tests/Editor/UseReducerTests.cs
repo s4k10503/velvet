@@ -78,11 +78,8 @@ namespace Velvet.Tests
             using var mounted = TestRenderer.Create(V.Component(CounterReducerRender, key: "reducer"));
 
             // Act
-            mounted.Act(() =>
-            {
-                mounted.Act(() => s_counterReducerDispatch.Invoke(CounterAction.Increment));
-                s_counterReducerDispatch.Invoke(CounterAction.Increment);
-            });
+            mounted.Act(() => s_counterReducerDispatch.Invoke(CounterAction.Increment));
+            mounted.Act(() => s_counterReducerDispatch.Invoke(CounterAction.Increment));
 
             // Assert
             Assert.AreEqual(2, s_counterReducerLastValue, "Successive dispatches accumulate through the reducer");

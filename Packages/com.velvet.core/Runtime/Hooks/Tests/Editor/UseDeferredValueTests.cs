@@ -362,7 +362,7 @@ namespace Velvet.Tests
         #endregion
 
         // GREEN_ON_BASE(refactor): only how beta is left pending changed, since a Transition-lane render now commits it.
-        // The first step after the call renders the pending state on the head and finds the tier empty on
+        // The immediate drain after the call renders the pending state on the head and finds the tier empty on
         // the base, where the transition lane stays queued for the flush that parks.
         [Test]
         public void Given_APendingValueUnderAParkedTransitionSlice_When_TheSliceResumes_Then_ItCommitsTheDeferredValue()
@@ -378,17 +378,16 @@ namespace Velvet.Tests
 
             // Act — a second transition render parks on its first slice, so the child is reached only by the
             // resume rather than by the flush's own render
-            mounted.Host.Passes.AsksPerSlice = 1;
             s_slicedStart.Invoke(() => s_slicedSetTick.Invoke(1));
-            while (!parent.HasPendingReconcileWorkForTest() && mounted.Step())
-            {
-            }
-            var parked = parent.HasPendingReconcileWorkForTest();
-            mounted.Act();
+            mounted.Tree.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.Host.Passes.AsksPerSlice = 1;
+            FiberWorkLoop.FlushState(parent);
+            var observedAtThePark = parent.HasPendingReconcileWorkForTest() ? s_slicedObserved : "no park";
+            while (parent.HasPendingReconcileWorkForTest()) FiberWorkLoop.ContinueReconcile(parent);
 
             // Assert — the park travels with the assertion: without one the child is expanded by the flush's
             // own render, where the marker is set for a reason this case does not pin
-            Assert.That((parked, s_slicedObserved), Is.EqualTo((true, "beta")),
+            Assert.That(observedAtThePark + " " + s_slicedObserved, Is.EqualTo("alpha beta"),
                 "A resumed slice answers the deferred-commit question the same way the flush that parked it did");
         }
 
