@@ -380,7 +380,7 @@ namespace Velvet.Tests
             controller.UpdateVisibleRange(scrollY: 150f, viewportHeight: 200f);
 
             // Assert: exactly one clip binding per rendered item — no double-wrap residue.
-            Assert.That(Reconciler.Context.ClipPathBindings.Count, Is.EqualTo(visibleContainer.childCount));
+            Assert.That(Reconciler.Context.Host.Paint.ClipPathBindings.Count, Is.EqualTo(visibleContainer.childCount));
         }
 
         // GREEN_ON_BASE(refactor): the update runs as an entry here, and the base replaces the row in the range that follows it.

@@ -25,7 +25,7 @@ namespace Velvet
                 return;
             }
             var binding = GradientBackground.Bind(element, spec, KeyOf(element));
-            _ctx.GradientBackgrounds[element] = binding;
+            _ctx.Host.Paint.GradientBackgrounds[element] = binding;
             SyncMeasuredPoll(element, binding, classNames, measured);
         }
 
@@ -57,7 +57,7 @@ namespace Velvet
         // StyleArbitraryValueResolver, so DiffStyles cannot leave the one showing stale).
         internal void ApplyGradientOnPatch(VisualElement element, string[] classNames)
         {
-            var bound = _ctx.GradientBackgrounds.TryGetValue(element, out var current);
+            var bound = _ctx.Host.Paint.GradientBackgrounds.TryGetValue(element, out var current);
             GradientSpec spec = default;
             var measured = false;
             var want = StyleGradientClass.HasGradientClass(classNames)
@@ -69,7 +69,7 @@ namespace Velvet
                 {
                     GradientBackground.Clear(element);
                     GradientBackground.Detach(element, current!);
-                    _ctx.GradientBackgrounds.Remove(element);
+                    _ctx.Host.Paint.GradientBackgrounds.Remove(element);
                 }
                 return;
             }
@@ -77,7 +77,7 @@ namespace Velvet
             if (!bound)
             {
                 current = GradientBackground.Bind(element, spec, key);
-                _ctx.GradientBackgrounds[element] = current;
+                _ctx.Host.Paint.GradientBackgrounds[element] = current;
             }
             else if (!current!.Spec.Equals(spec) || current.Key != key)
             {

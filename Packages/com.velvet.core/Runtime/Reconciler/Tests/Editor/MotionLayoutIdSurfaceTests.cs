@@ -177,14 +177,14 @@ namespace Velvet.Tests
             _mounted = V.Mount(Root, V.Component(RotatedGainingAClipRender, key: "root"));
             Tick();
             var inner = Root.Q<VisualElement>("inner");
-            var correctedFirst = _mounted.Root.Reconciler.Context.ClipPathBindings[inner].Correction;
+            var correctedFirst = _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Correction;
 
             // Act
             s_setStep.Invoke(1);
             _mounted.FlushStateForTest();
 
             // Assert — an inner Motion that held no correction wrapper at step 0 reads null, which the expected value is not.
-            Assert.That(correctedFirst ? _mounted.Root.Reconciler.Context.ClipPathBindings[inner].Spec?.Source : null,
+            Assert.That(correctedFirst ? _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Spec?.Source : null,
                 Is.EqualTo("clip-path-[circle(50%)]"));
         }
 

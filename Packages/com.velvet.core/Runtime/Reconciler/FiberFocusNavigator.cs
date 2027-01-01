@@ -1643,7 +1643,7 @@ namespace Velvet
             }
             if (afterStyles && binding.Context is { } ctx)
             {
-                FiberLayoutReflow.LayOutFor(ctx, scope, null);
+                LayoutReads.Prepare(ctx, scope.AsInstance(), null);
             }
             if (AutoFocusFirst(scope) || !afterStyles)
             {

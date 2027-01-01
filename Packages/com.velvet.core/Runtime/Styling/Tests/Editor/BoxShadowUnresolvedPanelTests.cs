@@ -40,7 +40,7 @@ namespace Velvet.Tests
             return binding == null ? 0f : binding.Spec.RingSpread;
         }
 
-        private bool Shadow(VisualElement card) => _mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(card);
+        private bool Shadow(VisualElement card) => _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(card);
 
         // The ring is drawn where the properties are declared, which is the control: where it is not, the value is one
         // the expectation cannot equal.

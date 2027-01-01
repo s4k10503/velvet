@@ -211,7 +211,7 @@ namespace Velvet.Tests
             using var mounted = Mount();
             Render(mounted);
             var b = _root.Q<VisualElement>("b");
-            mounted.Root.Reconciler.Context.PaintLeases.Open(b, new[] { "relative", "z-10" }, new[] { "relative", "z-20" }, isExit: false);
+            mounted.Root.Reconciler.Context.Host.Paint.PaintLeases.Open(b, new[] { "relative", "z-10" }, new[] { "relative", "z-20" }, isExit: false);
 
             // Act
             Render(mounted);

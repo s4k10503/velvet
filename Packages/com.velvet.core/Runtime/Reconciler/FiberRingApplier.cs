@@ -42,7 +42,7 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.RingBindings[element] = RingOverlay.Attach(element, spec, classNames, _ctx);
+            _ctx.Host.Paint.RingBindings[element] = RingOverlay.Attach(element, spec, classNames, _ctx);
             // The element is not in the hierarchy yet, so the overlay has no host to sit beside; the drain at
             // the reconcile boundary places it once the caller has inserted the element.
             RingOverlay.RequestPlacement(_ctx, element);
@@ -54,7 +54,7 @@ namespace Velvet
         // clipActive: whether the class list resolves to an active clip-path-* — resolved ONCE by the caller.
         internal void ApplyRingOnPatch(VisualElement element, string[] classNames, bool clipActive)
         {
-            var bound = _ctx.RingBindings.TryGetValue(element, out var binding);
+            var bound = _ctx.Host.Paint.RingBindings.TryGetValue(element, out var binding);
             // Fast path: no ring anywhere near this element.
             if (!StyleRingClass.HasRingClass(classNames))
             {
@@ -78,7 +78,7 @@ namespace Velvet
             }
             else if (want)
             {
-                _ctx.RingBindings[element] = RingOverlay.Attach(element, spec, classNames, _ctx);
+                _ctx.Host.Paint.RingBindings[element] = RingOverlay.Attach(element, spec, classNames, _ctx);
                 // A patch-time attach usually has its parent already, and Attach places the overlay itself;
                 // queue a retry anyway for the one case that does not — an element created earlier in this
                 // same pass whose ring arrived through a variant payload before the caller inserted it.
@@ -87,7 +87,7 @@ namespace Velvet
             else if (bound)
             {
                 RingOverlay.Detach(element, binding);
-                _ctx.RingBindings.Remove(element);
+                _ctx.Host.Paint.RingBindings.Remove(element);
             }
         }
     }

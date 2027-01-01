@@ -204,7 +204,7 @@ namespace Velvet.Tests
         }
 
         private float FaceBackground
-            => _mounted.Root.Reconciler.Context.ShadowBindings[Child].Face.CurrentBg.r;
+            => _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings[Child].Face.CurrentBg.r;
 
         private void ChangeShadowedBackgroundAtRest()
         {
@@ -260,7 +260,7 @@ namespace Velvet.Tests
             var before = version();
 
             // Act
-            _mounted.Root.Reconciler.Context.BackdropBindings[Child].Layer.ChangeTo(BackdropSpec.None);
+            _mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[Child].Layer.ChangeTo(BackdropSpec.None);
             Frames(1, 20);
 
             // Assert

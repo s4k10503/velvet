@@ -1324,7 +1324,7 @@ namespace Velvet.Tests
         private int BandOffset(VisualElement rows, string name)
         {
             var row = _window.rootVisualElement.Q<VisualElement>(name);
-            return row == null || !_mounted.Root.Reconciler.Context.RingBindings.TryGetValue(row, out var ring)
+            return row == null || !_mounted.Root.Reconciler.Context.Host.Paint.RingBindings.TryGetValue(row, out var ring)
                 ? int.MinValue
                 : rows.IndexOf(ring.Overlay) - rows.IndexOf(row);
         }

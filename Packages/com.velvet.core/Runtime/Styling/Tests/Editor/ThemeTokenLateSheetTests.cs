@@ -83,7 +83,7 @@ namespace Velvet.Tests
             "gap" => _mounted.Root.Reconciler.Context.GapManipulators.ContainsKey(leaf) ? "drawn" : "none",
             "background" => leaf.resolvedStyle.backgroundColor == Color.red ? "red" : "other",
             "ring" => RingOverlay.TryGet(leaf) == null ? "none" : "drawn",
-            "shadow" => _mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(leaf) ? "drawn" : "none",
+            "shadow" => _mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(leaf) ? "drawn" : "none",
             "border" => leaf.resolvedStyle.borderLeftWidth.ToString(),
             "padding" => leaf.resolvedStyle.paddingLeft.ToString(),
             "padding-top" => leaf.resolvedStyle.paddingTop.ToString(),
@@ -636,7 +636,7 @@ namespace Velvet.Tests
                 var lit = Shown(shown, "shadow");
                 Attach(UnderAShadow);
                 Settle();
-                return lit == "drawn" ? _mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(shown) : null;
+                return lit == "drawn" ? _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.ContainsKey(shown) : null;
             }
             finally
             {

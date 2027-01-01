@@ -189,7 +189,7 @@ namespace Velvet.Tests
             var leaf = MountLeaf(ClearedTheme, "shadow-md");
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(leaf), Is.False);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.ShadowBindings.ContainsKey(leaf), Is.False);
         }
 
         [TestCase("font-bold", "font-[family-name:var(--font-bold)]")]

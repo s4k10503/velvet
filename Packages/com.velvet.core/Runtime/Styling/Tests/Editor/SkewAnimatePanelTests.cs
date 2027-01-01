@@ -19,7 +19,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_window.rootVisualElement, V.Div(className: className, name: "card"));
             ForcePanelUpdate(_window.rootVisualElement.panel);
             var element = _window.rootVisualElement[0];
-            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(element, out var binding);
+            _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.TryGetValue(element, out var binding);
             return (element, binding);
         }
 

@@ -64,7 +64,7 @@ namespace Velvet.Tests
             var card = ReadBeforeTheFirstStylePass();
 
             // Assert
-            Assert.That(Context.ShadowBindings.ContainsKey(card), Is.True);
+            Assert.That(Context.Host.Paint.ShadowBindings.ContainsKey(card), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base already leaves the panel's layout current after a shadow reader's declaration is taken away.

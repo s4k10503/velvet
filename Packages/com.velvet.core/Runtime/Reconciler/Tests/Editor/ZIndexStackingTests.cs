@@ -909,8 +909,8 @@ namespace Velvet.Tests
             var ctx = mounted.Root.Reconciler.Context;
             var card = root.Q<VisualElement>("card");
             var stacked = new[] { "z-10" };
-            ctx.PaintLeases.Open(card, stacked, stacked, isExit: false);
-            var holdsZ = ctx.PaintLeases.Holds(card, FiberPaintLeases.Layer.Z);
+            ctx.Host.Paint.PaintLeases.Open(card, stacked, stacked, isExit: false);
+            var holdsZ = ctx.Host.Paint.PaintLeases.Holds(card, FiberPaintLeases.Layer.Z);
 
             // Act
             store.Set(true);

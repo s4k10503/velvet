@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Reconciler-side bookkeeping for one Anchored element, keyed in ReconcilerContext.AnchoredBindings by
+    // Reconciler-side bookkeeping for one Anchored element, keyed in SceneState.AnchoredBindings by
     // the element itself. Holds the current settings (target/camera/offset), the recurring per-frame tick
     // that re-projects the target's position (see AnchoredDriver.Sync) so it can be paused on detach, and the
     // registered geometry callback (so it can be unregistered on detach).

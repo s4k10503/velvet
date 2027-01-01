@@ -318,7 +318,7 @@ namespace Velvet
     }
 
     // Reconciler-side bookkeeping for one clipped element, keyed in
-    // ReconcilerContext.ClipPathBindings by the INNER (real) element. Holds the structural
+    // PaintState.ClipPathBindings by the INNER (real) element. Holds the structural
     // wrapper (the overflow-hidden stencil mask host, also registered in WrapperToInnerMap), the
     // currently-applied spec (diffed by Source on patch), the geometry callback registered
     // on the inner (so it can be unregistered on unwrap), and the live baked VectorImage —

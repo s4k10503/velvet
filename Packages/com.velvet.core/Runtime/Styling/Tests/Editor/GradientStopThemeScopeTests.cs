@@ -69,7 +69,7 @@ namespace Velvet.Tests
         // The colour of the first stop of the gradient the mount bound, as RGBA hex, or "unbound".
         private static string FirstStopColour(MountedTree mounted, VisualElement element)
         {
-            return element != null && mounted.Root.Reconciler.Context.GradientBackgrounds.TryGetValue(element, out var binding)
+            return element != null && mounted.Root.Reconciler.Context.Host.Paint.GradientBackgrounds.TryGetValue(element, out var binding)
                 && binding.Spec.Stops is { Length: > 0 } stops
                 ? ColorUtility.ToHtmlStringRGBA(stops[0].Color)
                 : "unbound";

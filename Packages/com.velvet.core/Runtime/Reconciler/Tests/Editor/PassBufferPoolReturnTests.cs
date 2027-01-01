@@ -145,6 +145,23 @@ namespace Velvet.Tests
             Assert.That(PoolHolds(pool, "_commitEntryListPool", deduped), Is.True);
         }
 
+        // GREEN_ON_BASE(characterization): the base returns the list a commit orders its batch into. Turn `ordered != null`
+        // in CommitLayoutBatch into `ordered == null` and the list is not in the pool afterwards.
+        [Test]
+        public void Given_AMountedFiber_When_ItsEffectsAreCommitted_Then_TheListItsBatchIsOrderedIntoIsBackInThePool()
+        {
+            // Arrange — after the three lists above, TakeBatch rents the one it returns.
+            using var mounted = V.Mount(new VisualElement(), V.Component(HostRender, key: "host"));
+            var pool = mounted.Root.Reconciler.Context.BufferPool;
+            var ordered = OnTopInRentOrder(pool, 4)[3];
+
+            // Act
+            FiberExecutionContextTestAccess.RunAsEntryForTest(() => FiberEffects.CommitSubtreeEffects(mounted.Root));
+
+            // Assert
+            Assert.That(PoolHolds(pool, "_commitEntryListPool", ordered), Is.True);
+        }
+
         // GREEN_ON_BASE(characterization): the base returns the list of Providers a spine pushed when it unwinds. Drop
         // `_bufferPool.ReturnProviderNodeList(_pushed);` in Unwind and the list is not in the pool afterwards.
         [Test]

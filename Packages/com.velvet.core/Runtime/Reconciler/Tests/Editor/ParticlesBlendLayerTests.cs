@@ -65,7 +65,7 @@ namespace Velvet.Tests
         private ParticlesBinding MountEffect(ParticleSystem effect, string name)
         {
             MountAndLayout(V.Particles(effect, name: name, className: "w-[128px] h-[128px]"));
-            return _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>(name)];
+            return _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>(name)];
         }
 
         // Each 125 fake-ms step fires the tick once and advances the simulation by exactly that step.

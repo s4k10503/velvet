@@ -344,7 +344,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base holds this mount until the walk's entry has ended as well. Dropping the
-        // ResortLayers call in Reconciler.FinishPass reddens it.
+        // ResortLayers call in UIToolkitHost.At reddens it.
         [Test]
         public void Given_AMountOfStackedRowsAskedForInsideAWalk_When_ThePassEnds_Then_TheyStandInTheOrderTheyStack()
         {

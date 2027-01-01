@@ -53,7 +53,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
             s_setShown.Invoke(true);
             mounted.FlushStateForTest();
-            var leases = mounted.Root.Reconciler!.Context.PaintLeases;
+            var leases = mounted.Root.Reconciler!.Context.Host.Paint.PaintLeases;
             var hold = leases!.Open(root.Q<VisualElement>("card"), new[] { "shadow-sm" }, new[] { "shadow-lg" }, isExit: false);
 
             // Act
@@ -61,7 +61,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That((hold != null, ReferenceEquals(leases, mounted.Root.Reconciler!.Context.PaintLeases)), Is.EqualTo((true, true)));
+            Assert.That((hold != null, ReferenceEquals(leases, mounted.Root.Reconciler!.Context.Host.Paint.PaintLeases)), Is.EqualTo((true, true)));
         }
 
         [Test]
@@ -71,7 +71,7 @@ namespace Velvet.Tests
             var root = new VisualElement();
             using var mounted = V.Mount(root, V.Component(Host));
             mounted.FlushStateForTest();
-            var leases = mounted.Root.Reconciler!.Context.PaintLeases;
+            var leases = mounted.Root.Reconciler!.Context.Host.Paint.PaintLeases;
             var hold = leases!.Open(root.Q<VisualElement>("card"), new[] { "shadow-sm" }, new[] { "shadow-lg" }, isExit: false);
 
             // Act
@@ -79,7 +79,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That((hold != null, ReferenceEquals(leases, mounted.Root.Reconciler!.Context.PaintLeases)), Is.EqualTo((true, true)));
+            Assert.That((hold != null, ReferenceEquals(leases, mounted.Root.Reconciler!.Context.Host.Paint.PaintLeases)), Is.EqualTo((true, true)));
         }
     }
 }

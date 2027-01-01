@@ -151,7 +151,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base applies the panel's pending styles before a released deferral looks for a focusable.
-        // Drop `FiberLayoutReflow.LayOutFor(ctx, scope, null);` from TakeAutoFocus and the candidate still reads as
+        // Drop `LayoutReads.Prepare(ctx, scope.AsInstance(), null);` from TakeAutoFocus and the candidate still reads as
         // hidden, so nothing takes focus.
         [Test]
         public void Given_ADeferredScopeWhoseCandidateWaitsOnAStylePass_When_TheDeferralIsReleased_Then_TheCandidateHoldsFocus()

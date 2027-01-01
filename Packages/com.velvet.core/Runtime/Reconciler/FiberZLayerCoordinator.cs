@@ -193,7 +193,7 @@ namespace Velvet
         // The element occupying classElement's slot: its clip-path wrapper or its wrapElement wrapper where one holds it.
         internal static VisualElement SlotOf(ReconcilerContext ctx, VisualElement classElement)
         {
-            if (ctx.ClipPathBindings.TryGetValue(classElement, out var binding))
+            if (ctx.Host.Paint.ClipPathBindings.TryGetValue(classElement, out var binding))
             {
                 return binding.Wrapper;
             }
@@ -206,7 +206,7 @@ namespace Velvet
         {
             if (slot.ClassListContains(FiberWrapperElementAppliers.ClipPathWrapperClass))
             {
-                foreach (var binding in ctx.ClipPathBindings.Values)
+                foreach (var binding in ctx.Host.Paint.ClipPathBindings.Values)
                 {
                     if (ReferenceEquals(binding.Wrapper, slot))
                     {
@@ -888,7 +888,7 @@ namespace Velvet
         {
             var classElement = ClassElementOf(ctx, real);
             return classElement.ClassListContains("absolute") || classElement.ClassListContains("relative")
-                || ctx.AnchoredBindings.ContainsKey(classElement) || ctx.AnchoredBindings.ContainsKey(real);
+                || ctx.Host.Scene.AnchoredBindings.ContainsKey(classElement) || ctx.Host.Scene.AnchoredBindings.ContainsKey(real);
         }
 
         // Whether real is out of flex flow. `.relative` follows `.absolute` in the bundled sheet, so it wins where
@@ -897,7 +897,7 @@ namespace Velvet
         {
             var classElement = ClassElementOf(ctx, real);
             return (classElement.ClassListContains("absolute") && !classElement.ClassListContains("relative"))
-                || ctx.AnchoredBindings.ContainsKey(classElement) || ctx.AnchoredBindings.ContainsKey(real);
+                || ctx.Host.Scene.AnchoredBindings.ContainsKey(classElement) || ctx.Host.Scene.AnchoredBindings.ContainsKey(real);
         }
 
         private sealed class SlotEntry

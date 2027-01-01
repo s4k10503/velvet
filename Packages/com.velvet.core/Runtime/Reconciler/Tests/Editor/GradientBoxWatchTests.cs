@@ -23,7 +23,7 @@ namespace Velvet.Tests
             => scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
 
         private static GradientBinding BindingOf(ReconcilerScope scope)
-            => scope.Reconciler.Context.GradientBackgrounds[scope.Root[0]];
+            => scope.Reconciler.Context.Host.Paint.GradientBackgrounds[scope.Root[0]];
 
         private static Texture2D BackgroundOf(VisualElement element) => element.style.backgroundImage.value.texture;
 
@@ -354,7 +354,7 @@ namespace Velvet.Tests
 
         private static (float, float) ScaleOf(ReconcilerScope scope, int index)
         {
-            var scale = scope.Reconciler.Context.GradientBackgrounds[scope.Root[index]].BoxScale;
+            var scale = scope.Reconciler.Context.Host.Paint.GradientBackgrounds[scope.Root[index]].BoxScale;
             return (scale.x, scale.y);
         }
 

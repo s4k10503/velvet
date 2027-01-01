@@ -461,7 +461,7 @@ namespace Velvet.Tests
             var element = MountOnFakeClock(ClassicEnter("", "shadow-lg", "opacity-100"));
 
             // Assert
-            Assert.That(Context.ShadowBindings.ContainsKey(element), Is.True);
+            Assert.That(Context.Host.Paint.ShadowBindings.ContainsKey(element), Is.True);
         }
 
         [Test]
@@ -470,14 +470,14 @@ namespace Velvet.Tests
             // Arrange
             var element = MountOnFakeClock(ClassicEnter("", "shadow-lg", "opacity-100"));
             // Whether the shadow paints while the enter shows it.
-            var shown = Context.ShadowBindings.ContainsKey(element);
+            var shown = Context.Host.Paint.ShadowBindings.ContainsKey(element);
 
             // Act
             Step(element);
             Step(element);
 
             // Assert — read as NaN or null where the arrangement did not hold, which the expected value is not.
-            Assert.That(shown ? Context.ShadowBindings.ContainsKey(element) : (bool?)null, Is.False);
+            Assert.That(shown ? Context.Host.Paint.ShadowBindings.ContainsKey(element) : (bool?)null, Is.False);
         }
 
         // A row Motion entering from gap-4, with two children.
@@ -562,7 +562,7 @@ namespace Velvet.Tests
             var element = MountEnterIntoShadowedPose();
 
             // Assert
-            Assert.That(Context.ShadowBindings.ContainsKey(element), Is.False);
+            Assert.That(Context.Host.Paint.ShadowBindings.ContainsKey(element), Is.False);
         }
 
         [Test]
@@ -571,14 +571,14 @@ namespace Velvet.Tests
             // Arrange
             var element = MountEnterIntoShadowedPose();
             // Whether the shadow waits for the swap.
-            var shown = !Context.ShadowBindings.ContainsKey(element);
+            var shown = !Context.Host.Paint.ShadowBindings.ContainsKey(element);
 
             // Act
             Step(element);
             Step(element);
 
             // Assert — read as NaN or null where the arrangement did not hold, which the expected value is not.
-            Assert.That(shown ? Context.ShadowBindings.ContainsKey(element) : (bool?)null, Is.True);
+            Assert.That(shown ? Context.Host.Paint.ShadowBindings.ContainsKey(element) : (bool?)null, Is.True);
         }
 
         // A Motion named "b" entering under an AnimatePresence on a 0.2 s tween from `from` to opacity-100, beside a

@@ -422,7 +422,7 @@ namespace Velvet.Tests
             child.transform.SetParent(effect.transform);
             configureRoot?.Invoke(effect);
             MountAndLayout(V.Particles(effect, name: "px-park", className: "w-[128px] h-[128px]"));
-            return _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-park")];
+            return _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-park")];
         }
 
         // Each 125 fake-ms step fires the tick once and advances the simulation by exactly that step,
@@ -532,7 +532,7 @@ namespace Velvet.Tests
 
             // Act
             MountAndLayout(V.Particles(effect, name: "px-external-sub", className: "w-[128px] h-[128px]"));
-            var host = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-external-sub")].Host;
+            var host = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-external-sub")].Host;
 
             // Assert
             Assert.That(host.subEmitters.GetSubEmitterSystem(0).transform.IsChildOf(host.transform), Is.True);
@@ -555,7 +555,7 @@ namespace Velvet.Tests
         private ParticlesBinding MountEffect(ParticleSystem effect, string name)
         {
             MountAndLayout(V.Particles(effect, name: name, className: "w-[128px] h-[128px]"));
-            return _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>(name)];
+            return _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>(name)];
         }
 
         [Test]
@@ -761,7 +761,7 @@ namespace Velvet.Tests
             var emission = effect.emission;
             emission.rateOverTime = 1000f;
             MountAndLayout(V.Particles(effect, name: "px-burst-live", className: "w-[128px] h-[128px]"));
-            var binding = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-burst-live")];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-burst-live")];
 
             // Act
             AdvanceTicks(3);
@@ -782,7 +782,7 @@ namespace Velvet.Tests
             emission.rateOverTime = 1000f;
             MountAndLayout(V.Particles(effect, name: "px-live-play", className: "w-[128px] h-[128px]"));
             var element = _host.Root.Q<ParticlesElement>("px-live-play");
-            var host = _mounted.Root.Reconciler.Context.ParticlesBindings[element].Host;
+            var host = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[element].Host;
             AdvanceTicks(3);
             var before = host.particleCount;
 
@@ -810,7 +810,7 @@ namespace Velvet.Tests
             emission.rateOverTime = 1000f;
             MountAndLayout(V.Particles(effect, name: "px-replay", className: "w-[128px] h-[128px]"));
             var element = _host.Root.Q<ParticlesElement>("px-replay");
-            var binding = _mounted.Root.Reconciler.Context.ParticlesBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[element];
             AdvanceTicks(6);
             Assume.That(binding.RepaintTick, Is.Null, "Precondition: the finished burst parked the tick");
 
@@ -831,7 +831,7 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.SetPanelTimeFunction(_host.Panel, () => _fakeMs / 1000.0);
             var effect = CreateEffectSource("fx-manual-park");
             MountAndLayout(V.Particles(effect, name: "px-manual", className: "w-[128px] h-[128px]", playOn: PlayTrigger.Manual));
-            var binding = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-manual")];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-manual")];
 
             // Act
             _fakeMs += 20;
@@ -853,7 +853,7 @@ namespace Velvet.Tests
             var effect = go.AddComponent<UnityEngine.VFX.VisualEffect>();
             GameObject.CreatePrimitive(PrimitiveType.Quad).transform.SetParent(go.transform, false);
             MountAndLayout(V.Particles(effect, name: "px-vfx", className: "w-[128px] h-[128px]"));
-            var binding = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx")];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx")];
 
             // Act
             _fakeMs += 20;
@@ -960,7 +960,7 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.SetPanelTimeFunction(_host.Panel, () => _fakeMs / 1000.0);
             s_visualEffect = CreateVisualEffectSource("fx-vfx-resize");
             MountAndLayout(V.Component(ResizingVisualEffectHost, key: "root"));
-            var binding = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-resize")];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-resize")];
             _fakeMs += 20;
             EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);
             var wide = binding.EffectTexture != null ? binding.EffectTexture.width : 0;
@@ -1006,7 +1006,7 @@ namespace Velvet.Tests
             {
                 // Act
                 MountAndLayout(V.Particles(effect, name: "px-vfx-named", className: "w-[128px] h-[128px]"));
-                cloneLayer = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-named")]
+                cloneLayer = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-named")]
                     .EffectHost.gameObject.layer;
             }
             finally
@@ -1031,7 +1031,7 @@ namespace Velvet.Tests
             var effect = CreateEffectSource("fx-parent");
             child.transform.SetParent(effect.transform);
             MountAndLayout(V.Particles(effect, name: "px-child", className: "w-[128px] h-[128px]"));
-            var host = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-child")].Host;
+            var host = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-child")].Host;
             return System.Array.Find(host.GetComponentsInChildren<ParticleSystem>(), ps => ps != host);
         }
 

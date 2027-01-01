@@ -407,7 +407,7 @@ namespace Velvet
                 }
                 else if (IsShown(fiber!))
                 {
-                    if (FiberLayoutReflow.ReadsLayout(fiber!)) FiberLayoutReflow.LayOutFor(ctx, fiber!);
+                    if (LayoutReads.Any(fiber!)) LayoutReads.Prepare(ctx, fiber!);
                     FiberWorkLoop.RunAsMutationOrLayoutWork(
                         (fiber!, layout), static s => SetLayoutEffectsUp(s.Item1, s.layout));
                 }

@@ -1,0 +1,82 @@
+#nullable enable
+
+namespace Velvet
+{
+    // What the render core asks of the host it renders into, one instance to a mounted tree. The UI Toolkit
+    // implementation is UIToolkitHost.
+    internal abstract class HostConfig
+    {
+        // Around one component's render and the walk of its output. Always paired, and nested where a render runs
+        // inside another.
+        internal virtual void EnterRender() { }
+
+        internal virtual void ExitRender() { }
+
+        // Ahead of a ref callback on instance, and of the layout effects and handles of a component mounted at it,
+        // either of which can read a box. What the host's own computation throws reaches the boundary of the component
+        // the read is for.
+        internal virtual void PrepareLayoutRead(HostInstance instance) { }
+
+        // at is what the step names, and none where it names nothing. A throw belongs to no component: it leaves through
+        // whoever ran the pass.
+        internal virtual void At(HostStep step, HostInstance at = default) { }
+    }
+
+    // In the order a wave reaches them (FiberWave), but for RevealsDone, which falls inside the writes.
+    internal enum HostStep : byte
+    {
+        // The pass is about to write.
+        BeforeWrites,
+
+        // A walk that hid or showed something for a Suspense has written it.
+        RevealsDone,
+
+        // The writes are in, but for the rows of the Portals no turn asked for. What the host moves in this step is
+        // recorded, and applied as the step ends. A throw skips to PassEnding.
+        WritesApplied,
+
+        // Every Portal's rows are in. Not reached where placing them threw.
+        PortalsPlaced,
+
+        // No later step places a Portal's row. Reached where placing them, or the step above, threw.
+        PlacementEnded,
+
+        // The components whose disposal the pass put off are gone. Not reached where the step above threw.
+        DisposalsDone,
+
+        // Reached where any of the three steps above threw.
+        DisposalsEnded,
+
+        // The pass has nothing more to write. at is the container it reconciled into, none where it names no single one.
+        PassEnding,
+
+        // The boundary states no longer rendered are retired, and the refs follow. at as for PassEnding.
+        PassEnded,
+
+        // A mount's or a flush's writes are in, and what they threw has been queued for its boundary. at is its container.
+        FlushApplied,
+
+        // The layout effects of the wave follow.
+        LayoutEffectsNext,
+
+        // They ran, or threw.
+        LayoutEffectsDone,
+
+        // The render is over and nothing of it waits. A pass outside a wave reaches this ahead of PassEnding.
+        RenderCommitted,
+    }
+
+    // For a using statement. It keeps the host, since a render can dispose the fiber that leads to it.
+    internal readonly struct RenderBracket : System.IDisposable
+    {
+        private readonly HostConfig? _host;
+
+        internal RenderBracket(HostConfig? host)
+        {
+            _host = host;
+            host?.EnterRender();
+        }
+
+        public void Dispose() => _host?.ExitRender();
+    }
+}

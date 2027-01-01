@@ -96,7 +96,7 @@ namespace Velvet.Tests
                 scope.Reconciler.Context);
 
             // Assert
-            Assert.That(scope.Reconciler.Context.ClipPathBindings[inner].Spec.Kind, Is.EqualTo(ClipPathKind.Inset));
+            Assert.That(scope.Reconciler.Context.Host.Paint.ClipPathBindings[inner].Spec.Kind, Is.EqualTo(ClipPathKind.Inset));
         }
     }
 }

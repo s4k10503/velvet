@@ -23,7 +23,7 @@ namespace Velvet
         internal void ApplyBorderStyleOnCreate(VisualElement element, string[] classNames)
         {
             NoteFaceBorderStyle(element, classNames);
-            if (_ctx.ShadowBindings.ContainsKey(element))
+            if (_ctx.Host.Paint.ShadowBindings.ContainsKey(element))
             {
                 return;
             }
@@ -31,7 +31,7 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.BorderStyleBindings[element] = BorderStyleSilhouette.Attach(element, spec);
+            _ctx.Host.Paint.BorderStyleBindings[element] = BorderStyleSilhouette.Attach(element, spec);
         }
 
         // Patch-time reconciliation of an element's border line-style against its new class list: update the spec,
@@ -43,12 +43,12 @@ namespace Velvet
         internal void ApplyBorderStyleOnPatch(VisualElement element, string[] newClassNames, bool classesChanged)
         {
             NoteFaceBorderStyle(element, newClassNames);
-            var bound = _ctx.BorderStyleBindings.TryGetValue(element, out var binding);
+            var bound = _ctx.Host.Paint.BorderStyleBindings.TryGetValue(element, out var binding);
             string? winner = null;
             var has = StyleBorderStyleClass.HasBorderStyleClass(newClassNames)
                 && StyleBorderStyleClass.TryGetWinningBorderStyleClass(newClassNames, out winner);
             // A shadow owning the face repaints the border itself, so the dashed layer must stand down.
-            var deferred = _ctx.ShadowBindings.ContainsKey(element);
+            var deferred = _ctx.Host.Paint.ShadowBindings.ContainsKey(element);
 
             // Fast path: no border-style anywhere near this element (and none deferred away that we still track).
             if (!bound && (!has || deferred))
@@ -77,7 +77,7 @@ namespace Velvet
             if (want)
             {
                 var fresh = BorderStyleSilhouette.Attach(element, spec);
-                _ctx.BorderStyleBindings[element] = fresh;
+                _ctx.Host.Paint.BorderStyleBindings[element] = fresh;
                 return;
             }
             if (bound)
@@ -96,7 +96,7 @@ namespace Velvet
                 {
                     BorderStyleSilhouette.Detach(element, binding);
                 }
-                _ctx.BorderStyleBindings.Remove(element);
+                _ctx.Host.Paint.BorderStyleBindings.Remove(element);
             }
         }
 
@@ -106,7 +106,7 @@ namespace Velvet
             var style = StyleBorderStyleClass.HasBorderStyleClass(classNames)
                 && StyleBorderStyleClass.TryExtract(classNames, out var spec) ? spec.Style : BorderLineStyle.Solid;
             var changed = false;
-            if (_ctx.ShadowBindings.TryGetValue(element, out var shadow) && shadow.BorderStyle != style)
+            if (_ctx.Host.Paint.ShadowBindings.TryGetValue(element, out var shadow) && shadow.BorderStyle != style)
             {
                 shadow.BorderStyle = style;
                 changed = true;
@@ -121,7 +121,7 @@ namespace Velvet
         // tears the dashed binding down while preserving the suppression the shadow now relies on.
         private void HandOffBorderFace(VisualElement element, BorderStyleBinding binding)
         {
-            if (_ctx.ShadowBindings.TryGetValue(element, out var shadow))
+            if (_ctx.Host.Paint.ShadowBindings.TryGetValue(element, out var shadow))
             {
                 shadow.Face.AdoptBorderFace(binding.Face);
             }

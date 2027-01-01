@@ -23,7 +23,7 @@ namespace Velvet.Tests
         public void TearDown()
         {
             // The gradient case binds outside any mount, so its texture is handed back here.
-            foreach (var pair in _reconciler.Context.GradientBackgrounds)
+            foreach (var pair in _reconciler.Context.Host.Paint.GradientBackgrounds)
             {
                 GradientBackground.Detach(pair.Key, pair.Value);
             }

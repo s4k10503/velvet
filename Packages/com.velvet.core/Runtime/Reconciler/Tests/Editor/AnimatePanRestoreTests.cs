@@ -85,7 +85,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
             Step(1);
             ForcePanelUpdate(Card.panel);
-            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.TryGetValue(Card, out var binding);
             StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
             float Offset() => vertical
                 ? Card.style.backgroundPositionY.value.offset.value
@@ -113,7 +113,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
             Step(1);
             ForcePanelUpdate(Card.panel);
-            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.TryGetValue(Card, out var binding);
             StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
             Step(2);
             StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
@@ -179,7 +179,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
             Step(1);
             ForcePanelUpdate(Card.panel);
-            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.TryGetValue(Card, out var binding);
             StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
 
             // Act
@@ -219,7 +219,7 @@ namespace Velvet.Tests
             Step(1);
             Step(2);
             ForcePanelUpdate(Card.panel);
-            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.TryGetValue(Card, out var binding);
             Step(3);
             StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
 

@@ -316,7 +316,7 @@ namespace Velvet.Tests
             Mount("text-[20px] w-[200px] h-[100px]", "w-[50px] h-[50px] bg-radial-[circle_2em_at_center,#ff0000,#0000ff]");
 
             // Assert — two ems of the element's own 20px, not of the 16px a provisional basis gives.
-            var spec = _mounted.Root.Reconciler.Context.GradientBackgrounds[First].Spec;
+            var spec = _mounted.Root.Reconciler.Context.Host.Paint.GradientBackgrounds[First].Spec;
             Assert.That(GradientBackground.RadialRadii(spec, 50f, 50f).x, Is.EqualTo(40f));
         }
 

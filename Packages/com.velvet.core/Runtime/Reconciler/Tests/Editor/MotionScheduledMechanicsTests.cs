@@ -1231,7 +1231,7 @@ namespace Velvet.Tests
             // Assert — the wrapper is the one the Motion mounted in, and it is still a correction rather than a clip.
             Assert.That(
                 (ReferenceEquals(wrapperBefore, inner.hierarchy.parent),
-                    _reconciler.Context.ClipPathBindings.TryGetValue(inner, out var binding) && binding.Correction),
+                    _reconciler.Context.Host.Paint.ClipPathBindings.TryGetValue(inner, out var binding) && binding.Correction),
                 Is.EqualTo((true, true)));
         }
 

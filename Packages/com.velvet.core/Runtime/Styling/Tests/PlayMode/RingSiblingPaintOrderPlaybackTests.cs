@@ -176,7 +176,7 @@ namespace Velvet.Tests
 
             // Act — re-sync the EARLIER sibling's band, which is the call a variant re-application makes and
             // therefore the last band touch in this frame.
-            var binding = _mounted.Root.Reconciler.Context.RingBindings[elementA];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.RingBindings[elementA];
             RingOverlay.Sync(elementA, binding, binding.Spec, binding.ClassNames);
             yield return WaitRealtimeDraining(0.8, _host.TargetTexture);
             var greenAfterReSync = CountInPanelRect(shared, IsGreen);

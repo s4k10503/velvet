@@ -30,7 +30,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Div(className: "border-dashed", name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.BorderStyleBindings.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings.Count, Is.EqualTo(1));
         }
 
         [Test]
@@ -70,7 +70,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Motion("border-2 border-dashed", key: "m") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.BorderStyleBindings.ContainsKey(scope.Root[0]), Is.True);
+            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings.ContainsKey(scope.Root[0]), Is.True);
         }
 
         [Test]
@@ -81,13 +81,13 @@ namespace Velvet.Tests
             var before = new VNode[] { V.Motion("border-2", key: "m") };
             Mount(scope, before);
             // Whether the create path bound nothing for a Motion with a solid border.
-            var unbound = !scope.Reconciler.Context.BorderStyleBindings.ContainsKey(scope.Root[0]);
+            var unbound = !scope.Reconciler.Context.Host.Paint.BorderStyleBindings.ContainsKey(scope.Root[0]);
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, before, new VNode[] { V.Motion("border-2 border-dotted", key: "m") });
 
             // Assert — read as null where the create path had bound one already, so the patch is what binds it.
-            Assert.That(unbound ? scope.Reconciler.Context.BorderStyleBindings.ContainsKey(scope.Root[0]) : (bool?)null,
+            Assert.That(unbound ? scope.Reconciler.Context.Host.Paint.BorderStyleBindings.ContainsKey(scope.Root[0]) : (bool?)null,
                 Is.True);
         }
 
@@ -102,7 +102,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Div(className: "shadow-md border-dashed", name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.BorderStyleBindings.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings.Count, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base already repaints it dotted; deleting `NoteFaceBorderStyle(element, newClassNames);` from ApplyBorderStyleOnPatch reddens it.
@@ -119,7 +119,7 @@ namespace Velvet.Tests
                 new VNode[] { V.Div(className: "shadow-md border-dotted", name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.ShadowBindings[scope.Root[0]].BorderStyle, Is.EqualTo(BorderLineStyle.Dotted));
+            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings[scope.Root[0]].BorderStyle, Is.EqualTo(BorderLineStyle.Dotted));
         }
 
         // Face handoff: adding a shadow to an already border-dashed element in ONE patch moves face
@@ -139,7 +139,7 @@ namespace Velvet.Tests
             Mount(scope, new VNode[] { V.Div(className: "border-dashed border-[#FF0000] border-t-[#0000FF]", name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.BorderStyleBindings[scope.Root[0]].Face.BorderColors[(int)DivideEdge.Top],
+            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings[scope.Root[0]].Face.BorderColors[(int)DivideEdge.Top],
                 Is.EqualTo(blue));
         }
 
@@ -152,14 +152,14 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var oldTree = new VNode[] { V.Div(className: "border-dashed border-[#FF0000]", name: "card") };
             Mount(scope, oldTree);
-            Assume.That(scope.Reconciler.Context.BorderStyleBindings.Count, Is.EqualTo(1), "Precondition: the dashed border is tracked");
+            Assume.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings.Count, Is.EqualTo(1), "Precondition: the dashed border is tracked");
 
             // Act — add a shadow to the same element in a single reconcile.
             scope.Reconciler.Reconcile(scope.Root, oldTree,
                 new VNode[] { V.Div(className: "shadow-md border-dashed border-[#FF0000]", name: "card") });
 
             // Assert — the shadow's repainted upright face carries the handed-off border color.
-            Assert.That(scope.Reconciler.Context.ShadowBindings[scope.Root[0]].Face.BorderColor, Is.EqualTo(red));
+            Assert.That(scope.Reconciler.Context.Host.Paint.ShadowBindings[scope.Root[0]].Face.BorderColor, Is.EqualTo(red));
         }
 
         [Test]
@@ -169,13 +169,13 @@ namespace Velvet.Tests
             using var scope = new ReconcilerScope();
             var oldTree = new VNode[] { V.Div(className: "border-dashed", name: "card") };
             Mount(scope, oldTree);
-            Assume.That(scope.Reconciler.Context.BorderStyleBindings.Count, Is.EqualTo(1), "Precondition: bound");
+            Assume.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings.Count, Is.EqualTo(1), "Precondition: bound");
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, oldTree, new VNode[] { V.Div(className: "w-full", name: "card") });
 
             // Assert
-            Assert.That(scope.Reconciler.Context.BorderStyleBindings.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings.Count, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): a patch that leaves a dashed border's classes as they were repaints nothing.
@@ -223,7 +223,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, oldTree, Array.Empty<VNode>());
 
             // Assert
-            Assert.That(scope.Reconciler.Context.BorderStyleBindings.Count, Is.EqualTo(0));
+            Assert.That(scope.Reconciler.Context.Host.Paint.BorderStyleBindings.Count, Is.EqualTo(0));
         }
 
         // Pool reuse: without FiberElementCleaner's teardown a recycled element ghosts the prior consumer's
@@ -250,7 +250,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(PoolHost, key: "host"));
             var ctx = mounted.Root.Reconciler.Context;
             var scheduler = ctx.BatchScheduler;
-            Assume.That(ctx.BorderStyleBindings.Count, Is.EqualTo(1), "Precondition: the dashed button is tracked");
+            Assume.That(ctx.Host.Paint.BorderStyleBindings.Count, Is.EqualTo(1), "Precondition: the dashed button is tracked");
             store.Set(1);
             scheduler.DrainImmediateForTest();
 
@@ -259,7 +259,7 @@ namespace Velvet.Tests
             scheduler.DrainImmediateForTest();
 
             // Assert — the recycled button carries no leftover border-style binding.
-            Assert.That(ctx.BorderStyleBindings.ContainsKey(_root.Q<Button>("b")), Is.False);
+            Assert.That(ctx.Host.Paint.BorderStyleBindings.ContainsKey(_root.Q<Button>("b")), Is.False);
         }
     }
 }

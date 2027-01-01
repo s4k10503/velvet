@@ -38,8 +38,8 @@ namespace Velvet.Tests
         }
 
         private VisualElement Card => _window.rootVisualElement[0];
-        private bool HasBinding => _mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(Card);
-        private StyleAnimateBinding Binding => _mounted.Root.Reconciler.Context.AnimationBindings[Card];
+        private bool HasBinding => _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.ContainsKey(Card);
+        private StyleAnimateBinding Binding => _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings[Card];
 
         private void Mount(Func<int, string> classFor)
         {

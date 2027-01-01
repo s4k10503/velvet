@@ -818,5 +818,26 @@ namespace Velvet.Tests
             Assert.That((string.Join(",", s_log), QueuedRefSetupCount()), Is.EqualTo(("attach:host", 0)));
         }
 
+
+        // GREEN_ON_BASE(characterization): the base detaches a replaced ref in the layout commit where no wave's writes
+        // reached its element. Drop `ctx.DetachReplacedRef(steps[i].Ref.Element);` from FiberEffects.RunCleanupPass and
+        // the old ref's cleanup never runs.
+        [Test]
+        public void Given_ARefReplacedOutsideAWalk_When_ItsOwnersLayoutCommitRuns_Then_TheOldOneDetachesBeforeTheNewOneAttaches()
+        {
+            // Arrange
+            using var mounted = V.Mount(Root, V.Component(Screen, "old", key: "screen"));
+            var context = mounted.Root.Reconciler.Context;
+            s_log.Clear();
+            context.FiberStack.Push(mounted.Root);
+            context.SyncRefCallback(Root.Q<VisualElement>("old").AsInstance(), Tracked("new"));
+            context.FiberStack.Pop();
+
+            // Act
+            FiberExecutionContextTestAccess.RunAsEntryForTest(() => FiberEffects.CommitSubtreeEffects(mounted.Root));
+
+            // Assert
+            Assert.That(s_log, Is.EqualTo(new[] { "detach:old", "attach:new" }));
+        }
     }
 }

@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Reconciler-side bookkeeping for one shadowed element, keyed in ReconcilerContext.ShadowBindings by
+    // Reconciler-side bookkeeping for one shadowed element, keyed in PaintState.ShadowBindings by
     // the element itself (a box shadow needs NO structural wrapper — the baked shadow texture is painted by
     // the element's own generateVisualContent, BEHIND its content and bleeding outside the box, matching CSS
     // box-shadow as a non-structural paint). Holds the resolved layers (color/blur/offset/spread, first on top),

@@ -63,7 +63,7 @@ namespace Velvet.Tests
 
         private StyleOverrides Poster => new() { BackgroundImage = new StyleBackground(_poster) };
 
-        private Texture2D GradientBake => _mounted.Root.Reconciler.Context.GradientBackgrounds[Card].Texture;
+        private Texture2D GradientBake => _mounted.Root.Reconciler.Context.Host.Paint.GradientBackgrounds[Card].Texture;
 
         [Test]
         public void Given_AnImageOverrideAndAGradient_When_Mounted_Then_TheGradientSizesNothing()
@@ -97,7 +97,7 @@ namespace Velvet.Tests
             Mount(_ => (Gradient + " animate-gradient", Poster));
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(Card), Is.False);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.ContainsKey(Card), Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base re-bakes only over an inline image that is its own bake.
