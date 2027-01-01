@@ -27,6 +27,7 @@ namespace Velvet.Tests
         // The key of each read started, in order.
         private static readonly List<string> s_started = new();
         private static TransitionStarter s_start;
+        private static int s_renders;
         private static char s_mode;
 
         private bool _strictMode;
@@ -92,6 +93,7 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode DefersTheQuery(string tab)
         {
+            s_renders++;
             var (query, setQuery) = Hooks.UseState("none");
             s_set["q"] = setQuery;
             var deferred = Hooks.UseDeferredValue(query);
@@ -205,6 +207,27 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(shown, Is.EqualTo(parts[2]));
+        }
+
+        // GREEN_ON_BASE(characterization): on the base no commit has the waiting update render again.
+        // Having FiberWorkLoop.RestoreLanes keep the deferred value a render given up put off reddens it.
+        [Test]
+        public void Given_AnUpdateThatWaitsForARead_When_NothingElseHappens_Then_TheComponentThatDefersIsNotRenderedAgain()
+        {
+            // Arrange
+            s_mode = 'u';
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, Tree());
+            Do("t=y");
+            Do("q=x");
+            Show(mounted, root);
+            var before = s_renders;
+
+            // Act
+            Show(mounted, root);
+
+            // Assert
+            Assert.That(s_renders - before, Is.EqualTo(0));
         }
 
         [Test]

@@ -25,6 +25,9 @@ namespace Velvet.Tests
         private static readonly HashSet<VelvetTaskCompletionSource<int>> s_settled = new();
         private static readonly Dictionary<string, StateUpdater<string>> s_set = new();
         private static TransitionStarter s_start;
+        private static int s_renders;
+        private static readonly List<string> s_started = new();
+        private static readonly List<string> s_trace = new();
         private static char s_mode;
 
         private bool _strictMode;
@@ -44,8 +47,11 @@ namespace Velvet.Tests
 
         // A key each of whose parts is "none" or "ready" is read at once.
         private static void Read(string key)
-            => Hooks.Use(() =>
+            => Hooks.Use(ct =>
             {
+                s_started.Add(key);
+                s_trace.Add("START " + key + " in " + FiberWorkLoop.RenderLane);
+                ct.Register(() => s_trace.Add("DISPOSE " + key + "\n" + new System.Diagnostics.StackTrace(2)));
                 if (key.Split('.').All(static part => part is "none" or "ready")) return VelvetTask.FromResult(0);
                 if (!s_reads.TryGetValue(key, out var read)) s_reads[key] = read = new VelvetTaskCompletionSource<int>();
                 return read.Task;
@@ -88,6 +94,7 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode DefersTheQuery(string tab)
         {
+            s_renders++;
             var (query, setQuery) = Hooks.UseState("none");
             s_set["q"] = setQuery;
             var deferred = Hooks.UseDeferredValue(query);
@@ -194,6 +201,53 @@ namespace Velvet.Tests
                 if (actual != parts[2]) different.Add(parts[1] + "\n   R " + parts[2] + "\n   V " + actual);
             }
             Assert.That(different, Is.Empty, different.Count + " of " + count + " differ\n" + string.Join("\n", different));
+        }
+
+        [Test]
+        public void TraceOfTheSecondStart()
+        {
+            s_started.Clear();
+            s_trace.Clear();
+            s_mode = 'u';
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, Tree());
+            Show(mounted, root);
+            foreach (var part in "t=y>q=x>Tq=x>!".Split('>'))
+            {
+                s_trace.Add("== " + part);
+                Do(part);
+                s_trace.Add("shows " + Show(mounted, root));
+            }
+            Assert.Fail(string.Join("\n", s_trace));
+        }
+
+        // Which runs render on with nothing happening, or start a read twice, before the reads settle.
+        [Test]
+        public void Quiet([Values("c","n","m","r","u","v","C","N","M","R")] string kind)
+        {
+            var loud = new List<string>();
+            foreach (var events in Rows.Split('\n').Select(l => l.Trim('\r').Split('|')).Where(p => p[0] == kind)
+                         .Select(p => string.Join(">", p[1].Split('>').Take(3))).Distinct())
+            {
+                SetUp();
+                s_started.Clear();
+                s_mode = kind[0];
+                var root = new VisualElement();
+                using var mounted = V.Mount(root, Tree());
+                Show(mounted, root);
+                var log = "";
+                foreach (var part in events.Split('>'))
+                {
+                    Do(part);
+                    log += part + " " + Show(mounted, root) + " [" + string.Join(",", s_started) + "]; ";
+                }
+                Show(mounted, root);
+                var before = s_renders;
+                Show(mounted, root);
+                var again = s_started.GroupBy(key => key).Any(g => g.Count() > 1 && g.Key.Split('.').Any(k => k is not ("none" or "ready")));
+                if (s_renders != before || again) loud.Add((s_renders - before) + " " + log);
+            }
+            Assert.That(loud, Is.Empty, loud.Count + " loud\n" + string.Join("\n", loud));
         }
 
         private const string Rows = @"c|q=x>q=x2>t=y>!>!>!>!>!>!|_/c:_._>x/c:_._>x2/c:_._>x2/->=>=>=>x2/c:x2.y>=>=

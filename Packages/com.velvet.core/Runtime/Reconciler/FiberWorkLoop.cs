@@ -1500,7 +1500,13 @@ namespace Velvet
                 var pending = before.Queue;
                 fiber.PendingReconcileBudgetMs = 0;
                 fiber.PendingReconcileLane = FiberUpdatePriority.Normal;
-                if (!contextMarked) pending.UnionWith(fiber.LaneQueue);
+                if (!contextMarked)
+                {
+                    var queued = fiber.LaneQueue;
+                    // A value the render given up put off is one the updates waiting with it bring, and they put it off again.
+                    if (suspended && !pending.Contains(FiberUpdatePriority.DeferredValue)) queued.Remove(FiberUpdatePriority.DeferredValue);
+                    pending.UnionWith(queued);
+                }
                 var updated = fiber.LanesOfScheduledUpdates();
                 if (fiber.Lanes is { WaitsForActions: true }) updated.Remove(FiberUpdatePriority.Transition);
                 pending.UnionWith(updated);
