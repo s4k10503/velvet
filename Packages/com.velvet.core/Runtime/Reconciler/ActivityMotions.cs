@@ -121,7 +121,7 @@ namespace Velvet
             var exits = _ctx.StyleAnimationScheduler.IsExiting(element);
             (entry.Left, entry.Paint) = _ctx.StyleAnimationScheduler.Stop(element);
             _patcher.LandInlineHold(element);
-            if (!exits || !_ctx.PresenceDescendantExitWaits.Remove(element, out var exit)) return;
+            if (!exits || !_ctx.PresenceDescendantExitPlans.Remove(element, out var exit)) return;
             _patcher.RestoreInlineAfterExit(element, _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames);
             exit.TearDown(element);
         }
@@ -189,7 +189,7 @@ namespace Velvet
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
             var label = _ctx.MotionChildLabel.GetValueOrDefault(element);
             var replays = neverShown || (entry.Enters && node.Initial != null && node.Animate != null);
-            if (replays && PresenceMotions.TryResolveVariantEnter(node, neverShown ? entry.InitialLabel : node.Initial, label,
+            if (replays && MotionVariantResolver.TryResolveVariantEnter(node, neverShown ? entry.InitialLabel : node.Initial, label,
                     out var from, out var to, out var transition))
             {
                 return new ShownPlay(from!, to!, transition, Enters: true);

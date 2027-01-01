@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Velvet.TestUtilities;
@@ -362,6 +363,54 @@ namespace Velvet.Tests
             Assert.That(HostWrites(), Is.EqualTo("host:remove:held"));
         }
 
+        // The test host has no IMotionHost.
+        [Test]
+        public void Given_APresenceOnAHostThatPlaysNothing_When_ItsMotionMounts_Then_TheEnterCompletes()
+        {
+            // Act
+            using var renderer = Create(V.Component(MotionInAPresence));
+            renderer.Act();
+
+            // Assert
+            Assert.That(_log.ToString(), Does.Contain("entered"));
+        }
+
+        [Test]
+        public void Given_APresenceOnAHostThatPlaysNothing_When_ItsMotionLeaves_Then_ItsRowIsTakenOut()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(MotionInAPresence));
+            renderer.Act();
+            _log.Clear();
+
+            // Act
+            renderer.Act(() => _log.Setter<bool>("shown").Invoke(false));
+
+            // Assert
+            Assert.That(HostWrites(), Is.EqualTo("host:remove:moving"));
+        }
+
+        [Test]
+        public void Given_APresenceOnAHostThatPlaysNothing_When_ItsMotionLeaves_Then_TheExitCompletesOnce()
+        {
+            // Arrange
+            using var renderer = Create(V.Component(MotionInAPresence));
+            renderer.Act();
+            _log.Clear();
+
+            // Act
+            renderer.Act(() => _log.Setter<bool>("shown").Invoke(false));
+
+            // Assert
+            Assert.That(_log.ToString().Split(' ').Count(static entry => entry == "exited"), Is.EqualTo(1));
+        }
+
+        private static readonly Dictionary<string, MotionVariant> s_poses = new()
+        {
+            ["in"] = new MotionVariant("opacity-100"),
+            ["out"] = new MotionVariant("opacity-0"),
+        };
+
         private sealed class ThrowingHost : TestHost
         {
             internal ThrowingHost(EventLog log) : base(log)
@@ -410,6 +459,23 @@ namespace Velvet.Tests
             return V.Div(children: new VNode?[]
             {
                 shown ? new PortalNode { HostTarget = target, Children = new VNode[] { V.Label(text: "held", name: "held") } } : null,
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode MotionInAPresence()
+        {
+            var (shown, _) = EventLog.UseState("shown", true);
+            var log = EventLog.UseLog();
+            return V.Div(children: new VNode?[]
+            {
+                V.AnimatePresence(onExitComplete: () => log.Add("exited"), children: new VNode?[]
+                {
+                    shown
+                        ? V.Motion(key: "moving", name: "moving", duration: 0.3f, onEnterComplete: () => log.Add("entered"),
+                            variants: s_poses, initial: "out", animate: "in", exit: "out")
+                        : null,
+                }),
             });
         }
 

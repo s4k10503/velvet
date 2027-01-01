@@ -920,16 +920,16 @@ namespace Velvet
         // child's: PresenceChildRootOwner.Emission is what lets the outer child's emission, which runs around
         // the inner one, tell a claim made inside it from one left by an earlier emission. A pure side-table,
         // enrolled in _elementSideTables, so a root that leaves the tree leaves its presence child with it.
-        public ElementSideTable<PresenceChildRootOwner> PresenceChildRoots { get; } = new();
+        public InstanceSideTable<PresenceChildRootOwner> PresenceChildRoots { get; } = new();
 
         // Numbers each committing presence-child emission, for PresenceChildRootOwner.Emission.
         internal long PresenceChildEmissionCount;
 
-        // The wait each descendant Motion of an exiting presence child belongs to, by that Motion's element, so
+        // The plan each descendant Motion of an exiting presence child belongs to, by that Motion's element, so
         // a descendant torn down before its exit completes stops holding the child, and one torn down at all is
         // left alone by a later re-entry. FiberElementCleaner reaches it; it is not a pure side-table, because
-        // its teardown tells the wait.
-        public WalkTable<VisualElement, PresenceExitWait> PresenceDescendantExitWaits { get; } = new();
+        // its teardown tells the plan.
+        public WalkTable<VisualElement, PresenceMotions.ExitPlan> PresenceDescendantExitPlans { get; } = new();
 
         // The element a V.Motion(layoutId:) id is registered to, and the box MotionLayoutIdDriver falls
         // back to when that element gives none. A null element marks a torn-down element's box, which stays until
@@ -2984,25 +2984,6 @@ namespace Velvet
         // siblings, as it is patched.
         internal bool PatchesEveryNode => PresenceReturns != null;
 
-        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
-        // patches them, and played where the commit cancels each one's exit.
-        internal sealed class PresenceReturnPlays
-        {
-            private Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
-
-            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
-
-            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
-            {
-                if (element == null) return null;
-                return _plays.TryGetValue(element, out var play) ? play : null;
-            }
-
-            internal Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> Copy() => new(_plays);
-
-            internal void PutBack(Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> plays) => _plays = plays;
-        }
-
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and
@@ -3016,7 +2997,7 @@ namespace Velvet
         {
             for (var ancestor = instance; !ancestor.IsNone; ancestor = ChildLists.ParentOf(ancestor))
             {
-                if (ancestor.ElementOrNull() is { } element && PresenceChildRoots.TryGetValue(element, out var owner))
+                if (PresenceChildRoots.TryGetValue(ancestor.Value!, out var owner))
                 {
                     return new PresenceChildContext(owner.State, owner.Key, !owner.State.IsLeaving(owner.Key));
                 }
@@ -3024,40 +3005,29 @@ namespace Velvet
             return null;
         }
 
-        // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
-        // from classes are the resting pose a cancel returns to. OnlyHeld: it lands at once but for a slot or a wait.
-        internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default,
-            bool OnlyHeld = false);
-
-        // Counts one exiting presence child's exits down and settles when the last has completed or left the
-        // tree. A re-entry cancels the exits still playing and drops the wait from
+        // Counts one exiting presence child's exits down, the host's plan as one and each inner presence's as one, and
+        // settles when the last has completed or left the tree. A re-entry cancels the exits still playing and drops the wait from
         // PresenceBoundaryState.ExitWaits, which a teardown's deferred settle is read against.
         internal sealed class PresenceExitWait
         {
-            internal enum DescendantStatus { Playing, Completed, Gone }
-
-            private readonly DescendantStatus[] _statuses;
             private int _pending;
             private bool _settled;
             private readonly System.Action _onSettled;
-            private readonly System.Action<VisualElement?> _onSettledByTeardown;
+            private readonly System.Action<HostInstance> _onSettledByTeardown;
 
             // inners are the propagating presences under this child that still have exits to play, each of which
             // holds one slot of the count until its own exits are done.
-            internal PresenceExitWait(bool anchorPlays, List<PresenceDescendantExit> descendants,
-                List<PresenceBoundaryState>? inners, System.Action onSettled,
-                System.Action<VisualElement?> onSettledByTeardown)
+            internal PresenceExitWait(PresenceExitPlan? plan, List<PresenceBoundaryState>? inners, System.Action onSettled,
+                System.Action<HostInstance> onSettledByTeardown)
             {
-                Descendants = descendants;
-                _statuses = new DescendantStatus[descendants.Count];
-                _pending = descendants.Count + (inners?.Count ?? 0) + (anchorPlays ? 1 : 0);
+                Plan = plan;
+                _pending = (inners?.Count ?? 0) + (plan?.Plays == true ? 1 : 0);
                 _onSettled = onSettled;
                 _onSettledByTeardown = onSettledByTeardown;
                 Registrations = Register(inners);
             }
 
-            internal List<PresenceDescendantExit> Descendants { get; }
+            internal PresenceExitPlan? Plan { get; }
 
             internal PresenceRegistration[] Registrations { get; }
 
@@ -3109,53 +3079,16 @@ namespace Velvet
 
             internal void TearDownRegistration()
             {
-                if (Settles()) _onSettledByTeardown(null);
+                if (Settles()) _onSettledByTeardown(default);
             }
 
-            internal DescendantStatus StatusOf(int index) => _statuses[index];
-
-            // The variant exit the child's anchor plays, null where it plays none.
-            internal StyleTransitionConfig? AnchorExit { private get; init; }
-
-            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
-
-            // The variant exit of a descendant that has completed.
-            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            // The host's finished: gone is what left the tree and ended the plan, none where it completed.
+            internal void FinishPlan(HostInstance gone)
             {
-                var index = IndexOf(element);
-                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
-                    ? Descendants[index].Config : null;
+                if (!Settles()) return;
+                if (!gone.IsNone) _onSettledByTeardown(gone);
+                else if (TrySettle()) _onSettled();
             }
-
-            internal void CompleteAnchor()
-            {
-                CompletedAnchorExit = AnchorExit;
-                if (Settles() && TrySettle()) _onSettled();
-            }
-
-            internal void CompleteDescendant(VisualElement element)
-            {
-                _statuses[IndexOf(element)] = DescendantStatus.Completed;
-                if (Settles() && TrySettle()) _onSettled();
-            }
-
-            // A descendant leaving the tree is marked whatever its exit had reached, so nothing touches its
-            // element again: a pooled element can already be serving another mount. Only one still playing
-            // was being waited for.
-            internal void TearDown(VisualElement element)
-            {
-                var index = IndexOf(element);
-                if (_statuses[index] != DescendantStatus.Playing)
-                {
-                    _statuses[index] = DescendantStatus.Gone;
-                    return;
-                }
-                _statuses[index] = DescendantStatus.Gone;
-                if (Settles()) _onSettledByTeardown(element);
-            }
-
-            private int IndexOf(VisualElement element)
-                => Descendants.FindIndex(exit => ReferenceEquals(exit.Element, element));
 
             private bool Settles() => --_pending == 0;
         }
