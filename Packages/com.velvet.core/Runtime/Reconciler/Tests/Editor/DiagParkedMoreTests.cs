@@ -18,11 +18,10 @@ namespace Velvet.Tests
                 try { got = ParkedPassSharedTargetTests.Play(at[0], own == 1, _window.rootVisualElement); }
                 catch (System.Exception thrown) { got = "THROWS " + thrown.GetType().Name + " " + thrown.Message + " " + thrown.StackTrace?.Split('\n')[0]; }
                 if (at[0].Contains("/")) got = System.Text.RegularExpressions.Regex.Replace(got, " made again: \\w+", "");
-                if (System.Text.RegularExpressions.Regex.IsMatch(at[0], "(^| )([a-ep-t]>|[a-ep-t]@)")) continue;
                 if (got != at[1].Trim()) bad.Add(at[0] + "\n   R " + at[1].Trim() + "\n   V " + got);
             }
             bad.Sort((x, y) => x.Length - y.Length);
-            Assert.That(string.Join("\n", bad.GetRange(0, System.Math.Min(60, bad.Count))) + (bad.Count == 0 ? "" : "\n" + bad.Count + " of " + rows.Length + " differ"), Is.Empty);
+            Assert.That(string.Join("\n", bad.GetRange(0, bad.Count)) + (bad.Count == 0 ? "" : "\n" + bad.Count + " of " + rows.Length + " differ"), Is.Empty);
         }
 
         private const string R0 = @"B=pqrst B! A=acd/e A=abc/d A! B~|pqrst,pqrstabcd,abcd
