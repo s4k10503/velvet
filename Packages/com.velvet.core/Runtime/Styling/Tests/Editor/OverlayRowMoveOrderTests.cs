@@ -18,6 +18,7 @@ namespace Velvet.Tests
         private static int[] s_before = { 0, 1, 2, 3 };
         private static int[] s_after = { 3, 2, 1, 0 };
         private static string s_hostClass = "";
+        private static bool s_memoized;
 
         protected override void LoadStyleSheets() => VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
 
@@ -28,8 +29,12 @@ namespace Velvet.Tests
             s_setReversed = setReversed;
             var order = new List<int>(reversed ? s_after : s_before);
             return V.Div(name: "list", className: s_hostClass, children: order
-                .Select(i => (VNode)V.Div(name: "r" + i, className: s_className, key: "k" + i)).ToArray());
+                .Select(i => s_memoized ? V.Component(Row, "r" + i, key: "k" + i)
+                    : (VNode)V.Div(name: "r" + i, className: s_className, key: "k" + i)).ToArray());
         }
+
+        [Component(Memoize = true)]
+        private static VNode Row(string name) => V.Div(name: name, className: s_className);
 
         [SetUp]
         public void ResetOrders()
@@ -37,6 +42,7 @@ namespace Velvet.Tests
             s_before = new[] { 0, 1, 2, 3 };
             s_after = new[] { 3, 2, 1, 0 };
             s_hostClass = "";
+            s_memoized = false;
         }
 
         private string ReverseAndRead(int layoutPassesBefore = 1, bool faceNodes = false)
@@ -84,6 +90,24 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(order, Is.EqualTo("r3,overlay,r2,overlay,r1,overlay,r0,overlay"));
+        }
+
+        // GREEN_ON_BASE(refactor): the base places what stands beside a row as the move attaches the row again.
+        // Dropping the Replace call of its kind from ChildListWrites.NoteMoved reddens each.
+        [TestCase("backdrop-blur-sm", "overlay,r3,overlay,r2,overlay,r1,overlay,r0")]
+        [TestCase("ring-2", "r3,overlay,r2,overlay,r1,overlay,r0,overlay")]
+        public void Given_RowsTheReorderDoesNotRender_When_TheyAreReversed_Then_WhatStandsBesideARowGoesWithIt(
+            string className, string expected)
+        {
+            // Arrange
+            s_memoized = true;
+            s_className = "w-[40px] h-[40px] " + className;
+
+            // Act
+            var order = ReverseAndRead();
+
+            // Assert
+            Assert.That(order, Is.EqualTo(expected));
         }
 
         [Test]

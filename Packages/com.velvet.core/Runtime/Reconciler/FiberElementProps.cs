@@ -287,8 +287,8 @@ namespace Velvet
     /// contained scope created after this one.</param>
     /// <param name="RestoreFocus">On unmount while holding focus, refocus the element that held focus when the
     /// scope mounted (skipped if that element is gone, detached, or cannot grab focus).</param>
-    /// <param name="AutoFocus">On mount (the scope's FIRST attach-to-panel, never a re-attach such as a
-    /// keyed reorder's), focus the scope's first focusable descendant (skipped when focus is already
+    /// <param name="AutoFocus">On mount (the scope's FIRST attach-to-panel, never a
+    /// re-attach), focus the scope's first focusable descendant (skipped when focus is already
     /// inside the scope).</param>
     /// <param name="SingleTabStop">The subtree behaves as one Tab stop: Tab from inside exits past the
     /// remaining members (wrapping within the nearest containing scope, if any); Tab entering from outside

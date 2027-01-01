@@ -231,7 +231,7 @@ namespace Velvet
             // co-resident shadow silhouette prepends its callback precisely so that content
             // registered later covers it.
             element.generateVisualContent += binding.OnGenerate;
-            // A recurring item like this repaint tick survives a keyed reorder's detach/re-attach on
+            // A recurring item like this repaint tick survives a detach and re-attach of the element on
             // its own: UI Toolkit's own per-item attach/detach handling pauses it when the element
             // leaves the panel and reschedules the SAME item when it returns, with no meaningful
             // restart of the interval (unlike a one-shot item, whose delay genuinely restarts in full

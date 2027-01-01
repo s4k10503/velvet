@@ -47,37 +47,12 @@ namespace Velvet.Tests
         private static VNode LabelOf(string name) => V.Label(name: name, text: name, key: name);
 
         // The names of the rows taken out of their place from here on, and "sort" for each time all are put in order at once.
-        private sealed class Moves<TChange> : IMoves
-        {
-            private readonly List<string> _into = new();
-            private readonly object _removed = EngineMember.HierarchyRemovedFromParent.ResolveField()!.GetValue(null);
-            private readonly object _sorted = EngineMember.HierarchyChildrenReordered.ResolveField()!.GetValue(null);
-
-            public List<string> Hear(IPanel panel)
-            {
-                var add = EngineMember.PanelHierarchyChangedAdd.ResolveMethod()!;
-                Action<VisualElement, TChange, IReadOnlyList<VisualElement>?> on = On;
-                add.Invoke(panel, new object[] { Delegate.CreateDelegate(add.GetParameters()[0].ParameterType, this, on.Method) });
-                return _into;
-            }
-
-            private void On(VisualElement element, TChange change, IReadOnlyList<VisualElement>? context)
-            {
-                if (_removed.Equals(change)) _into.Add(element.name);
-                else if (_sorted.Equals(change)) _into.Add("sort");
-            }
-        }
-
-        private interface IMoves
-        {
-            List<string> Hear(IPanel panel);
-        }
-
         private List<string> MountAndHearMoves(Func<string, VNode> rowOf)
         {
             Mount("abcdef", rowOf);
-            var change = EngineMember.HierarchyRemovedFromParent.ResolveField()!.FieldType;
-            return ((IMoves)Activator.CreateInstance(typeof(Moves<>).MakeGenericType(change))).Hear(_window.rootVisualElement.panel);
+            var moves = new List<string>();
+            HierarchyMoves.Hear(_window.rootVisualElement.panel, takenOut: row => moves.Add(row.name), sorted: _ => moves.Add("sort"));
+            return moves;
         }
 
         [Test]

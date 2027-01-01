@@ -6,7 +6,7 @@ namespace Velvet
 {
     // The UI Toolkit host's IFrameClock: one UseFrameDispatcher per panel, subscribed while the host is attached to it.
     // A transient detach flips the subscription inactive and a re-attach to the same panel resumes the same slot, which
-    // is what keeps its place among same-priority siblings across a keyed reorder.
+    // is what keeps its place among same-priority siblings.
     internal sealed class PanelFrameClock : IFrameClock
     {
         internal static readonly PanelFrameClock Instance = new();

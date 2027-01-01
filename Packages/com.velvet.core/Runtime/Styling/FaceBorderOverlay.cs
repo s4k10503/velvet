@@ -244,6 +244,12 @@ namespace Velvet
             RingOverlay.Replace(element);
         }
 
+        // Places the overlay again, after the element moved among its siblings.
+        internal static void Replace(VisualElement element)
+        {
+            if (s_byElement.TryGetValue(element, out var binding)) Place(element, binding);
+        }
+
         // Directly after the element, where RingOverlay places its band after this.
         private static void Place(VisualElement element, Binding binding)
         {

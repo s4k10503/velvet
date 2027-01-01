@@ -20,9 +20,9 @@ namespace Velvet.Tests
     /// can dispose a LATER-sorted sibling before <c>Tick</c>'s own snapshot foreach ever reaches that sibling's
     /// entry — <c>Unsubscribe</c> must clear <c>Active</c> immediately so the stale snapshot reference is skipped
     /// rather than firing once more on an already-disposed component.</item>
-    /// <item>A keyed reorder detaches and re-inserts a ticking host's element, and the tick must keep firing
+    /// <item>A ticking host's element can be reordered, or taken out and put back, and the tick must keep firing
     /// afterward without needing to be re-armed by hand; firing order between DIFFERENT components' callbacks
-    /// stays put across such a reorder too, because UseFrameDispatcher subscribes per PANEL, not per host
+    /// stays put across either too, because UseFrameDispatcher subscribes per PANEL, not per host
     /// element.</item>
     /// <item>The callback follows the panel's scheduler update — once per update with a positive delta — rather
     /// than a fixed minimum wall-clock interval.</item>
@@ -371,13 +371,11 @@ namespace Velvet.Tests
             return V.Div(className: "w-[1px] h-[1px]");
         }
 
-        // Going from [A, B, C] to [B, A, C] removes and reinserts A's element alone (ChildElementPlacement.StayInOrder),
-        // which isolates A's scheduled-item re-registration from the other two's.
         [Component]
         private static VNode ThreeHostReorderParent()
         {
             var (swapped, setSwapped) = Hooks.UseState(false);
-            var a = V.Div(key: "a", children: new VNode[] { V.Component(ReorderHostA) });
+            var a = V.Div(name: "a", key: "a", children: new VNode[] { V.Component(ReorderHostA) });
             var b = V.Div(key: "b", children: new VNode[] { V.Component(ReorderHostB) });
             var c = V.Div(key: "c", children: new VNode[] { V.Component(ReorderHostC) });
             return V.Div(children: new VNode[]
@@ -389,9 +387,9 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base also keeps the place of a host its reorder moves.
+        // GREEN_ON_BASE(characterization): the base's own reorder takes the element out and puts it back.
         [Test]
-        public void Given_ThreeTickingHosts_When_AKeyedReorderMovesOnlyTheFirstOne_Then_FiringOrderStaysAtRegistrationOrder()
+        public void Given_ThreeTickingHosts_When_TheFirstIsReorderedTakenOutAndPutBack_Then_FiringOrderStaysAtRegistrationOrder()
         {
             // Arrange — mount A, B, C (registration order A, B, C), and confirm a scheduler update fires
             // them in that same order before anything has moved.
@@ -407,6 +405,7 @@ namespace Velvet.Tests
 
             // Act — a real discrete click commits synchronously, then the clock advances one more tick.
             _host.Root.Q<Button>("reorder").SimulateClick();
+            _host.Root.Q<VisualElement>("a").TakeOutAndPutBack();
             s_reorderOrder.Clear();
             UseFrameFakeClockHost.Ms += 16;
             EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);

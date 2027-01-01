@@ -1448,8 +1448,9 @@ namespace Velvet.Tests
             ForcePanelUpdate(Panel);
         }
 
+        // GREEN_ON_BASE(characterization): the base's own reorder takes the element out and puts it back.
         [Test]
-        public void Given_AnExitWaitingItsSlot_When_AReorderMovesItsElement_Then_ItHoldsTheValueReached()
+        public void Given_AnExitWaitingItsSlot_When_ItsElementIsTakenOutAndPutBackAmongReorders_Then_ItHoldsTheValueReached()
         {
             // Arrange
             StartFakeClock();
@@ -1463,20 +1464,19 @@ namespace Velvet.Tests
             var reached = element.resolvedStyle.opacity;
             Order("acd");
             Frame(FrameMs);
-            var moves = 0;
-            element.RegisterCallback<AttachToPanelEvent>(_ => moves++);
 
             // Act
             Order("dca");
             Frame(FrameMs);
+            element.TakeOutAndPutBack();
             Order("cad");
             Frame(FrameMs);
             Order("acd");
             Frame(FrameMs);
             Frame(500);
 
-            // Assert — NaN where no reorder moved the element, or the enter was not part way.
-            var arranged = moves > 0 && reached > 0.3f && reached < 0.7f;
+            // Assert — NaN where the enter was not part way.
+            var arranged = reached > 0.3f && reached < 0.7f;
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(arranged ? reached : float.NaN).Within(0.001f));
         }
 

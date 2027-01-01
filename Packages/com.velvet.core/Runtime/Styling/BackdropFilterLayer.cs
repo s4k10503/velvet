@@ -37,6 +37,8 @@ namespace Velvet
         // Marks the layer as a reconciler-invisible child of its host (SilhouetteBoundsSpacer.IsSpacer).
         internal const string MarkerClass = "velvet-backdrop-layer";
 
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, BackdropBinding> s_byElement = new();
+
         private readonly VisualElement _element;
         private BackdropSpec _spec = BackdropSpec.None;
         private BackdropTransition? _transition;
@@ -64,13 +66,14 @@ namespace Velvet
             var binding = new BackdropBinding(layer);
             binding.OnGeometry = _ => Place(element, binding);
             element.RegisterCallback(binding.OnGeometry);
-            // A keyed move or a z-* relocation re-parents the element without moving its rect (RingOverlay.Attach).
+            // A z-* relocation re-parents the element without moving its rect (RingOverlay.Attach).
             binding.OnAttach = _ => Place(element, binding);
             element.RegisterCallback(binding.OnAttach);
             // So an animated transform or opacity reaches the layer, and a transition advances.
             layer._poll = new ElementPoll(element, () => Tick(element, binding), everyMs: 0, onChange: true);
             layer._poll.Start();
             layer.ChangeTo(spec);
+            s_byElement.AddOrUpdate(element, binding);
             Place(element, binding);
             return binding;
         }
@@ -87,6 +90,12 @@ namespace Velvet
             }
         }
 
+        // Places the layer again, after the element moved among its siblings.
+        internal static void Replace(VisualElement element)
+        {
+            if (s_byElement.TryGetValue(element, out var binding)) Place(element, binding);
+        }
+
         public static void Sync(VisualElement element, BackdropBinding binding, BackdropSpec spec)
         {
             binding.OnSettledToNone = null;
@@ -99,6 +108,7 @@ namespace Velvet
             element.UnregisterCallback(binding.OnGeometry);
             element.UnregisterCallback(binding.OnAttach);
             binding.Layer._poll.Stop();
+            s_byElement.Remove(element);
             // The layer lives in the element's parent, so it does not leave with the element's own subtree.
             ChildListWrites.RemoveFromHierarchy(binding.Layer);
         }

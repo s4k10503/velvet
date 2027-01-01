@@ -1850,6 +1850,10 @@ namespace Velvet
             pass.Turns.Unplaced.Remove(row);
             anchors?.Placed(row);
             ForgetRemovalThrew(row);
+            // What stands beside the row goes with it. No attach of the row tells it to.
+            BackdropFilterLayer.Replace(row);
+            FaceBorderOverlay.Replace(row);
+            RingOverlay.Replace(row);
         }
 
         // Applies the moves recorded back to back from first on, and returns the last op it took.

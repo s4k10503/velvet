@@ -20,7 +20,7 @@ namespace Velvet.Tests
     /// every animate update, so a config-carrying label flip that snaps is a parity break. Because
     /// the swap is deferred (not applied inside the patch), an interrupted flip must still settle at
     /// the latest resting variant with the inline slots released, and a stagger-parked swap must
-    /// survive a keyed reorder's transient detach (the panel-root-host discipline every other
+    /// survive a transient detach (the panel-root-host discipline every other
     /// must-fire timer follows). Also pins ownership of a pending swap play (an orchestrated
     /// staggerChildren/delayChildren claim) against a presence exit starting on the SAME element: the
     /// swap is scheduled as an ordinary pending enter, so the existing enter/exit self-cancel
@@ -357,21 +357,18 @@ namespace Velvet.Tests
             };
         }
 
-        // GREEN_ON_BASE(characterization): the base moves the same child and its swap fires there too.
+        // GREEN_ON_BASE(characterization): the base fires the swap of a child put back too.
         [Test]
-        public void Given_AnOrchestratedSwapParkedBehindItsStagger_When_AKeyedReorderTransientlyDetachesTheChild_Then_TheSwapStillReachesTheTargetVariant()
+        public void Given_AnOrchestratedSwapParkedBehindItsStagger_When_TheChildIsTakenOutAndPutBack_Then_TheSwapStillReachesTheTargetVariant()
         {
             // Arrange — flip the label so c1 (index 1) parks a stagger slot (300ms); its
-            // swap has not fired yet when the reorder below transiently detaches it.
+            // swap has not fired yet when it is taken out below.
             _reconciler.Reconcile(Root, Array.Empty<VNode>(), StaggerTree("hidden", "c0", "c1", "c2", "c3"));
             _reconciler.Reconcile(Root, StaggerTree("hidden", "c0", "c1", "c2", "c3"), StaggerTree("visible", "c0", "c1", "c2", "c3"));
-            var detached = false;
-            Root.Q<VisualElement>("c1").RegisterCallback<DetachFromPanelEvent>(_ => detached = true);
 
-            // Act — a keyed reorder inside the parked window, then time advances past the whole
+            // Act — inside the parked window, then time advances past the whole
             // stagger + duration span.
-            _reconciler.Reconcile(Root, StaggerTree("visible", "c0", "c1", "c2", "c3"), StaggerTree("visible", "c0", "c2", "c3", "c1"));
-            Assume.That(detached, Is.True, "Precondition: the reorder transiently detached the delayed child");
+            Root.Q<VisualElement>("c1").TakeOutAndPutBack();
             AdvancePast(0.6f + 0.15f + 0.5f);
 
             // Assert — the deferred swap still fired: a swap timer parked on the detached element

@@ -41,7 +41,7 @@ namespace Velvet
         public VisualElement? LastFocusedMember;
         public VisualElement? RestoreTarget;
         // AutoFocus is mount-once: the latch is set on the scope's FIRST attach no matter
-        // what the setting held then, so neither a keyed reorder's re-attach nor a post-mount settings
+        // what the setting held then, so neither a re-attach nor a post-mount settings
         // flip can ever fire it again.
         public bool AutoFocusFired;
         // A Suspense hid the element this contained scope's focus was on, and focus has not been back in it. The
@@ -1029,7 +1029,7 @@ namespace Velvet
         // hooked on the element heals uniformly, not just the ones the reconciler knows by table. An
         // element DETACHED at fire time cannot receive events, so its registered variant consumers are
         // settled directly through the shared sweep instead (detached means not focused, and a transient
-        // keyed-reorder detach must not carry the residue back in); a hook-local consumer on a detached
+        // detach must not carry the residue back in); a hook-local consumer on a detached
         // element is the unmount path, which owns its own correction.
         private static void ScheduleRevertedLandingSettle(VisualElement reverted, ReconcilerContext ctx)
         {
@@ -1610,7 +1610,7 @@ namespace Velvet
 
         // Mount-once (it acts on mount, never again): the latch is taken on the FIRST attach regardless of the
         // setting's value at that moment, so a post-mount settings flip cannot re-arm it for a later physical
-        // re-attach (a keyed reorder moves the subtree via RemoveAt + Insert, whose transient detach also clears
+        // re-attach (code that takes the subtree out and puts it back, whose transient detach also clears
         // panel focus — AutoFocusFirst's focus-already-inside guard cannot cover that by itself).
         private static void FireAutoFocusOnce(VisualElement scope, FocusScopeBinding binding)
         {

@@ -246,14 +246,11 @@ namespace Velvet.Tests
             Assert.That(CountParticlePixels(), Is.GreaterThan(20));
         }
 
-        // GREEN_ON_BASE(characterization): the base also keeps the repaint tick of an element its reorder moves.
+        // GREEN_ON_BASE(characterization): the base's own reorder takes the element out and puts it back.
         [UnityTest]
-        public IEnumerator Given_AKeyedReorder_When_TheElementMoves_Then_TheDrawnParticlesKeepMoving()
+        public IEnumerator Given_AnElementMovedByAReorder_When_ItIsTakenOutAndPutBack_Then_TheDrawnParticlesKeepMoving()
         {
-            // Arrange — a keyed reorder re-inserts the element. A recurring tick survives that
-            // detach/re-attach on its own (UI Toolkit pauses and reschedules it), but this pins the
-            // OBSERVABLE contract directly: the repaint driver must keep advancing across the move, or
-            // the drawn output freezes.
+            // Arrange
             var effect = CreateEmitter();
             s_effect = effect;
             _host = new RenderTexturePanelHost("ParticlesPanel", 300, 300);
@@ -265,6 +262,8 @@ namespace Velvet.Tests
 
             // Act — swap the keyed siblings back, then let the simulation advance.
             s_setFlag.Invoke(false);
+            yield return null;
+            _host.Root.Q<VisualElement>("particles").TakeOutAndPutBack();
             yield return WaitRealtimeDraining(0.3, _host.TargetTexture);
             var first = Snapshot();
             yield return WaitRealtimeDraining(0.4, _host.TargetTexture);
@@ -1434,7 +1433,7 @@ namespace Velvet.Tests
         {
             var (swapped, setSwapped) = Hooks.UseState(false);
             s_setFlag = setSwapped;
-            var particles = V.Particles(s_effect, key: "px", className: "w-[300px] h-[300px]");
+            var particles = V.Particles(s_effect, key: "px", name: "particles", className: "w-[300px] h-[300px]");
             var spacer = V.Div(key: "sp", className: "w-[1px] h-[1px]");
             // Of two that swap, the one that was first is the one moved: the swap back moves "particles".
             return V.Div(className: "flex-col", children: swapped

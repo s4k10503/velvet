@@ -194,8 +194,8 @@ namespace Velvet
 
             binding.OnGeometry = _ => Place(element, binding);
             element.RegisterCallback(binding.OnGeometry);
-            // A keyed move or a z-* relocation re-parents the element without moving its rect, so no geometry
-            // event follows; the attach that ends such a move is the signal. Place re-derives the hosts every
+            // A z-* relocation re-parents the element without moving its rect, so no geometry
+            // event follows; the attach that ends it is the signal. Place re-derives the hosts every
             // time, so both callbacks are the same idempotent call.
             binding.OnAttach = _ => Place(element, binding);
             element.RegisterCallback(binding.OnAttach);
@@ -252,7 +252,7 @@ namespace Velvet
             ctx.PendingRingPlacements.Clear();
         }
 
-        // Places element's band again, after a face border overlay came or went beside it.
+        // Places element's band again, after a face border overlay came or went beside it, or the element moved among its siblings.
         internal static void Replace(VisualElement element)
         {
             if (s_byElement.TryGetValue(element, out var binding))
@@ -396,8 +396,8 @@ namespace Velvet
                 || a.Outline.Width != b.Outline.Width || a.Outline.Offset != b.Outline.Offset;
 
         // Re-homes both overlays and re-sizes them. The hosts are re-derived on every call rather than captured at
-        // attach: a keyed move, a z-* relocation into a layer container, or an attach that had not happened yet at
-        // create time all change them, and each of those re-enters here.
+        // attach: a z-* relocation into a layer container, or an attach that had not happened yet at
+        // create time both change them, and each of those re-enters here.
         private static void Place(VisualElement element, RingBinding binding)
         {
             var measured = Measure(element, binding.Declared);

@@ -289,14 +289,7 @@ namespace Velvet.Tests
     }
 
     /// <summary>
-    /// Pins React DOM parity for panel focus across keyed reorders — a parity the ENGINE itself
-    /// provides and Velvet must not break: the placement walk moves a non-anchor element with
-    /// RemoveAt + Insert inside one flush, and UI Toolkit's focus bookkeeping validates the focused
-    /// element lazily, so an element re-inserted within the same frame keeps panel focus (and
-    /// receives no Blur), exactly like a DOM node moved with <c>insertBefore</c>. These specs exist
-    /// because the opposite was plausible enough to almost ship a re-focus workaround: any future
-    /// placement change that detaches across a frame boundary (or an engine behavior change) must
-    /// surface here, not as gamepad users silently losing their place in reordered lists.
+    /// Pins that a keyed reorder leaves panel focus on the element it moves.
     /// </summary>
     [TestFixture]
     internal sealed class KeyedReorderFocusTests
@@ -341,7 +334,7 @@ namespace Velvet.Tests
             return V.Div(name: "list", children: children.ToArray());
         }
 
-        // "abc" -> "cba" leaves only "c" where it is, so the walk physically moves the focused "b" (RemoveAt + Insert).
+        // "abc" -> "cba" leaves only "c" where it is, so the walk physically moves the focused "b".
 
         [Test]
         public void Given_AFocusedKeyedItem_When_AReorderMovesIt_Then_ItKeepsPanelFocus()

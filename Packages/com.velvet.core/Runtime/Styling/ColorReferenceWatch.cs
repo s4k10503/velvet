@@ -202,7 +202,7 @@ namespace Velvet
             }
         }
 
-        // The parent is watched wherever it is now: a keyed move or a wrapper changes it, and each of those
+        // The parent is watched wherever it is now: a wrapper changes it, which
         // attaches the element again.
         private void WatchParent()
         {

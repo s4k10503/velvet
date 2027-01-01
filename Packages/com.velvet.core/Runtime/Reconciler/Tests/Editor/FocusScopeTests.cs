@@ -21,7 +21,6 @@ namespace Velvet.Tests
         private MountedTree _mounted;
 
         private static StateUpdater<bool> s_setShowScope;
-        private static StateUpdater<bool> s_setRotated;
         private static StateUpdater<bool> s_setShowOpener;
         private static StateUpdater<bool> s_setAutoFocusOn;
 
@@ -30,7 +29,6 @@ namespace Velvet.Tests
         {
             _host = new HeadlessEditorPanelHost();
             s_setShowScope = default;
-            s_setRotated = default;
             s_setShowOpener = default;
             s_setAutoFocusOn = default;
             s_portalTarget = null;
@@ -516,35 +514,28 @@ namespace Velvet.Tests
         }
 
         [Component]
-        private static VNode ReorderedAutoFocusHost()
+        private static VNode AutoFocusHostBesideAButton()
         {
-            var (rotated, setRotated) = Hooks.UseState(false);
-            s_setRotated = setRotated;
             var scope = FocusScopeElement.Div(name: "scope", key: "scope", autoFocus: true, children: new VNode[]
             {
                 V.Button(name: "first"),
             });
-            var b1 = V.Button(name: "b1", key: "b1");
-            var b2 = V.Button(name: "b2", key: "b2");
-            return V.Div(children: rotated ? new VNode[] { b1, b2, scope } : new VNode[] { scope, b1, b2 });
+            return V.Div(children: new VNode[] { scope, V.Button(name: "b1", key: "b1") });
         }
 
-        // GREEN_ON_BASE(refactor): its fixture now builds the scopes it reaches through FocusScopeElement.Div.
-        // That renders the element scope V.FocusScope rendered on the base.
+        // GREEN_ON_BASE(characterization): the base's own reorder takes the element out and puts it back.
         [Test]
-        public void Given_AnAutoFocusScopeInAKeyedList_When_AReorderReattachesTheScope_Then_FocusStaysWhereTheUserMovedIt()
+        public void Given_AnAutoFocusScopeInAKeyedList_When_TheScopeIsTakenOutAndPutBack_Then_FocusStaysWhereTheUserMovedIt()
         {
             // Arrange — AutoFocus fired once at mount; the user then moved focus outside the scope.
-            Mount(ReorderedAutoFocusHost);
+            Mount(AutoFocusHostBesideAButton);
             Assume.That(_host.Panel.focusController.focusedElement, Is.EqualTo(Q("first")),
                 "Precondition: AutoFocus landed on the scope's first focusable at mount");
             var b1 = Q("b1");
             b1.Focus();
 
-            // Act — the keyed rotation physically moves the scope subtree (RemoveAt + Insert), firing
-            // a fresh AttachToPanelEvent on it.
-            s_setRotated.Invoke(true);
-            _mounted.FlushStateForTest();
+            // Act
+            Q("scope").TakeOutAndPutBack();
 
             // Assert — autoFocus is mount-once: a re-attach must not steal focus back.
             Assert.That(_host.Panel.focusController.focusedElement, Is.EqualTo(b1));
@@ -1121,21 +1112,16 @@ namespace Velvet.Tests
         {
             var (autoFocusOn, setAutoFocusOn) = Hooks.UseState(false);
             s_setAutoFocusOn = setAutoFocusOn;
-            var (rotated, setRotated) = Hooks.UseState(false);
-            s_setRotated = setRotated;
             var scope = FocusScopeElement.Div(name: "scope", key: "scope", autoFocus: autoFocusOn, children: new VNode[]
             {
                 V.Button(name: "first"),
             });
-            var b1 = V.Button(name: "b1", key: "b1");
-            var b2 = V.Button(name: "b2", key: "b2");
-            return V.Div(children: rotated ? new VNode[] { b1, b2, scope } : new VNode[] { scope, b1, b2 });
+            return V.Div(children: new VNode[] { scope, V.Button(name: "b1", key: "b1") });
         }
 
-        // GREEN_ON_BASE(refactor): its fixture now builds the scopes it reaches through FocusScopeElement.Div.
-        // That renders the element scope V.FocusScope rendered on the base.
+        // GREEN_ON_BASE(characterization): the base's own reorder takes the element out and puts it back.
         [Test]
-        public void Given_AScopeWhoseAutoFocusTurnedOnAfterMount_When_AReorderReattachesIt_Then_FocusIsStillNotStolen()
+        public void Given_AScopeWhoseAutoFocusTurnedOnAfterMount_When_ItIsTakenOutAndPutBack_Then_FocusIsStillNotStolen()
         {
             // Arrange — autoFocus is mount-once like React's: a post-mount settings flip must not
             // re-arm it for the next physical re-attach.
@@ -1147,9 +1133,8 @@ namespace Velvet.Tests
             Assume.That(_host.Panel.focusController.focusedElement, Is.EqualTo(b1),
                 "Precondition: the settings flip alone must not move focus");
 
-            // Act — the keyed rotation physically re-attaches the scope.
-            s_setRotated.Invoke(true);
-            _mounted.FlushStateForTest();
+            // Act
+            Q("scope").TakeOutAndPutBack();
 
             // Assert
             Assert.That(_host.Panel.focusController.focusedElement, Is.EqualTo(b1));
