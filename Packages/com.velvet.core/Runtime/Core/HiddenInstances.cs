@@ -3,8 +3,8 @@ using System.Runtime.CompilerServices;
 
 namespace Velvet
 {
-    // The instances a Suspense keeps hidden (GeneralPathReconciler.SetPrimaryHidden), which the host shows as hidden
-    // (HostConfig.SetHidden). Held weakly: an instance dropped while hidden leaves with its entry, and the host forgets one
+    // The instances a Suspense (GeneralPathReconciler.SetPrimaryHidden) or a V.Activity (HideActivityRows) keeps hidden,
+    // which the host shows as hidden (HostConfig.SetHidden). Held weakly: an instance dropped while hidden leaves with its entry, and the host forgets one
     // it hands out again.
     internal static class HiddenInstances
     {
@@ -34,7 +34,7 @@ namespace Velvet
 
         internal static void Reveal(HostConfig host, HostInstance instance)
         {
-            // MUTANT_SURVIVES(unreachable, line removed): Reveal's one caller, SuspenseOffscreenCommit.Run, reveals after its own HideHeld took every hold it placed, so a hold here is an enclosing commit's, and the commit a hide's cleanup nests is an error boundary's swap, which unmounts the rows it replaces rather than revealing one.
+            // MUTANT_SURVIVES(unreachable, line removed): Reveal's one caller, SuspenseOffscreenCommit.Show, reveals after its own HideHeld took every hold it placed, so a hold here is an enclosing commit's, and the commit a hide's cleanup nests is an error boundary's swap, which unmounts the rows it replaces rather than revealing one.
             s_heldForHide.Remove(instance.Value!);
             if (s_hidden.Remove(instance.Value!)) host.SetHidden(instance, false);
         }

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace Velvet
 {
@@ -88,6 +89,14 @@ namespace Velvet
         internal virtual void CommitChildren(HostInstance parent) { }
 
         internal virtual bool FollowsRows => false;
+
+        // In the commit, for each instance a hide reaches, ahead of its ref's detach and of SetHidden for the instance it is
+        // in or is. Its owner is in a hidden V.Activity (HiddenActivities.Hide) or behind a fallback.
+        internal virtual void Disappear(HostInstance instance) { }
+
+        // In the commit, behind SetHidden and the refs of every instance a walk showed, which roots holds. One of them can
+        // be below another, and what is below them can still be hidden.
+        internal virtual void Reappear(List<HostInstance> roots) { }
 
         // In the commit, behind the layout cleanups and ref detaches below instance for a hide, and ahead of the refs coming
         // back for a show. A hidden instance is still updated and given children, and an update does not show it.

@@ -207,6 +207,7 @@ namespace Velvet
         {
             var cleaner = new FiberElementCleaner(_ctx);
             var patcher = new FiberNodePatcher(_ctx);
+            _ctx.Motions ??= new ActivityMotions(_ctx, patcher);
             var factory = new FiberNodeFactory(_ctx, patcher, this);
             var createWalk = new NodeCreateWalk(_ctx, patcher, cleaner);
             var patchWalk = new NodePatchWalk(_ctx, patcher);

@@ -132,9 +132,25 @@ namespace Velvet
 
         internal override void SetHidden(HostInstance instance, bool hidden)
         {
-            if (hidden) SuspenseHiddenElements.Hide(instance.Element());
-            else SuspenseHiddenElements.Reveal(instance.Element());
+            var element = instance.Element();
+            if (hidden)
+            {
+                SuspenseHiddenElements.Keep(element);
+                element.style.display = DisplayStyle.None;
+            }
+            else if (SuspenseHiddenElements.Take(element) is { } before)
+            {
+                element.style.display = before;
+            }
         }
+
+        internal override void Disappear(HostInstance instance)
+        {
+            ActivityMotions.Hold(_ctx, instance.Element());
+            DndActivityDriver.Hide(instance.Element(), _ctx);
+        }
+
+        internal override void Reappear(List<HostInstance> roots) => ActivityMotions.Show(_ctx, roots);
 
         internal override Action? AttachRef(HostInstance instance, Delegate callback)
             => ((Func<VisualElement, Action?>)callback)(instance.Element());

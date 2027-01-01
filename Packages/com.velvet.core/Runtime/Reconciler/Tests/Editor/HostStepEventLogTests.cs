@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -111,6 +113,18 @@ namespace Velvet.Tests
                 _inner.SetHidden(instance, hidden);
             }
 
+            internal override void Disappear(HostInstance instance)
+            {
+                _log.Add("Disappear");
+                _inner.Disappear(instance);
+            }
+
+            internal override void Reappear(List<HostInstance> roots)
+            {
+                _log.Add("Reappear");
+                _inner.Reappear(roots);
+            }
+
             internal override Action? AttachRef(HostInstance instance, Delegate callback)
             {
                 _log.Add("AttachRef");
@@ -171,6 +185,10 @@ namespace Velvet.Tests
             internal override void ExitRender() => _inner.ExitRender();
 
             internal override void SetHidden(HostInstance instance, bool hidden) => _inner.SetHidden(instance, hidden);
+
+            internal override void Disappear(HostInstance instance) => _inner.Disappear(instance);
+
+            internal override void Reappear(List<HostInstance> roots) => _inner.Reappear(roots);
 
             internal override Action? AttachRef(HostInstance instance, Delegate callback) => _inner.AttachRef(instance, callback);
 
@@ -425,7 +443,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(log.ToString(), Does.Contain("BeforeWrites Hide"));
+            Assert.That(log.ToString(), Does.Contain("BeforeWrites Disappear Hide"));
         }
 
         // Attaching the ref ahead of LayoutReads.Prepare in ReconcilerContext.SetRefUp reddens it.
@@ -445,6 +463,86 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Does.Contain("LayoutEffectsNext PrepareLayoutRead AttachRef LayoutEffectsDone"));
+        }
+
+        [Component]
+        private static VNode Shown(int count) => V.Label(text: "shown:" + count);
+
+        [Component]
+        private static VNode TwoActivities()
+        {
+            var (hides, _) = EventLog.UseState("Hides", 0);
+            var mode = hides > 0 ? ActivityMode.Hidden : ActivityMode.Visible;
+            return V.Fragment(new VNode[]
+            {
+                V.Activity(mode, new VNode?[] { V.Label(text: "first") }),
+                V.Component(Shown, hides),
+                V.Activity(mode, new VNode?[] { V.Label(text: "last") }),
+            });
+        }
+
+        // Announcing the step at each place the walk hides something reddens it.
+        [Test]
+        public void Given_AComponentBetweenTwoActivities_When_OneUpdateRendersItAndHidesBoth_Then_TheHostHearsOfTheRevealsOnce()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(TwoActivities)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Hides").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("BeforeWrites Disappear Hide Disappear Hide RevealsDone WritesApplied"));
+        }
+
+        // Dropping the Reappear call in SuspenseOffscreenCommit.Show reddens it.
+        [Test]
+        public void Given_TwoHiddenActivities_When_OneUpdateShowsBoth_Then_TheHostHearsOfBothOnceBothAreShown()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(TwoActivities)));
+            mounted.DrainForTest();
+            log.Setter<int>("Hides").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Hides").Invoke(0);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("Show Show Reappear RevealsDone"));
+        }
+
+        // Leaving the instance in HiddenInstances' s_hidden as Reveal shows it reddens it.
+        [Test]
+        public void Given_TwoActivitiesHiddenAndShown_When_TheyAreHiddenAgain_Then_TheHostHidesBothAgain()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(TwoActivities)));
+            mounted.DrainForTest();
+            foreach (var hides in new[] { 1, 0 })
+            {
+                log.Setter<int>("Hides").Invoke(hides);
+                mounted.GetSchedulerForTest().DrainImmediateForTest();
+            }
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Hides").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString().Split(' ').Count(static step => step == "Hide"), Is.EqualTo(2));
         }
 
         // Dropping the catch around PrepareLayoutRead for a fiber in LayoutReads reddens it.

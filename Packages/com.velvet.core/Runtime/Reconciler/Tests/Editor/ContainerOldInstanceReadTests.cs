@@ -23,7 +23,7 @@ namespace Velvet.Tests
 
         private static readonly HashSet<string> PortalRowScans = new()
         {
-            "AddWithPortalChildren", "HoldsAMotionInPortal", "CollectPortalExits",
+            "AddWithPortalChildren", "CollectPortalExits",
         };
 
         // ElementAt, and an indexer whose argument converts a logical slot.
@@ -41,7 +41,7 @@ namespace Velvet.Tests
             new(@"^\s*(?:(?:private|internal|public|protected|static|override|readonly)\s+)+[\w<>\[\]?,. ]+?\s(\w+)\s*\(",
                 RegexOptions.Compiled | RegexOptions.Multiline);
 
-        // GREEN_ON_BASE(construction): the method taken off the list held no slot read. A `container.ElementAt(index)` in a method of
+        // GREEN_ON_BASE(construction): the method taken off the list is deleted, and read its rows through ChildListWrites before. A `container.ElementAt(index)` in a method of
         // ChildReconciler reddens this.
         [Test]
         public void Given_TheDiffSources_When_ScannedForASlotRead_Then_OnlyThePortalRowScansHaveOne()

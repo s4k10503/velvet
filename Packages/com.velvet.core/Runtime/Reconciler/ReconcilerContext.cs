@@ -961,6 +961,8 @@ namespace Velvet
         public Dictionary<string, List<VisualElement>> LayoutIdMembers { get; } = new();
         public ElementSideTable<LayoutIdTiming> LayoutIdTimings { get; } = new();
         public ElementSideTable<StyleEnum<Visibility>> LayoutIdFollows { get; } = new();
+        // The ids of the Motions a V.Activity hides, which hold them again when they are shown.
+        public ElementSideTable<string> LayoutIdsHidden { get; } = new();
         public ElementSideTable<VisualElement> LayoutIdExiting { get; } = new();
         // The relegated presence children waiting for a lead to land (MotionLayoutIdDriver.Relegate).
         public List<LayoutIdLanding> LayoutIdLandings { get; } = new();
@@ -1472,10 +1474,12 @@ namespace Velvet
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
         // rendering it.
-        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary)
+        // reads, where given, takes what suspends it.
+        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary,
+            List<IFiberAsyncResource>? reads = null)
         {
             var holds = givesUp && SuspendedPrimaryHere == SuspendedPrimary.RendersOn;
-            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner));
+            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner) { Reads = reads });
             SuspenseFallbackOwner = null;
         }
 
@@ -1569,6 +1573,13 @@ namespace Velvet
         // What a wave given up has gone on past, each a read whose settling can take its updates further.
         internal readonly List<(ComponentFiber Reader, IFiberAsyncResource Read)> WaveSuspends = new();
 
+        internal List<IFiberAsyncResource> ReadsStoppedAt()
+        {
+            var reads = WaveSuspends.ConvertAll(static suspend => suspend.Read);
+            if (reads.Count == 0 && SuspendingRead != null) reads.Add(SuspendingRead);
+            return reads;
+        }
+
         // React renders from the root again where a read settles that the render in progress suspended on.
         internal bool ParkedPassCanGoFurther
             => PassSuspended && SuspendDiscardsWave
@@ -1588,6 +1599,22 @@ namespace Velvet
         internal bool WaveCanBeGivenUp => WaveOpen && WaveRecords;
 
         internal HeldUpdates HeldUpdates { get; } = new();
+
+        // Set by the first V.Activity to hide, so a tree with none never searches for one.
+        internal bool MayHideAnActivity { get; set; }
+
+        // Set by the first V.Activity, whose children mount behind it.
+        internal bool HoldsAnActivity { get; set; }
+
+        internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
+
+        // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
+        internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
+
+        internal ActivityMotions? Motions { get; set; }
+
+        // The hidden V.Activity whose render a suspend gives up, while its updates are taken back.
+        internal ComponentFiber? ActivityGivenUp { get; set; }
 
         internal CarriedReads CarriedReads => _carriedReads ??= new CarriedReads(this);
 
@@ -1624,6 +1651,7 @@ namespace Velvet
         internal void MarkSuspensePrimarySuspended()
         {
             _suspensePrimaries[^1].Suspended = true;
+            if (SuspendingRead != null) _suspensePrimaries[^1].Reads?.Add(SuspendingRead);
             SuspendDeclinedByRevealedBoundary = false;
         }
 
@@ -1645,6 +1673,7 @@ namespace Velvet
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
+            internal List<IFiberAsyncResource>? Reads { get; init; }
         }
 
         // The completions of this top-level pass: what runs once the pass has ended, and, BehindLayout, the callbacks of
@@ -2021,6 +2050,7 @@ namespace Velvet
             {
                 RemoveRefCallback(element, owner);
                 DropPendingRefAttach(element);
+                if (_refsDetachedWhileHidden.ContainsKey(element)) ForgetDetachedAtCommit(element);
                 return;
             }
             var entry = (Element: (HostInstance)element, Callback: refCallback,
@@ -2058,6 +2088,10 @@ namespace Velvet
             {
                 if (RefsRemoved.Remove(element.Element())) DetachRefCallback(element, owner);
             });
+
+        // One a hidden element's ref was taken off as. Apart from SyncRefCallback for the reason DetachAtCommit is.
+        private void ForgetDetachedAtCommit(HostInstance element)
+            => HostCommit.WriteAtCommit(element, () => _refsDetachedWhileHidden.Remove(element));
 
         // The detach half. Remove first: if a user-defined cleanup throws, leaving a stale entry would
         // cause a double-fire on the next reconcile. Remove → Invoke order preserves exception safety.
@@ -2108,9 +2142,13 @@ namespace Velvet
         // it is the one kept.
         internal void AttachRefsHiddenUnder(HostInstance element)
         {
-            if (_refsDetachedWhileHidden.Remove(element, out var detached) && !_pendingRefAttachIndex.ContainsKey(element))
+            if (_refsDetachedWhileHidden.TryGetValue(element, out var detached) && !HiddenActivities.Hide(detached.Owner))
             {
-                SyncRefCallback(element, detached.Callback, detached.Owner);
+                _refsDetachedWhileHidden.Remove(element);
+#if UNITY_EDITOR
+                if (detached.Owner is { IsShownAgain: true }) StrictMounts.NoteCreated(this, element.Element(), detached.Owner);
+#endif
+                if (!_pendingRefAttachIndex.ContainsKey(element)) SyncRefCallback(element, detached.Callback, detached.Owner);
             }
             for (var i = 0; i < ChildLists.HierarchyCount(element); i++)
             {
@@ -2317,6 +2355,12 @@ namespace Velvet
             // entry instead of overwriting the one being run.
             _pendingRefAttachIndex.Remove(element);
             _pendingRefAttaches[index] = default;
+            if (HiddenActivities.Hide(owner))
+            {
+                RefCallbacks.Remove(element);
+                _refsDetachedWhileHidden[element] = (callback, owner);
+                return;
+            }
             SetRefUp(element, callback, owner);
 #if UNITY_EDITOR
             StrictMounts.Reach(element.Element());
@@ -2931,6 +2975,34 @@ namespace Velvet
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
 
+        // What the keyed child being emitted records its Motions' returns in, where it is back from an exit under way;
+        // null for any other. Same set/restore discipline as PresenceAnchorMotion.
+        internal PresenceReturnPlays? PresenceReturns;
+
+        // Whether the walk leaves out no node for being the one the render before it had, nor what a component that did
+        // not render last returned. In a child re-added mid-exit each Motion plays back, and takes its slot among its
+        // siblings, as it is patched.
+        internal bool PatchesEveryNode => PresenceReturns != null;
+
+        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
+        // patches them, and played where the commit cancels each one's exit.
+        internal sealed class PresenceReturnPlays
+        {
+            private Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
+
+            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
+
+            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
+            {
+                if (element == null) return null;
+                return _plays.TryGetValue(element, out var play) ? play : null;
+            }
+
+            internal Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> Copy() => new(_plays);
+
+            internal void PutBack(Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> plays) => _plays = plays;
+        }
+
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and
@@ -3041,8 +3113,22 @@ namespace Velvet
 
             internal DescendantStatus StatusOf(int index) => _statuses[index];
 
+            // The variant exit the child's anchor plays, null where it plays none.
+            internal StyleTransitionConfig? AnchorExit { private get; init; }
+
+            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
+
+            // The variant exit of a descendant that has completed.
+            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            {
+                var index = IndexOf(element);
+                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
+                    ? Descendants[index].Config : null;
+            }
+
             internal void CompleteAnchor()
             {
+                CompletedAnchorExit = AnchorExit;
                 if (Settles() && TrySettle()) _onSettled();
             }
 
@@ -3267,6 +3353,13 @@ namespace Velvet
         internal void MarkSuspensePrimaryReproduced(ComponentFiber? boundary, HostInstance parent,
             HostInstance portalScope, long position, CommittedPrimary primary)
             => _suspensePrimariesReproduced[new(boundary, parent, portalScope, position, true)] = primary;
+
+        // The same for the children of a V.Activity, by its own component.
+        internal void MarkActivityReproduced(ComponentFiber activity, HostInstance parent, CommittedPrimary children)
+            => _suspensePrimariesReproduced[new(activity, parent, default, 0, false)] = children;
+
+        internal CommittedPrimary? TakeActivityReproduced(ComponentFiber activity, HostInstance parent)
+            => _suspensePrimariesReproduced.Remove(new(activity, parent, default, 0, false), out var children) ? children : null;
 
         internal CommittedPrimary? TakeSuspensePrimaryReproduced(ComponentFiber? boundary, HostInstance parent,
             HostInstance portalScope, long position)
@@ -3518,6 +3611,16 @@ namespace Velvet
             }
         }
 
+        // An exit under way ends where a V.Activity hides it, as Framer Motion's does.
+        internal void SettleExitsHiddenByActivities()
+        {
+            foreach (var (key, state) in PresenceStates)
+            {
+                if (state.ExitWaits.Count == 0 || !HiddenActivities.Hide(key.boundary)) continue;
+                CompleteAfterThePass(() => SettleExitsOf(state), key.boundary, removedBy: null, ExitSettlePhase.Promise);
+            }
+        }
+
         // Retires the whole table, as the owning Reconciler's disposal does.
         internal void RetireAllPresenceStates()
         {
@@ -3572,10 +3675,13 @@ namespace Velvet
             _pureElementSideTables.Enroll(MotionInlineExits);
             _pureElementSideTables.Enroll(MotionChildLabel);
             _pureElementSideTables.Enroll(MotionNodes);
+            _pureElementSideTables.Enroll(MotionsInActivities);
+            _pureElementSideTables.Enroll(PresetEnterTargets);
             _pureElementSideTables.Enroll(PresenceChildRoots);
             _pureElementSideTables.Enroll(ElementToLayoutId);
             _pureElementSideTables.Enroll(LayoutIdTimings);
             _pureElementSideTables.Enroll(LayoutIdFollows);
+            _pureElementSideTables.Enroll(LayoutIdsHidden);
             _pureElementSideTables.Enroll(LayoutIdExiting);
             _pureElementSideTables.Enroll(LayoutIdRestored);
             Host.Styling.Enroll(_pureElementSideTables);

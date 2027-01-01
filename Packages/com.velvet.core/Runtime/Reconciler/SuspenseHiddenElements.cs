@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // The inline display: none of the elements a Suspense keeps hidden (HiddenInstances), so that another writer of that
+    // The inline display: none of the elements kept hidden (HiddenInstances), so that another writer of that
     // inline display, AnchoredDriver, leaves the hide in place as React's display: none !important outranks the element's
     // own style. Each keeps the inline display it had before the hide, which the reveal puts back: a Portal's placeholder
     // is display: none of its own. Held weakly: an element dropped while hidden leaves with its entry, and
@@ -19,17 +19,17 @@ namespace Velvet
         private static readonly ConditionalWeakTable<VisualElement, Before> s_hidden = new();
 
         // An element two nested Suspenses hide keeps what it had before the first.
-        internal static void Hide(VisualElement element)
+        internal static void Keep(VisualElement element)
         {
             if (!s_hidden.TryGetValue(element, out _)) s_hidden.Add(element, new Before { Display = element.style.display });
-            element.style.display = DisplayStyle.None;
         }
 
-        internal static void Reveal(VisualElement element)
+        // What Keep or Write kept, null where nothing was.
+        internal static StyleEnum<DisplayStyle>? Take(VisualElement element)
         {
-            if (!s_hidden.TryGetValue(element, out var before)) return;
-            element.style.display = before.Display;
+            if (!s_hidden.TryGetValue(element, out var before)) return null;
             s_hidden.Remove(element);
+            return before.Display;
         }
 
         // Gives element an inline display of its own, which one kept hidden has only once it is revealed.
