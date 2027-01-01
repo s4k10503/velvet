@@ -139,7 +139,7 @@ namespace Velvet
             // SyncClipPathGeometry toggles overflow as the mask comes and goes.
             wrapper.style.overflow = spec != null ? Overflow.Hidden : Overflow.Visible;
             // Read ahead of the reparenting below, which gives an element still being built a parent.
-            var live = element.hierarchy.parent != null;
+            var live = ChildListWrites.IsHeld(element);
             ChildListWrites.Add(wrapper, element); // reparents element from its current parent (if any) into the wrapper
 
             var binding = new ClipPathBinding(wrapper) { Spec = spec, Inner = element, Correction = correction };
@@ -217,7 +217,7 @@ namespace Velvet
         {
             var wrapper = binding.Wrapper;
             // Not through WriteAtCommit, which would drop it for a torn-down element and leave the baked images.
-            if (ChildListWrites.IsRecording && element.hierarchy.parent != null) ChildListWrites.RecordWrite(binding.DisposeImage);
+            if (ChildListWrites.IsRecording && ChildListWrites.IsHeld(element)) ChildListWrites.RecordWrite(binding.DisposeImage);
             else binding.DisposeImage();
             if (binding.OnGeometry != null)
             {

@@ -87,7 +87,7 @@ namespace Velvet
 
         // A wrapper goes around an element of the tree on screen, or off it, with the pass's writes.
         internal static ChildListWrites.QueueWriteScope QueueWhereMounted(HostInstance parent, VisualElement child)
-            => child.hierarchy.parent != null && !ChildListWrites.IsCreatedByThePass(parent)
+            => ChildListWrites.IsHeld(child) && !ChildListWrites.IsCreatedByThePass(parent)
                 ? ChildListWrites.QueueWrite()
                 : default;
 
