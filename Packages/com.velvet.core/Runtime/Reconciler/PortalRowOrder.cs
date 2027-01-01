@@ -149,7 +149,7 @@ namespace Velvet
                 var ahead = rows.ElementAt(i);
                 if (ahead is PortalPlaceholder) continue;
                 // What another root's parked render has yet to put there.
-                if (!pass.Placed.Contains(ahead) && !ReferenceEquals(ahead.hierarchy.parent, target)) continue;
+                if (!pass.Placed.Contains(ahead) && !ReferenceEquals(LiveRows.ParentOf(ahead), target)) continue;
                 if (!pass.Placed.Contains(ahead) || ReferenceEquals(ChildListWrites.ContainerOf(ahead), container)
                     || !IsBehind(pass, ahead, row)) break;
                 index = i;
