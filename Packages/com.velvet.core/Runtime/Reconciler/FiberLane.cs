@@ -36,16 +36,16 @@ namespace Velvet
 
         internal static bool IsExpired(ComponentFiber fiber, FiberUpdatePriority lane)
         {
-            var since = lane switch
+            var pendingSince = lane switch
             {
-                FiberUpdatePriority.Transition => fiber.Lanes?.TransitionPendingSince ?? 0,
-                FiberUpdatePriority.DeferredValue => fiber.Lanes?.DeferredPendingSince ?? 0,
-                FiberUpdatePriority.Urgent or FiberUpdatePriority.Normal => 0,
+                FiberUpdatePriority.Transition => fiber.Lanes?.TransitionPendingSince,
+                FiberUpdatePriority.DeferredValue => fiber.Lanes?.DeferredPendingSince,
+                FiberUpdatePriority.Urgent or FiberUpdatePriority.Normal => null,
                 _ => throw new System.ArgumentOutOfRangeException(nameof(lane), lane, null),
             };
-            return since != 0
-                && System.Diagnostics.Stopwatch.GetTimestamp() - since
-                    >= System.Diagnostics.Stopwatch.Frequency / 1000 * TransitionExpirationMs;
+            return pendingSince is { } since
+                && fiber.Reconciler is { } reconciler
+                && reconciler.Context.HostScheduler.Now - since >= TransitionExpirationMs;
         }
 
         // The highest-priority pending lane on the fiber (lowest enum value wins); DeferredValue when the

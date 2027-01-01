@@ -147,10 +147,10 @@ namespace Velvet
         // The two differ exactly when a request coalesces onto a lane already pending, and that is the case a
         // subsuming render's settle has to keep — see FiberRenderer.SubsumeFiberIntoThisPass.
         public FiberLaneSet LanesRequestedSinceReset;
-        // The Stopwatch timestamps the expiry of the pending transition, and of the pending deferred value, counts from,
-        // 0 before one is queued.
-        public long TransitionPendingSince;
-        public long DeferredPendingSince;
+        // The IHostScheduler.Now the expiry of the pending transition, and of the pending deferred value, counts from,
+        // null before one is queued.
+        public double? TransitionPendingSince;
+        public double? DeferredPendingSince;
         // Whether the fiber waits in FiberWorkLoop for the async actions in flight.
         public bool WaitsForActions;
         // Whether the retry of a settled read is all the queued Urgent and Normal lanes are for.
@@ -160,8 +160,8 @@ namespace Velvet
         {
             Queue.Clear();
             LanesRequestedSinceReset.Clear();
-            TransitionPendingSince = 0;
-            DeferredPendingSince = 0;
+            TransitionPendingSince = null;
+            DeferredPendingSince = null;
             WaitsForActions = false;
             ImmediateLaneIsARead = false;
         }
@@ -1044,7 +1044,8 @@ namespace Velvet
         internal HostInstance MountPoint { get; set; }
 
         // The instance on screen the rows are children of, which for a Portal's rows is its target.
-        internal HostInstance MountHost => ChildListWrites.HostOf(MountPoint.ElementOrNull()).AsInstance();
+        internal HostInstance MountHost
+            => MountPoint.ElementOrNull() is { } element ? ChildListWrites.HostOf(element).AsInstance() : MountPoint;
 
         /// <summary>
         /// Absolute starting index in <see cref="MountPoint"/>.children at which this fiber's

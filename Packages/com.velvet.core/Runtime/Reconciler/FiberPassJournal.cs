@@ -87,15 +87,15 @@ namespace Velvet
     }
 
     // Since when a fiber's Transition and DeferredValue lanes have been pending, each since it was first queued.
-    internal readonly record struct PendingSince(long Transition, long DeferredValue)
+    internal readonly record struct PendingSince(double? Transition, double? DeferredValue)
     {
         internal static PendingSince Of(LaneState? lanes)
             => lanes == null ? default : new(lanes.TransitionPendingSince, lanes.DeferredPendingSince);
 
         internal void WriteTo(LaneState lanes)
         {
-            if (Transition != 0) lanes.TransitionPendingSince = Transition;
-            if (DeferredValue != 0) lanes.DeferredPendingSince = DeferredValue;
+            if (Transition != null) lanes.TransitionPendingSince = Transition;
+            if (DeferredValue != null) lanes.DeferredPendingSince = DeferredValue;
         }
     }
 

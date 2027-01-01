@@ -1,4 +1,3 @@
-using System;
 using UnityEngine.UIElements;
 
 namespace Velvet
@@ -28,19 +27,6 @@ namespace Velvet
         {
             Current = outer.Id;
             s_currentPanel = (IPanel?)outer.Host;
-        }
-
-        internal static void Run<T>(VisualElement? host, T state, Action<T> body)
-        {
-            var outer = Enter(host?.panel);
-            try
-            {
-                body(state);
-            }
-            finally
-            {
-                Exit(outer);
-            }
         }
 
         // A registration made now on host's scheduler lands on a later pass than the running one only while that
