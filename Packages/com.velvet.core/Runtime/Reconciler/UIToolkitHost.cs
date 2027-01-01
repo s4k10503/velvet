@@ -24,8 +24,7 @@ namespace Velvet
 
         internal override HostInstance ParentOf(HostInstance instance) => LiveRows.ParentOf(instance.Element()).AsInstance();
 
-        // Null too where the application wrote a value of its own over the fiber FiberNodeFactory left.
-        internal override ComponentFiber? OwnerOf(HostInstance instance) => instance.Element().userData as ComponentFiber;
+        internal override ComponentFiber? OwnerOf(HostInstance instance) => LiveRows.OwnerOf(instance.Element());
 
         // Read before the walk so a stylesheet attached since the last one declares its tokens to this one.
         internal override void EnterRender() => _themes.Push(StyleThemeTokens.Pass(_ctx));

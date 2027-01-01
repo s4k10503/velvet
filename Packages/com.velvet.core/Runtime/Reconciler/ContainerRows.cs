@@ -9,15 +9,15 @@ namespace Velvet
     // IsHostedAfterItsRow:
     // a child is Rendered when it holds a logical slot, LeadingInvisible when it holds none and an append steps over
     // it, Hosted when it holds none and stands after the rendered child it decorates, so an append steps over it
-    // there, Portal when it is a Portal's row, which holds a slot of the Portal's container (PortalContainer) and none here,
-    // and an append steps over it, and Invisible when it holds none and an append stops before it.
+    // there, Outside when it shows and holds none here, a Portal's row (PortalContainer) or one other code put there, and
+    // an append steps over it, and Invisible when it holds none and an append stops before it.
     internal enum RowKind : byte
     {
         Rendered,
         LeadingInvisible,
         Invisible,
         Hosted,
-        Portal,
+        Outside,
     }
 
     // The physical children of one container in order, each with its RowKind, so that the counts and conversions
@@ -35,7 +35,7 @@ namespace Velvet
             internal RowKind[] Kinds;
             internal int Length;
             internal int Rendered;
-            internal int OfPortals;
+            internal int OfOthers;
             internal int Anchors;
 
             internal Block(int capacity)
@@ -99,7 +99,7 @@ namespace Velvet
                 Array.Clear(Elements, 0, Length);
                 Length = 0;
                 Rendered = 0;
-                OfPortals = 0;
+                OfOthers = 0;
                 // MUTANT_SURVIVES(equivalent, line removed): Anchors only lets ToPhysical skip a pointless scan.
                 // ToPhysical is the only code that tests it, and skips a block at zero to spare scanning one with no
                 // row but Invisible ones. Left uncleared, it still counts at least the block's rows that are not
@@ -111,7 +111,7 @@ namespace Velvet
             internal void Tally(RowKind kind, int delta)
             {
                 if (kind == RowKind.Rendered) Rendered += delta;
-                if (kind == RowKind.Portal) OfPortals += delta;
+                if (kind == RowKind.Outside) OfOthers += delta;
                 if (kind != RowKind.Invisible) Anchors += delta;
             }
         }
@@ -127,6 +127,9 @@ namespace Velvet
 
         // The recorded writes that have changed this model and not the live list (ChildListWrites.EndRecording).
         internal int Pending;
+
+        // The passes parked with some of those recorded.
+        internal List<ReconcilePass>? ParkedWriters;
 
         private int BlockCount => _blocks?.Count ?? 1;
 
@@ -146,12 +149,12 @@ namespace Velvet
             get
             {
                 var shown = _rendered;
-                for (var b = 0; b < BlockCount; b++) shown += BlockAt(b).OfPortals;
+                for (var b = 0; b < BlockCount; b++) shown += BlockAt(b).OfOthers;
                 return shown;
             }
         }
 
-        internal bool HoldsPortalRows => ShownCount > _rendered;
+        internal bool HoldsRowsOfOthers => ShownCount > _rendered;
 
         internal VisualElement? LastShownRow
         {
@@ -170,7 +173,7 @@ namespace Velvet
         {
             if (!TryFind(element, out var block, out var at) || !IsShown(block!.Kinds[at])) return -1;
             var shown = 0;
-            for (var b = 0; !ReferenceEquals(BlockAt(b), block); b++) shown += BlockAt(b).Rendered + BlockAt(b).OfPortals;
+            for (var b = 0; !ReferenceEquals(BlockAt(b), block); b++) shown += BlockAt(b).Rendered + BlockAt(b).OfOthers;
             for (var i = 0; i < at; i++)
             {
                 if (IsShown(block.Kinds[i])) shown++;
@@ -190,20 +193,20 @@ namespace Velvet
             }
         }
 
-        // ShownRows, each with whether it is a Portal's.
-        internal void ShownRows(List<(VisualElement Row, bool OfAPortal)> into)
+        // ShownRows, each with whether it holds a slot here.
+        internal void ShownRows(List<(VisualElement Row, bool HoldsASlot)> into)
         {
             for (var b = 0; b < BlockCount; b++)
             {
                 var block = BlockAt(b);
                 for (var i = 0; i < block.Length; i++)
                 {
-                    if (IsShown(block.Kinds[i])) into.Add((block.Elements[i], block.Kinds[i] == RowKind.Portal));
+                    if (IsShown(block.Kinds[i])) into.Add((block.Elements[i], block.Kinds[i] == RowKind.Rendered));
                 }
             }
         }
 
-        private static bool IsShown(RowKind kind) => kind is RowKind.Rendered or RowKind.Portal;
+        private static bool IsShown(RowKind kind) => kind is RowKind.Rendered or RowKind.Outside;
 
         internal VisualElement? FirstElement => _total == 0 ? null : BlockAt(0).Elements[0];
 
@@ -402,6 +405,15 @@ namespace Velvet
                 if (block.Kinds[i] == RowKind.Rendered) rendered++;
             }
             return rendered;
+        }
+
+        internal void CopyTo(HashSet<VisualElement> rows)
+        {
+            for (var b = 0; b < BlockCount; b++)
+            {
+                var block = BlockAt(b);
+                for (var i = 0; i < block.Length; i++) rows.Add(block.Elements[i]);
+            }
         }
 
         // Sizes the first block for count children, so filling a model from a live list grows nothing.

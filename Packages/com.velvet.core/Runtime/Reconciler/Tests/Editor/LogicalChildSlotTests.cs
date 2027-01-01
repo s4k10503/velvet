@@ -45,6 +45,14 @@ namespace Velvet.Tests
             return c;
         }
 
+        // The rows as Velvet puts them in: one other code puts in holds no slot.
+        private static VisualElement ContainerOfRows(params VisualElement[] children)
+        {
+            var c = new VisualElement();
+            foreach (var child in children) ChildListWrites.Add(c, child);
+            return c;
+        }
+
         private static List<string> NamesOf(VisualElement container)
         {
             var names = new List<string>();
@@ -57,33 +65,34 @@ namespace Velvet.Tests
 
         // Unit: the mapping itself
 
+        // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
         [Test]
         public void Given_AnInvisibleChildBetweenTwoRendered_When_CountingSlots_Then_ItIsNotASlot()
         {
             // Arrange & Act
-            var container = Container(Rendered("a"), Invisible(), Rendered("b"));
+            var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert
             Assert.That(LogicalChildSlots.Count(container), Is.EqualTo(2));
         }
 
+        // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
         [Test]
         public void Given_AnInvisibleChildBetweenTwoRendered_When_ResolvingTheSecondSlot_Then_ItSkipsPastIt()
         {
             // Arrange & Act — logical slot 1 is "b", which sits at physical index 2.
-            var container = Container(Rendered("a"), Invisible(), Rendered("b"));
+            var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert
             Assert.That(LogicalChildSlots.ToPhysical(container, 1), Is.EqualTo(2));
         }
 
-        // GREEN_ON_BASE(refactor): only the class the conversion is called on changed.
-        // Counting the invisible child as a slot reddens it.
+        // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
         [Test]
         public void Given_AnInvisibleChildBetweenTwoRendered_When_ConvertingItsPhysicalIndex_Then_ItReportsTheSlotItPrecedes()
         {
             // Arrange & Act
-            var container = Container(Rendered("a"), Invisible(), Rendered("b"));
+            var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert — one rendered child precedes it, so it sits in front of slot 1.
             Assert.That(ChildListWrites.ToLogical(container, 1), Is.EqualTo(1));

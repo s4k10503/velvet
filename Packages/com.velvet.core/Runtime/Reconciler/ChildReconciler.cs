@@ -1338,8 +1338,7 @@ namespace Velvet
                 for (var i = linearEnd; i < newNodes.Length; i++)
                 {
                     if (_ctx.IsAborted) return;
-                    var slot = new ChildSlot { Parent = parent, SlotStart = slotStart, Index = i };
-                    if (ProcessKeyedNode(in slot, newNodes[i], in tables)) return;
+                    if (ProcessKeyedNode(i, newNodes[i], in tables)) return;
                 }
 
                 // In tree order. An unkeyed node's key is its full sibling index i, the same value the build
@@ -1649,8 +1648,7 @@ namespace Velvet
                 // ProcessKeyedNode checks _ctx.IsAborted internally and returns true mid-node on abort; the
                 // time-sliced loop owns the state.Phase = Done transition (what AbortIfCanceled does for the
                 // loop-boundary checks).
-                var slot = new ChildSlot { Parent = parent, SlotStart = slotStart, Index = i };
-                if (ProcessKeyedNode(in slot, newNodes[i], in tables))
+                if (ProcessKeyedNode(i, newNodes[i], in tables))
                 {
                     state.Phase = KeyedReconcilePhase.Done;
                     return true;
@@ -1843,28 +1841,6 @@ namespace Velvet
         internal void NotifyContextValueChange(ContextProviderNode newProvider)
             => _general.NotifyContextValueChange(newProvider);
 
-        // Keyed Pass 2 reads the existing DOM element for a reused key at slotStart + old.index. That holds
-        // because Pass 1 only performs in-place updates and never changes parent's child order, so old.index
-        // (the oldNodes array index) equals the DOM index minus slotStart; Pass 2's PatchNode recursion adds
-        // or removes no direct children of parent, so the mapping stays stable. The boundary check below is
-        // all that needs asserting — type consistency between the DOM element and oldNodes[old.index] is
-        // guaranteed because a same-key replacement (Pass 1 CanPatch=false) remove+inserts at the same index,
-        // and a Pass-2 CanPatch=false routes through replacedKeys + CreateElement rather than patching the
-        // stale element as the new type. Both the synchronous and time-sliced keyed paths gate on this.
-        // The bound asks whether a rendered child holds the slot, so an invisible child cannot loosen it and mask a real
-        // Pass-1 ordering violation. Conditional as Debug.Assert is, so a player build compiles the call out.
-        [Conditional("UNITY_ASSERTIONS")]
-        private static void AssertDomIndexInvariant(int slotStart, int oldIndex, HostInstance parent)
-        {
-            if (!LogicalChildSlots.TryGetPhysical(parent.Element(), slotStart + oldIndex, out _))
-            {
-                UnityEngine.Debug.LogAssertion(
-                    $"[ChildReconciler] DOM index invariant violated: slotStart + old.index={slotStart + oldIndex} "
-                    + $">= renderedChildCount={LogicalChildSlots.Count(parent.Element())}. "
-                    + "Pass 1 may have modified parent's child order.");
-            }
-        }
-
         // Processes one new-side keyed node: matches it against oldKeyMap and patches the existing element in
         // place, or creates a replacement (CanPatch=false) / a brand-new element (no match), appending the
         // result to newElements. Returns true when the reconcile was aborted mid-node (after a patch/create) so
@@ -1876,12 +1852,10 @@ namespace Velvet
         // eagerly, appends to a newElements list instead of inserting at a live DOM index, and records what
         // the patch left at the slot — three real differences in shape, not just
         // naming, so forcing this through the same helper would need as many bool flags as it has callers.
-        private bool ProcessKeyedNode(in ChildSlot slot, VNode? newNode, in KeyedPassTables tables)
+        private bool ProcessKeyedNode(int index, VNode? newNode, in KeyedPassTables tables)
         {
-            var parent = slot.Parent;
-            var slotStart = slot.SlotStart;
             var newElements = tables.NewElements;
-            var key = _keying.ReconcileKey(newNode, slot.Index);
+            var key = _keying.ReconcileKey(newNode, index);
 
             if (tables.OldKeyMap.TryGetValue(key, out var old))
             {
@@ -1898,7 +1872,6 @@ namespace Velvet
                         "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
                     return false;
                 }
-                AssertDomIndexInvariant(slotStart, old.index, parent);
                 var occupants = tables.OldOccupants;
                 var existingDomElement = occupants.Occupant(old.index);
 

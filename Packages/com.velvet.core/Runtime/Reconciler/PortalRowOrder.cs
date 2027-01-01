@@ -11,7 +11,7 @@ namespace Velvet
     internal static class PortalRowOrder
     {
         private static readonly List<VisualElement> s_targets = new();
-        private static readonly List<(VisualElement Row, bool OfAPortal)> s_read = new();
+        private static readonly List<(VisualElement Row, bool HoldsASlot)> s_read = new();
         private static readonly HashSet<VisualElement> s_open = new();
         private static readonly HashSet<VisualElement> s_grouped = new();
         private static readonly Dictionary<VisualElement, VisualElement> s_stays = new();
@@ -27,7 +27,7 @@ namespace Velvet
             if (pass.Placed.Count == 0) return;
             foreach (var container in pass.PendingContainers.Keys)
             {
-                if (container is not PortalContainer && ChildListWrites.HoldsPortalRows(container)) s_targets.Add(container);
+                if (container is not PortalContainer && ChildListWrites.HoldsRowsOfOthers(container)) s_targets.Add(container);
             }
             s_pass = pass;
             try
@@ -74,13 +74,17 @@ namespace Velvet
             }
         }
 
+        // Null for a row other code put there, which is no sibling of a rendered one.
+        private static VisualElement? ContainerIn(VisualElement target, VisualElement row, bool holdsASlot)
+            => holdsASlot ? target : ChildListWrites.ContainerOf(row) as PortalContainer;
+
         // The rows the pass places, and each placeholder that its container has behind one with no row that stays between,
         // which has to stay behind it.
         private static void ReadWhatMoves(VisualElement target)
         {
-            foreach (var (row, ofAPortal) in s_read)
+            foreach (var (row, holdsASlot) in s_read)
             {
-                var container = ofAPortal ? ChildListWrites.ContainerOf(row)! : target;
+                if (ContainerIn(target, row, holdsASlot) is not { } container) continue;
                 var isPlaceholder = row is PortalPlaceholder;
                 if (!isPlaceholder && !s_pass.Placed.Contains(row)) s_open.Remove(container);
                 else if (!isPlaceholder) s_open.Add(container);
@@ -93,8 +97,8 @@ namespace Velvet
         {
             for (var i = s_read.Count - 1; i >= 0; i--)
             {
-                var (row, ofAPortal) = s_read[i];
-                var container = ofAPortal ? ChildListWrites.ContainerOf(row)! : target;
+                var (row, holdsASlot) = s_read[i];
+                if (ContainerIn(target, row, holdsASlot) is not { } container) continue;
                 if (!s_grouped.Contains(row))
                 {
                     if (row is not PortalPlaceholder) s_stays[container] = row;
@@ -141,9 +145,11 @@ namespace Velvet
             var index = end;
             for (var i = end - 1; i >= 0; i--)
             {
-                if (rows.KindAt(i) is not (RowKind.Rendered or RowKind.Portal)) continue;
+                if (rows.KindAt(i) is not (RowKind.Rendered or RowKind.Outside)) continue;
                 var ahead = rows.ElementAt(i);
                 if (ahead is PortalPlaceholder) continue;
+                // What another root's parked render has yet to put there.
+                if (!pass.Placed.Contains(ahead) && !ReferenceEquals(LiveRows.ParentOf(ahead), target)) continue;
                 if (!pass.Placed.Contains(ahead) || ReferenceEquals(ChildListWrites.ContainerOf(ahead), container)
                     || !IsBehind(pass, ahead, row)) break;
                 index = i;

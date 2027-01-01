@@ -569,6 +569,8 @@ namespace Velvet
         internal List<HookStoreSlot>? StoreSlots;
         internal List<HookEffectSlot>? Effects;
         internal List<HookEffectSlot>? PendingEffects;
+        // When the mutation phase last reached the fiber (FiberEffects.ReachTurn).
+        internal long MutationTurn;
         internal List<HookEffectSlot>? LayoutEffects;
         internal List<HookEffectSlot>? PendingLayoutEffects;
         internal List<HookEffectSlot>? InsertionEffects;
