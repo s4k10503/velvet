@@ -1,8 +1,9 @@
 #nullable enable
+using System;
 
 namespace Velvet
 {
-    // The walk's part of patching one node: FiberNodePatcher writes the element itself in two halves, and between
+    // The walk's part of patching one node: the host writes the instance itself in steps (HostUpdateStep), and between
     // them this reconciles the node's children under the scopes and context the node hands them, beside the
     // bookkeeping those reconciles keep in the walk.
     internal sealed class NodePatchWalk
@@ -35,42 +36,54 @@ namespace Velvet
         // patch that moved the slots would have a later insert land in the wrong place. New VNode types must preserve
         // this contract.
         // Returns what occupies the element's slot as the patch leaves it, before a z-layer relocation the pass settles
-        // later (FiberNodePatcher.PatchSelfPost).
+        // later: that one is settled where the pass applies its recorded writes
+        // (FiberZLayerCoordinator.SettlePatched), and the slot keeps the occupant it held before the patch until then.
         internal HostInstance PatchNode(HostInstance element, VNode? oldNode, VNode? newNode)
         {
-            var patch = new FiberNodePatcher.SelfPatch(element.Element(), oldNode, newNode);
-            _patcher.PatchSelfPre(ref patch);
-            ReconcileChildrenOf(ref patch);
-            var occupant = _patcher.PatchSelfPost(ref patch);
-            _ctx.RecordElementNode(occupant.AsInstance(), newNode);
-            return occupant.AsInstance();
-        }
-
-        private void ReconcileChildrenOf(ref FiberNodePatcher.SelfPatch patch)
-        {
-            switch (patch.Kind)
+            var instance = _ctx.HostConfig.NodeInstanceOf(element);
+            switch (newNode)
             {
-                case FiberNodePatcher.SelfPatchKind.Element:
-                    ReconcileOwnRows(patch);
+                case BaseElementNode node when oldNode is BaseElementNode:
+                    PatchElement(instance, oldNode, node);
                     break;
-                case FiberNodePatcher.SelfPatchKind.Motion:
-                    ReconcileUnderMotion(patch);
+                case TextNode when oldNode is TextNode:
+                    PatchText(instance, oldNode, newNode);
                     break;
-                case FiberNodePatcher.SelfPatchKind.Portal:
-                    ReconcilePortalRows(ref patch);
+                case VirtualListNode when oldNode is VirtualListNode:
+                    PatchList(instance, oldNode, newNode);
                     break;
-                case FiberNodePatcher.SelfPatchKind.Provider:
-                    ReconcileUnderProvider(patch);
+                // AnimatePresence is DOM-less (inline-expanded by ChildReconciler), so it is never a
+                // patchable leaf — no case here.
+                case PortalNode when oldNode is PortalNode:
+                case WorldSpaceNode when oldNode is WorldSpaceNode:
+                    PatchPortal(instance, oldNode, newNode);
                     break;
-                case FiberNodePatcher.SelfPatchKind.Component:
-                    _patcher.HandleComponentMount(patch.Element, (ComponentNode)patch.NewNode!);
+                case ContextProviderNode node when oldNode is ContextProviderNode oldProvider:
+                    ReconcileUnderProvider(instance, oldProvider, node);
+                    _ctx.HostCommit.UpdateRows(instance);
                     break;
-                case FiberNodePatcher.SelfPatchKind.VirtualList:
-                    // Ahead of the update, whose range renders rows under it.
-                    patch.VirtualList!.DetachedHost?.Capture(_ctx, null);
-                    PatchList(patch.VirtualList!, patch.OldNode, (VirtualListNode)patch.NewNode!);
+                case ComponentNode node when oldNode is ComponentNode:
+                    _patcher.HandleComponentMount(instance.Element(), node);
                     break;
             }
+            _ctx.RecordElementNode(instance, newNode);
+            return _ctx.HostConfig.RowOf(instance);
+        }
+
+        private void PatchText(HostInstance instance, VNode oldNode, VNode newNode)
+        {
+            var staged = _ctx.HostCommit.StagesUpdates(instance);
+            var update = _ctx.HostConfig.PrepareUpdate(instance, oldNode, newNode);
+            if (!update.Instance.IsNone) _ctx.HostCommit.UpdateBeforeChildren(update, staged);
+        }
+
+        // Its update is all behind its rows.
+        private void PatchList(HostInstance instance, VNode oldNode, VNode newNode)
+        {
+            var update = _ctx.HostConfig.PrepareUpdate(instance, oldNode, newNode);
+            if (update.Instance.IsNone) return;
+            _ctx.HostConfig.RenderOwnRows(update, RowsToRender(oldNode, newNode));
+            _ctx.HostCommit.UpdateAfterChildren(update, _ctx.HostCommit.StagesUpdates(instance));
         }
 
         // A list handed back by instance does not ask its renderer for new rows, as React bails an element it is handed
@@ -78,10 +91,10 @@ namespace Velvet
         // consumer is (GeneralPathReconciler.NotifyContextValueChange). With work owed below, or where
         // the walk patches every node (ReconcilerContext.PatchesEveryNode), its rows are patched with the nodes they were rendered from, so that a
         // row owed a render that no flush gives it, or a Motion's play back, is reached.
-        private void PatchList(FiberVirtualListController list, VNode? oldNode, VirtualListNode newNode)
+        private OwnRows RowsToRender(VNode oldNode, VNode newNode)
         {
-            if (!ReferenceEquals(oldNode, newNode)) list.Update(newNode);
-            else if (_ctx.PatchesEveryNode || !_host.NothingOwedBelow()) list.Revisit();
+            if (!ReferenceEquals(oldNode, newNode)) return OwnRows.Render;
+            return !_ctx.PatchesEveryNode && _host.NothingOwedBelow() ? OwnRows.Keep : OwnRows.Revisit;
         }
 
         // BaseElementNode children are inline-expanded by both the initial CreateElement chain (which routes through
@@ -89,46 +102,49 @@ namespace Velvet
         // ComponentNode siblings under an ElementNode appear as direct VE children — never wrapped in the container
         // the wrapper-mount path uses, which would put an element between this container and each Component's
         // output.
-        // The ref is synced by the walk rather than by PatchSelfPost, so a mode deferring the halves' writes leaves it
-        // here: SyncRefCallback queues the setup under the fiber and pass current at the call and sends a dropped ref's
-        // cleanup failure to that fiber's boundary, which a call deferred past the walk would read as whatever is
-        // current then.
-        private void ReconcileOwnRows(in FiberNodePatcher.SelfPatch patch)
+        private void PatchElement(HostInstance instance, VNode oldNode, BaseElementNode node)
         {
-            var container = patch.Container!;
-            using var host = _ctx.OpenChildVariantHost(patch.HostsChildVariant);
-            _host.ReconcileChildren(container, patch.OldChildren, patch.NewChildren);
-            _ctx.SyncRefCallback(patch.Self.AsInstance(), ((BaseElementNode)patch.NewNode!).RefCallback);
-        }
-
-        private void ReconcileUnderMotion(in FiberNodePatcher.SelfPatch patch)
-        {
-            var node = (MotionNode)patch.NewNode!;
-            var motion = patch.Motion;
+            var host = _ctx.HostConfig;
+            var staged = _ctx.HostCommit.StagesUpdates(instance);
+            var update = host.PrepareUpdate(instance, oldNode, node);
+            _ctx.HostCommit.UpdateBeforeChildren(update, staged);
             // Mirror the create path's anchor-element recording: a presence keyed child that REUSES its
             // element (a ghost's old-side reproduction, a cancelled exit's re-entry) reaches its Motion
             // through this patch, and the expansion still needs the Motion's own element to dispatch
-            // variant enter/exit against. Written by the walk rather than by PatchSelfPre, so a mode deferring the
-            // halves' writes still has it written when the expansion reads it, as soon as the emission holding this
-            // patch returns (GeneralPathReconciler.EmitPresenceChildAsAnchor).
-            if (ReferenceEquals(node, _ctx.PresenceAnchorMotion))
+            // variant enter/exit against, as soon as the emission holding this patch returns
+            // (GeneralPathReconciler.EmitPresenceChildAsAnchor).
+            if (node is MotionNode && ReferenceEquals(node, _ctx.PresenceAnchorMotion))
             {
-                _ctx.PresenceAnchorMotionElement = patch.Self.AsInstance();
+                _ctx.PresenceAnchorMotionElement = instance;
             }
-            _patcher.EnterMotionChildren(node, motion.ChildLabel, motion.InitialLabel, motion.ChildOrchestration,
-                motion.Playback);
+            host.EnterChildren(update);
             try
             {
-                using var inside = new LayoutIdMotionScope(_ctx, node.LayoutId != null);
-                ReconcileOwnRows(patch);
+                _host.ReconcileChildren(host.ContainerOf(instance).Element(),
+                    ((BaseElementNode)oldNode).Children ?? Array.Empty<VNode>(), node.Children ?? Array.Empty<VNode>());
+                // In the walk rather than with the update, since SyncRefCallback queues the setup under the fiber and
+                // pass current at the call and sends a dropped ref's cleanup failure to that fiber's boundary, which a
+                // call deferred past the walk would read as whatever is current then.
+                _ctx.SyncRefCallback(instance, node.RefCallback);
             }
             finally
             {
-                _patcher.ExitMotionChildren(node, motion.ChildLabel);
+                host.ExitChildren(update);
             }
+            host.ChildrenReconciled(update);
+            _ctx.HostCommit.UpdateAfterChildren(update, staged);
         }
 
-        private void ReconcilePortalRows(ref FiberNodePatcher.SelfPatch patch)
+        private void PatchPortal(HostInstance placeholder, VNode oldNode, VNode newNode)
+        {
+            var patch = _patcher.PreparePortal(placeholder, oldNode, newNode);
+            if (patch.Container is not { } container) return;
+            ReconcilePortalRows(ref patch);
+            // The target's other children count as siblings too, other Portals' among them.
+            _ctx.HostCommit.UpdateRows(container.AsInstance());
+        }
+
+        private void ReconcilePortalRows(ref FiberNodePatcher.PortalPatch patch)
         {
             var placeholder = patch.Element;
             var container = patch.Container!;
@@ -163,10 +179,8 @@ namespace Velvet
         // (FiberNodeFactory.CreateForContextProviderNode is reached the same way), where
         // GeneralPathReconciler.ExpandInlineRecursive's inline Provider expansion does not apply: the new value is
         // pushed, and a changed one propagated, before the children reconcile under it.
-        private void ReconcileUnderProvider(in FiberNodePatcher.SelfPatch patch)
+        private void ReconcileUnderProvider(HostInstance container, ContextProviderNode oldNode, ContextProviderNode newNode)
         {
-            var oldNode = (ContextProviderNode)patch.OldNode!;
-            var newNode = (ContextProviderNode)patch.NewNode!;
             // Put back as GeneralPathReconciler puts it back around each walk. A VirtualList row's own patch reaches
             // this with no walk around it where the fast path reconciles the whole output of the component rendering
             // the list, or where a scroll renders the row, and the flag would otherwise outlive the pass and keep the
@@ -180,7 +194,8 @@ namespace Velvet
                 {
                     _host.NotifyContextValueChange(newNode);
                 }
-                _host.ReconcileChildren(patch.Container!, patch.OldChildren, patch.NewChildren);
+                _host.ReconcileChildren(container.Element(), oldNode.Children ?? Array.Empty<VNode>(),
+                    newNode.Children ?? Array.Empty<VNode>());
             }
             finally
             {

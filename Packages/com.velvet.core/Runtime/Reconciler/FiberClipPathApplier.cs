@@ -40,79 +40,39 @@ namespace Velvet
             return BuildClipPathWrapper(element, spec);
         }
 
-        // Patch-time reconciliation of an element's clip state against its new class list. Same four
-        // cases as the other effect layers: update the existing clip's spec, wrap a newly-clipped element
-        // in place, unwrap one whose clip class was removed, or do nothing. Runs BEFORE the shadow patch
-        // (see PatchElementPost): clip-path clips the box-shadow (CSS), so the shadow patch reads this result
-        // and suppresses its paint while a clip is active.
-        // Returns whether a clip WRAPPER owns this element after the patch (PatchElementPost forwards it so the
-        // shadow and ring layers self-suppress). KNOWN LIMITATION: this is "a clip can apply" (base or any
-        // variant), not "a clip is applied right now" — both suppressions key off this one gate, so a clip
+        // The walk's part: the wrapper goes on or comes off with the pass's child-list writes, so the diff names the slot by
+        // its occupant from here on; the mask waits for the classes (RefreshClipMaskOnPatch). The wrapper is there for a
+        // variant's clip too, so that its toggle wraps and unwraps nothing.
+        internal void ApplyClipWrapperOnPatch(VisualElement element, string[] classNames)
+        {
+            _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var binding);
+            var wantWrap = StyleClipPathClass.WantsClipWrapper(classNames);
+            if (binding is { Correction: false } == wantWrap) return;
+            if (!wantWrap)
+            {
+                UnwrapClipPathInPlace(element, binding);
+                return;
+            }
+            if (binding != null)
+            {
+                // A layoutId correction's wrapper, which takes the one binding slot: the clip replaces it, and
+                // FiberNodePatcher.ReconcileLayoutIdCorrection owns it while no clip applies.
+                MotionLayoutIdDriver.BeforeReseatAtCommit(element, _ctx);
+                UnwrapClipPathInPlace(element, binding);
+            }
+            // The application's own wrapElement opts out of a clip.
+            if (_wrappers.IsAlreadyWrapped(element)) return;
+            // A variant-only clip has no shape here, and ReResolveClipPathLive gives it one on its state.
+            StyleClipPathClass.TryExtractLive(element, out var spec);
+            WrapClipPathInPlace(element, spec);
+        }
+
+        // The commit's part: whether a clip can apply, on which the shadow and the ring suppress themselves. KNOWN
+        // LIMITATION: that is a clip of the base classes or of any variant, not one applied right now, so a clip
         // VARIANT on an element that also has a base shadow-* /
         // ring-* suppresses that shadow / ring at ALL times, not only while the variant's state is on. The
         // (rare) combo `shadow-lg hover:clip-*` therefore shows no shadow even at rest. Pure base clip-path
-        // and pure shadow/ring are unaffected.
-        internal bool ApplyClipPathOnPatch(VisualElement element, string[] classNames)
-        {
-            var wrapped = _ctx.Host.Paint.ClipPathBindings.TryGetValue(element, out var binding);
-            // Wrap whenever a clip can apply (base OR a variant) — the wrapper is persistent so a hover toggle
-            // never wraps/unwraps; the active shape is the live cascade, resolved below.
-            var wantWrap = StyleClipPathClass.WantsClipWrapper(classNames);
-            if (wrapped && binding!.Correction)
-            {
-                // The correction wrapper takes the one binding slot and is no clip:
-                // FiberNodePatcher.ReconcileLayoutIdCorrection owns it while no clip applies, and a clip that now
-                // applies replaces it.
-                if (!wantWrap)
-                {
-                    return false;
-                }
-                _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
-                UnwrapClipPathInPlace(element, binding);
-                wrapped = false;
-            }
-            if (!wrapped && !wantWrap)
-            {
-                return false;
-            }
-
-            if (wantWrap && wrapped)
-            {
-                RefreshClipSpec(element, binding!);
-                return true;
-            }
-            // The at-rest shape from the live class list (base clip; a variant-only clip is null here and is
-            // applied transiently by ReResolveClipPathLive on its state). A null spec = no mask, wrapper kept.
-            StyleClipPathClass.TryExtractLive(element, out var spec);
-            if (wantWrap)
-            {
-                // Neither the shadow nor the ring needs tearing down here: both are wrapper-less and both run
-                // AFTER this pass, see the now-active clip (clipActive) and detach themselves.
-                // Honor the user wrapElement opt-out on patch too.
-                if (_wrappers.IsAlreadyWrapped(element))
-                {
-                    return true;
-                }
-                WrapClipPathInPlace(element, spec);
-                return true;
-            }
-            // Wrapped, but no clip token (base or variant) remains: unwrap.
-            UnwrapClipPathInPlace(element, binding);
-            return false;
-        }
-
-        // The walk's half of a staged patch: the wrapper goes on or comes off with the pass's child-list writes, so the
-        // diff names the slot by its occupant from here on; the mask waits for the classes (RefreshClipMaskOnPatch).
-        internal void ApplyClipWrapperOnPatch(VisualElement element, string[] classNames)
-        {
-            var clipWrapped = ClipBindingOf(element) != null;
-            if (clipWrapped != StyleClipPathClass.WantsClipWrapper(classNames))
-            {
-                ApplyClipPathOnPatch(element, classNames);
-            }
-        }
-
-        // The commit's half, answering as ApplyClipPathOnPatch does. It moves no element: a patch held by a parked pass
+        // and pure shadow/ring are unaffected. It moves no element: an update held by a parked pass
         // can run over a wrapper a later render has put on or taken off.
         internal bool RefreshClipMaskOnPatch(VisualElement element, string[] classNames)
         {

@@ -262,6 +262,43 @@ namespace Velvet
             if (!ChildListWrites.RecordPresence(owner, Apply)) write();
         }
 
+        // Whether the updates of instance wait for the pass to end. Where they do not, they are written as the walk runs, and
+        // what a parked diff holds of it is written here, ahead of them.
+        internal bool StagesUpdates(HostInstance instance)
+        {
+            if (_ctx.ChildLists.StagesPatch(instance)) return true;
+            _ctx.HeldPatches.Land(instance);
+            return false;
+        }
+
+        internal void UpdateBeforeChildren(in HostUpdate update, bool staged)
+        {
+            if (staged) ChildListWrites.RecordPatchPre(Recorded(update));
+            else _ctx.HostConfig.CommitUpdate(update, HostUpdateStep.BeforeChildren);
+        }
+
+        // The tail of an update written as the walk runs reads descendants whose updates can be recorded.
+        internal void UpdateAfterChildren(in HostUpdate update, bool staged)
+        {
+            if (staged && ChildListWrites.IsRecording)
+            {
+                ChildListWrites.RecordPatchPost(Recorded(update));
+                return;
+            }
+            _ctx.HostConfig.CommitUpdate(update, HostUpdateStep.AfterChildren);
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordPatchTail(Recorded(update));
+            else _ctx.HostConfig.CommitUpdate(update, HostUpdateStep.Tail);
+        }
+
+        internal void UpdateRows(HostInstance parent)
+        {
+            if (!_ctx.HostConfig.FollowsRows) return;
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordPatchRows(Recorded(new HostUpdate(parent, null, null)));
+            else _ctx.HostConfig.CommitChildren(parent);
+        }
+
+        private RecordedUpdate Recorded(in HostUpdate update) => new(_ctx, update, _ctx.CleanupSerial);
+
         // A walk's write to an element of the live tree waits for the recorded ops, as a React render leaves the DOM
         // alone; one to an element not in it yet is made at once. A write whose element was torn down before it
         // applies is dropped, so it cannot reach a pooled element.

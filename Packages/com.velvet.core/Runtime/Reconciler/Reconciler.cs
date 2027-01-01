@@ -296,7 +296,7 @@ namespace Velvet
                     catchingBoundary);
                 // A parent that no CreateElement or PatchNode is running for (the mount host, or one only a
                 // wrapper-less component re-renders into) gets no post-children structural pass of its own.
-                NodePatcher.ApplyStructuralVariantsAtCommit(element);
+                _ctx.HostCommit.UpdateRows(parent);
                 walked = true;
             }
             finally
