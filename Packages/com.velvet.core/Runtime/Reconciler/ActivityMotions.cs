@@ -81,7 +81,8 @@ namespace Velvet
         internal static void ForgetPresetEnter(ReconcilerContext ctx, VisualElement motion)
         {
             if (!ctx.PresetEnterTargets.Remove(motion, out var target)) return;
-            if (ctx.MotionsInActivities.GetValueOrDefault(target) is not { } entry || entry.PresetOf != motion) return;
+            var entry = ctx.MotionsInActivities.GetValueOrDefault(target);
+            if (entry == null || entry.PresetOf != motion) return;
             entry.LetGoOfPaint();
             ctx.MotionsInActivities.Remove(target);
         }
