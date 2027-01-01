@@ -61,19 +61,6 @@ namespace Velvet.TestUtilities.Rendering
 
         public void Exit(HostPass outer) => (CurrentPass, _served) = (outer.Id, outer.Host);
 
-        public void Run<T>(HostInstance on, T state, Action<T> body)
-        {
-            var outer = Enter(on);
-            try
-            {
-                body(state);
-            }
-            finally
-            {
-                Exit(outer);
-            }
-        }
-
         public bool InPassOf(HostInstance on) => _served != null && Serves(on);
 
         public bool RunsAlongside(HostInstance on, HostInstance beside) => Serves(on) || !Serves(beside);

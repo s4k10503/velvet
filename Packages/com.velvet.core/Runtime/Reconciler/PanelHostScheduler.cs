@@ -25,8 +25,6 @@ namespace Velvet
 
         public void Exit(HostPass outer) => PanelSchedulerCallback.Exit(outer);
 
-        public void Run<T>(HostInstance on, T state, Action<T> body) => PanelSchedulerCallback.Run(on.ElementOrNull(), state, body);
-
         public bool InPassOf(HostInstance on) => PanelSchedulerCallback.InPassOf(on.ElementOrNull());
 
         public bool RunsAlongside(HostInstance on, HostInstance beside) => on.ElementOrNull()?.panel != null || beside.ElementOrNull()?.panel == null;

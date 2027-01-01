@@ -28,14 +28,28 @@ namespace Velvet
 
         void Exit(HostPass outer);
 
-        void Run<T>(HostInstance on, T state, Action<T> body);
-
         // Whether a registration made now on on's scheduler lands on a later pass than the running one. False outside
         // every bracket, also for a host whose registrations always do.
         bool InPassOf(HostInstance on);
 
         // Whether a registration on on gets to run while those on beside do: false where only beside's host is live.
         bool RunsAlongside(HostInstance on, HostInstance beside);
+    }
+
+    internal static class HostSchedulerBracket
+    {
+        internal static void Run<T>(this IHostScheduler scheduler, HostInstance on, T state, Action<T> body)
+        {
+            var outer = scheduler.Enter(on);
+            try
+            {
+                body(state);
+            }
+            finally
+            {
+                scheduler.Exit(outer);
+            }
+        }
     }
 
     // What Enter returns and Exit restores. Host is whatever the implementation keyed the pass on.
