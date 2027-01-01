@@ -124,6 +124,7 @@ namespace Velvet
             // that stale owner as "another driver is still live" and never hand transitions back to the cascade.
             MotionNativeTransitionGuard.ReleaseAll(element);
             StyleAnimateDriver.ForgetHolds(element);
+            ScopedValues.Forget(element);
         }
 
         // The generateVisualContent-driven paint bindings: shadow/clip/ring/border/divide/overline
@@ -257,7 +258,7 @@ namespace Velvet
             {
                 PoolKind.None => false,
                 PoolKind.Button or PoolKind.Label => !unplaced || element.childCount == 0,
-                _ => true,
+                PoolKind.TextField or PoolKind.Toggle or PoolKind.Slider or PoolKind.SliderInt => true,
             };
 
         // The type pooling dispatches on: the Button and Label subclasses Velvet itself builds (SkewPickRegion.cs) are

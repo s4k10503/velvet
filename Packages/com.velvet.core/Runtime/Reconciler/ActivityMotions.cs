@@ -163,7 +163,7 @@ namespace Velvet
             if (held) entry!.Held = false;
             if (!_ctx.MotionNodes.TryGetValue(element, out var node))
             {
-                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder(child.Element(), frame, playback, plays, shown);
+                foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder((VisualElement)child, frame, playback, plays, shown);
                 if (held) entry!.Classic?.Invoke();
                 return;
             }
@@ -177,7 +177,7 @@ namespace Velvet
                 ? FiberNodePatcher.ResolveChildOrchestration(node, play.Transition, childLabelChanged: true, frame, claimed,
                     play.From, play.To, element, _ctx.StyleAnimationScheduler)
                 : null;
-            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder(child.Element(), own, playback, plays, shown);
+            foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder((VisualElement)child, own, playback, plays, shown);
             var start = MotionOrchestrationWait.PlayStart(own, claimed);
             _patcher.ReportPlayEnd(element, node, frame, own, play.Moves ? play.Transition : null, start.Sec, play.From, play.To);
             if (held) plays.Add(() => PlayShown(element, node, entry!, play, start, playback));
@@ -226,13 +226,17 @@ namespace Velvet
 
         private void Play(VisualElement element, MotionNode node, ShownPlay play, OrchestrationStart start, Action? onComplete,
             MotionPlayback? playback)
-            => MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start, measured =>
+        {
+            var (from, besideAnAxis) = _ctx.StyleAnimationScheduler.TakeScopedForShow(element, play.From, play.To,
+                goesOn: !play.Enters);
+            MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start, measured =>
             {
                 _patcher.LandInlineHold(element);
-                var onSwap = _patcher.HoldInlineForEnter(element, node.ClassNames, play.From, play.Transition!, measured);
-                _ctx.StyleAnimationScheduler.PlayVariantEnter(element, play.From, play.To, play.Transition!, onComplete,
-                    measured.SlotSec, onSwap, playback: playback, waitSec: measured.WaitSec);
-            });
+                var onSwap = _patcher.HoldInlineForEnter(element, node.ClassNames, from, play.Transition!, measured);
+                _ctx.StyleAnimationScheduler.PlayVariantEnter(element, from, play.To, play.Transition!, onComplete,
+                    measured.SlotSec, onSwap, playback: playback, waitSec: measured.WaitSec, fromShown: besideAnAxis);
+            }, fromShown: besideAnAxis);
+        }
 
         private MotionPlayback? PlaybackAbove(VisualElement element)
         {

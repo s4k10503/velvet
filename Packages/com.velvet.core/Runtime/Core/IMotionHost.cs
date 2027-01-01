@@ -26,7 +26,7 @@ namespace Velvet
         // each of which calls landed once it has.
         int Relegate(HostInstance anchor, Action landed);
 
-        // In the render, for a plan that is to start. finished is called once, when the last of what the plan plays has
+        // In the render, for a plan that is to start. finished is called at most once, when the last of what the plan plays has
         // ended: with none where it completed, which can be inside StartExit, and with the instance that left the tree
         // where that ended it.
         void BeforeExit(PresenceExitPlan plan, Action<HostInstance> finished);
@@ -84,6 +84,10 @@ namespace Velvet
 
         // The presence delays the exits of its children.
         internal bool Staggers { get; init; }
+
+        // A presence inside the child runs exits of its own, which the child waits for. Not asked where the exit is only
+        // counted.
+        internal bool BesideInners { get; init; }
     }
 
     internal abstract class PresenceExitPlan

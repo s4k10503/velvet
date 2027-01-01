@@ -19,8 +19,9 @@ namespace Velvet
         DragAndDrop,
     }
 
-    // One record for each element, or each instance of a host that makes none, that has an entry in the tables enrolled here: a chain naming each table that holds one
-    // and where in it the entry is, so that an element's teardown visits those alone.
+    // One record for each element, or each instance of a host that makes none, that has an entry in the tables enrolled
+    // here: a chain naming each table that holds one and where in it the entry is, so that an element's teardown visits
+    // those alone.
     internal sealed class ElementSideTables
     {
         private struct Link
@@ -440,20 +441,17 @@ namespace Velvet
             }
         }
 
-        internal readonly struct KeyView : IEnumerable<TKey>
+        // Neither this nor ValueView is an IEnumerable: handed on as one, it would box, and its enumerator with it.
+        internal readonly struct KeyView
         {
             private readonly SideTable<TKey, TValue> _table;
 
             internal KeyView(SideTable<TKey, TValue> table) => _table = table;
 
             public KeyEnumerator GetEnumerator() => new(_table);
-
-            IEnumerator<TKey> IEnumerable<TKey>.GetEnumerator() => GetEnumerator();
-
-            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        internal struct KeyEnumerator : IEnumerator<TKey>
+        internal struct KeyEnumerator
         {
             private Enumerator _entries;
 
@@ -461,31 +459,19 @@ namespace Velvet
 
             public readonly TKey Current => _entries.Current.Key;
 
-            readonly object IEnumerator.Current => Current;
-
             public bool MoveNext() => _entries.MoveNext();
-
-            public void Reset() => _entries.Reset();
-
-            public readonly void Dispose()
-            {
-            }
         }
 
-        internal readonly struct ValueView : IEnumerable<TValue>
+        internal readonly struct ValueView
         {
             private readonly SideTable<TKey, TValue> _table;
 
             internal ValueView(SideTable<TKey, TValue> table) => _table = table;
 
             public ValueEnumerator GetEnumerator() => new(_table);
-
-            IEnumerator<TValue> IEnumerable<TValue>.GetEnumerator() => GetEnumerator();
-
-            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        internal struct ValueEnumerator : IEnumerator<TValue>
+        internal struct ValueEnumerator
         {
             private Enumerator _entries;
 
@@ -493,15 +479,7 @@ namespace Velvet
 
             public readonly TValue Current => _entries.Current.Value;
 
-            readonly object? IEnumerator.Current => Current;
-
             public bool MoveNext() => _entries.MoveNext();
-
-            public void Reset() => _entries.Reset();
-
-            public readonly void Dispose()
-            {
-            }
         }
     }
 

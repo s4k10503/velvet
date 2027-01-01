@@ -269,6 +269,7 @@ namespace Velvet
             public IReadOnlyList<StylePropertyTransition>? TweenOverrides;
             // What each value no entry names eases by in place of the keyword's curve; null for a tween's own.
             public EaseFunction? TweenCurve;
+            public WaitingCurves? Waiting;
             // The name and start of each transition a carry can take over that ran as that tween began
             // (RunningStyleTransition.Running).
             public List<(string Name, double StartSec)>? RunningAtTween;
@@ -405,8 +406,24 @@ namespace Velvet
         }
 
         private static EaseFunction? TweenCurveOf(VisualElement element, string? property)
-            => s_bindings.TryGetValue(element, out var binding) && (property == null || !binding.HasEntryFor(property))
-                ? binding.TweenCurve : null;
+        {
+            if (!s_bindings.TryGetValue(element, out var binding)) return null;
+            if (property != null && binding.Waiting?.Names(property) == true) return binding.Waiting.Curve;
+            return property == null || !binding.HasEntryFor(property) ? binding.TweenCurve : null;
+        }
+
+        // What a play's transitions take from the play it replaced ahead of that one's swap and no entry of a transition
+        // list can say: the curve it eases by.
+        internal sealed class WaitingCurves
+        {
+            private readonly List<string> _curved = new();
+
+            public EaseFunction? Curve { get; init; }
+
+            public void Add(string property) => _curved.Add(property);
+
+            public bool Names(string property) => _curved.Contains(property);
+        }
 
         private static bool RanAtTween(VisualElement element, string property, double startSec)
             => s_bindings.TryGetValue(element, out var binding) && binding.RunningAtTween?.Contains((property, startSec)) == true;
@@ -414,10 +431,11 @@ namespace Velvet
         // For an element whose transitions a Motion's tween on that repeat and those entries is about to time, which UI
         // Toolkit then runs; listened to until NoteTweenEnded finds no tween left playing on it.
         internal static void NoteTween(VisualElement element, MotionRepeat repeat,
-            IReadOnlyList<StylePropertyTransition>? overrides, EaseFunction? curve)
+            IReadOnlyList<StylePropertyTransition>? overrides, EaseFunction? curve, WaitingCurves? waiting)
         {
             var binding = s_bindings.GetValue(element, static _ => new Binding());
             binding.TweenCurve = curve;
+            binding.Waiting = waiting;
             binding.Tweened = true;
             binding.TweenRepeat = repeat;
             binding.TweenOverrides = overrides;

@@ -55,6 +55,8 @@ namespace Velvet
         {
             public HostInstance Parent;
             public int SlotStart;
+            // See ChildElementPlacement.PlacementRange.
+            public int FirstOp;
             public VNode?[]? OldNodes;
             // The key each OldNodes entry was emitted under, index-aligned with it and owned by the fiber
             // OldOwners names from the map build on.
@@ -189,6 +191,7 @@ namespace Velvet
             {
                 Parent = parent,
                 SlotStart = slotStart,
+                FirstOp = _ctx.Pass.Ops.Count,
                 OldNodes = oldNodes,
                 OldKeys = pairing.OldKeys,
                 OldKeyMap = pool.RentOldKeyMap(),
@@ -882,6 +885,7 @@ namespace Velvet
                 ScanStart = slotStart,
                 OldLen = oldNodes.Length,
                 LogicalNewLen = newElements.Count,
+                FirstOp = commit.FirstOp,
             };
             var reordered = _placement.Reorder(parent, newElements, in range, commit.Committed, commit.LastUnit);
 
@@ -3426,7 +3430,7 @@ namespace Velvet
             if (shown != null && _ctx.MotionNodes.ContainsKey(shown)) return true;
             foreach (var child in WalkedBelow(_ctx, walked))
             {
-                if (HoldsAMotionUnder(child, roots)) return true;
+                if (HoldsAMotionUnder(new HostInstance(child), roots)) return true;
             }
             return false;
         }
@@ -3440,18 +3444,18 @@ namespace Velvet
         }
 
         // What such a walk goes on to from walked, a Portal's own rows among it.
-        internal static IEnumerable<HostInstance> WalkedBelow(ReconcilerContext ctx, HostInstance walked)
+        internal static IEnumerable<object> WalkedBelow(ReconcilerContext ctx, HostInstance walked)
         {
             if (ctx.PortalState.TryGetValue(walked, out var portal))
             {
-                foreach (var row in ctx.ChildLists.RowsOf(portal.Container)) yield return row;
+                foreach (var row in ctx.ChildLists.RowsOf(portal.Container)) yield return row.Value!;
                 yield break;
             }
             for (var i = 0; i < ctx.ChildLists.HierarchyCount(walked); i++)
             {
                 // A relocated element is reached through its placeholder, which the walk follows already.
                 var child = ctx.ChildLists.HierarchyChild(walked, i);
-                if (!FiberZLayerCoordinator.IsRelocatedReal(child.ElementOrNull())) yield return child;
+                if (!FiberZLayerCoordinator.IsRelocatedReal(child.ElementOrNull())) yield return child.Value!;
             }
         }
 
@@ -3686,9 +3690,9 @@ namespace Velvet
             }
 
             var motions = _ctx.HostConfig.Motion;
-            var plan = motions?.PlanExit(ExitOf(state, key, ghostAnchor, ghostMotionElement, ghostMotionNode,
-                pass.Presence.StaggersChildren));
             var inners = PresencesRunningExitsUnder(state, key);
+            var exit = ExitOf(state, key, ghostAnchor, ghostMotionElement, ghostMotionNode, pass.Presence.StaggersChildren);
+            var plan = motions?.PlanExit(exit with { BesideInners = inners != null });
             if (PlaysNoExit(in pass, plan?.Plays == true || inners != null))
             {
                 SettleAfterTheRemovingCommit(in pass, key, Settled, QuietExitPhase(state, key));

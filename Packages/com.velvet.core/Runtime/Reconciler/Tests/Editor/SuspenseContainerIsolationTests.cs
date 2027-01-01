@@ -49,7 +49,7 @@ namespace Velvet.Tests
 
         private const string SuspenseRetargetId = "suspense-retarget-target";
 
-        private static IEnumerable<(ComponentFiber Boundary, VisualElement? Container, VisualElement? PortalScope, object Position)>
+        private static IEnumerable<(ComponentFiber Boundary, object? Container, VisualElement? PortalScope, object Position)>
             BoundedFallbackRows(ReconcilerContext ctx)
         {
             var map = (IDictionary)typeof(ReconcilerContext)
@@ -61,17 +61,17 @@ namespace Velvet.Tests
                 {
                     var type = key.GetType();
                     yield return ((ComponentFiber)boundary.Key,
-                        ((HostInstance)type.GetField("Item1").GetValue(key)).ElementOrNull(),
+                        ((HostInstance)type.GetField("Item1").GetValue(key)).Value,
                         ((HostInstance)type.GetField("Item2").GetValue(key)).ElementOrNull(),
                         type.GetField("Item3").GetValue(key));
                 }
             }
         }
 
-        private static int SuspenseFallbackEntriesForContainer(ReconcilerContext ctx, VisualElement container)
+        private static int SuspenseFallbackEntriesForContainer(ReconcilerContext ctx, object container)
             => BoundedFallbackRows(ctx).Count(row => ReferenceEquals(row.Container, container));
 
-        private static (ComponentFiber Boundary, VisualElement? Container, VisualElement? PortalScope, object Position)
+        private static (ComponentFiber Boundary, object? Container, VisualElement? PortalScope, object Position)
             FirstBoundedFallbackKey(ReconcilerContext ctx)
         {
             foreach (var row in BoundedFallbackRows(ctx)) return row;

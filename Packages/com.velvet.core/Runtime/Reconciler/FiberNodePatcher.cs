@@ -1130,7 +1130,7 @@ namespace Velvet
             string[] exitVariantClasses)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            var exitTokens = ExitTokens(RestingClassSet(element, baseClasses), fromClasses, exitVariantClasses);
+            var exitTokens = ExitTokens(element, RestingClassSet(element, baseClasses), fromClasses, exitVariantClasses);
             if (SameTokens(exitTokens, CollectInlineResolved(RestingClassSet(element, baseClasses).VariantClasses)))
             {
                 return null;
@@ -1159,11 +1159,12 @@ namespace Velvet
         }
 
         // The inline-resolved tokens an exit rests at: those of the resting pose it leaves, then its own.
-        private static string[] ExitTokens(MotionAppliedClassSet resting, string[] from, string[] to)
+        private static string[] ExitTokens(VisualElement element, MotionAppliedClassSet resting, string[] from, string[] to)
         {
             var tokens = new List<string>(CollectInlineResolved(resting.VariantClasses));
-            tokens.RemoveAll(cls => Array.IndexOf(from, cls) >= 0);
-            foreach (var cls in CollectInlineResolved(to))
+            var leaving = PresencePopLayoutPin.LeftOf(element, from);
+            tokens.RemoveAll(cls => Array.IndexOf(leaving, cls) >= 0);
+            foreach (var cls in CollectInlineResolved(PresencePopLayoutPin.LeftOf(element, to)))
             {
                 if (!tokens.Contains(cls)) tokens.Add(cls);
             }
@@ -2728,7 +2729,7 @@ namespace Velvet
             }
             else if (play.IsExit)
             {
-                var exitTokens = ExitTokens(resting, play.From, play.To);
+                var exitTokens = ExitTokens(element, resting, play.From, play.To);
                 if (SameTokens(exitTokens, CollectInlineResolved(resting.VariantClasses))) _ctx.MotionInlineExits.Remove(element);
                 else _ctx.MotionInlineExits[element] = exitTokens;
             }
