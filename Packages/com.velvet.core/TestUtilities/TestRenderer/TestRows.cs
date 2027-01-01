@@ -19,6 +19,8 @@ namespace Velvet.TestUtilities.Rendering
 
         internal override bool IsAttached(HostInstance instance) => Unwrap(instance).IsAttached;
 
+        internal override bool IsPortalPlace(HostInstance instance) => Unwrap(instance).IsAnchor;
+
         internal override ComponentFiber? OwnerOf(HostInstance instance) => Unwrap(instance).Owner;
 
         internal override void Insert(HostInstance parent, int index, HostInstance child, bool own = false)

@@ -1047,7 +1047,8 @@ until the `null` is cast to `VNode` or to `FiberEventBinding[]`.
 `V.VirtualList` takes the array for its `ScrollView`, and `V.Link` and `V.NavLink` for their button. `V.Text` returns a text node and takes none, as a React text node takes no props. The
 initializer builders under `Velvet.Experimental` carry the same array as `Events`.
 
-The binding types are declared in `Runtime/Reconciler/FiberEventBinding.cs`. A `ClickedBinding` and a
+The binding types are declared in `Runtime/Reconciler/FiberEventBinding.cs` and, where the handler takes
+a UI Toolkit event, `Runtime/Reconciler/ElementEventBindings.cs`. A `ClickedBinding` and a
 `ClickedEventBinding` bind only on a `Button`, and a `ChangeEventBinding<T>` only on an element whose
 value is a `T` of `float`, `bool`, `string` or `int`; on any other element each binds nothing.
 

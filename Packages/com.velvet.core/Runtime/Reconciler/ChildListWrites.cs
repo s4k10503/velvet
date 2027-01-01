@@ -135,6 +135,8 @@ namespace Velvet
 
         internal HostInstance SlotHolderOf(HostInstance instance) => _host.SlotHolderOf(instance);
 
+        internal bool IsPortalPlace(HostInstance instance) => _host.IsPortalPlace(instance);
+
         private HostInstance[] LiveChildren(HostInstance container)
         {
             var children = new HostInstance[_host.Count(container)];
