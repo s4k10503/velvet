@@ -217,24 +217,16 @@ namespace Velvet
         // priority, so [&>*]:w-[8px] takes [&>*]:w-[12px]'s layer away.
         public ElementSideTable<Manipulator> ChildVariantOwners { get; } = new();
 
-        // The one table for this subsystem that is NOT pure, backing the Decoration axis's Overline value
-        // specifically:
         // UI Toolkit rich text has no overline tag (unlike Underline/LineThrough, which rewrite the string
-        // with <u>/<s>), so Overline is realised as a generateVisualContent PAINT binding on the leaf
-        // TextElement instead — see TextOverlineBinding / TextOverlineSilhouette. Unlike the pure
-        // tables above, an entry here owns a live delegate subscription (like PaintState.ShadowBindings and
-        // BorderStyleBindings), so it is deliberately NOT enrolled —
-        // FiberElementCleaner detaches the callback explicitly before an element is torn down or returned to
-        // the pool, mirroring exactly how those paint bindings are swept.
+        // with <u>/<s>), so Overline is realised as a generateVisualContent paint binding on the leaf
+        // TextElement instead (TextOverlineSilhouette).
         public ElementSideTable<TextOverlineBinding> TextOverlineBindings { get; } = new();
 
-        // Elements declaring an em or percentage leading-[…], each with the probe reading its font size. Not
-        // pure for the reason TextOverlineBindings is not: an entry owns live callbacks, which
-        // FiberElementCleaner detaches.
+        // Elements declaring an em or percentage leading-[…], each with the probe reading its font size.
         public ElementSideTable<LeadingLengthProbe> LeadingLengthProbes { get; } = new();
 
         // Text leaves whose shown string differs from their text, each with the callback that notices what it
-        // was built under moving (TextShownWatch). Not pure for the same reason: FiberElementCleaner detaches it.
+        // was built under moving (TextShownWatch).
         public ElementSideTable<TextShownWatch> TextShownWatches { get; } = new();
 
         public ElementSideTable<StyleCompositeFlowManipulator> CompositeFlowManipulators { get; } = new();
