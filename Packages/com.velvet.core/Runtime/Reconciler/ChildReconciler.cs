@@ -24,7 +24,7 @@ namespace Velvet
         private readonly ReconcilerContext _ctx;
         private readonly FiberNodePatcher _patcher;
         private readonly NodePatchWalk _patchWalk;
-        private readonly FiberNodeFactory _factory;
+        private readonly NodeCreateWalk _createWalk;
         private readonly FiberElementCleaner _cleaner;
         private readonly HostCommitQueue _host;
         // Which elements of the keyed/general commit stay, and the re-placing of the rest.
@@ -92,17 +92,17 @@ namespace Velvet
         private readonly List<ReconcilerContext.BoundaryReproductionKey> _boundaryOwedByThisPark = new();
 
         public ChildReconciler(ReconcilerContext ctx, FiberNodePatcher patcher, NodePatchWalk patchWalk,
-            FiberNodeFactory factory, FiberElementCleaner cleaner)
+            NodeCreateWalk createWalk, FiberElementCleaner cleaner)
         {
             _ctx = ctx;
             _patcher = patcher;
             _patchWalk = patchWalk;
-            _factory = factory;
+            _createWalk = createWalk;
             _cleaner = cleaner;
             _host = ctx.HostCommit;
             _placement = new ChildElementPlacement(ctx.BufferPool, _host);
             _keying = new ReconcileKeying();
-            _general = new GeneralPathReconciler(ctx, patchWalk, factory, cleaner, _placement, _keying);
+            _general = new GeneralPathReconciler(ctx, patchWalk, createWalk, cleaner, _placement, _keying);
         }
 
         // Applies the CanPatch-gated patch-or-replace decision at one DOM slot: patches the existing
@@ -151,13 +151,13 @@ namespace Velvet
             // ToPhysical clamps by construction — a slot past the last rendered child resolves to the
             // position after it and the nodes hosted after it — so the caller no longer chooses between two index
             // formulas.
-            _host.InsertAtSlot(parent, logicalIndex, newElement.AsInstance());
+            _host.InsertAtSlot(parent, logicalIndex, newElement);
             return _ctx.IsAborted;
         }
 
-        private VisualElement CreateRow(HostInstance parent, VNode? node)
+        private HostInstance CreateRow(HostInstance parent, VNode? node)
         {
-            var row = _factory.CreateElement(node);
+            var row = _createWalk.CreateElement(node);
             if (!_ctx.IsAborted) _general.HideNewRow(parent, row);
             return row;
         }
@@ -760,9 +760,9 @@ namespace Velvet
             for (var i = 0; i < newNodes.Length; i++)
             {
                 var element = CreateRow(parent, newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(element.AsInstance());
+                if (_ctx.IsAborted) ReleaseUnplacedElement(element);
                 if (_ctx.IsAborted) return true;
-                _host.InsertAtSlot(parent, slotStart + i, element.AsInstance());
+                _host.InsertAtSlot(parent, slotStart + i, element);
             }
             return true;
         }
@@ -1023,14 +1023,14 @@ namespace Velvet
                 if (_ctx.IsAborted) return true;
 
                 var newElement = CreateRow(parent, newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
+                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
                 if (_ctx.IsAborted) return true;
                 // Insert at the absolute slot to avoid colliding with siblings outside this fiber's
                 // range when slotStart > 0. When the range covers the entire children list, this is
                 // equivalent to Add (slotStart + i == parent.childCount at this point). Clamp to childCount so a
                 // DOM-desync resume directly into this phase (the live range shrank since the slice was parked)
                 // appends rather than over-indexing — symmetric with the Common-phase create-on-missing guard.
-                _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
+                _host.InsertAtSlot(parent, slotStart + i, newElement);
 
                 if (budgeted && SliceIsOver(frameBudgetMs))
                 {
@@ -1195,7 +1195,7 @@ namespace Velvet
             if (linearEnd == oldNodes.Length)
             {
                 for (var i = linearEnd; i < newNodes.Length; i++)
-                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]).AsInstance());
+                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]));
                 return false;
             }
 
@@ -1289,7 +1289,7 @@ namespace Velvet
                 occupants.EnsureResolved();
                 for (var i = linearEnd; i < newMidEnd; i++)
                 {
-                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]).AsInstance());
+                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]));
                     if (_ctx.IsAborted) return;
                 }
             }
@@ -1581,9 +1581,9 @@ namespace Velvet
                 if (AbortIfCanceled(state)) return true;
 
                 var newElement = CreateRow(parent, newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
+                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
                 if (AbortIfCanceled(state)) return true;
-                _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
+                _host.InsertAtSlot(parent, slotStart + i, newElement);
 
                 var next = i + 1;
                 if (next < newNodes.Length && TryYield(state, next, frameBudgetMs)) return false;
@@ -1876,10 +1876,10 @@ namespace Velvet
                     // silently dropping a row) or, on a type swap, retroactively remove the element
                     // the first occurrence patched. Mount a fresh element so every declared row commits.
                     var duplicateElement = CreateRow(parent, newNode);
-                    newElements.Add((duplicateElement.AsInstance(), false));
+                    newElements.Add((duplicateElement, false));
                     if (_ctx.IsAborted) return true;
-                    UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(duplicateElement.AsInstance()).IsNone,
-                        "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
+                    UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(duplicateElement).IsNone,
+                        "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
                     return false;
                 }
                 var occupants = tables.OldOccupants;
@@ -1900,19 +1900,19 @@ namespace Velvet
                 {
                     tables.ReplacedKeys.Add(key);
                     var newElement = CreateRow(parent, newNode);
-                    newElements.Add((newElement.AsInstance(), false));
+                    newElements.Add((newElement, false));
                     if (_ctx.IsAborted) return true;
-                    UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement.AsInstance()).IsNone,
-                        "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
+                    UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement).IsNone,
+                        "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
                 }
             }
             else
             {
                 var newElement = CreateRow(parent, newNode);
-                newElements.Add((newElement.AsInstance(), false));
+                newElements.Add((newElement, false));
                 if (_ctx.IsAborted) return true;
-                UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement.AsInstance()).IsNone,
-                    "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
+                UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement).IsNone,
+                    "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
             }
 
             return false;
