@@ -301,8 +301,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var tables = new ElementSideTables();
+            var earlier = new ElementSideTable<string>();
             var later = new ElementSideTable<string>();
+            tables.Enroll(earlier, TeardownStage.Paint, static (_, _, _) => { });
             tables.Enroll(later, TeardownStage.Drivers, static (_, _, _) => { });
+            earlier[_element] = "earlier";
             later[_element] = "later";
 
             // Act
