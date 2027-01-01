@@ -338,8 +338,9 @@ namespace Velvet
         /// </summary>
         public bool IsErrorBoundary { get; init; }
 
-        internal ComponentFiber Mount(ComponentRegistry registry, VisualElement wrapper)
-            => registry.GetOrCreate(this, wrapper.AsInstance());
+        // reusedAsIs: the component was there, and did not render.
+        internal ComponentFiber Mount(ComponentRegistry registry, VisualElement wrapper, out bool reusedAsIs)
+            => registry.GetOrCreate(this, wrapper.AsInstance(), out reusedAsIs);
     }
 
     /// <summary>

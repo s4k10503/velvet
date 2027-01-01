@@ -580,7 +580,7 @@ namespace Velvet
             FiberAmbientStack.Push(fiber);
             var retainedOutput = false;
             var retry = TakeSuspenseRetry(fiber);
-            walksCommittedOutput |= WalksCommittedOutput(fiber, retry);
+            walksCommittedOutput |= WalksForTheRetry(fiber, retry);
             ForgetTheRenderBefore(fiber, walksCommittedOutput);
             var counted = RendersToCount(fiber, walksCommittedOutput);
             fiber.WalkedCommittedOutput = walksCommittedOutput && deferReconcile;
@@ -800,8 +800,22 @@ namespace Velvet
         // A fiber a retry alone asked to render has its committed output walked in place of its body, unless it has
         // other work of its own or no committed output.
         private static bool WalksCommittedOutput(ComponentFiber fiber, SuspenseRetry retry)
-            => retry == SuspenseRetry.WalkOnly && fiber.PreviousTree != null
+            => retry == SuspenseRetry.WalkOnly && fiber is { PreviousTree: not null, PendingCaptures: not { Count: > 0 } }
                 && !fiber.RenderOwed && !FiberPendingWork.HasOwn(fiber);
+
+        // A walk runs no body whose hooks would ask again for the updates this render leaves out (SettleSubsumedFiber), so
+        // it asks for their lanes here.
+        private static bool WalksForTheRetry(ComponentFiber fiber, SuspenseRetry retry)
+        {
+            if (!WalksCommittedOutput(fiber, retry)) return false;
+            if (fiber.Lanes is { } lanes)
+            {
+                var left = lanes.Queue;
+                left.ExceptWith(FiberWorkLoop.RenderedLanes);
+                lanes.LanesRequestedSinceReset.UnionWith(left);
+            }
+            return true;
+        }
 
         // A boundary holding a catch whose fallback suspended has yet to show that fallback, so a walk of it renders the
         // fallback.

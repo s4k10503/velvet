@@ -2051,7 +2051,11 @@ namespace Velvet
                     TakeRenderedPrimary(in primary, suspended);
                 }
                 if (suspended) OweARetry(in primary, stopped);
-                if (suspended) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
+                if (suspended)
+                {
+                    primary.Claimed.GiveBack();
+                    ExpandSuspenseFallback(walk, suspense, fallbackPosition, boundaryFiber);
+                }
             }
             finally
             {
@@ -2082,7 +2086,7 @@ namespace Velvet
                 // The old side counted the Providers of the committed primary.
                 walk.NewProviderOrdinal += hidden.Providers;
             }
-            ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
+            ExpandSuspenseFallback(walk, suspense, fallbackPosition, boundaryFiber);
         }
 
         private ReconcilerContext.SuspenseFallbackRecord FallbackRecordOf(
@@ -2123,6 +2127,7 @@ namespace Velvet
             internal ReconcilerContext.SuspenseFallbackRecord Waited { get; init; }
             internal bool Declines { get; init; }
             internal readonly int Rows, Reports, Ops, RetriesOwed, DeferredRendersAsked;
+            internal readonly PlaysClaimed Claimed;
 
             internal OpenPrimary(ReconcilerContext ctx, InlineWalk walk, ComponentFiber? boundary,
                 ReconcilerContext.CommittedPrimary? committed, HashSet<ComponentFiber> fibersBefore)
@@ -2135,6 +2140,31 @@ namespace Velvet
                 Ops = ChildListWrites.OpsRecorded;
                 RetriesOwed = ctx.RetriesOwed.Count;
                 DeferredRendersAsked = FiberWorkLoop.DeferredRendersAsked;
+                Claimed = new PlaysClaimed(ctx);
+            }
+        }
+
+        // What a primary's Motions claim of the plays around it: their returns from an exit, and their slots and ends in the
+        // stagger they take part in.
+        private readonly struct PlaysClaimed
+        {
+            private readonly ReconcilerContext _ctx;
+            private readonly Dictionary<VisualElement, FiberNodePatcher.ReturnPlay>? _returns;
+            private readonly MotionOrchestrationFrame? _stagger;
+            private readonly MotionOrchestrationFrame.Mark _staggerAt;
+
+            internal PlaysClaimed(ReconcilerContext ctx)
+            {
+                _ctx = ctx;
+                _returns = ctx.PresenceReturns?.Copy();
+                _stagger = ctx.ComponentContextStack.Get(MotionContext.Orchestration);
+                _staggerAt = _stagger?.Here ?? default;
+            }
+
+            internal void GiveBack()
+            {
+                if (_returns != null) _ctx.PresenceReturns!.PutBack(_returns);
+                _stagger?.BackTo(in _staggerAt);
             }
         }
 
@@ -2248,9 +2278,6 @@ namespace Velvet
             private readonly int _rows, _placements, _providers, _offscreen, _records, _offscreenBefore, _activitiesBefore, _putBacks, _drops;
             private readonly bool _notedOffscreen;
             private readonly bool _contextValueChanged;
-            private readonly Dictionary<VisualElement, FiberNodePatcher.ReturnPlay>? _returns;
-            private readonly MotionOrchestrationFrame? _stagger;
-            private readonly MotionOrchestrationFrame.Mark _staggerAt;
 
             internal PrimaryAttempt(ReconcilerContext ctx, InlineWalk walk)
             {
@@ -2272,9 +2299,6 @@ namespace Velvet
                 _drops = _commit.BeforeRemovals?.Count ?? 0;
                 _notedOffscreen = _commit.OffscreenAt != null;
                 _contextValueChanged = ctx.ContextValueChanged;
-                _returns = ctx.PresenceReturns?.Copy();
-                _stagger = ctx.ComponentContextStack.Get(MotionContext.Orchestration);
-                _staggerAt = _stagger?.Here ?? default;
                 _span = new PassSpan(ctx);
             }
 
@@ -2310,8 +2334,6 @@ namespace Velvet
                 // The old side counted the Providers of the committed primary, which is the one that stays.
                 _walk.NewProviderOrdinal = _providers + committedProviders;
                 _ctx.ContextValueChanged = _contextValueChanged;
-                if (_returns != null) _ctx.PresenceReturns!.PutBack(_returns);
-                _stagger?.BackTo(in _staggerAt);
             }
 
             // Returns the rows the attempt created.
@@ -2391,13 +2413,16 @@ namespace Velvet
         }
 
         private void ExpandSuspenseFallback(
-            InlineWalk walk, VNode? fallback, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
+            InlineWalk walk, SuspenseNode suspense, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
         {
-            if (fallback == null) return;
+            var shown = new[] { suspense.Fallback };
+            _ctx.ComponentContextStack.Get(MotionContext.Orchestration)?.Recount(boundaryFiber,
+                MotionOrchestrationWait.CountVariantChildren(shown) - MotionOrchestrationWait.CountVariantChildren(suspense.Children));
+            if (suspense.Fallback == null) return;
             var enclosingFallbackOwner = _ctx.EnterSuspenseFallback(boundaryFiber);
             try
             {
-                ExpandInlineRecursive(walk, new[] { fallback }, fallbackPosition);
+                ExpandInlineRecursive(walk, shown, fallbackPosition);
             }
             finally
             {
