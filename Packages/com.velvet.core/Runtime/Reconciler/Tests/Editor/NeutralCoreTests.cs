@@ -12,11 +12,11 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Fails when a type of the neutral core names UI Toolkit: a type of its namespace, or an internal Velvet type that
-    /// itself names one. A public one may be named, since its API holds members typed on elements beside neutral ones, and
-    /// a use of such a member names the element. The core is what <c>Runtime/Core</c> and <c>Runtime/Store</c> declare, the
-    /// files in <c>NeutralFiles</c>, and the types in <c>NeutralTypes</c> of files that declare others too. What a type names
-    /// is read from the compiled assembly: its bases, fields, signatures, attributes, locals and instructions, and those
-    /// of the types the compiler generated inside it.
+    /// itself names one. A public one that is no element may be named, since its API holds members typed on elements
+    /// beside neutral ones, and a use of such a member names the element. The core is what <c>Runtime/Core</c> and
+    /// <c>Runtime/Store</c> declare, the files in <c>NeutralFiles</c>, and the types in <c>NeutralTypes</c> of files that
+    /// declare others too. What a type names is read from the compiled assembly: its bases, fields, signatures,
+    /// attributes, locals and instructions, and those of the types the compiler generated inside it.
     /// </summary>
     [TestFixture]
     internal sealed class NeutralCoreTests
@@ -154,25 +154,44 @@ namespace Velvet.Tests
             internal static bool Is(object value) => value is FiberNodePatcher;
         }
 
+        private static class NamesAPublicElement
+        {
+            internal static bool Is(object value) => value is ParticlesElement;
+        }
+
+        private IEnumerable<string> OffendersAmong(params string[] plantedNames)
+        {
+            using var tests = ModuleDefinition.ReadModule(typeof(NeutralCoreTests).Assembly.Location,
+                new ReaderParameters { AssemblyResolver = _resolver });
+            var planted = plantedNames.Select(name => tests.GetType(typeof(NeutralCoreTests).FullName + "/" + name)).ToHashSet();
+            return NamingUIToolkit(planted).Concat(NamingAnInternalTypeOfTheHost(planted))
+                .Select(line => line.Split('/')[1]).ToList();
+        }
+
         // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Drop
-        // `!IsPublic(named)` from NamingAnInternalTypeOfTheHost and this is what reddens.
+        // `!MayBeNamed(named)` from NamingAnInternalTypeOfTheHost and this is what reddens.
         [Test]
         public void Given_ThreeTypesThatNameOneWithElementMembers_When_TheyAreRead_Then_TheOneThatNamesItsPublicTypeAlonePasses()
         {
-            // Arrange
-            using var tests = ModuleDefinition.ReadModule(typeof(NeutralCoreTests).Assembly.Location,
-                new ReaderParameters { AssemblyResolver = _resolver });
-            var planted = new[] { nameof(NamesAPublicNode), nameof(ReadsTheElementMemberOfOne), nameof(NamesAnInternalType) }
-                .Select(name => tests.GetType(typeof(NeutralCoreTests).FullName + "/" + name)).ToHashSet();
-
             // Act
-            var offenders = NamingUIToolkit(planted).Concat(NamingAnInternalTypeOfTheHost(planted))
-                .Select(line => line.Split('/')[1]);
+            var offenders = OffendersAmong(nameof(NamesAPublicNode), nameof(ReadsTheElementMemberOfOne), nameof(NamesAnInternalType));
 
             // Assert
             Assert.That(string.Join("\n", offenders), Is.EqualTo(
                 "ReadsTheElementMemberOfOne names UnityEngine.UIElements.VisualElement\n"
                 + "NamesAnInternalType names Velvet.FiberNodePatcher"));
+        }
+
+        // GREEN_ON_BASE(construction): the rule and what it reads are both this fixture's. Drop
+        // `!IsAnElement(type)` from MayBeNamed and this is what reddens.
+        [Test]
+        public void Given_ATypeThatNamesAPublicElementClass_When_ItIsRead_Then_ItIsAnOffender()
+        {
+            // Act
+            var offenders = OffendersAmong(nameof(NamesAPublicElement));
+
+            // Assert
+            Assert.That(string.Join("\n", offenders), Is.EqualTo("NamesAPublicElement names Velvet.ParticlesElement"));
         }
 
         // What the compiler leaves no trace of in the assembly: a nameof, a constant, a using, a branch not compiled.
@@ -211,11 +230,16 @@ namespace Velvet.Tests
         private static IEnumerable<string> NamingAnInternalTypeOfTheHost(ICollection<TypeDefinition> types)
             => types.SelectMany(type => Named(type)
                 .Select(OfVelvet)
-                .Where(named => named != null && !types.Contains(named) && !IsPublic(named) && Named(named).Any(IsUIToolkit))
+                .Where(named => named != null && !types.Contains(named) && !MayBeNamed(named) && Named(named).Any(IsUIToolkit))
                 .Select(named => $"{type.FullName} names {named!.FullName}")).Distinct();
 
         private static TypeDefinition? OfVelvet(TypeReference named)
             => named as TypeDefinition ?? (named.Scope.Name == typeof(V).Assembly.GetName().Name ? named.Resolve() : null);
+
+        private static bool MayBeNamed(TypeDefinition type) => IsPublic(type) && !IsAnElement(type);
+
+        private static bool IsAnElement(TypeDefinition type)
+            => type.BaseType is { } parent && (IsUIToolkit(parent) || (OfVelvet(parent) is { } own && IsAnElement(own)));
 
         private static bool IsPublic(TypeDefinition type)
             => type.IsPublic || (type.IsNestedPublic && IsPublic(type.DeclaringType));

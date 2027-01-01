@@ -98,6 +98,7 @@ namespace Velvet.Tests
             return type.FullName;
         }
 
+        // GREEN_ON_BASE(refactor): the base answers for the types named here as well.
         [Test]
         public void Given_TheTypesOfTheRowModelAndTheWalk_When_TheirCallsAreRead_Then_NoneReadsAChildListItself()
         {
@@ -128,6 +129,7 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", offenders), Is.Empty, "ask the host the tree renders into");
         }
 
+        // GREEN_ON_BASE(refactor): the base answers for the types named here as well.
         [Test]
         public void Given_TheTypesThatTakeARowForItsInstance_When_TheirCallsAreRead_Then_EachAsksTheHost()
         {
@@ -141,8 +143,8 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", offenders), Is.Empty, "ask HostConfig.SlotOwnerOf, SlotHolderOf or WrappedIn");
         }
 
-        // GREEN_ON_BASE(construction): both sides are this assembly's own text, and nothing of the base's behaviour is
-        // pinned. Take a name out of `Reads` or a type out of `Elements` and this is what reddens.
+        // GREEN_ON_BASE(construction): both sides are this assembly's own text, so no behaviour of the base is pinned.
+        // Take a name out of `Reads` or a type out of `Elements` and this is what reddens.
         [Test]
         public void Given_ATypeThatReadsAChildListEveryWay_When_TheScanReadsIt_Then_ItFindsEach()
         {
