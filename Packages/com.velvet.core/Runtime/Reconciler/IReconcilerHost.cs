@@ -38,6 +38,6 @@ namespace Velvet
         // initial mount to append a new range without disturbing children already placed by
         // earlier reconcile passes — required when multiple fibers (e.g. several Portals targeting
         // the same DOM node) share parent.
-        void ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart = 0);
+        void ReconcileChildren(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart = 0);
     }
 }

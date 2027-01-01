@@ -39,7 +39,6 @@ namespace Velvet.Tests
             ["Styling/LeadingLengthProbe.cs"] = new[] { "runs only for a line height in viewport units" },
             ["Styling/MotionLayoutIdDriver.cs"] = new[] { DrivesFrames },
             ["Styling/MotionOpacity.cs"] = new[] { DrivesFrames },
-            ["Styling/PanelStyleChanges.cs"] = new[] { OnePerPanel },
             ["Styling/PanelTicker.cs"] = new[] { "is the ticker", "is the ticker" },
             ["Styling/ProjectedCornerFace.cs"] = new[]
             {
@@ -52,6 +51,7 @@ namespace Velvet.Tests
             {
                 WaitsOnAClock, DrivesFrames, WaitsOnAClock, DrivesFrames, DrivesFrames,
                 WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock,
+                WaitsOnAClock, "waits for the spring that runs beside a play, and ends with it",
             },
             ["Styling/StyleFilterTransitionDriver.cs"] = new[] { DrivesFrames },
             ["Styling/StyleTransitionHold.cs"] = new[] { "runs only while an exit holds an element's transitions" },

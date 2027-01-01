@@ -109,7 +109,8 @@ namespace Velvet
 
     // Per-relocated-element bookkeeping: the placeholder standing in its declared slot, the parent both share, and
     // the z (null for auto) and flex order it was last arranged at. Keyed by the REAL element in
-    // ReconcilerContext.ZLayerMembers; the reverse index (placeholder -> real) is ZLayerPlaceholders.
+    // ReconcilerContext.ZLayerMembers; the reverse index (placeholder -> real) is
+    // OccupantState.ZLayerPlaceholders.
     internal readonly record struct ZLayerMember(
         VisualElement Placeholder, VisualElement StackingParent, int? Z, int Order);
 
@@ -399,31 +400,22 @@ namespace Velvet
         public FiberStack FiberStack { get; }
         public ReconcilerBufferPool BufferPool { get; }
 
-        public WalkTable<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
         // The panels this context renders onto, followed for the changes its own passes do not make.
         public RelationalTreeWatch RelationalTreeWatch { get; }
 
         // The position an expanded walk committed each element with children at, for FiberContextSpine to tell which of
         // two places holding one component key it is in. An element a walk that expands nothing places is found by its
         // node instead (ElementNodes).
-        internal ElementSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
+        internal InstanceSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
 
         // The element or Provider node an element was last created or patched from, for FiberContextSpine to find one a
         // walk that expands nothing placed. Its slot does not say: a keyed diff moves it, and a removal shifts it.
-        internal ElementSideTable<VNode> ElementNodes { get; } = new();
+        internal InstanceSideTable<VNode> ElementNodes { get; } = new();
 
-        internal void RecordElementNode(HostInstance element, VNode? node)
+        internal void RecordElementNode(HostInstance instance, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            ElementNodes[ContentElementOf(element.Element())] = node;
-        }
-
-        // The element itself, under the z-layer placeholder and the wrappers that hold its slot.
-        internal VisualElement ContentElementOf(VisualElement row)
-        {
-            if (ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
-            while (WrapperToInnerMap.TryGetValue(row, out var inner)) row = inner;
-            return row;
+            ElementNodes[instance] = node;
         }
 
         // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
@@ -443,12 +435,12 @@ namespace Velvet
         // Removes the element's entry from each pure side-table that holds one.
         internal void ClearElementSideTables(VisualElement element)
         {
-            ChildListWrites.Drop(element);
+            ChildListWrites.Drop(element.AsInstance());
             if (ChildListWrites.IsRecording)
             {
                 CleanedElements[element.AsInstance()] = ++CleanupSerial;
             }
-            HeldPatches.NoteCleaned(element);
+            HeldPatches.NoteCleaned(element.AsInstance());
             _pureElementSideTables.Sweep(element);
         }
 
@@ -896,7 +888,7 @@ namespace Velvet
         // alone — see MotionAppliedClassSet). The patch path diffs the new applied set against this stored one
         // so a label change swaps the propagated classes even though the node's base ClassNames are unchanged,
         // and replays that swap as a runtime variant transition when the variant-only classes actually
-        // changed and the node declares a Transition (see FiberNodePatcher.PatchMotionPost). A pure side-table
+        // changed and the node declares a Transition (see FiberNodePatcher.PlayMotionSwap). A pure side-table
         // (bare Remove on teardown), so it is enrolled in _pureElementSideTables and cleared on element
         // cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
@@ -912,7 +904,7 @@ namespace Velvet
         // Per-Motion-element bookkeeping of the label last propagated to CHILDREN (Animate ?? ambient) —
         // independent of MotionAppliedClasses above, because a "coordinator" Motion may propagate a label to
         // descendants (for staggerChildren/delayChildren orchestration) while carrying no Variants of its own,
-        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PatchMotionPre compares the
+        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PrepareMotion compares the
         // freshly-resolved child label against this stored one to detect an ACTUAL change (not merely an
         // unrelated re-render that happens to re-propagate the same label) before establishing a fresh
         // MotionOrchestrationFrame — a re-render that keeps the same label must not re-trigger the stagger.
@@ -969,6 +961,8 @@ namespace Velvet
         public Dictionary<string, List<VisualElement>> LayoutIdMembers { get; } = new();
         public ElementSideTable<LayoutIdTiming> LayoutIdTimings { get; } = new();
         public ElementSideTable<StyleEnum<Visibility>> LayoutIdFollows { get; } = new();
+        // The ids of the Motions a V.Activity hides, which hold them again when they are shown.
+        public ElementSideTable<string> LayoutIdsHidden { get; } = new();
         public ElementSideTable<VisualElement> LayoutIdExiting { get; } = new();
         // The relegated presence children waiting for a lead to land (MotionLayoutIdDriver.Relegate).
         public List<LayoutIdLanding> LayoutIdLandings { get; } = new();
@@ -1037,8 +1031,8 @@ namespace Velvet
 
         // The Portal placeholder whose children are being reconciled right now, or null outside any such
         // reconcile. Set-and-restore at each entrance a Portal's children reconcile through — the
-        // mount (FiberNodeFactory.StagePortal) and every later patch, world-space and heal
-        // included, which all funnel into NodePatchWalk.ReconcilePortalRows. ComponentRegistry stamps it
+        // mount (NodeCreateWalk.StagePortal) and every later patch, world-space and heal
+        // included, which all funnel into PortalWalk.ReconcileRows. ComponentRegistry stamps it
         // onto the inline fibers those reconciles mount, which is what
         // ComponentRegistry.DisposeInlineFibersOwnedByPortal selects by.
         internal HostInstance CurrentPortalPlaceholder { get; set; }
@@ -1093,7 +1087,7 @@ namespace Velvet
         // The Portal / WorldSpace placeholders queued in PendingPortalMounts and not torn down since. A
         // placeholder's parent cannot answer that: one built inside an element whose creation then failed or
         // suspended is still parented by that element, which no caller holds.
-        internal HashSet<VisualElement> PendingHostPlaceholders { get; } = new();
+        internal HashSet<HostInstance> PendingHostPlaceholders { get; } = new();
 
         // What FiberNodePatcher.RestyleTreeAround was asked to re-derive while this context's pass was open, which the
         // end of the pass does once its writes have applied (Reconciler.FinishPass).
@@ -1106,12 +1100,6 @@ namespace Velvet
         // The parents FiberZLayerCoordinator has relocated children of, with how it last arranged them. An entry is
         // dropped once the parent holds no relocated child.
         public ElementSideTable<ZLayerHostRecord> ZLayerHosts { get; } = new();
-
-        // Placeholder -> real element, for a slot whose element FiberZLayerCoordinator relocated within its parent.
-        // FiberElementCleaner's CleanupZLayerPlaceholder consults this (keyed by the PLACEHOLDER, which is what a
-        // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
-        // an entry here always accompanies retiring the real element.
-        public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
 
         // The elements whose class list FiberZLayerCoordinator.TryClassify last classified, keyed by the element
         // carrying the classes, so a z a custom property supplies can stack one that its patch left unstacked.
@@ -1135,7 +1123,7 @@ namespace Velvet
         internal List<QueuedSettle> PendingSettles { get; } = new();
 
         // The cleanup each element a recording pass has cleaned went through, by its place in the order of cleanups, so
-        // a patch op recorded before it can tell the element was cleaned since (PendingPatch.Serial).
+        // a patch op recorded before it can tell the element was cleaned since (RecordedUpdate.Outdated).
         internal Dictionary<HostInstance, int> CleanedElements { get; } = new();
         internal int CleanupSerial;
 
@@ -1227,7 +1215,7 @@ namespace Velvet
         internal Dictionary<object, HostInstance> ParkedDiffParents { get; } = new();
 
         // The containers parked walks have written, still to be compared whole (ChildListWrites.VerifyPass).
-        internal HashSet<VisualElement> ParkedRowChecks { get; } = new();
+        internal HashSet<HostInstance> ParkedRowChecks { get; } = new();
 
         internal bool IsParkedParent(HostInstance parent)
         {
@@ -1298,9 +1286,8 @@ namespace Velvet
         // roots... can outlive this reconciler" teardown rationale.
         public Dictionary<VisualElement, SamePanelBridge> SamePanelPortalBridges { get; } = new();
 
-        // Called from both places a portal starts rendering into an element it does not own:
-        // ChildReconciler.PlacePortalMounts and FiberNodePatcher's retarget or heal of a portal mounted before its id
-        // was registered.
+        // For each Portal that starts rendering into an element it does not own: a mount, and a retarget or a heal of one
+        // mounted before its id was registered (PanelPortals.Open).
         internal void BindPortalTarget(VisualElement target)
         {
             if (SamePanelPortalBridges.ContainsKey(target)) return;
@@ -1340,12 +1327,11 @@ namespace Velvet
                 if (target.IsNone || !SamePanelPortalBridges.ContainsKey(target.Element())) continue;
 
                 _portalRowsRead.Clear();
-                ChildListWrites.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
+                ChildLists.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
                 foreach (var row in _portalRowsRead)
                 {
-                    var occupant = row.Element();
                     // A row FiberZLayerCoordinator relocates keeps only a placeholder in its slot.
-                    _portalRows.Add(ZLayerPlaceholders.TryGetValue(occupant, out var real) ? real : occupant);
+                    _portalRows.Add(HostConfig.SlotOwnerOf(row).Element());
                 }
             }
             _portalRowsRead.Clear();
@@ -1400,8 +1386,8 @@ namespace Velvet
         internal VisualElement? PortalHoldingRow(VisualElement row)
         {
             if (PortalState.Count == 0 || ChildListWrites.PortalOf(row) is not { } portal) return null;
-            return PortalState.TryGetValue(portal.Placeholder.AsInstance(), out var held) && ReferenceEquals(held.Container, portal)
-                ? portal.Placeholder
+            return PortalState.TryGetValue(portal.Placeholder, out var held) && ReferenceEquals(held.Container, portal)
+                ? portal.Placeholder.Element()
                 : null;
         }
 
@@ -1487,10 +1473,12 @@ namespace Velvet
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
         // rendering it.
-        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary)
+        // reads, where given, takes what suspends it.
+        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary,
+            List<IFiberAsyncResource>? reads = null)
         {
             var holds = givesUp && SuspendedPrimaryHere == SuspendedPrimary.RendersOn;
-            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner));
+            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner) { Reads = reads });
             SuspenseFallbackOwner = null;
         }
 
@@ -1529,6 +1517,9 @@ namespace Velvet
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
 
+        // The child lists of the host this context renders into.
+        internal ChildListWrites ChildLists => Pass.Lists;
+
         // The renders a time slice parked. While one of them has work left, the pass holds what it recorded
         // and nothing of it is committed, as React commits nothing of a tree until the whole of it has rendered.
         internal List<Reconciler> ParkedRenders { get; } = new();
@@ -1558,7 +1549,7 @@ namespace Velvet
 
         internal void SuspendPass()
         {
-            ChildListWrites.Suspend(Pass);
+            ChildLists.Suspend(Pass);
             Pass.Journal.NotePark();
             PassSuspended = true;
             _holdChangesAtThePark = FiberWorkLoop.TransitionHoldChanges;
@@ -1581,6 +1572,13 @@ namespace Velvet
         // What a wave given up has gone on past, each a read whose settling can take its updates further.
         internal readonly List<(ComponentFiber Reader, IFiberAsyncResource Read)> WaveSuspends = new();
 
+        internal List<IFiberAsyncResource> ReadsStoppedAt()
+        {
+            var reads = WaveSuspends.ConvertAll(static suspend => suspend.Read);
+            if (reads.Count == 0 && SuspendingRead != null) reads.Add(SuspendingRead);
+            return reads;
+        }
+
         // React renders from the root again where a read settles that the render in progress suspended on.
         internal bool ParkedPassCanGoFurther
             => PassSuspended && SuspendDiscardsWave
@@ -1600,6 +1598,22 @@ namespace Velvet
         internal bool WaveCanBeGivenUp => WaveOpen && WaveRecords;
 
         internal HeldUpdates HeldUpdates { get; } = new();
+
+        // Set by the first V.Activity to hide, so a tree with none never searches for one.
+        internal bool MayHideAnActivity { get; set; }
+
+        // Set by the first V.Activity, whose children mount behind it.
+        internal bool HoldsAnActivity { get; set; }
+
+        internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
+
+        // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
+        internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
+
+        internal ActivityMotions? Motions { get; set; }
+
+        // The hidden V.Activity whose render a suspend gives up, while its updates are taken back.
+        internal ComponentFiber? ActivityGivenUp { get; set; }
 
         internal CarriedReads CarriedReads => _carriedReads ??= new CarriedReads(this);
 
@@ -1636,6 +1650,7 @@ namespace Velvet
         internal void MarkSuspensePrimarySuspended()
         {
             _suspensePrimaries[^1].Suspended = true;
+            if (SuspendingRead != null) _suspensePrimaries[^1].Reads?.Add(SuspendingRead);
             SuspendDeclinedByRevealedBoundary = false;
         }
 
@@ -1657,6 +1672,7 @@ namespace Velvet
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
+            internal List<IFiberAsyncResource>? Reads { get; init; }
         }
 
         // The completions of this top-level pass: what runs once the pass has ended, and, BehindLayout, the callbacks of
@@ -1949,13 +1965,13 @@ namespace Velvet
 
         internal HostCommitQueue HostCommit { get; }
 
-        // Callback-ref bookkeeping per element (BaseElementNode.RefCallback): the callback identity
+        // Callback-ref bookkeeping per element (BaseElementNode.HostRef): the callback identity
         // that installed the current ref plus its returned cleanup. The identity is stored so a
         // patch can tell a STABLE ref apart from a swapped one — a ref cycles
         // (cleanup, then setup) only when its identity changes or the element remounts. The cleanup
         // fires when the element detaches from the DOM, releasing resources such as resetting
         // Ref<T>.Current to null.
-        public WalkTable<HostInstance, (System.Func<VisualElement, System.Action> Callback, System.Action? Cleanup,
+        public WalkTable<HostInstance, (System.Delegate Callback, System.Action? Cleanup,
             ComponentFiber? Owner)> RefCallbacks { get; } = new();
 
         // Ref setups queued and not yet run, in the order the walks reached them, keyed for replacement
@@ -1964,11 +1980,11 @@ namespace Velvet
         // (TakeRefAttaches); a hole (a default entry) is one an element's departure cancelled or one already
         // run, left in place so the indices either side of it stay addressable until the compaction that ends
         // the drain or the commit.
-        private readonly List<(HostInstance Element, System.Func<VisualElement, System.Action>? Callback,
+        private readonly List<(HostInstance Element, System.Delegate? Callback,
             ComponentFiber? Owner, Reconciler? Pass)> _pendingRefAttaches = new();
 
         private readonly WalkTable<HostInstance, int> _pendingRefAttachIndex = new();
-        private readonly WalkCopy<(HostInstance Element, System.Func<VisualElement, System.Action>? Callback,
+        private readonly WalkCopy<(HostInstance Element, System.Delegate? Callback,
             ComponentFiber? Owner, Reconciler? Pass)> _pendingRefAttachesLog;
 
         private bool _drainingRefAttaches;
@@ -1990,7 +2006,7 @@ namespace Velvet
         // own failures, and an effect cleanup — the same kind of callback — already reaches one
         // (HookEffectExecutor.RunCleanups). A site that routes otherwise argues it where it does:
         // ChildReconciler.PlacePortalMounts for a relocated element's throw,
-        // FiberNodeFactory.ContainCreationCallbackFailure for an element still being created,
+        // IHostCallbacks.Fail for an element still being created,
         // GeneralPathReconciler.InvokeExitComplete and InvokeEnterComplete for a presence's or a Motion's
         // completion, and FiberOutletScope.CreateOutletScope for an Outlet's route-scope factory.
         //
@@ -2009,13 +2025,13 @@ namespace Velvet
         // cleaned up at once. A patch carrying the SAME callback delegate is a no-op —
         // unconditionally re-invoking made any state write in a ref cleanup a per-patch mid-flush write,
         // forcing consumers into deferred-correction workarounds.
-        internal void SyncRefCallback(HostInstance element, System.Func<VisualElement, System.Action>? refCallback)
+        internal void SyncRefCallback(HostInstance element, System.Delegate? refCallback)
             => SyncRefCallback(element, refCallback, FiberStack.Current);
 
         private void SyncRefCallback(
-            HostInstance element, System.Func<VisualElement, System.Action>? refCallback, ComponentFiber? owner)
+            HostInstance element, System.Delegate? refCallback, ComponentFiber? owner)
         {
-            if (refCallback != null) RefsRemoved.Remove(element.Element());
+            if (refCallback != null) RefsRemoved.Remove(element);
             if (RefCallbacks.TryGetValue(element, out var installed)
                 && refCallback != null && ReferenceEquals(installed.Callback, refCallback))
             {
@@ -2033,11 +2049,12 @@ namespace Velvet
             {
                 RemoveRefCallback(element, owner);
                 DropPendingRefAttach(element);
+                if (_refsDetachedWhileHidden.ContainsKey(element)) ForgetDetachedAtCommit(element);
                 return;
             }
             var entry = (Element: (HostInstance)element, Callback: refCallback,
                 Owner: owner, Pass: CurrentPass);
-            if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element.Element(), entry.Owner);
+            if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element, entry.Owner);
             if (_pendingRefAttachIndex.TryGetValue(element, out var queued))
             {
                 _pendingRefAttachesLog.Writing();
@@ -2051,7 +2068,7 @@ namespace Velvet
 
         // The elements whose ref a walk took off, until its commit detaches it. React detaches a removed ref in the commit,
         // and a later render of the same pass can put one on again.
-        internal ElementSideTable<bool> RefsRemoved { get; } = new();
+        internal InstanceSideTable<bool> RefsRemoved { get; } = new();
 
         private void RemoveRefCallback(HostInstance element, ComponentFiber? owner)
         {
@@ -2061,15 +2078,19 @@ namespace Velvet
                 DetachRefCallback(element);
                 return;
             }
-            if (RefsRemoved.TryAdd(element.Element(), true)) DetachAtCommit(element, owner);
+            if (RefsRemoved.TryAdd(element, true)) DetachAtCommit(element, owner);
         }
 
         // Apart from RemoveRefCallback, whose every call a closure in it would allocate for (RetextAllocationTests).
         private void DetachAtCommit(HostInstance element, ComponentFiber? owner)
             => HostCommit.WriteAtCommit(element, () =>
             {
-                if (RefsRemoved.Remove(element.Element())) DetachRefCallback(element, owner);
+                if (RefsRemoved.Remove(element)) DetachRefCallback(element, owner);
             });
+
+        // One a hidden element's ref was taken off as. Apart from SyncRefCallback for the reason DetachAtCommit is.
+        private void ForgetDetachedAtCommit(HostInstance element)
+            => HostCommit.WriteAtCommit(element, () => _refsDetachedWhileHidden.Remove(element));
 
         // The detach half. Remove first: if a user-defined cleanup throws, leaving a stale entry would
         // cause a double-fire on the next reconcile. Remove → Invoke order preserves exception safety.
@@ -2095,7 +2116,7 @@ namespace Velvet
         // each with the callback that attaches it again on the reveal and the component that rendered the element, which
         // the reveal need not reach and which places the setup in the layout commit (FiberRefPlacement).
         private readonly Dictionary<HostInstance,
-            (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)> _refsDetachedWhileHidden = new();
+            (System.Delegate Callback, ComponentFiber? Owner)> _refsDetachedWhileHidden = new();
 
         // A setup still queued is taken back with the installed one. A render of the Suspense hiding an element
         // patches it like any other, queueing a setup where its callback changed, and the hide that render ends with
@@ -2120,14 +2141,18 @@ namespace Velvet
         // it is the one kept.
         internal void AttachRefsHiddenUnder(HostInstance element)
         {
-            if (_refsDetachedWhileHidden.Remove(element, out var detached) && !_pendingRefAttachIndex.ContainsKey(element))
+            if (_refsDetachedWhileHidden.TryGetValue(element, out var detached) && !HiddenActivities.Hide(detached.Owner))
             {
-                SyncRefCallback(element, detached.Callback, detached.Owner);
+                _refsDetachedWhileHidden.Remove(element);
+#if UNITY_EDITOR
+                if (detached.Owner is { IsShownAgain: true }) StrictMounts.NoteCreated(this, element, detached.Owner);
+#endif
+                if (!_pendingRefAttachIndex.ContainsKey(element)) SyncRefCallback(element, detached.Callback, detached.Owner);
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element.ElementOrNull()); i++)
+            for (var i = 0; i < ChildLists.HierarchyCount(element); i++)
             {
-                var child = ChildListWrites.HierarchyChild(element.Element(), i);
-                if (!SuspenseHiddenElements.IsHidden(child)) AttachRefsHiddenUnder(child.AsInstance());
+                var child = ChildLists.HierarchyChild(element, i);
+                if (!HiddenInstances.IsHidden(child)) AttachRefsHiddenUnder(child);
             }
         }
 
@@ -2245,7 +2270,7 @@ namespace Velvet
             => SharedReconcileDepth == 0 && HeldRowLayoutEffects.Count == 0 && !_drainingRefAttaches;
 
         private static bool IsAttachable(
-            (HostInstance Element, System.Func<VisualElement, System.Action>? Callback, ComponentFiber? Owner,
+            (HostInstance Element, System.Delegate? Callback, ComponentFiber? Owner,
                 Reconciler? Pass) entry)
             => !entry.Element.IsNone && entry.Callback != null && entry.Pass is not { HasPendingWork: true };
 
@@ -2302,7 +2327,7 @@ namespace Velvet
         internal StrictMounts StrictMounts { get; } = new();
 
         // The detach and attach halves of the StrictMode double invocation of one element's ref (StrictMounts).
-        internal (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)? TakeRefDown(
+        internal (System.Delegate Callback, ComponentFiber? Owner)? TakeRefDown(
             HostInstance element)
         {
             if (!RefCallbacks.TryGetValue(element, out var installed)) return null;
@@ -2310,7 +2335,7 @@ namespace Velvet
             return (installed.Callback, installed.Owner);
         }
 
-        internal void PutRefBack(HostInstance element, System.Func<VisualElement, System.Action> callback,
+        internal void PutRefBack(HostInstance element, System.Delegate callback,
             ComponentFiber? owner)
         {
             // Gone where the element left, or another ref replaced this one, while the others were taken down.
@@ -2329,13 +2354,19 @@ namespace Velvet
             // entry instead of overwriting the one being run.
             _pendingRefAttachIndex.Remove(element);
             _pendingRefAttaches[index] = default;
+            if (HiddenActivities.Hide(owner))
+            {
+                RefCallbacks.Remove(element);
+                _refsDetachedWhileHidden[element] = (callback, owner);
+                return;
+            }
             SetRefUp(element, callback, owner);
 #if UNITY_EDITOR
-            StrictMounts.Reach(element.Element());
+            StrictMounts.Reach(element);
 #endif
         }
 
-        private void SetRefUp(HostInstance element, System.Func<VisualElement, System.Action> callback,
+        private void SetRefUp(HostInstance element, System.Delegate callback,
             ComponentFiber? owner)
         {
             RefCallbacks[element] = (callback, null, owner);
@@ -2344,7 +2375,8 @@ namespace Velvet
             System.Action? cleanup = null;
             try
             {
-                cleanup = InOwnersFrame(owner, callback, element);
+                cleanup = InOwnersFrame(owner, (Host: HostConfig, element, callback),
+                    static s => s.Host.AttachRef(s.element, s.callback));
             }
             catch (System.Exception exception)
             {
@@ -2358,13 +2390,13 @@ namespace Velvet
 
         // A ref callback runs with its owner on the ambient stack, as it did when the pass attached it, so a hook
         // called from it is refused by name (HookGuard.ThrowIfNotRendering) rather than as an anonymous component.
-        private static System.Action? InOwnersFrame(
-            ComponentFiber? owner, System.Func<VisualElement, System.Action?> callback, HostInstance element)
+        private static System.Action? InOwnersFrame<TState>(
+            ComponentFiber? owner, TState state, System.Func<TState, System.Action?> run)
         {
             if (owner != null) FiberAmbientStack.Push(owner);
             try
             {
-                return callback(element.Element());
+                return run(state);
             }
             finally
             {
@@ -2388,7 +2420,7 @@ namespace Velvet
         }
 
         private void RunReplacedRefCleanup(
-            HostInstance element, System.Func<VisualElement, System.Action> callback, ComponentFiber? owner)
+            HostInstance element, System.Delegate callback, ComponentFiber? owner)
         {
             if (!RefCallbacks.TryGetValue(element, out var installed)) return;
             var replaced = installed.Cleanup;
@@ -2399,7 +2431,7 @@ namespace Velvet
             // Its failure goes where a setup's does, and the setup still runs.
             try
             {
-                InOwnersFrame(owner, _ => { replaced(); return null; }, element);
+                InOwnersFrame(owner, replaced, static cleanup => { cleanup(); return null; });
             }
             catch (System.Exception exception)
             {
@@ -2482,7 +2514,7 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): each boundary in these fixtures records one fallback row per position key.
                 if (entry.Key.Position != positionKey || entry.Key.PortalScope != portalScope
                     || !ReferenceEquals(entry.Value.Node, node)) continue;
-                for (var current = container; !current.IsNone; current = ChildListWrites.ContainerOf(current.Element()).AsInstance())
+                for (var current = container; !current.IsNone; current = ChildLists.ContainerOf(current))
                     if (current == entry.Key.Container) return entry.Value;
             }
             return null;
@@ -2492,7 +2524,7 @@ namespace Velvet
         internal PresenceBoundaryState? PresenceShownOnSpine(
             ComponentFiber boundary, HostInstance container, long presenceKey, AnimatePresenceNode node)
         {
-            for (var current = container; !current.IsNone; current = ChildListWrites.ContainerOf(current.Element()).AsInstance())
+            for (var current = container; !current.IsNone; current = ChildLists.ContainerOf(current))
             {
                 if (PresenceStates.TryGetValue((boundary, current, presenceKey), out var state)
                     && state.WasExpandedFrom(node))
@@ -2907,10 +2939,10 @@ namespace Velvet
         // inside that child's own subtree does not lose the OUTER anchor once its own expansion returns). Null
         // outside any presence expansion, and also null for a keyed child whose FindFirstMotionDescendant walk
         // found no Motion (e.g. a plain Div wrapper). FiberNodeFactory's standalone-enter gate compares a
-        // freshly created MotionNode against this BY REFERENCE (see CreateForMotionNode).
+        // freshly created MotionNode against this BY REFERENCE (see FinishMotion).
         internal MotionNode? PresenceAnchorMotion;
 
-        // The live element CreateElement / NodePatchWalk.ReconcileUnderMotion recorded for PresenceAnchorMotion during
+        // The live element NodeCreateWalk / NodePatchWalk.PatchElement recorded for PresenceAnchorMotion during
         // the current EmitPresenceChild expansion (same set/restore discipline). Needed because variant
         // enter/exit classes must land on the Motion's OWN element — where the resting
         // variants[animate] classes live — not on the keyed child's top-level anchor: for a wrapped
@@ -2942,6 +2974,34 @@ namespace Velvet
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
 
+        // What the keyed child being emitted records its Motions' returns in, where it is back from an exit under way;
+        // null for any other. Same set/restore discipline as PresenceAnchorMotion.
+        internal PresenceReturnPlays? PresenceReturns;
+
+        // Whether the walk leaves out no node for being the one the render before it had, nor what a component that did
+        // not render last returned. In a child re-added mid-exit each Motion plays back, and takes its slot among its
+        // siblings, as it is patched.
+        internal bool PatchesEveryNode => PresenceReturns != null;
+
+        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
+        // patches them, and played where the commit cancels each one's exit.
+        internal sealed class PresenceReturnPlays
+        {
+            private Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
+
+            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
+
+            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
+            {
+                if (element == null) return null;
+                return _plays.TryGetValue(element, out var play) ? play : null;
+            }
+
+            internal Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> Copy() => new(_plays);
+
+            internal void PutBack(Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> plays) => _plays = plays;
+        }
+
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and
@@ -2953,7 +3013,7 @@ namespace Velvet
         // presence expanding in a deferred mount (no emission around it) takes as its enclosing child.
         internal PresenceChildContext? PresenceChildOf(HostInstance element)
         {
-            for (var ancestor = element; !ancestor.IsNone; ancestor = ChildListWrites.ParentOf(ancestor.Element()).AsInstance())
+            for (var ancestor = element; !ancestor.IsNone; ancestor = ChildLists.ParentOf(ancestor))
             {
                 if (PresenceChildRoots.TryGetValue(ancestor.Element(), out var owner))
                 {
@@ -3052,8 +3112,22 @@ namespace Velvet
 
             internal DescendantStatus StatusOf(int index) => _statuses[index];
 
+            // The variant exit the child's anchor plays, null where it plays none.
+            internal StyleTransitionConfig? AnchorExit { private get; init; }
+
+            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
+
+            // The variant exit of a descendant that has completed.
+            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            {
+                var index = IndexOf(element);
+                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
+                    ? Descendants[index].Config : null;
+            }
+
             internal void CompleteAnchor()
             {
+                CompletedAnchorExit = AnchorExit;
                 if (Settles() && TrySettle()) _onSettled();
             }
 
@@ -3279,6 +3353,13 @@ namespace Velvet
             HostInstance portalScope, long position, CommittedPrimary primary)
             => _suspensePrimariesReproduced[new(boundary, parent, portalScope, position, true)] = primary;
 
+        // The same for the children of a V.Activity, by its own component.
+        internal void MarkActivityReproduced(ComponentFiber activity, HostInstance parent, CommittedPrimary children)
+            => _suspensePrimariesReproduced[new(activity, parent, default, 0, false)] = children;
+
+        internal CommittedPrimary? TakeActivityReproduced(ComponentFiber activity, HostInstance parent)
+            => _suspensePrimariesReproduced.Remove(new(activity, parent, default, 0, false), out var children) ? children : null;
+
         internal CommittedPrimary? TakeSuspensePrimaryReproduced(ComponentFiber? boundary, HostInstance parent,
             HostInstance portalScope, long position)
             => _suspensePrimariesReproduced.Remove(new(boundary, parent, portalScope, position, true), out var primary)
@@ -3438,7 +3519,16 @@ namespace Velvet
         internal readonly List<HostInstance> WaveHasVariantRegions = new();
 
         // Written by the Reconciler that owns this context, as it is built.
-        internal HostConfig HostConfig { get; set; } = null!;
+        internal HostConfig HostConfig
+        {
+            get => _hostConfig;
+            set
+            {
+                _hostConfig = value;
+                Pass.Lists = value.Rows.Writes;
+            }
+        }
+        private HostConfig _hostConfig = null!;
 
         // The Reconciler that owns this context, which ends a wave's pass (FiberWave.End).
         internal Reconciler? Root { get; set; }
@@ -3520,6 +3610,16 @@ namespace Velvet
             }
         }
 
+        // An exit under way ends where a V.Activity hides it, as Framer Motion's does.
+        internal void SettleExitsHiddenByActivities()
+        {
+            foreach (var (key, state) in PresenceStates)
+            {
+                if (state.ExitWaits.Count == 0 || !HiddenActivities.Hide(key.boundary)) continue;
+                CompleteAfterThePass(() => SettleExitsOf(state), key.boundary, removedBy: null, ExitSettlePhase.Promise);
+            }
+        }
+
         // Retires the whole table, as the owning Reconciler's disposal does.
         internal void RetireAllPresenceStates()
         {
@@ -3574,10 +3674,13 @@ namespace Velvet
             _pureElementSideTables.Enroll(MotionInlineExits);
             _pureElementSideTables.Enroll(MotionChildLabel);
             _pureElementSideTables.Enroll(MotionNodes);
+            _pureElementSideTables.Enroll(MotionsInActivities);
+            _pureElementSideTables.Enroll(PresetEnterTargets);
             _pureElementSideTables.Enroll(PresenceChildRoots);
             _pureElementSideTables.Enroll(ElementToLayoutId);
             _pureElementSideTables.Enroll(LayoutIdTimings);
             _pureElementSideTables.Enroll(LayoutIdFollows);
+            _pureElementSideTables.Enroll(LayoutIdsHidden);
             _pureElementSideTables.Enroll(LayoutIdExiting);
             _pureElementSideTables.Enroll(LayoutIdRestored);
             Host.Styling.Enroll(_pureElementSideTables);
@@ -3596,7 +3699,7 @@ namespace Velvet
         // Carries a registration to the Portals on that id not already on the registered element. A Portal
         // re-reads the registry only when it is patched, and a registration causes no patch of its own,
         // so the registration reaches one only by asking its declaring component to render again;
-        // FiberNodePatcher.ResolvePortalTarget owns what that patch then does. Portals holding NO element
+        // PortalWalk.ContainerToPatch owns what that patch then does. Portals holding NO element
         // are included, which is the ordinary first run: a Portal whose id was still unregistered when it
         // mounted warned, recorded no target, and would otherwise stay empty until its declaring
         // component happened to re-render for a reason of its own. Register
@@ -3612,8 +3715,8 @@ namespace Velvet
             }
             foreach (var info in PortalState.Values)
             {
-                var target = info.Target.ElementOrNull() ?? info.Container?.Target;
-                if (info.TargetId != id || ReferenceEquals(target, FiberNodePatcher.PortalContainerOf(registered)))
+                var target = info.Target.Or(info.Container?.Target ?? default);
+                if (info.TargetId != id || target == FiberNodePatcher.GetChildContainer(registered).AsInstance())
                 {
                     continue;
                 }

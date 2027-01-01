@@ -24,7 +24,7 @@ namespace Velvet
         private readonly ReconcilerContext _ctx;
         private readonly FiberNodePatcher _patcher;
         private readonly NodePatchWalk _patchWalk;
-        private readonly FiberNodeFactory _factory;
+        private readonly NodeCreateWalk _createWalk;
         private readonly FiberElementCleaner _cleaner;
         private readonly HostCommitQueue _host;
         // Which elements of the keyed/general commit stay, and the re-placing of the rest.
@@ -78,7 +78,7 @@ namespace Velvet
             }
             else
             {
-                _ctx.ParkedDiffParents[this] = ChildListWrites.HostOf(parent.Element()).AsInstance();
+                _ctx.ParkedDiffParents[this] = _ctx.ChildLists.HostOf(parent);
                 Parked?.Invoke();
             }
         }
@@ -92,17 +92,17 @@ namespace Velvet
         private readonly List<ReconcilerContext.BoundaryReproductionKey> _boundaryOwedByThisPark = new();
 
         public ChildReconciler(ReconcilerContext ctx, FiberNodePatcher patcher, NodePatchWalk patchWalk,
-            FiberNodeFactory factory, FiberElementCleaner cleaner)
+            NodeCreateWalk createWalk, FiberElementCleaner cleaner)
         {
             _ctx = ctx;
             _patcher = patcher;
             _patchWalk = patchWalk;
-            _factory = factory;
+            _createWalk = createWalk;
             _cleaner = cleaner;
             _host = ctx.HostCommit;
             _placement = new ChildElementPlacement(ctx.BufferPool, _host);
             _keying = new ReconcileKeying();
-            _general = new GeneralPathReconciler(ctx, patchWalk, factory, cleaner, _placement, _keying);
+            _general = new GeneralPathReconciler(ctx, patchWalk, createWalk, cleaner, _placement, _keying);
         }
 
         // Applies the CanPatch-gated patch-or-replace decision at one DOM slot: patches the existing
@@ -147,12 +147,19 @@ namespace Velvet
             {
                 _host.Remove(parent, occupants.Occupant(slot.Index), turn: occupants.TurnPlace);
             }
-            var newElement = _factory.CreateElement(newNode);
+            var newElement = CreateRow(parent, newNode);
             // ToPhysical clamps by construction — a slot past the last rendered child resolves to the
             // position after it and the nodes hosted after it — so the caller no longer chooses between two index
             // formulas.
-            _host.InsertAtSlot(parent, logicalIndex, newElement.AsInstance());
+            _host.InsertAtSlot(parent, logicalIndex, newElement);
             return _ctx.IsAborted;
+        }
+
+        private HostInstance CreateRow(HostInstance parent, VNode? node)
+        {
+            var row = _createWalk.CreateElement(node);
+            if (!_ctx.IsAborted) _general.HideNewRow(parent, row);
+            return row;
         }
 
         // One child's address inside its parent. The range start stays separate from the sibling index
@@ -276,7 +283,7 @@ namespace Velvet
                 // carry one. The general walk takes such a container instead — it holds the owners for the
                 // whole of its own pass and never parks.
                 if (GeneralPathReconciler.NeedsExpansion(newChildren) || oldFibers.Count > 0
-                    || _general.EmitsLeavingChildHoldingPropagatingPresence())
+                    || _general.EmitsLeavingChildHoldingPropagatingPresence() || (frameBudgetMs <= 0 && _general.HidesRowsIn(parent)))
                 {
                     // General path: a single live-context walk commits each emitted leaf
                     // (CreateElement / PatchNode) while its ancestor Providers are still pushed, so
@@ -339,9 +346,9 @@ namespace Velvet
                 var (placeholder, relocated) = pending[i];
                 if (relocated == null)
                 {
-                    if (StagingOf(placeholder.Element()) is { } staging) FinishStaged(placeholder.Element(), staging, wave);
+                    if (StagingOf(placeholder) is { } staging) FinishStaged(placeholder, staging, wave);
                 }
-                else if (ChildListWrites.ParentOf(placeholder.Element()) != null) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
+                else if (!_ctx.ChildLists.ParentOf(placeholder).IsNone) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
             }
             pending.Clear();
         }
@@ -356,7 +363,7 @@ namespace Velvet
         // As PlaceStagedAheadOf, for the rest of the Portal's children, where its walk ended.
         internal void PlaceAtTheEndOf(HostInstance placeholder)
         {
-            if (StagingOf(placeholder.Element()) is { } staging && FindsDestination(staging)) FinishStaged(placeholder.Element(), staging, _ctx.Pass);
+            if (StagingOf(placeholder) is { } staging && FindsDestination(staging)) FinishStaged(placeholder, staging, _ctx.Pass);
         }
 
         // Places the relocated elements whose walk ended ahead of place and whose placeholder stands in its parent. One in a
@@ -368,7 +375,7 @@ namespace Velvet
             {
                 var (placeholder, relocated) = pending[i];
                 if (relocated != null && relocated.Place <= place && _ctx.HostConfig.ParentOf(placeholder).ElementOrNull() is { } parent and not PortalContainer
-                    && ReferenceEquals(ChildListWrites.ParentOf(placeholder.Element()), parent))
+                    && _ctx.ChildLists.ParentOf(placeholder) == parent.AsInstance())
                 {
                     pending.RemoveAt(i);
                     PlaceRelocated(placeholder, relocated, _ctx.Pass, relocated.Owner);
@@ -378,8 +385,8 @@ namespace Velvet
             }
         }
 
-        private PortalContainer? StagingOf(VisualElement placeholder)
-            => _ctx.PendingHostPlaceholders.Contains(placeholder) ? _ctx.PortalState[placeholder.AsInstance()].Container : null;
+        private PortalContainer? StagingOf(HostInstance placeholder)
+            => _ctx.PendingHostPlaceholders.Contains(placeholder) ? _ctx.PortalState[placeholder].Container : null;
 
         private bool FindsDestination(PortalContainer staging)
         {
@@ -394,58 +401,56 @@ namespace Velvet
             }
         }
 
-        private VisualElement DestinationOf(PortalContainer staging)
+        private HostInstance DestinationOf(PortalContainer staging)
         {
-            if (staging.Destination is { } known) return known;
-            var placeholder = staging.Placeholder;
-            var target = staging.Node switch
+            if (staging.Destination.IsNone)
             {
-                PortalNode { Layer: { } layer } portal => ResolveLayerTarget(placeholder, PanelOf(placeholder), portal, layer),
-                WorldSpaceNode worldSpace => ResolveWorldSpaceTarget(placeholder, PanelOf(placeholder), worldSpace),
-                _ => ResolveSamePanelTarget(staging.Target!),
-            };
-            staging.Destination = target;
-            return target;
+                var near = staging.Target.IsNone ? RootAbove(staging.Placeholder) : default;
+                staging.Destination = _ctx.HostConfig.OpenPortal(staging.Placeholder, staging.Node!, staging.Target, near);
+            }
+            return staging.Destination;
         }
 
-        // The panel the placeholder is on, or joins where the pass's writes put what it stands in.
-        private IPanel? PanelOf(VisualElement placeholder)
+        // The topmost instance above placeholder where the pass's writes put it, or the target of the Portal it is staged
+        // in, which is opened for it.
+        private HostInstance RootAbove(HostInstance placeholder)
         {
-            for (VisualElement? at = placeholder; at != null; at = ChildListWrites.ParentOf(at))
+            var root = placeholder;
+            for (var at = placeholder; !at.IsNone; at = _ctx.ChildLists.ParentOf(at))
             {
-                if (at.panel != null) return at.panel;
-                if (at is PortalContainer enclosing) return DestinationOf(enclosing).panel;
+                if (at.Value is PortalContainer enclosing) return DestinationOf(enclosing);
+                root = at;
             }
-            return null;
+            return root;
         }
 
         // Moves the rows from the first still staged up to the slot end.
         private void MoveStaged(PortalContainer staging, int end, ReconcilePass? wave)
         {
-            var target = staging.Destination!;
+            var target = staging.Destination;
             var placeholder = staging.Placeholder;
             if (staging.Rows.Count == 0)
             {
-                SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target);
-                PointerEventsScope.NoteReconciledInto(_ctx, target);
-                FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target);
+                SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target.Element());
+                PointerEventsScope.NoteReconciledInto(_ctx, target.Element());
+                FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target.Element());
             }
-            var declaring = _ctx.PortalState[placeholder.AsInstance()].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
+            var declaring = _ctx.PortalState[placeholder].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
             var rows = new List<HostInstance>();
-            ChildListWrites.Rows(staging.AsInstance(), 0, end == int.MaxValue ? end : end - staging.Rows.Count, rows);
+            _ctx.ChildLists.Rows(staging.AsInstance(), 0, end == int.MaxValue ? end : end - staging.Rows.Count, rows);
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? unfiled = null;
             foreach (var row in rows)
             {
                 try
                 {
-                    ChildListWrites.PutIntoItsStaging(row.Element());
-                    ChildListWrites.AtOnce(() => ChildListWrites.PlaceStaged(_ctx.Pass, staging, row.Element()));
+                    _ctx.ChildLists.PutIntoItsStaging(row);
+                    _ctx.ChildLists.AtOnce(() => _ctx.ChildLists.PlaceStaged(_ctx.Pass, staging, row));
                 }
                 catch (Exception exception)
                 {
                     if (wave != null && declaring != null)
                     {
-                        wave.Fail(declaring, declaring, exception, placeholder, wave.PlaceNow);
+                        wave.Fail(declaring, declaring, exception, placeholder.Element(), wave.PlaceNow);
                     }
                     else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
@@ -453,7 +458,7 @@ namespace Velvet
             unfiled?.Throw();
         }
 
-        private void FinishStaged(VisualElement placeholder, PortalContainer staging, ReconcilePass? wave)
+        private void FinishStaged(HostInstance placeholder, PortalContainer staging, ReconcilePass? wave)
         {
             _ctx.PendingHostPlaceholders.Remove(placeholder);
             try
@@ -465,11 +470,11 @@ namespace Velvet
                 // Per entry, for the same reason Reconciler.ReleaseRefCallbacks is: an escape loses whatever the
                 // pass queued behind this one to the clear that follows.
                 FiberLogger.LogException("Portal", ex);
-                _cleaner.ReleasePortalRangeForRetarget(placeholder);
-                _ctx.PortalState.Remove(placeholder.AsInstance());
+                _cleaner.ReleasePortalRangeForRetarget(placeholder.Element());
+                _ctx.PortalState.Remove(placeholder);
                 return;
             }
-            var target = staging.Destination!;
+            var target = staging.Destination;
             try
             {
                 MoveStaged(staging, int.MaxValue, wave);
@@ -477,12 +482,12 @@ namespace Velvet
             finally
             {
                 staging.Staged = false;
-                ChildListWrites.Drop(staging);
+                ChildListWrites.Drop(staging.AsInstance());
                 // What the pass recorded into it has left the model it counted with.
-                _ctx.Pass.PendingContainers.Remove(staging);
-                _ctx.PortalState[placeholder.AsInstance()] = _ctx.PortalState[placeholder.AsInstance()] with { Target = target.AsInstance() };
-                // The mount half of the structural pass FiberNodePatcher.PatchSelfPost runs for a Portal.
-                _patcher.ApplyStructuralVariants(target);
+                _ctx.Pass.PendingContainers.Remove(staging.AsInstance());
+                _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with { Target = target };
+                // The mount half of the structural pass PortalWalk.Patch runs for a patch.
+                if (_ctx.HostConfig.FollowsRows) _ctx.HostConfig.CommitChildren(target);
             }
         }
 
@@ -492,61 +497,18 @@ namespace Velvet
             void Place() => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder.Element(), node);
             if (wave == null || owner == null)
             {
-                ChildListWrites.AtOnce(Place);
+                _ctx.ChildLists.AtOnce(Place);
                 return;
             }
             try
             {
-                ChildListWrites.AtOnce(Place);
+                _ctx.ChildLists.AtOnce(Place);
             }
             catch (Exception exception)
             {
                 wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal.AsInstance()), owner, exception, node.Real,
                     node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
             }
-        }
-
-        private VisualElement ResolveLayerTarget(VisualElement placeholder, IPanel? panel, PortalNode layerPortal, UILayer layer)
-        {
-            if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost)
-                || layerHost.Document == null)
-            {
-                layerHost = PanelHostFactory.RaiseLayerHost(layer, panel, _ctx);
-            }
-            else
-            {
-                // Recurring re-sync point for late declaring resolution and runtime
-                // drift (see SyncDeclaring).
-                PanelHostFactory.SyncDeclaring(layerHost, layer, panel, _ctx);
-            }
-            var target = layerHost.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
-            FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost,
-                layerPortal.FocusOrder, _ctx);
-            return target;
-        }
-
-        private VisualElement ResolveWorldSpaceTarget(VisualElement placeholder, IPanel? panel, WorldSpaceNode worldSpaceNode)
-        {
-            var record = new PanelHostRecord();
-            PanelHostFactory.RaiseWorldSpaceHost(record, worldSpaceNode, panel, _ctx);
-            _ctx.WorldSpaceBindings[placeholder] = record;
-            var target = record.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
-            FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record,
-                worldSpaceNode.FocusOrder, _ctx);
-            return target;
-        }
-
-        // Same-panel synthetic-bubbling bridge: attached here ONCE per resolved target through BindPortalTarget's
-        // guard — unlike a layer/world-space host, a same-panel target is an ordinary, already-existing element with
-        // no one-time "just created it" moment to hook. Never attached from FiberPortalRegistry.Register itself: that
-        // registry is a bare global static with no ReconcilerContext to guard duplicate attaches with or later
-        // dispose the bridge through.
-        private VisualElement ResolveSamePanelTarget(VisualElement target)
-        {
-            _ctx.BindPortalTarget(target);
-            return target;
         }
 
         // Neither time-sliced strategy finishes its removals in one gated call the way the general path
@@ -567,7 +529,7 @@ namespace Velvet
         {
             if (PendingIndexedState == null && PendingKeyedState == null)
             {
-                _patcher.ApplyStructuralVariantsAtCommit(parent.Element());
+                _ctx.HostCommit.UpdateRows(parent);
             }
         }
 
@@ -728,7 +690,7 @@ namespace Velvet
             // The LOGICAL count, not raw childCount: a filter bounds-spacer on a skewed / shadowed +
             // filtered parent is not a keyed row, so it must not pad `available` (masking a real desync) nor be
             // the first element the removal loop below tears out.
-            var rangeEnd = Math.Min(LogicalChildSlots.Count(parent.Element()), slotLimit);
+            var rangeEnd = Math.Min(_ctx.ChildLists.RenderedCount(parent), slotLimit);
             var available = rangeEnd - slotStart;
             if (available < 0) available = 0;
             if (oldNodes.Length <= available) return false;
@@ -752,10 +714,10 @@ namespace Velvet
             }
             for (var i = 0; i < newNodes.Length; i++)
             {
-                var element = _factory.CreateElement(newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(element.AsInstance());
+                var element = CreateRow(parent, newNodes[i]);
+                if (_ctx.IsAborted) ReleaseUnplacedElement(element);
                 if (_ctx.IsAborted) return true;
-                _host.InsertAtSlot(parent, slotStart + i, element.AsInstance());
+                _host.InsertAtSlot(parent, slotStart + i, element);
             }
             return true;
         }
@@ -897,6 +859,7 @@ namespace Velvet
         // (DetachedHost.Capture) is taken only where a walk reaches it.
         private bool SkipsIdentical(VNode? node)
         {
+            if (_ctx.PatchesEveryNode) return false;
             if (!FiberPendingWork.MayHoldFiber(node)) return true;
             if (!NothingOwedBelow() || (_ctx.ContextValueChanged && DetachedHost.HeldIn(node))) return false;
             _ctx.CarriedReads.KeepSkipped(_ctx.FiberStack.Current, node);
@@ -947,7 +910,7 @@ namespace Velvet
                 // One walk answers both "is the slot occupied" and "where is it", where a Count bound
                 // check would scan the whole child list per element on a phase that mutates nothing.
                 var slotExists = slotStart + i < slotLimit
-                    && LogicalChildSlots.TryGetPhysical(parent.Element(), slotStart + i, out _);
+                    && _ctx.ChildLists.TryGetPhysical(parent, slotStart + i, out _);
                 var slot = new ChildSlot { Parent = parent, SlotStart = slotStart, Index = i };
                 if (PatchOrReplaceAtSlot(in slot, oldNodes[i], newNodes[i], slotExists, inputs.OldOccupants))
                 {
@@ -1014,15 +977,15 @@ namespace Velvet
             {
                 if (_ctx.IsAborted) return true;
 
-                var newElement = _factory.CreateElement(newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
+                var newElement = CreateRow(parent, newNodes[i]);
+                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
                 if (_ctx.IsAborted) return true;
                 // Insert at the absolute slot to avoid colliding with siblings outside this fiber's
                 // range when slotStart > 0. When the range covers the entire children list, this is
                 // equivalent to Add (slotStart + i == parent.childCount at this point). Clamp to childCount so a
                 // DOM-desync resume directly into this phase (the live range shrank since the slice was parked)
                 // appends rather than over-indexing — symmetric with the Common-phase create-on-missing guard.
-                _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
+                _host.InsertAtSlot(parent, slotStart + i, newElement);
 
                 if (budgeted && SliceIsOver(frameBudgetMs))
                 {
@@ -1183,7 +1146,7 @@ namespace Velvet
             if (linearEnd == oldNodes.Length)
             {
                 for (var i = linearEnd; i < newNodes.Length; i++)
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]).AsInstance());
+                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]));
                 return false;
             }
 
@@ -1277,7 +1240,7 @@ namespace Velvet
                 occupants.EnsureResolved();
                 for (var i = linearEnd; i < newMidEnd; i++)
                 {
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]).AsInstance());
+                    _host.InsertAtSlot(parent, slotStart + i, CreateRow(parent, newNodes[i]));
                     if (_ctx.IsAborted) return;
                 }
             }
@@ -1338,8 +1301,7 @@ namespace Velvet
                 for (var i = linearEnd; i < newNodes.Length; i++)
                 {
                     if (_ctx.IsAborted) return;
-                    var slot = new ChildSlot { Parent = parent, SlotStart = slotStart, Index = i };
-                    if (ProcessKeyedNode(in slot, newNodes[i], in tables)) return;
+                    if (ProcessKeyedNode(parent, i, newNodes[i], in tables)) return;
                 }
 
                 // In tree order. An unkeyed node's key is its full sibling index i, the same value the build
@@ -1568,10 +1530,10 @@ namespace Velvet
             {
                 if (AbortIfCanceled(state)) return true;
 
-                var newElement = _factory.CreateElement(newNodes[i]);
-                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement.AsInstance());
+                var newElement = CreateRow(parent, newNodes[i]);
+                if (_ctx.IsAborted) ReleaseUnplacedElement(newElement);
                 if (AbortIfCanceled(state)) return true;
-                _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
+                _host.InsertAtSlot(parent, slotStart + i, newElement);
 
                 var next = i + 1;
                 if (next < newNodes.Length && TryYield(state, next, frameBudgetMs)) return false;
@@ -1648,8 +1610,7 @@ namespace Velvet
                 // ProcessKeyedNode checks _ctx.IsAborted internally and returns true mid-node on abort; the
                 // time-sliced loop owns the state.Phase = Done transition (what AbortIfCanceled does for the
                 // loop-boundary checks).
-                var slot = new ChildSlot { Parent = parent, SlotStart = slotStart, Index = i };
-                if (ProcessKeyedNode(in slot, newNodes[i], in tables))
+                if (ProcessKeyedNode(parent, i, newNodes[i], in tables))
                 {
                     state.Phase = KeyedReconcilePhase.Done;
                     return true;
@@ -1774,7 +1735,7 @@ namespace Velvet
         {
             foreach (var (element, isExisting) in elements)
             {
-                if (isExisting || ChildListWrites.ParentOf(element.Element()) != null) continue;
+                if (isExisting || !_ctx.ChildLists.ParentOf(element).IsNone) continue;
                 ReleaseUnplacedElement(element);
             }
         }
@@ -1839,28 +1800,6 @@ namespace Velvet
         internal void NotifyContextValueChange(ContextProviderNode newProvider)
             => _general.NotifyContextValueChange(newProvider);
 
-        // Keyed Pass 2 reads the existing DOM element for a reused key at slotStart + old.index. That holds
-        // because Pass 1 only performs in-place updates and never changes parent's child order, so old.index
-        // (the oldNodes array index) equals the DOM index minus slotStart; Pass 2's PatchNode recursion adds
-        // or removes no direct children of parent, so the mapping stays stable. The boundary check below is
-        // all that needs asserting — type consistency between the DOM element and oldNodes[old.index] is
-        // guaranteed because a same-key replacement (Pass 1 CanPatch=false) remove+inserts at the same index,
-        // and a Pass-2 CanPatch=false routes through replacedKeys + CreateElement rather than patching the
-        // stale element as the new type. Both the synchronous and time-sliced keyed paths gate on this.
-        // The bound asks whether a rendered child holds the slot, so an invisible child cannot loosen it and mask a real
-        // Pass-1 ordering violation. Conditional as Debug.Assert is, so a player build compiles the call out.
-        [Conditional("UNITY_ASSERTIONS")]
-        private static void AssertDomIndexInvariant(int slotStart, int oldIndex, HostInstance parent)
-        {
-            if (!LogicalChildSlots.TryGetPhysical(parent.Element(), slotStart + oldIndex, out _))
-            {
-                UnityEngine.Debug.LogAssertion(
-                    $"[ChildReconciler] DOM index invariant violated: slotStart + old.index={slotStart + oldIndex} "
-                    + $">= renderedChildCount={LogicalChildSlots.Count(parent.Element())}. "
-                    + "Pass 1 may have modified parent's child order.");
-            }
-        }
-
         // Processes one new-side keyed node: matches it against oldKeyMap and patches the existing element in
         // place, or creates a replacement (CanPatch=false) / a brand-new element (no match), appending the
         // result to newElements. Returns true when the reconcile was aborted mid-node (after a patch/create) so
@@ -1872,12 +1811,10 @@ namespace Velvet
         // eagerly, appends to a newElements list instead of inserting at a live DOM index, and records what
         // the patch left at the slot — three real differences in shape, not just
         // naming, so forcing this through the same helper would need as many bool flags as it has callers.
-        private bool ProcessKeyedNode(in ChildSlot slot, VNode? newNode, in KeyedPassTables tables)
+        private bool ProcessKeyedNode(HostInstance parent, int index, VNode? newNode, in KeyedPassTables tables)
         {
-            var parent = slot.Parent;
-            var slotStart = slot.SlotStart;
             var newElements = tables.NewElements;
-            var key = _keying.ReconcileKey(newNode, slot.Index);
+            var key = _keying.ReconcileKey(newNode, index);
 
             if (tables.OldKeyMap.TryGetValue(key, out var old))
             {
@@ -1887,14 +1824,13 @@ namespace Velvet
                     // two logical rows onto one element (the reorder pass then collapses them,
                     // silently dropping a row) or, on a type swap, retroactively remove the element
                     // the first occurrence patched. Mount a fresh element so every declared row commits.
-                    var duplicateElement = _factory.CreateElement(newNode);
-                    newElements.Add((duplicateElement.AsInstance(), false));
+                    var duplicateElement = CreateRow(parent, newNode);
+                    newElements.Add((duplicateElement, false));
                     if (_ctx.IsAborted) return true;
-                    UnityEngine.Debug.Assert(ChildListWrites.ParentOf(duplicateElement) == null,
-                        "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
+                    UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(duplicateElement).IsNone,
+                        "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
                     return false;
                 }
-                AssertDomIndexInvariant(slotStart, old.index, parent);
                 var occupants = tables.OldOccupants;
                 var existingDomElement = occupants.Occupant(old.index);
 
@@ -1912,20 +1848,20 @@ namespace Velvet
                 else
                 {
                     tables.ReplacedKeys.Add(key);
-                    var newElement = _factory.CreateElement(newNode);
-                    newElements.Add((newElement.AsInstance(), false));
+                    var newElement = CreateRow(parent, newNode);
+                    newElements.Add((newElement, false));
                     if (_ctx.IsAborted) return true;
-                    UnityEngine.Debug.Assert(ChildListWrites.ParentOf(newElement) == null,
-                        "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
+                    UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement).IsNone,
+                        "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
                 }
             }
             else
             {
-                var newElement = _factory.CreateElement(newNode);
-                newElements.Add((newElement.AsInstance(), false));
+                var newElement = CreateRow(parent, newNode);
+                newElements.Add((newElement, false));
                 if (_ctx.IsAborted) return true;
-                UnityEngine.Debug.Assert(ChildListWrites.ParentOf(newElement) == null,
-                    "[ChildReconciler] _factory.CreateElement must return an orphaned VisualElement (no parent).");
+                UnityEngine.Debug.Assert(_ctx.ChildLists.ParentOf(newElement).IsNone,
+                    "[ChildReconciler] NodeCreateWalk.CreateElement must return an orphaned row (no parent).");
             }
 
             return false;

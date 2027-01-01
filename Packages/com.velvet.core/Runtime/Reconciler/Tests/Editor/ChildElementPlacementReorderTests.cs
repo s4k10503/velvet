@@ -8,7 +8,7 @@ namespace Velvet.Tests
     /// Specifies what a reorder pass does with children that are already in the order the list names.
     /// <list type="bullet">
     /// <item>It leaves them without looking any of them up in the container's row model: a container of several
-    /// blocks finds a child by hashing it, which the hashes of the children count.</item>
+    /// blocks finds a child in a table, whose lookups are counted.</item>
     /// <item>A pass that does move a child does look them up, so the count above is a count of that work and not of
     /// nothing, and it still reports the order the components in the moved children were created in.</item>
     /// </list>
@@ -27,69 +27,56 @@ namespace Velvet.Tests
         private ChildElementPlacement Placement()
             => new(new ReconcilerBufferPool(), _reconciler.Context.HostCommit);
 
-        private sealed class HashedChild : VisualElement
-        {
-            public int Hashes;
-
-            public override int GetHashCode()
-            {
-                Hashes++;
-                return base.GetHashCode();
-            }
-        }
-
-        // Wide enough for the row model to keep several blocks and find a child by hash.
+        // Wide enough for the row model to keep several blocks and find a child in a table.
         private const int Wide = 300;
 
-        private static (VisualElement Parent, HashedChild[] Children, List<(HostInstance element, bool isExisting)> NewElements)
+        private static (VisualElement Parent, VisualElement[] Children, List<(HostInstance element, bool isExisting)> NewElements)
             Arranged(int count, int[] newOrder)
         {
             var parent = new VisualElement();
-            var children = new HashedChild[count];
+            var children = new VisualElement[count];
             for (var i = 0; i < count; i++)
             {
-                children[i] = new HashedChild();
+                children[i] = new VisualElement();
                 parent.Add(children[i]);
             }
             var newElements = new List<(HostInstance element, bool isExisting)>();
             foreach (var index in newOrder) newElements.Add((children[index].AsInstance(), true));
             ChildListWrites.PhysicalIndexOf(parent, children[0]);
-            foreach (var child in children) child.Hashes = 0;
             return (parent, children, newElements);
         }
 
-        private int HashesOfAReorderWith(int[] newOrder, HashSet<int> anchors)
+        private int LookupsOfAReorderWith(int[] newOrder, HashSet<int> anchors)
         {
-            var (parent, children, newElements) = Arranged(Wide, newOrder);
+            var (parent, _, newElements) = Arranged(Wide, newOrder);
             var placement = Placement();
+            var lookups = RowModelAccess.CountLookups(parent);
             placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, anchors, slotStart: 0);
-            var hashes = 0;
-            foreach (var child in children) hashes += child.Hashes;
-            return hashes;
+            return lookups.Count;
         }
 
-        // GREEN_ON_BASE(refactor): the base leaves children already in order unhashed too; the case keeps that
+        // GREEN_ON_BASE(refactor): the base leaves children already in order without looking them up too; the case keeps that
         // shortcut while the pass that does move reads the row model.
         [Test]
-        public void Given_ChildrenAlreadyInTheListedOrder_When_TheyAreReordered_Then_NoChildIsHashed()
+        public void Given_ChildrenAlreadyInTheListedOrder_When_TheyAreReordered_Then_NoChildIsLookedUp()
         {
             // Act
-            var hashes = HashesOfAReorderWith(new[] { 0, 1, 2, 3, 4 }, new HashSet<int> { 0, 1, 2, 3, 4 });
+            var lookups = LookupsOfAReorderWith(new[] { 0, 1, 2, 3, 4 }, new HashSet<int> { 0, 1, 2, 3, 4 });
 
             // Assert
-            Assert.That(hashes, Is.EqualTo(0));
+            Assert.That(lookups, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(characterization): the instrument for the case above: a pass that moves a child hashes, through
+        // GREEN_ON_BASE(characterization): the instrument for the case above: a pass that moves a child looks children up, through
         // the base's position table there and through the row model's lookups here.
         [Test]
-        public void Given_AChildListedOutOfOrder_When_TheChildrenAreReordered_Then_ChildrenAreHashed()
+        public void Given_AChildListedOutOfOrder_When_TheChildrenAreReordered_Then_ChildrenAreLookedUp()
         {
             // Act
-            var hashes = HashesOfAReorderWith(new[] { 4, 0, 1, 2, 3 }, new HashSet<int> { 1, 2, 3, 4 });
+            var lookups = LookupsOfAReorderWith(new[] { 4, 0, 1, 2, 3 }, new HashSet<int> { 1, 2, 3, 4 });
 
             // Assert
-            Assert.That(hashes, Is.GreaterThan(0));
+            Assert.That(lookups, Is.GreaterThan(0));
         }
 
         // GREEN_ON_BASE(characterization): the base reports this order too; the case holds it now that the creation-order

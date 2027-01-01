@@ -4,7 +4,7 @@ namespace Velvet
 {
     // The children of containers, each container read once while the cache is held, so a pass resolving many slots or
     // positions in one container reads it once rather than once per question. The slot-th entry of a container's list
-    // is the child LogicalChildSlots.TryGetPhysical finds at that slot, and a child's index and slot are what
+    // is the child ChildListWrites.TryGetPhysical finds at that slot, and a child's index and slot are what
     // VisualElement.IndexOf and ChildListWrites.ToLogical give for it. Every answer is the container as the cache
     // first read it: a change made to its children while the cache is held, by a callback the pass runs, is not seen.
     internal sealed class RenderedChildrenCache
@@ -26,19 +26,27 @@ namespace Velvet
         }
 
         // The children that hold a logical slot, in slot order.
-        internal List<HostInstance> Of(HostInstance container)
+        internal List<HostInstance> Of(ChildListWrites lists, HostInstance container)
         {
             if (_of.TryGetValue(container, out var rendered)) return rendered;
             rendered = _spare.Count > 0 ? _spare.Pop() : new List<HostInstance>();
             var portal = container.Value as PortalContainer;
-            if (portal != null) ChildListWrites.RowsOf(portal, _read);
-            else ChildListWrites.PhysicalRange(container, 0, ChildListWrites.ChildCount(container.Element()), _read);
+            if (portal != null)
+            {
+                lists.RowsOf(portal, _read);
+                rendered.AddRange(_read);
+            }
+            else
+            {
+                lists.PhysicalRange(container, 0, lists.ChildCount(container), _read);
+                lists.Rows(container, 0, int.MaxValue, rendered);
+            }
+            var slot = 0;
             for (var i = 0; i < _read.Count; i++)
             {
                 var child = _read[i];
-                _positionOf[(container, child)] = (i, rendered.Count);
-                if (portal != null
-                    || (!LogicalChildSlots.IsInvisible(child.Element()) && ChildListWrites.PortalOf(child.Element()) == null)) rendered.Add(child);
+                _positionOf[(container, child)] = (i, slot);
+                if (slot < rendered.Count && rendered[slot] == child) slot++;
             }
             _of[container] = rendered;
             _read.Clear();
@@ -46,16 +54,16 @@ namespace Velvet
         }
 
         // container.IndexOf(child): -1 where container does not list the child.
-        internal int IndexIn(HostInstance container, HostInstance child)
+        internal int IndexIn(ChildListWrites lists, HostInstance container, HostInstance child)
         {
-            Of(container);
+            Of(lists, container);
             return _positionOf.TryGetValue((container, child), out var position) ? position.Index : -1;
         }
 
         // ChildListWrites.ToLogical(container, container.IndexOf(child)): 0 where container does not list the child.
-        internal int SlotIn(HostInstance container, HostInstance child)
+        internal int SlotIn(ChildListWrites lists, HostInstance container, HostInstance child)
         {
-            Of(container);
+            Of(lists, container);
             return _positionOf.TryGetValue((container, child), out var position) ? position.Slot : 0;
         }
     }

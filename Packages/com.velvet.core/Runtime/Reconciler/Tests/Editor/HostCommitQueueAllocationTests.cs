@@ -125,8 +125,8 @@ namespace Velvet.Tests.Performance
             var parent = ParentOf(0);
             var label = new Label("a");
             parent.Add(label);
-            var patcher = new FiberNodePatcher(_reconciler.Context);
-            var pending = new PendingPatch(patcher, label, new TextNode { Text = "a" }, new TextNode { Text = "b" }, 0);
+            var pending = new RecordedUpdate(_reconciler.Context,
+                new HostUpdate(label.AsInstance(), new TextNode { Text = "a" }, new TextNode { Text = "b" }), 0);
             // Cleaned since it was recorded, so the op's body is skipped and the case measures the queue alone.
             _reconciler.Context.CleanedElements[label.AsInstance()] = 1;
             ChildListWrites.BeginRecording(_reconciler.Context.Pass);

@@ -8,16 +8,20 @@ namespace Velvet
     internal sealed class UIToolkitHost : HostConfig
     {
         private readonly ReconcilerContext _ctx;
+        private readonly FiberNodeFactory _factory;
         private readonly FiberNodePatcher _patcher;
         private readonly FiberElementCleaner _cleaner;
+        private readonly PanelPortals _portals;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
 
         // A Reconciler built on its own has no container: it is handed one with each reconcile.
         internal UIToolkitHost(Reconciler core, VisualElement? container = null, MotionClock? motionClock = null)
         {
             _ctx = core.Context;
+            _factory = core.NodeFactory;
             _patcher = core.NodePatcher;
             _cleaner = core.ElementCleaner;
+            _portals = new PanelPortals(_ctx);
             Container = container.AsInstance();
             FrameClock = new PanelFrameClock(_ctx.StyleAnimationScheduler);
             if (container != null)
@@ -49,15 +53,122 @@ namespace Velvet
             DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
         }
 
-        internal override HostInstance ParentOf(HostInstance instance) => LiveRows.ParentOf(instance.Element()).AsInstance();
+        internal override HostRows Rows => LiveRows.Instance;
 
-        // Null too where the application wrote a value of its own over the fiber FiberNodeFactory left.
-        internal override ComponentFiber? OwnerOf(HostInstance instance) => instance.Element().userData as ComponentFiber;
+        internal override HostInstance SlotHolderOf(HostInstance instance)
+            => KeepsInstancesElsewhere
+                ? FiberZLayerCoordinator.PlaceholderOf(_ctx, instance.Element()).AsInstance().Or(instance)
+                : instance;
+
+        internal override HostInstance SlotOwnerOf(HostInstance row)
+            => _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row;
+
+        internal override bool KeepsInstancesElsewhere => _ctx.Host.Occupants.ZLayerPlaceholders.Count > 0;
+
+        internal override HostInstance WrappedIn(HostInstance row)
+            => WrapperInfrastructure.InnerOf(_ctx, row.Element()).AsInstance();
+
+        internal override HostInstance NodeInstanceOf(HostInstance row)
+        {
+            var element = SlotOwnerOf(row).Element();
+            while (_ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var inner)) element = inner;
+            return element.AsInstance();
+        }
+
+        internal override HostInstance RowOf(HostInstance instance)
+        {
+            var element = instance.Element();
+            var outer = WrapperInfrastructure.OuterOf(_ctx, element);
+            while (!ReferenceEquals(outer, element))
+            {
+                element = outer;
+                outer = WrapperInfrastructure.OuterOf(_ctx, element);
+            }
+            return SlotHolderOf(element.AsInstance());
+        }
 
         // Read before the walk so a stylesheet attached since the last one declares its tokens to this one.
         internal override void EnterRender() => _themes.Push(StyleThemeTokens.Pass(_ctx));
 
         internal override void ExitRender() => _themes.Pop().Dispose();
+
+        internal override HostInstance ContainerOf(HostInstance instance)
+            => FiberNodePatcher.GetChildContainer(instance.Element()).AsInstance();
+
+        internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _factory.Create(node, owner);
+
+        internal override HostInstance FinishCreate(in HostUpdate made) => _factory.FinishCreate(made);
+
+        internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
+            => PanelPortals.IsPortal(newNode)
+                ? _portals.PrepareUpdate(instance, oldNode, newNode)
+                : _patcher.PrepareUpdate(instance, oldNode, newNode);
+
+        internal override void EnterChildren(in HostUpdate update)
+        {
+            if (update.OldNode == null) _factory.EnterChildren(update);
+            else _patcher.EnterChildren(update);
+        }
+
+        internal override void ExitChildren(in HostUpdate update)
+        {
+            if (update.OldNode == null) _factory.ExitChildren(update);
+            else _patcher.ExitChildren(update);
+        }
+
+        internal override void ChildrenReconciled(in HostUpdate update) => _patcher.ChildrenReconciled(update);
+
+        internal override void RenderOwnRows(in HostUpdate update, OwnRows which)
+        {
+            var list = _ctx.VirtualListControllers[update.Instance.Element()];
+            // Ahead of the rows, which render under it, and for the same node too, whose next rows a scroll renders.
+            list.DetachedHost?.Capture(_ctx, null);
+            if (which == OwnRows.Render) list.Update((VirtualListNode)update.NewNode!);
+            else if (which == OwnRows.Revisit) list.Revisit();
+        }
+
+        internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+            => _portals.Find(anchor.Element(), portal).AsInstance();
+
+        internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+            => _portals.Open(anchor.Element(), portal, found.ElementOrNull(), near.ElementOrNull()?.panel).AsInstance();
+
+        // A Portal's update is all ahead of its rows.
+        internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step)
+        {
+            if (PanelPortals.IsPortal(update.NewNode)) _portals.CommitUpdate(update);
+            else _patcher.CommitUpdate(update, step);
+        }
+
+        internal override void CommitChildren(HostInstance parent) => _patcher.ApplyStructuralVariants(parent.Element());
+
+        // A root without a rule of its own still moves the rows of another root that has one, where the two share a container.
+        internal override bool FollowsRows => _ctx.Host.Styling.StructuralVariants.Count > 0 || _ctx.SharesRowContainers;
+
+        internal override void SetHidden(HostInstance instance, bool hidden)
+        {
+            var element = instance.Element();
+            if (hidden)
+            {
+                SuspenseHiddenElements.Keep(element);
+                element.style.display = DisplayStyle.None;
+            }
+            else if (SuspenseHiddenElements.Take(element) is { } before)
+            {
+                element.style.display = before;
+            }
+        }
+
+        internal override void Disappear(HostInstance instance)
+        {
+            ActivityMotions.Hold(_ctx, instance.Element());
+            DndActivityDriver.Hide(instance.Element(), _ctx);
+        }
+
+        internal override void Reappear(List<HostInstance> roots) => ActivityMotions.Show(_ctx, roots);
+
+        internal override Action? AttachRef(HostInstance instance, Delegate callback)
+            => ((Func<VisualElement, Action?>)callback)(instance.Element());
 
         internal override void PrepareLayoutRead(HostInstance instance)
             => FiberLayoutReflow.LayOutFor(_ctx, instance.ElementOrNull());

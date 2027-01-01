@@ -21,6 +21,7 @@ namespace Velvet
         // (ReconcilerLazyPartsTests).
         private ChildReconciler? _childReconciler;
         private FiberNodeFactory? _factory;
+        private NodeCreateWalk? _createWalk;
         private FiberNodePatcher? _patcher;
         private NodePatchWalk? _patchWalk;
         private FiberElementCleaner? _cleaner;
@@ -34,7 +35,7 @@ namespace Velvet
             }
         }
 
-        private FiberNodeFactory NodeFactory
+        internal FiberNodeFactory NodeFactory
         {
             get
             {
@@ -49,6 +50,15 @@ namespace Velvet
             {
                 if (_patcher == null) BuildParts();
                 return _patcher!;
+            }
+        }
+
+        private NodeCreateWalk CreateWalk
+        {
+            get
+            {
+                if (_createWalk == null) BuildParts();
+                return _createWalk!;
             }
         }
 
@@ -182,6 +192,9 @@ namespace Velvet
 
         void IHostCallbacks.RunDiscrete(Action handler) => FiberDiscreteEventScope.Run(handler, _ctx.BatchScheduler);
 
+        void IHostCallbacks.Fail(Exception exception)
+            => ComponentBoundarySearch.PropagateFromOwner(_ctx.FiberStack.Current, exception, isRenderError: true);
+
         // The fiber whose output this instance reconciles; FiberRenderer writes it when the fiber mounts.
         internal ComponentFiber? Owner { get; set; }
 
@@ -194,17 +207,21 @@ namespace Velvet
         {
             var cleaner = new FiberElementCleaner(_ctx);
             var patcher = new FiberNodePatcher(_ctx);
-            var factory = new FiberNodeFactory(_ctx, patcher, cleaner);
-            var patchWalk = new NodePatchWalk(_ctx, patcher);
-            var childReconciler = new ChildReconciler(_ctx, patcher, patchWalk, factory, cleaner) { Parked = MarkOwnerParked };
+            _ctx.Motions ??= new ActivityMotions(_ctx, patcher);
+            var factory = new FiberNodeFactory(_ctx, patcher, this);
+            var portals = new PortalWalk(_ctx, this);
+            var createWalk = new NodeCreateWalk(_ctx, patcher, portals, cleaner);
+            var patchWalk = new NodePatchWalk(_ctx, patcher, portals);
+            var childReconciler = new ChildReconciler(_ctx, patcher, patchWalk, createWalk, cleaner) { Parked = MarkOwnerParked };
 
-            factory.SetHost(this);
+            createWalk.SetHost(this);
             patcher.SetHost(this);
             patchWalk.SetHost(this);
             _cleaner = cleaner;
             _patcher = patcher;
             _patchWalk = patchWalk;
             _factory = factory;
+            _createWalk = createWalk;
             _childReconciler = childReconciler;
         }
 
@@ -295,7 +312,7 @@ namespace Velvet
                     catchingBoundary);
                 // A parent that no CreateElement or PatchNode is running for (the mount host, or one only a
                 // wrapper-less component re-renders into) gets no post-children structural pass of its own.
-                NodePatcher.ApplyStructuralVariantsAtCommit(element);
+                _ctx.HostCommit.UpdateRows(parent);
                 walked = true;
             }
             finally
@@ -542,7 +559,7 @@ namespace Velvet
                 _ctx.CleanedElements.Clear();
                 _ctx.CarriedReads.DisposeDropped();
                 // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,
-                // and each placeholder is queued once, where FiberNodeFactory creates it, so an entry outliving
+                // and each placeholder is queued once, where NodeCreateWalk.StagePortal creates it, so an entry outliving
                 // the queue cleared above is never read again; what keeping it costs is holding the element.
                 _ctx.PendingHostPlaceholders.Clear();
                 _ctx.IsAborted = false;
@@ -733,8 +750,8 @@ namespace Velvet
         // The row is what the controller keeps: the element a placeholder stands for where the creation relocated it.
         VisualElement IReconcilerBridge.CreateElementForController(VNode node)
         {
-            var created = NodeFactory.CreateElement(node);
-            return _ctx.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
+            var created = CreateWalk.CreateElement(node).Element();
+            return _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
         }
 
         void IReconcilerBridge.CleanupElementForController(VisualElement row, TurnAnchor? turn)
@@ -806,7 +823,7 @@ namespace Velvet
         // ChildReconciler.PlaceStagedAheadOf, for the pass that is applying (TurnPlacements).
         internal void PlaceStagedAheadOf(PortalContainer staging, int end) => ChildPass.PlaceStagedAheadOf(staging, end);
 
-        internal void PlaceAtTheEndOf(VisualElement placeholder) => ChildPass.PlaceAtTheEndOf(placeholder.AsInstance());
+        internal void PlaceAtTheEndOf(HostInstance placeholder) => ChildPass.PlaceAtTheEndOf(placeholder);
 
         internal void PlaceRelocatedAheadOf(long place) => ChildPass.PlaceRelocatedAheadOf(place);
 
@@ -909,7 +926,7 @@ namespace Velvet
             // THIS item's rendered vnode so the spine can re-push a Provider the renderer placed above the item's
             // consumer; anchor is the host the item fibers parent under (the registry-lookup parent the walk
             // matches the consumer against). The cursor moves past them so End's fallback does not re-stamp them.
-            // FiberNodePatcher.StampNewTopLevelChildren says which hold a stamp of their own.
+            // PortalWalk.StampNewTopLevelChildren says which hold a stamp of their own.
             DetachedMountContext? detached = null;
             foreach (var f in host.AppendedSince(scope.Unstamped))
             {
@@ -960,9 +977,9 @@ namespace Velvet
             => ElementCleaner.ReleasePortalRangeForRetarget(placeholder);
 
 
-        void IReconcilerHost.ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart)
+        void IReconcilerHost.ReconcileChildren(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart)
             => ChildPass.Reconcile(
-                parent.AsInstance(), FiberKeying.UnwrapLoneFragment(oldChildren), FiberKeying.UnwrapLoneFragment(newChildren),
+                parent, FiberKeying.UnwrapLoneFragment(oldChildren), FiberKeying.UnwrapLoneFragment(newChildren),
                 slotStart: slotStart);
 
         void IReconcilerHost.NotifyContextValueChange(ContextProviderNode newProvider)
@@ -995,7 +1012,7 @@ namespace Velvet
             _ctx.ComponentRegistry.Dispose();
             _ctx.PendingCaughtErrorReports.Clear();
             _ctx.FiberMemoCache.Clear();
-            _ctx.WrapperToInnerMap.Clear();
+            _ctx.Host.Occupants.WrapperToInnerMap.Clear();
             // Hosts go last: destroying a layer or world-space host takes its runtime-created panel with
             // it, and every pass above detaches from elements that may be mounted inside one.
             ReleaseRefCallbacks();
@@ -1308,7 +1325,7 @@ namespace Velvet
             // are not — a placeholder->real entry always accompanies a live relocation, and a retired child may
             // still be attached — so they are dropped explicitly here, mirroring PortalState/PendingPortalMounts
             // above.
-            _ctx.ZLayerPlaceholders.Clear();
+            _ctx.Host.Occupants.ZLayerPlaceholders.Clear();
             _ctx.PendingZLayerRemovals.Clear();
             _ctx.PendingZLayerDeadReals.Clear();
             _ctx.PendingPoolReturns.Clear();

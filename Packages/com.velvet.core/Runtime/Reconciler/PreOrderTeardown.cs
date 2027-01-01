@@ -89,28 +89,19 @@ namespace Velvet
             var mount = fiber.MountPoint;
             if (mount.IsNone) return;
             // Behind the last row, which for a Portal's is where the walk leaves its placeholder.
-            var start = RowAt(mount, fiber.MountSlotStart);
+            var start = Ctx.ChildLists.RowAt(mount, fiber.MountSlotStart);
             if (start.IsNone)
             {
-                AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : mount, fiber);
+                AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder : mount, fiber);
                 return;
             }
             // At the element a placeholder stands for, which is what the walk reaches: as a root, as a Portal's row,
             // or right after the placeholder.
-            PlaceAt(Ctx.ZLayerPlaceholders.TryGetValue(start.Element(), out var real) ? real.AsInstance() : start, fiber);
+            PlaceAt(Ctx.HostConfig.SlotOwnerOf(start), fiber);
         }
 
         // Whether fiber is the first placed at start.
         protected bool PlaceAt(HostInstance start, ComponentFiber fiber) => AddInTreeOrder(_startingAt, start, fiber);
-
-        // By slot for a walk that plans its take-downs, which a removal outside a deletion's plan makes for each element it
-        // takes down (DeletionCommit.TakeDownLeaving).
-        private HostInstance RowAt(HostInstance container, int slot)
-        {
-            if (PlansTakeDowns) return ChildListWrites.RowAt(container.Element(), slot).AsInstance();
-            var rendered = _rendered.Of(container);
-            return slot >= 0 && slot < rendered.Count ? rendered[slot] : default;
-        }
 
         private struct Placed
         {
@@ -178,18 +169,16 @@ namespace Velvet
             try
             {
                 // Copied first: a cleanup can change the children.
-                var host = element.Element();
-                var count = ChildListWrites.HierarchyCount(host);
-                for (var i = 0; i < count; i++) children.Add(ChildListWrites.HierarchyChild(host, i).AsInstance());
+                var count = Ctx.ChildLists.HierarchyCount(element);
+                for (var i = 0; i < count; i++) children.Add(Ctx.ChildLists.HierarchyChild(element, i));
                 foreach (var child in children)
                 {
-                    var childElement = child.Element();
                     // Reached where it is declared instead: a relocated element at its placeholder, and a Portal's row,
                     // which the walk made a root of its own, at its Portal, relocated or not.
-                    if (IsRoot(child) || FiberZLayerCoordinator.PlaceholderOf(Ctx, childElement) != null) continue;
-                    if (Ctx.ZLayerPlaceholders.TryGetValue(childElement, out var realElement))
+                    if (IsRoot(child) || Ctx.HostConfig.SlotHolderOf(child) != child) continue;
+                    var real = Ctx.HostConfig.SlotOwnerOf(child);
+                    if (real != child)
                     {
-                        var real = realElement.AsInstance();
                         if (IsRoot(real)) continue;
                         // MUTANT_SURVIVES(equivalent): a z-layer placeholder takes nothing down when visited.
                         // It is created empty and holds no ref (FiberZLayerCoordinator.CreatePlaceholder), and a fiber
@@ -217,9 +206,9 @@ namespace Velvet
         private void VisitPortalRows(HostInstance placeholder)
         {
             if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Container == null) return;
-            foreach (var row in _rendered.Of(portal.Container.AsInstance()))
+            foreach (var row in _rendered.Of(Ctx.ChildLists, portal.Container.AsInstance()))
             {
-                Visit(Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row);
+                Visit(Ctx.HostConfig.SlotOwnerOf(row));
                 if (PlansTakeDowns) Steps.Add(new Step { Left = row, Element = placeholder });
             }
         }

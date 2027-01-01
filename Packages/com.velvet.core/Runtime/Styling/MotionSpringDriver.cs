@@ -418,6 +418,16 @@ namespace Velvet
             return float.PositiveInfinity;
         }
 
+        // Where a value given as progress, which Framer springs from 0 to 100, stands t seconds in, 1 at its target.
+        internal static float ProgressAt(float t, (float Stiffness, float Damping, float Mass) spring)
+            => 1f + (float)(SpringIntegrator.Solve(-ProgressTravel, 0.0, t, spring).Displacement / ProgressTravel);
+
+        // How long it takes to come to rest there, 20 s for one that has not by then.
+        internal static float ProgressRestSec((float Stiffness, float Damping, float Mass) spring)
+            => System.Math.Min(PassDurationSec(ProgressTravel, spring.Stiffness, spring.Damping, spring.Mass), MaxPassMs / 1000f);
+
+        private const float ProgressTravel = 100f;
+
         // The physics a spring its duration describes solves for when released with `velocity`, the motion value's
         // velocity in its units per second: Framer's spring hands findSpring that negated and in thousandths (its
         // getSpringOptions call). At rest the state's own physics are already that solution.

@@ -91,7 +91,7 @@ namespace Velvet
             var rows = _pool.RentRowRead();
             try
             {
-                ChildListWrites.Rows(parent, range.ScanStart, range.SlotStart + Math.Max(range.OldLen, range.LogicalNewLen), rows);
+                _host.ChildLists.Rows(parent, range.ScanStart, range.SlotStart + Math.Max(range.OldLen, range.LogicalNewLen), rows);
                 for (var i = 0; i < rows.Count; i++) placeOf[rows[i]] = i;
                 foreach (var (element, isExisting) in newElements)
                 {
@@ -184,7 +184,7 @@ namespace Velvet
 
         // A kept element whose new place is ahead of one kept before it, or a created one ahead of a kept one: the
         // components inside a created element are created after those inside every kept one.
-        private static bool PlacesOutOfCreationOrder(
+        private bool PlacesOutOfCreationOrder(
             HostInstance parent, System.Collections.Generic.List<(HostInstance element, bool isExisting)> newElements)
         {
             var lastKept = -1;
@@ -192,7 +192,7 @@ namespace Velvet
             foreach (var (element, isExisting) in newElements)
             {
                 if (element.IsNone) continue;
-                var position = isExisting ? ChildListWrites.PhysicalIndexOf(parent.Element(), element.Element()) : -1;
+                var position = isExisting ? _host.ChildLists.PhysicalIndexOf(parent, element) : -1;
                 if (position < 0)
                 {
                     createdSeen = true;

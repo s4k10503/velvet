@@ -84,7 +84,7 @@ namespace Velvet.Tests
             var order = new List<string>();
             foreach (var child in parent.Children())
             {
-                order.Add(_reconciler.Context.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
+                order.Add(_reconciler.Context.Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
             }
             Assert.That(string.Join(",", order), Is.EqualTo("c,placeholder,b,a"));
         }
@@ -117,7 +117,7 @@ namespace Velvet.Tests
             var order = new List<string>();
             foreach (var child in parent.Children())
             {
-                order.Add(_reconciler.Context.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
+                order.Add(_reconciler.Context.Host.Occupants.ZLayerPlaceholders.ContainsKey(child) ? "placeholder" : child.name);
             }
             Assert.That(string.Join(",", order), Is.EqualTo("x,a"));
         }
@@ -673,10 +673,9 @@ namespace Velvet.Tests
             var before = ClassTree("p-1");
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
             var box = _root.Q<VisualElement>("box");
-            var patcher = new FiberNodePatcher(_reconciler.Context);
-            var pending = new PendingPatch(patcher, box,
+            var pending = new RecordedUpdate(_reconciler.Context, new HostUpdate(box.AsInstance(),
                 new ElementNode { Name = "box", ClassNames = new[] { "p-1" } },
-                new ElementNode { Name = "box", ClassNames = new[] { "p-1", "rounded" } },
+                new ElementNode { Name = "box", ClassNames = new[] { "p-1", "rounded" } }),
                 _reconciler.Context.CleanupSerial);
             var pass = _reconciler.Context.Pass;
             ChildListWrites.BeginRecording(pass);

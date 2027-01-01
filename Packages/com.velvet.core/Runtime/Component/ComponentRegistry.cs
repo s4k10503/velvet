@@ -98,7 +98,8 @@ namespace Velvet
         // _wrapperIndex for pending-fiber lookup. slotStart is unused on this path.
         public ComponentFiber GetOrCreate(
             ComponentNode node,
-            HostInstance wrapper)
+            HostInstance wrapper,
+            out bool reusedAsIs)
         {
             var site = new FiberMountSite
             {
@@ -107,7 +108,7 @@ namespace Velvet
                 SlotStart = 0,
                 IsInline = false,
             };
-            return GetOrCreateCore(node, in site, out _);
+            return GetOrCreateCore(node, in site, out reusedAsIs);
         }
 
         // Fiber identity is anchored on parentFiber, mountPoint and tree position (positionKey) — the
@@ -140,10 +141,6 @@ namespace Velvet
 
         private ComponentFiber GetOrCreateCore(ComponentNode node, in FiberMountSite site, out bool reusedAsIs)
         {
-            // MUTANT_SURVIVES(equivalent): an inline fiber CreateAndMountFiber makes has no committed leaf or child fiber yet.
-            // MountInline leaves its output to the caller's expansion, and those are all a reused reading acts on:
-            // GeneralPathReconciler.CommitLeaf leaves unpatched an old leaf whose key the fiber owns, and
-            // ReconcileExistingFiber bails a child fiber registered under it. GetOrCreate discards the wrapper path's.
             reusedAsIs = false;
             if (node == null) throw new ArgumentNullException(nameof(node));
             if (node.Body == null) throw new ArgumentException("ComponentNode.Body must not be null.", nameof(node));
@@ -283,7 +280,7 @@ namespace Velvet
         // React bails a component whose only pending lanes the render does not include.
         private static bool WaitsForATransition(ComponentFiber fiber)
             => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
-                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min)
+                && (FiberWorkLoop.IsLeftBehind(fiber) || !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min))
                 && !JoinsTheHiddenLanes(fiber);
 
         private static bool JoinsTheHiddenLanes(ComponentFiber fiber)
@@ -870,9 +867,9 @@ namespace Velvet
         }
 
         // The row of the container that holds anchor, or -1 for an anchor that is the container or outside it.
-        private static int RowHolding(HostInstance anchor, HostInstance container, Dictionary<HostInstance, int> rowOf)
+        private int RowHolding(HostInstance anchor, HostInstance container, Dictionary<HostInstance, int> rowOf)
         {
-            for (var ve = anchor; !ve.IsNone && ve != container; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (var ve = anchor; !ve.IsNone && ve != container; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (rowOf.TryGetValue(ve, out var row)) return row;
             }
@@ -1024,11 +1021,10 @@ namespace Velvet
             {
                 (into ??= new List<ComponentFiber>()).Add(wrapped);
             }
-            var host = element.Element();
-            var count = ChildListWrites.HierarchyCount(host);
+            var count = _ctx.ChildLists.HierarchyCount(element);
             for (var i = 0; i < count; i++)
             {
-                CollectFibersInSubtree(ChildListWrites.HierarchyChild(host, i).AsInstance(), ref into);
+                CollectFibersInSubtree(_ctx.ChildLists.HierarchyChild(element, i), ref into);
             }
         }
 
@@ -1083,9 +1079,9 @@ namespace Velvet
             DisposeTogether(doomed);
         }
 
-        private static bool IsInsideAny(HostInstance mountPoint, HashSet<HostInstance> roots)
+        private bool IsInsideAny(HostInstance mountPoint, HashSet<HostInstance> roots)
         {
-            for (var ve = mountPoint; !ve.IsNone; ve = ChildListWrites.ParentOf(ve.Element()).AsInstance())
+            for (var ve = mountPoint; !ve.IsNone; ve = _ctx.ChildLists.ParentOf(ve))
             {
                 if (roots.Contains(ve)) return true;
             }

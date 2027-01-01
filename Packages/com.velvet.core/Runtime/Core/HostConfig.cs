@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace Velvet
 {
@@ -19,17 +20,101 @@ namespace Velvet
         // to it was made.
         public virtual void Dispose() { }
 
-        // None for an instance that is a child of nothing.
-        internal abstract HostInstance ParentOf(HostInstance instance);
+        // The child lists of the host's kind, one object to every tree on it.
+        internal abstract HostRows Rows { get; }
 
-        // The fiber that was rendering where the core made the instance, null for one the application made.
-        internal abstract ComponentFiber? OwnerOf(HostInstance instance);
+        internal HostInstance ParentOf(HostInstance instance) => Rows.ParentOf(instance);
+
+        internal ComponentFiber? OwnerOf(HostInstance instance) => Rows.OwnerOf(instance);
+
+        // As HostRows.SlotHolderOf, for an instance this tree keeps somewhere else.
+        internal virtual HostInstance SlotHolderOf(HostInstance instance) => instance;
+
+        // The way back from SlotHolderOf: row itself unless it holds the slot of an instance kept somewhere else.
+        internal virtual HostInstance SlotOwnerOf(HostInstance row) => row;
+
+        // False only where SlotHolderOf and SlotOwnerOf answer every row with itself.
+        internal virtual bool KeepsInstancesElsewhere => false;
+
+        // The instance inside row, where row is a wrapper the host put around it. A row that holds the slot of an
+        // instance kept somewhere else answers itself.
+        internal virtual HostInstance WrappedIn(HostInstance row) => row;
+
+        // The instance a node was created as, from the row that holds its slot.
+        internal virtual HostInstance NodeInstanceOf(HostInstance row) => row;
+
+        // The way back from NodeInstanceOf: what stands for instance in its parent's child list.
+        internal virtual HostInstance RowOf(HostInstance instance) => instance;
 
         // Around one component's render and the walk of its output. Always paired, and nested where a render runs
         // inside another.
         internal virtual void EnterRender() { }
 
         internal virtual void ExitRender() { }
+
+        // The container of instance's rows, where the host keeps them in an instance of its own.
+        internal virtual HostInstance ContainerOf(HostInstance instance) => instance;
+
+        // In the render: a new or reset instance for node, with its own properties and no children, rendered by owner. A
+        // node that shows its children elsewhere, or holds nothing but a list row's, is made an instance to stand for it.
+        internal abstract HostUpdate CreateInstance(VNode node, ComponentFiber? owner);
+
+        // In the render, once the children of a new instance are in and its ref is queued: the writes that read them, and
+        // the node's own callbacks, whose throws go to IHostCallbacks.Fail. Returns the row that stands for the instance in
+        // its parent's child list. Where a boundary gives the instance up, the core releases it.
+        internal virtual HostInstance FinishCreate(in HostUpdate made) => made.Instance;
+
+        // In the render, for two nodes instance can be updated between: what the commit will need, none where there is
+        // nothing to write. It writes nothing the host shows.
+        internal abstract HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode);
+
+        // Around the walk of the children of an element that was created or whose update was prepared. Always paired, also
+        // where it throws.
+        internal virtual void EnterChildren(in HostUpdate update) { }
+
+        internal virtual void ExitChildren(in HostUpdate update) { }
+
+        // In the render of an update, behind ExitChildren where the walk did not throw: the last call ahead of CommitUpdate that can
+        // change which row stands for the instance.
+        internal virtual void ChildrenReconciled(in HostUpdate update) { }
+
+        // Renders the rows of a node whose rows the host picks, where the walk would have gone into another's children.
+        internal virtual void RenderOwnRows(in HostUpdate update, OwnRows which)
+            => throw new NotSupportedException("This host picks no rows.");
+
+        // A component takes what it throws.
+        internal abstract void CommitUpdate(in HostUpdate update, HostUpdateStep step);
+
+        // Behind the writes to parent's rows, once for each walk of them. Not asked for where FollowsRows is false.
+        internal virtual void CommitChildren(HostInstance parent) { }
+
+        internal virtual bool FollowsRows => false;
+
+        // In the render: where the rows of portal, which anchor stands for, go now. None where nobody has registered what
+        // it names, or where the host makes the target and has not made it. It writes and logs nothing.
+        internal abstract HostInstance FindPortalTarget(HostInstance anchor, VNode portal);
+
+        // In the commit, ahead of the first row that goes there: found as FindPortalTarget answered in the render, and
+        // where that was none, the target the host makes now. near is none where found is not, and otherwise an instance
+        // on the surface the anchor is on or joins. It returns a target or throws: after a throw it is asked again once
+        // the pass's other writes are in, and where that throws too the rows are released.
+        internal abstract HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near);
+
+        // In the commit, for each instance a hide reaches, ahead of its ref's detach and of SetHidden for the instance it is
+        // in or is. Its owner is in a hidden V.Activity (HiddenActivities.Hide) or behind a fallback.
+        internal virtual void Disappear(HostInstance instance) { }
+
+        // In the commit, behind SetHidden and the refs of every instance a walk showed, which roots holds. One of them can
+        // be below another, and what is below them can still be hidden.
+        internal virtual void Reappear(List<HostInstance> roots) { }
+
+        // In the commit, behind the layout cleanups and ref detaches below instance for a hide, and ahead of the refs coming
+        // back for a show. A hidden instance is still updated and given children, and an update does not show it.
+        internal abstract void SetHidden(HostInstance instance, bool hidden);
+
+        // Runs callback, a node's HostRef, on what the host shows its users for instance, and returns the cleanup. What it
+        // throws goes to the boundary of the component that owns the ref.
+        internal abstract Action? AttachRef(HostInstance instance, Delegate callback);
 
         // Ahead of a ref callback on instance, and of the layout effects and handles of a component mounted at it,
         // either of which can read a box. What the host's own computation throws reaches the boundary of the component
@@ -39,6 +124,18 @@ namespace Velvet
         // at is what the step names, and none where it names nothing. A throw belongs to no component: it leaves through
         // whoever ran the pass.
         internal virtual void At(HostStep step, HostInstance at = default) { }
+    }
+
+    internal enum OwnRows : byte
+    {
+        // The node is new.
+        Render,
+
+        // The same node, with work owed in its rows.
+        Revisit,
+
+        // The same node, with none.
+        Keep,
     }
 
     // In the order a wave reaches them (FiberWave), but for RevealsDone, which falls inside the writes.

@@ -147,7 +147,8 @@ namespace Velvet.Tests
             _log.Clear();
 
             // Act
-            _host.Update(label, V.Label(className: className, text: text, name: "a"));
+            _host.CommitUpdate(
+                new HostUpdate(label, null, V.Label(className: className, text: text, name: "a")), HostUpdateStep.BeforeChildren);
 
             // Assert
             return _log.ToString();

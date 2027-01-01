@@ -4,13 +4,12 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // VNode → VisualElement creation.
+    // VNode → VisualElement creation, in the two halves around the walk of the node's children (NodeCreateWalk).
     internal sealed class FiberNodeFactory
     {
         private readonly ReconcilerContext _ctx;
         private readonly FiberNodePatcher _patcher;
-        private readonly FiberElementCleaner _cleaner;
-        private IReconcilerHost _host = null!;
+        private readonly IHostCallbacks _core;
 
         // The reserved key prefix for unkeyed AnimatePresence children (BuildKeyedMapCopy). Internal so
         // FiberContextSpine can replicate the same keying when descending into a DOM-less AnimatePresence
@@ -21,153 +20,126 @@ namespace Velvet
         // ContextProviderNode: the class lets tests and consumers identify Provider boundaries in the DOM.
         internal const string ContextProviderClassName = "velvet-context-provider";
 
-        public FiberNodeFactory(ReconcilerContext ctx, FiberNodePatcher patcher, FiberElementCleaner cleaner)
+        public FiberNodeFactory(ReconcilerContext ctx, FiberNodePatcher patcher, IHostCallbacks core)
         {
             _ctx = ctx;
             _patcher = patcher;
-            _cleaner = cleaner;
+            _core = core;
         }
 
-        internal void SetHost(IReconcilerHost host)
+        internal HostUpdate Create(VNode node, ComponentFiber? owner)
         {
-            if (_host != null)
-            {
-                throw new System.InvalidOperationException("[FiberNodeFactory] SetHost called twice");
-            }
-            _host = host;
-        }
-
-        // The component is read where the element is created rather than where its insert is recorded: the general walk
-        // records the insert once its container's walk has emitted every leaf (GeneralPathReconciler.FinalizeGeneralCommit),
-        // after the component that rendered the element has come off the stack.
-        public VisualElement CreateElement(VNode? node)
-        {
-            var element = CreateUnownedElement(node);
-            _ctx.RecordElementNode(element.AsInstance(), node);
-            var owner = _ctx.FiberStack.Current;
-#if UNITY_EDITOR
-            _ctx.StrictMounts.NoteCreated(_ctx, element, owner);
-#endif
-            if (_ctx.WaveRecords && owner != null)
-            {
-                _ctx.Pass.Owners[element] = (owner, _ctx.CurrentPortalPlaceholder.Element(), _ctx.Pass.PlaceBehindRecorded);
-            }
-            return element;
-        }
-
-        private VisualElement CreateUnownedElement(VNode? node)
-        {
-            if (node == null)
-            {
-                throw new ArgumentNullException(nameof(node));
-            }
-
             switch (node)
             {
                 case ElementNode elementNode:
-                    return CreateForElementNode(elementNode);
+                    return new HostUpdate(CreateForElementNode(elementNode, owner).AsInstance(), null, node);
                 case MotionNode motionNode:
-                    return CreateForMotionNode(motionNode);
+                    var element = CreateForMotionNode(motionNode, owner, out var motion);
+                    return new HostUpdate(element.AsInstance(), null, node, motion);
+                default:
+                    return new HostUpdate(CreatePlain(node, owner).AsInstance(), null, node);
+            }
+        }
+
+        private VisualElement CreatePlain(VNode node, ComponentFiber? owner)
+        {
+            switch (node)
+            {
                 case AnimatePresenceNode:
                     // AnimatePresence is DOM-less: it never becomes a single element.
                     // GeneralPathReconciler.ExpandAnimatePresenceInline expands its keyed children directly into
-                    // the parent's slot range, so CreateElement is never invoked on it.
+                    // the parent's slot range, so no instance is ever asked for it.
                     throw new System.InvalidOperationException(
                         "[FiberNodeFactory] AnimatePresenceNode is DOM-less and must be inline-expanded, not created as an element.");
-                case PortalNode portalNode:
-                    return CreateForPortalNode(portalNode);
-                case WorldSpaceNode worldSpaceNode:
-                    return StagePortal(worldSpaceNode, worldSpaceNode.Children, target: null, targetId: null);
+                case PortalNode:
+                case WorldSpaceNode:
+                    return CreateHiddenPlaceholder();
                 case VirtualListNode virtualListNode:
-                    return CreateForVirtualListNode(virtualListNode);
+                    return CreateForVirtualListNode(virtualListNode, owner);
                 case TextNode textNode:
                     return CreateForTextNode(textNode);
-                case ComponentNode componentNode:
-                    return CreateForComponentNode(componentNode);
-                case ContextProviderNode providerNode:
-                    return CreateForContextProviderNode(providerNode);
+                case ComponentNode:
+                    return CreateItemMountContainer();
+                case ContextProviderNode:
+                    var container = CreateItemMountContainer();
+                    container.AddToClassList(ContextProviderClassName);
+                    return container;
                 default:
                     // Unknown VNode type: FragmentNode (which should have been expanded by the parent),
-                    // null, or a missing branch for a newly added VNode type. Log a warning for debuggability.
+                    // or a missing branch for a newly added VNode type. Log a warning for debuggability.
                     FiberLogger.LogWarning("FiberNodeFactory",
-                        $"Unsupported VNode type: {node?.GetType().Name ?? "null"}. Returning empty VisualElement.");
+                        $"Unsupported VNode type: {node.GetType().Name}. Returning empty VisualElement.");
                     return new VisualElement();
             }
         }
 
-        // A throw out of the children of an element being created reaches no caller holding the element, so
-        // what those children left against it — a ref setup the next drain would run, a fiber mounted under
-        // it — is released before the throw goes on. AbandonOnSuspend owns what a suspend does.
-        private void ReconcileChildrenOfNewElement(VisualElement element, VisualElement childContainer, VNode?[] children,
-            string[]? classNames = null)
+        internal void EnterChildren(in HostUpdate made)
         {
-            ChildListWrites.MarkCreated(childContainer);
-            ChildListWrites.MarkCreated(element);
-            using var host = _ctx.OpenChildVariantHost(
-                classNames != null && StyleChildVariantClass.HasChildVariantClass(classNames));
-            try
+            if (made.Payload is MotionCreation { Kept: var motion })
             {
-                _host.ReconcileChildren(childContainer, Array.Empty<VNode>(), children);
+                var node = (MotionNode)made.NewNode!;
+                _patcher.EnterMotionChildren(node, motion.ChildLabel, motion.Enter.InitialLabel, motion.ChildOrchestration,
+                    motion.Playback);
+                if (node.LayoutId != null) _ctx.LayoutIdMotionDepth++;
             }
-            catch (FiberSuspendSignal)
+            if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth++;
+        }
+
+        internal void ExitChildren(in HostUpdate made)
+        {
+            if (HostsChildVariant(made)) _ctx.ChildVariantHostDepth--;
+            if (made.Payload is MotionCreation { Kept: var motion })
             {
-                AbandonOnSuspend(element, element);
-                throw;
-            }
-            catch
-            {
-                _cleaner.CleanupElement(element);
-                throw;
+                var node = (MotionNode)made.NewNode!;
+                if (node.LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                _patcher.ExitMotionChildren(node, motion.ChildLabel);
             }
         }
 
-        // A callback of an element being created fails while the render that creates it is still going on, so a
-        // boundary whose output that render is expanding catches it there, as it catches a render error, and the
-        // rest of that render goes on around its fallback, as React commits the siblings of a boundary that caught.
-        // No caller holds the element once that catch unwinds, so it is released first, with what it built and a ref
-        // the wrap path has already queued for it.
-        private void ContainCreationCallbackFailure(VisualElement element, Exception exception)
+        private static bool HostsChildVariant(in HostUpdate made)
+            => StyleChildVariantClass.HasChildVariantClass(
+                made.Payload is MotionCreation motion ? motion.Kept.WrittenClasses : ((BaseElementNode)made.NewNode!).ClassNames);
+
+        // Returns the row that stands for the element in its parent's child list.
+        internal HostInstance FinishCreate(in HostUpdate made)
         {
-            try
+            switch (made.NewNode)
             {
-                ComponentBoundarySearch.PropagateFromOwner(_ctx.FiberStack.Current, exception, isRenderError: true);
+                case ElementNode elementNode:
+                    return FinishElement(made.Instance.Element(), elementNode).AsInstance();
+                case MotionNode motionNode:
+                    return FinishMotion(made.Instance.Element(), motionNode, Take((MotionCreation)made.Payload!)).AsInstance();
+                case ContextProviderNode { Children: not null }:
+                    _patcher.ApplyStructuralVariants(made.Instance.Element());
+                    break;
             }
-            catch (BoundaryCaughtSignal)
-            {
-                _cleaner.CleanupElement(element);
-                throw;
-            }
+            return made.Instance;
         }
 
-        private VisualElement CreateForElementNode(ElementNode elementNode)
+        private VisualElement CreateForElementNode(ElementNode elementNode, ComponentFiber? owner)
         {
             var element = _ctx.FiberElementFactory.Create(elementNode);
             // The ComponentFiber whose Body is mid-render right now, the element's logical owner, reset to null on pool
             // reuse (FiberElementPoolReset.ResetCommonState). SharedRowContainers.AddCreators reads it to name the context
             // whose walk reconciles the element's rows, and walks on past an element the application wrote over.
-            element.userData = _ctx.FiberStack.Current;
+            element.userData = owner;
             CaptureOwnRawText(element, elementNode.Props);
-            // An element that declares no children has nothing to reconcile into it.
-            if (elementNode.Children is { Length: > 0 })
-            {
-                var childContainer = FiberNodePatcher.GetChildContainer(element);
-                // ReconcileChildren (= GeneralPathReconciler.ExpandInlineRecursive) inline-expands
-                // ComponentNode / ContextProviderNode / FragmentNode so children appear as
-                // direct siblings under <paramref name="childContainer"/>. These node kinds
-                // produce no DOM element of their own. The same path is used
-                // on patch (NodePatchWalk) so initial-mount and patch DOM layouts stay
-                // symmetric — both omit the per-Component wrapper VE.
-                ReconcileChildrenOfNewElement(element, childContainer, elementNode.Children, elementNode.ClassNames);
-            }
+            return element;
+        }
+
+        // OnCreated and WrapElement run here, while the render that creates the element is still going on, so a
+        // boundary whose output that render is expanding catches what they throw there, as it catches a render error, and
+        // the rest of that render goes on around its fallback, as React commits the siblings of a boundary that caught.
+        private VisualElement FinishElement(VisualElement element, ElementNode elementNode)
+        {
             try
             {
                 elementNode.OnCreated?.Invoke(element);
             }
             catch (Exception exception)
             {
-                ContainCreationCallbackFailure(element, exception);
+                _core.Fail(exception);
             }
-            _ctx.SyncRefCallback(element.AsInstance(), elementNode.RefCallback);
             _patcher.Appliers.ApplyGestureManipulator(element, elementNode.WhileHoverClass, elementNode.WhileTapClass, elementNode.WhileFocusClass);
             _patcher.Appliers.ExpectDragGates(element, elementNode.Props);
             _patcher.ApplyVariantManipulators(element, elementNode.ClassNames);
@@ -245,13 +217,12 @@ namespace Velvet
                 catch (Exception exception)
                 {
                     // Unless a catch in the walk unwinds it, the element itself takes the slot when the wrap
-                    // fails. Leaving the throw here left the slot empty instead, with the element fully built
-                    // and its ref already queued against it by the sync above.
-                    ContainCreationCallbackFailure(element, exception);
+                    // fails.
+                    _core.Fail(exception);
                 }
                 if (wrapper != null && wrapper != element)
                 {
-                    _ctx.WrapperToInnerMap[wrapper] = element;
+                    _ctx.Host.Occupants.WrapperToInnerMap[wrapper] = element;
                     outer = wrapper;
                 }
                 else
@@ -286,7 +257,8 @@ namespace Velvet
             }
         }
 
-        private VisualElement CreateForMotionNode(MotionNode motionNode)
+        private VisualElement CreateForMotionNode(MotionNode motionNode, ComponentFiber? owner,
+            out MotionCreation held)
         {
             // Resolve the applied classes against the effective label (own Animate, else the nearest
             // ancestor Motion's label read from MotionContext) — the variant-inheritance model.
@@ -310,16 +282,8 @@ namespace Velvet
                 : appliedClasses;
             var element = _ctx.FiberElementFactory.CreateMotion(motionNode, writtenClasses);
             _ctx.MotionNodes[element] = motionNode;
-            // The presence expansion dispatches this anchor Motion's variant enter/exit against the
-            // Motion's OWN element (the resting variant classes live here, not on a wrapper) — record
-            // it for the expansion that is emitting this keyed child right now.
-            if (ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion))
-            {
-                _ctx.PresenceAnchorMotionElement = element.AsInstance();
-                _ctx.PresenceAnchorCreated = true;
-            }
             // The same stamp as CreateForElementNode's.
-            element.userData = _ctx.FiberStack.Current;
+            element.userData = owner;
             // Only record applied-class bookkeeping when a variant actually merged; the variant-less
             // majority needs no entry (patch falls back to oldNode.ClassNames for the diff baseline).
             if (variantClasses.Length > 0)
@@ -327,7 +291,7 @@ namespace Velvet
                 _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedClasses, variantClasses);
             }
             // Record the label propagated to children now (regardless of whether this Motion currently
-            // has any) so the FIRST patch on this element has an accurate baseline: PatchMotionPre diffs
+            // has any) so the FIRST patch on this element has an accurate baseline: PrepareMotion diffs
             // against this stored value to detect an ACTUAL label change before it (re-)triggers
             // staggerChildren/delayChildren orchestration — without seeding it here, that first patch
             // would see no previous entry and could misfire even when the label held steady across
@@ -344,8 +308,60 @@ namespace Velvet
             // Resolved before the children reconcile, because a mount enter orchestrates the enters of the
             // inheriting descendants created under it the way a label change orchestrates their swaps.
             var enter = ResolveMountEnter(motionNode, motionAmbient);
-            var childOrchestration = ReconcileMotionChildren(element, motionNode, childLabel, writtenClasses, in enter);
-            _ctx.SyncRefCallback(element.AsInstance(), motionNode.RefCallback);
+            held = Hold(new MotionCreate
+            {
+                AppliedClasses = appliedClasses,
+                WrittenClasses = writtenClasses,
+                ChildLabel = childLabel,
+                Enter = enter,
+                ChildOrchestration = childLabel != null && motionNode.Children != null
+                    ? FiberNodePatcher.ResolveChildOrchestration(motionNode, enter.Transition, enter.Resolved, enter.Ambient,
+                        enter.Claimed, enter.From, enter.To, element, _ctx.StyleAnimationScheduler)
+                    : null,
+                Playback = MotionVariantResolver.PlaybackForChildren(motionNode,
+                    _ctx.ComponentContextStack.Get(MotionContext.Playback)),
+            });
+            return element;
+        }
+
+        // What a Motion's creation keeps from its first half to its second.
+        private struct MotionCreate
+        {
+            internal string[] AppliedClasses;
+            internal string[] WrittenClasses;
+            internal string? ChildLabel;
+            internal MountEnter Enter;
+            internal MotionOrchestrationFrame? ChildOrchestration;
+            internal MotionPlayback? Playback;
+        }
+
+        private sealed class MotionCreation
+        {
+            internal MotionCreate Kept;
+        }
+
+        private readonly Stack<MotionCreation> _freeCreations = new();
+
+        private MotionCreation Hold(in MotionCreate kept)
+        {
+            var held = _freeCreations.Count > 0 ? _freeCreations.Pop() : new MotionCreation();
+            held.Kept = kept;
+            return held;
+        }
+
+        private MotionCreate Take(MotionCreation held)
+        {
+            var kept = held.Kept;
+            held.Kept = default;
+            _freeCreations.Push(held);
+            return kept;
+        }
+
+        private VisualElement FinishMotion(VisualElement element, MotionNode motionNode, in MotionCreate kept)
+        {
+            var (appliedClasses, writtenClasses) = (kept.AppliedClasses, kept.WrittenClasses);
+            var enter = kept.Enter;
+            var childOrchestration = kept.ChildOrchestration;
             _patcher.Appliers.ApplyGestureManipulator(element, motionNode.WhileHoverClass, motionNode.WhileTapClass, motionNode.WhileFocusClass);
             _patcher.Appliers.ExpectDragGates(element, motionNode.Props);
             _patcher.ApplyVariantManipulators(element, writtenClasses);
@@ -384,7 +400,7 @@ namespace Velvet
             // (GeneralPathReconciler.ExpandAnimatePresenceInline). The element above was created carrying the
             // resting variants[animate] classes (appliedClasses), with MotionAppliedClasses already
             // recorded against that resting state, so PlayVariantEnter's synchronous strip-to-`initial` is
-            // purely a transient visual state: a later patch (PatchMotionPre) always diffs against the
+            // purely a transient visual state: a later patch (PrepareMotion) always diffs against the
             // resting baseline and never replays this entrance.
             // The presence expansion plays the variant enter of its anchor Motion (PresenceAnchorMotion, set by
             // GeneralPathReconciler around the exact EmitPresenceChild call whose enter/exit it dispatches) where
@@ -413,7 +429,8 @@ namespace Velvet
                         var playback = MotionVariantResolver.PlaybackForChildren(motionNode,
                             _ctx.ComponentContextStack.Get(MotionContext.Playback));
                         var owner = _ctx.FiberStack.Current;
-                        if (start.WaitSec.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
+                        if (_ctx.HoldsAnActivity) EnterInAnActivity(element, motionNode, enter, start, playback, owner);
+                        else if (start.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
                         else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
                     }
                 }
@@ -434,12 +451,12 @@ namespace Velvet
                 ? _patcher.Appliers.WrapLayoutIdCorrection(element)
                 : motionOuter;
             // Shared-element layout animation (layoutId) on a freshly-created element, which never
-            // routes through PatchMotionPost's own registration.
+            // routes through TrackLayoutId's own registration.
             if (motionNode.LayoutId != null)
             {
                 RegisterLayoutIdAtCommit(element, motionNode.LayoutId, LayoutIdTiming.From(motionNode.LayoutTransition));
             }
-            // Classified from the applied classes, the set FiberNodePatcher.PatchMotionSlotPost reads back.
+            // Classified from the applied classes, the set FiberNodePatcher.CommitTail reads back.
             var stackingClasses = _patcher.ResolveStackingClasses(element, appliedClasses);
             return FiberZLayerCoordinator.OnCreated(_ctx, outer, element, appliedClasses, stackingClasses,
                 motionNode.Props?.Anchored != null);
@@ -455,6 +472,18 @@ namespace Velvet
                 _ctx.EnterCompletion(motionNode, owner), start.SlotSec, onSwap, playback: playback,
                 waitSec: start.WaitSec);
         }
+
+        private void EnterInAnActivity(VisualElement element, MotionNode motionNode, MountEnter enter,
+            OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
+            => _ctx.Motions!.Enter(element, new ActivityMotions.Entry
+            {
+                Owner = owner, Enters = true, InitialLabel = enter.InitialLabel,
+                PresenceDelaySec = ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion) ? _ctx.PresenceAnchorEnterDelaySec : 0f,
+            }, () =>
+            {
+                if (start.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
+                else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
+            });
 
         // Behind the measurements the frames above have recorded, and ahead of the op that puts the element in the tree.
         private void PlayMountEnterOnceMeasured(VisualElement element, MotionNode motionNode, MountEnter enter,
@@ -490,7 +519,7 @@ namespace Velvet
         private bool WantsLayoutIdCorrection(MotionNode motionNode, string[] appliedClasses, bool clipActive)
         {
             if (clipActive || motionNode.LayoutId == null || !MotionLayoutIdDriver.Corrects(appliedClasses)) return false;
-            var parent = _ctx.ReconcileParent.Value is PortalContainer portal ? portal.Target.AsInstance() : _ctx.ReconcileParent;
+            var parent = _ctx.ReconcileParent.Value is PortalContainer portal ? portal.Target : _ctx.ReconcileParent;
             return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent.ElementOrNull(), _ctx);
         }
 
@@ -509,7 +538,7 @@ namespace Velvet
             var claimed = claims ? ambient!.ClaimNextChildDelaySec() : default;
             if (ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion))
             {
-                claimed = claimed with { SlotSec = claimed.SlotSec + _ctx.PresenceAnchorEnterDelaySec };
+                claimed = claimed with { SlotSec = claimed.SlotSec + OrchestrationSec.Of(_ctx.PresenceAnchorEnterDelaySec) };
             }
             return new MountEnter
             {
@@ -517,31 +546,6 @@ namespace Velvet
                 Resolved = resolved, Claimed = claimed,
             };
         }
-
-        private MotionOrchestrationFrame? ReconcileMotionChildren(VisualElement element, MotionNode motionNode,
-            string? childLabel, string[] writtenClasses, in MountEnter enter)
-            => _patcher.ReconcileUnderMotion(
-                new FiberNodePatcher.MotionChildScope
-                {
-                    Node = motionNode, Element = element,
-                    ChildLabel = motionNode.Children != null ? childLabel : null,
-                    InitialLabel = enter.InitialLabel,
-                    Playback = MotionVariantResolver.PlaybackForChildren(motionNode,
-                        _ctx.ComponentContextStack.Get(MotionContext.Playback)),
-                    Transition = enter.Transition, Resolved = enter.Resolved, Ambient = enter.Ambient,
-                    Claimed = enter.Claimed, From = enter.From, To = enter.To,
-                },
-                (factory: this, element, children: motionNode.Children, holdsId: motionNode.LayoutId != null,
-                    classes: writtenClasses),
-                static s =>
-                {
-                    if (s.children != null)
-                    {
-                        using var inside = new LayoutIdMotionScope(s.factory._ctx, s.holdsId);
-                        s.factory.ReconcileChildrenOfNewElement(s.element, FiberNodePatcher.GetChildContainer(s.element),
-                            s.children, s.classes);
-                    }
-                });
 
         // The end of the mount enter a variant child plays, reported to the frame it claimed its slot from: nothing
         // plays where the enter is withheld or resolves to none.
@@ -581,62 +585,17 @@ namespace Velvet
             }
         }
 
-        private VisualElement CreateForPortalNode(PortalNode portalNode)
-        {
-            // TargetId, Layer and TargetElement are a one-of triple; a hand-built node violating
-            // that has no meaningful routing, so it warns and mounts an inert placeholder rather
-            // than silently picking a side.
-            var hasTargetId = !string.IsNullOrEmpty(portalNode.TargetId);
-            var hasLayer = portalNode.Layer != null;
-            var hasElement = portalNode.TargetElement != null;
-            var kinds = (hasTargetId ? 1 : 0) + (hasLayer ? 1 : 0) + (hasElement ? 1 : 0);
-            if (kinds != 1)
-            {
-                FiberLogger.LogWarning("Portal",
-                    "A PortalNode must set exactly one of TargetId, Layer or TargetElement (they are a one-of triple). Children will not be rendered.");
-                return CreateHiddenPlaceholder();
-            }
-
-            // A layer portal resolves its target where the pass places its children
-            // (ChildReconciler.PlacePortalMounts) — the framework layer host is
-            // created lazily there, once the placeholder is attached and the declaring panel
-            // is therefore known. The other two resolve here, keeping the registry portal's
-            // not-registered warning a mount-time signal.
-            VisualElement? target = null;
-            if (hasElement)
-            {
-                // Already resolved by the caller. Nothing can be missing and nothing heals later:
-                // a container that changes is a different portal, which ReconcileKeying.CanPatch
-                // turns into a remount rather than a patch.
-                target = FiberNodePatcher.PortalContainerOf(portalNode.TargetElement);
-            }
-            else if (!hasLayer)
-            {
-                target = FiberNodePatcher.PortalContainerOf(FiberPortalRegistry.Get(portalNode.TargetId!));
-                if (target == null)
-                {
-                    FiberLogger.LogWarning("Portal", $"Target \"{portalNode.TargetId}\" is not registered. Its children mount once an element is registered under that id.");
-                    var placeholder = CreateHiddenPlaceholder();
-                    _ctx.PortalState[placeholder.AsInstance()] = new PortalRecord(
-                        Container: null, Target: default, portalNode.TargetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
-                    return placeholder;
-                }
-            }
-
-            return StagePortal(portalNode, portalNode.Children, target, portalNode.TargetId);
-        }
-
-        private VisualElement CreateForVirtualListNode(VirtualListNode virtualListNode)
+        private VisualElement CreateForVirtualListNode(VirtualListNode virtualListNode, ComponentFiber? owner)
         {
             var scrollView = new ScrollView(ScrollViewMode.Vertical);
             var bridge = _ctx.ReconcilerBridge;
             // Capture the host fiber rendering this list and what the live cursor holds around it (correct
             // mid-reconcile, in this commit walk) so the controller can mount items under the host's shared
             // context — the rows a scroll renders mount outside any reconcile pass, where the cursor is empty.
-            var detachedHost = new DetachedHost(_ctx.FiberStack.Current, takesTops: true);
+            var detachedHost = new DetachedHost(owner, takesTops: true);
             detachedHost.Capture(_ctx, null);
             var controller = new FiberVirtualListController(
-                scrollView, virtualListNode, bridge, _ctx.FiberStack.Current, detachedHost,
+                scrollView, virtualListNode, bridge, owner, detachedHost,
                 _ctx.CurrentPortalPlaceholder.ElementOrNull());
             _ctx.VirtualListControllers[scrollView] = controller;
             _ctx.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
@@ -660,47 +619,6 @@ namespace Velvet
             StyleTextEffectResolver.OnTextSet(_ctx, label, textNode.Text);
             _patcher.ApplyFlexMinSizeManipulator(label, System.Array.Empty<string>());
             return label;
-        }
-
-        private VisualElement CreateForComponentNode(ComponentNode componentNode)
-        {
-            // Wrapper-mount path, reached from a VirtualList item and nothing else: the item renderer's
-            // return goes to IReconcilerBridge.CreateElementForController unexpanded, while a reconcile
-            // rules a ComponentNode out on both of its paths — the fast one runs only where
-            // GeneralPathReconciler.NeedsExpansion found none, and the general one expands each one it
-            // reaches, a Memo's resolved inner and an AnimatePresence keyed entry included.
-            // A Component does not emit a DOM element; its rendered tree attaches
-            // directly to the parent. Velvet needs an anchor element for fiber tracking, and
-            // CreateItemMountContainer owns how that element takes part in the item container's layout.
-            var wrapper = CreateItemMountContainer();
-            _patcher.HandleComponentMount(wrapper, componentNode);
-            return wrapper;
-        }
-
-        private VisualElement CreateForContextProviderNode(ContextProviderNode providerNode)
-        {
-            // A context Provider emits no DOM element of its own; descendants attach directly to
-            // the parent fiber's host. This path is asked for an element regardless, so an anchor
-            // stands in for the Provider.
-            // Reached the one way CreateForComponentNode above is, and ruled out on the reconcile
-            // paths for the same reason, so CreateItemMountContainer applies here unchanged.
-            var container = CreateItemMountContainer();
-            container.AddToClassList(ContextProviderClassName);
-
-            providerNode.PushContext(_ctx.ComponentContextStack);
-            try
-            {
-                if (providerNode.Children != null)
-                {
-                    ReconcileChildrenOfNewElement(container, container, providerNode.Children);
-                    _patcher.ApplyStructuralVariants(container);
-                }
-            }
-            finally
-            {
-                providerNode.PopContext(_ctx.ComponentContextStack);
-            }
-            return container;
         }
 
         // The optional bindings shared by ElementNode and MotionNode's create paths — a Motion can host
@@ -775,84 +693,19 @@ namespace Velvet
             }
         };
 
-        // The mount of a Portal or a WorldSpace: a hidden placeholder holds the node's tree position, and the children
-        // render here, in tree order and under the context of that position, into the PortalContainer that
-        // ChildReconciler.PlacePortalMounts empties into the target. Queued ahead of the children's walk, whose own
-        // Portals and relocated elements then find their parents on the target.
-        private VisualElement StagePortal(VNode node, VNode?[]? children, VisualElement? target, string? targetId)
-        {
-            var placeholder = CreateHiddenPlaceholder();
-            var staging = new PortalContainer(placeholder, node, target);
-            ChildListWrites.MarkCreated(placeholder);
-            ChildListWrites.MarkCreated(staging);
-            _ctx.PortalState[placeholder.AsInstance()] = new PortalRecord(
-                staging, Target: default, targetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
-            _ctx.PendingHostPlaceholders.Add(placeholder);
-            _ctx.PendingPortalMounts.Add((placeholder.AsInstance(), default));
-            using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target));
-            try
-            {
-                _patcher.MountPortalChildren(placeholder, staging, children ?? Array.Empty<VNode>());
-            }
-            catch (FiberSuspendSignal)
-            {
-                AbandonOnSuspend(placeholder, staging);
-                throw;
-            }
-            catch
-            {
-                _cleaner.CleanupElement(placeholder);
-                throw;
-            }
-            ChildListWrites.RecordPortalEnd(placeholder, _ctx.FiberStack.Current);
-            return placeholder;
-        }
-
-        // What a suspend out of an element being created leaves of it: no caller holds the element, so no Portal in it is
-        // placed. With a Suspense primary open the rest is left as it is, and with none the pass is abandoned and the
-        // retry creates the element again, so what was mounted under it is released but for the reader, whose resolve is
-        // what asks for the retry. ElementCreationFailureTests holds the first of the two.
-        private void AbandonOnSuspend(VisualElement element, VisualElement childContainer)
-        {
-            if (_ctx.SuspensePrimaryDepth == 0)
-            {
-                if (ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
-                _ctx.ComponentRegistry.DiscardSuspendedMountUnder(childContainer.AsInstance(), _ctx.SuspendingReader);
-                return;
-            }
-            // The attempt it was created in is taken back whole (PassSpan).
-            if (_ctx.Pass.Span != null && ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
-            if (_ctx.PendingHostPlaceholders.Count == 0) return;
-            foreach (var placeholder in new List<VisualElement>(_ctx.PendingHostPlaceholders))
-            {
-                if (!IsAtOrUnder(placeholder, element)) continue;
-                _ctx.PendingHostPlaceholders.Remove(placeholder);
-                _ctx.PortalState.Remove(placeholder.AsInstance());
-            }
-        }
-
-        private static bool IsAtOrUnder(VisualElement element, VisualElement ancestor)
-        {
-            for (VisualElement? at = element; at != null; at = ChildListWrites.ParentOf(at))
-            {
-                if (ReferenceEquals(at, ancestor)) return true;
-            }
-            return false;
-        }
-
         // Converts a children array into a keyed list, copying into a list rented from the pool.
         // The returned list must be returned via
         // ReconcilerBufferPool.Return after use.
         // Nested AnimatePresence does not corrupt this list because BufferPool provides recursion safety.
-        internal List<(string key, VNode node)> BuildKeyedMapCopy(VNode?[] children)
+        internal static List<(string key, VNode node)> BuildKeyedMapCopy(ReconcilerBufferPool pool, VNode?[] children)
         {
-            var result = _ctx.BufferPool.RentKeyedList();
+            var result = pool.RentKeyedList();
             if (children == null)
             {
                 return result;
             }
 
-            var indexByKey = _ctx.BufferPool.RentIndexByKeyMap();
+            var indexByKey = pool.RentIndexByKeyMap();
             try
             {
                 var autoIndex = 0;
@@ -880,7 +733,7 @@ namespace Velvet
             }
             finally
             {
-                _ctx.BufferPool.ReturnIndexByKeyMap(indexByKey);
+                pool.ReturnIndexByKeyMap(indexByKey);
             }
         }
 

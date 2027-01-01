@@ -85,6 +85,12 @@ namespace Velvet
         internal static void OnPatched(VisualElement element, string layoutId, LayoutIdTiming timing, ReconcilerContext ctx)
         {
             ctx.LayoutIdTimings[element] = timing;
+            if (ctx.HoldsAnActivity && HiddenActivities.Hide(element.userData as ComponentFiber))
+            {
+                ctx.LayoutIdsHidden[element] = layoutId;
+                return;
+            }
+            ctx.LayoutIdsHidden.Remove(element);
             // A projection draws a class change the style pass has yet to take from this render on, read off the classes,
             // whether this render's pass ran before the patch or the panel's frame did.
             if (BundledClassTransform.Observe(element) && ctx.LayoutIdProjections.TryGetValue(element, out var drawing))
@@ -911,16 +917,36 @@ namespace Velvet
             if (box != null) SetEntry(ctx, layoutId, element, box);
         }
 
-        // Called from FiberNodePatcher.PatchMotionPost for a Motion patched with no layoutId: one that held an id stops
+        // A method of its own: a lambda here in a caller would have it create the closure for every element it is asked
+        // about, and most have no wrapper to swap. RetextAllocationTests counts it.
+        internal static void BeforeReseatAtCommit(VisualElement element, ReconcilerContext ctx)
+            => ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => BeforeReseat(element, ctx));
+
+        // Called from FiberNodePatcher.TrackLayoutId for a Motion patched with no layoutId: one that held an id stops
         // holding it, shown again, and its tween and its wait end.
         internal static void Forget(VisualElement element, ReconcilerContext ctx)
         {
+            ctx.LayoutIdsHidden.Remove(element);
             if (!ctx.ElementToLayoutId.Remove(element, out var layoutId)) return;
             BundledClassTransform.Forget(element);
             RemoveMember(element, layoutId, ctx);
             Unfollow(element, ctx);
             End(element, ctx);
             CancelPendingSettle(element, ctx);
+        }
+
+        // Framer Motion unmounts a Motion a V.Activity hides from its id's stack and mounts it there again as it is shown.
+        internal static void Hide(VisualElement element, ReconcilerContext ctx)
+        {
+            if (!ctx.ElementToLayoutId.TryGetValue(element, out var layoutId)) return;
+            Forget(element, ctx);
+            ctx.LayoutIdsHidden[element] = layoutId;
+        }
+
+        internal static void Show(VisualElement element, ReconcilerContext ctx)
+        {
+            if (!ctx.LayoutIdsHidden.TryGetValue(element, out var layoutId)) return;
+            OnPatched(element, layoutId, ctx.LayoutIdTimings[element], ctx);
         }
 
         // Called from GeneralPathReconciler as a V.AnimatePresence child starts its exit. For each layoutId Motion in

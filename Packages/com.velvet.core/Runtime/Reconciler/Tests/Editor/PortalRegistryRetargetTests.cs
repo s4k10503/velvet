@@ -10,7 +10,7 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Specifies what a registration on a <c>V.Portal(targetId:)</c>'s id does to the portals already
-    /// mounted on it — both entrances to <c>FiberNodePatcher.ResolvePortalTarget</c>'s shared mounting
+    /// mounted on it — both entrances to <c>PortalWalk.ContainerToPatch</c>'s shared mounting
     /// tail: an id registered again with a DIFFERENT element, and an id registered for the first time
     /// under a portal that mounted while it was unregistered.
     /// <list type="bullet">

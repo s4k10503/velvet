@@ -162,15 +162,14 @@ namespace Velvet
 
     // Reads the order of elements in the tree the components describe rather than the one the panel holds: a
     // Portal's rows are children of its placeholder, and a z-* element is the placeholder left at its slot. The
-    // maps are built when the tree is filled, and each container's children read once while it is held
-    // (RenderedChildrenCache), which its holders do over work that changes no element.
+    // children of a container are read once while the tree is held (RenderedChildrenCache), which its holders do over
+    // work that changes no element.
     internal sealed class LogicalElementTree
     {
         // An instance per holder on the stack, so a commit nested in another takes one of its own.
         private static readonly Stack<LogicalElementTree> s_pool = new();
 
         private ReconcilerContext _ctx = null!;
-        private readonly Dictionary<HostInstance, HostInstance> _standInOf = new();
         private readonly List<HostInstance> _chainA = new();
         private readonly List<HostInstance> _chainB = new();
         private readonly RenderedChildrenCache _rendered = new();
@@ -191,7 +190,6 @@ namespace Velvet
         internal void Return()
         {
             _ctx = null!;
-            _standInOf.Clear();
             _chainA.Clear();
             _chainB.Clear();
             _rendered.Clear();
@@ -201,7 +199,6 @@ namespace Velvet
         private void Fill(ReconcilerContext ctx)
         {
             _ctx = ctx;
-            foreach (var pair in ctx.ZLayerPlaceholders) _standInOf[pair.Value.AsInstance()] = pair.Key.AsInstance();
         }
 
         // Whether a Portal's rows mount after the pass that rendered the Portal: the late arrival SortByTreeOrder
@@ -210,7 +207,7 @@ namespace Velvet
 
         // The element an inline fiber's rows are children of in this tree, whose slots are the ones RowsBefore reads.
         internal HostInstance RowParentOf(ComponentFiber fiber)
-            => fiber.MountPoint.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : fiber.MountPoint;
+            => fiber.MountPoint.Value is PortalContainer portal ? portal.Placeholder : fiber.MountPoint;
 
         // Whether the rows of parent that end at the logical slot end all lie before element: the element is parent
         // or holds it, or sits in a row at or past end, or comes after parent in the tree.
@@ -233,7 +230,7 @@ namespace Velvet
             var mount = fiber.MountPoint;
             if (mount.IsNone) return default;
             var container = RowParentOf(fiber);
-            var rows = _rendered.Of(mount);
+            var rows = _rendered.Of(_ctx.ChildLists, mount);
             var slot = fiber.MountSlotStart;
             if (slot >= 0 && slot < rows.Count && ParentOf(rows[slot]) == container) return rows[slot];
             behindLast = true;
@@ -289,10 +286,10 @@ namespace Velvet
         // for.
         private bool SiblingPrecedes(HostInstance a, HostInstance b)
         {
-            var parent = ChildListWrites.ContainerOf(a.Element());
+            var parent = _ctx.ChildLists.ContainerOf(a);
             // MUTANT_SURVIVES(equivalent, boundary): a and b are two distinct branches under their lowest common
             // ancestor, where the loop in Precedes stops once the chains differ, so their indices never tie.
-            return _rendered.IndexIn(parent.AsInstance(), a) < _rendered.IndexIn(parent.AsInstance(), b);
+            return _rendered.IndexIn(_ctx.ChildLists, parent, a) < _rendered.IndexIn(_ctx.ChildLists, parent, b);
         }
 
         // The element and each parent it has in this tree, up to the root.
@@ -305,12 +302,13 @@ namespace Velvet
 
         internal HostInstance ParentOf(HostInstance element)
         {
-            var physical = ChildListWrites.ParentOf(element.Element());
-            if (physical == null) return default;
-            if (_standInOf.TryGetValue(element, out var standIn)) return standIn;
-            return ChildListWrites.ContainerOf(element.Element()) is PortalContainer portal ? portal.Placeholder.AsInstance() : physical.AsInstance();
+            var physical = _ctx.ChildLists.ParentOf(element);
+            if (physical.IsNone) return default;
+            var holder = _ctx.HostConfig.SlotHolderOf(element);
+            if (holder != element) return holder;
+            return _ctx.ChildLists.ContainerOf(element) is { Value: PortalContainer portal } ? portal.Placeholder : physical;
         }
 
-        private int LogicalSlotOf(HostInstance element) => _rendered.SlotIn(ChildListWrites.ContainerOf(element.Element()).AsInstance(), element);
+        private int LogicalSlotOf(HostInstance element) => _rendered.SlotIn(_ctx.ChildLists, _ctx.ChildLists.ContainerOf(element), element);
     }
 }

@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -37,9 +39,61 @@ namespace Velvet.Tests
 
             public override void Dispose() => _inner.Dispose();
 
-            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+            internal override HostRows Rows => _inner.Rows;
 
-            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
+            internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
+
+            internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner)
+            {
+                var made = _inner.CreateInstance(node, owner);
+                NoteUpdate("Create", made);
+                return made;
+            }
+
+            internal override HostInstance FinishCreate(in HostUpdate made)
+            {
+                NoteUpdate("Finish", made);
+                return _inner.FinishCreate(made);
+            }
+
+            internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
+            {
+                var update = _inner.PrepareUpdate(instance, oldNode, newNode);
+                NoteUpdate("Prepare", update);
+                return update;
+            }
+
+            // Only for a named node, so that a case asks for the updates it is about.
+            private void NoteUpdate(string step, in HostUpdate update)
+            {
+                if (update.NewNode is BaseElementNode { Name: { } name }) _log.Add(step + ":" + name);
+            }
+
+            internal override void EnterChildren(in HostUpdate update)
+            {
+                NoteUpdate("EnterChildren", update);
+                _inner.EnterChildren(update);
+            }
+
+            internal override void ExitChildren(in HostUpdate update)
+            {
+                NoteUpdate("ExitChildren", update);
+                _inner.ExitChildren(update);
+            }
+
+            internal override void ChildrenReconciled(in HostUpdate update)
+            {
+                NoteUpdate("ChildrenReconciled", update);
+                _inner.ChildrenReconciled(update);
+            }
+
+            internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step)
+            {
+                NoteUpdate(step.ToString(), update);
+                _inner.CommitUpdate(update, step);
+            }
 
             internal override void EnterRender()
             {
@@ -51,6 +105,43 @@ namespace Velvet.Tests
             {
                 _log.Add("ExitRender");
                 _inner.ExitRender();
+            }
+
+            internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+                => _inner.FindPortalTarget(anchor, portal);
+
+            internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+            {
+                _log.Add("OpenPortal");
+                var opened = _inner.OpenPortal(anchor, portal, found, near);
+                Opened.Add((found, near, opened));
+                return opened;
+            }
+
+            internal List<(HostInstance Found, HostInstance Near, HostInstance Opened)> Opened { get; } = new();
+
+            internal override void SetHidden(HostInstance instance, bool hidden)
+            {
+                _log.Add(hidden ? "Hide" : "Show");
+                _inner.SetHidden(instance, hidden);
+            }
+
+            internal override void Disappear(HostInstance instance)
+            {
+                _log.Add("Disappear");
+                _inner.Disappear(instance);
+            }
+
+            internal override void Reappear(List<HostInstance> roots)
+            {
+                _log.Add("Reappear");
+                _inner.Reappear(roots);
+            }
+
+            internal override Action? AttachRef(HostInstance instance, Delegate callback)
+            {
+                _log.Add("AttachRef");
+                return _inner.AttachRef(instance, callback);
             }
 
             internal override void PrepareLayoutRead(HostInstance instance)
@@ -81,13 +172,44 @@ namespace Velvet.Tests
 
             public override void Dispose() => _inner.Dispose();
 
-            internal override HostInstance ParentOf(HostInstance instance) => _inner.ParentOf(instance);
+            internal override HostRows Rows => _inner.Rows;
 
-            internal override ComponentFiber? OwnerOf(HostInstance instance) => _inner.OwnerOf(instance);
+            internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
+
+            internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _inner.CreateInstance(node, owner);
+
+            internal override HostInstance FinishCreate(in HostUpdate made) => _inner.FinishCreate(made);
+
+            internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
+                => _inner.PrepareUpdate(instance, oldNode, newNode);
+
+            internal override void EnterChildren(in HostUpdate update) => _inner.EnterChildren(update);
+
+            internal override void ExitChildren(in HostUpdate update) => _inner.ExitChildren(update);
+
+            internal override void ChildrenReconciled(in HostUpdate update) => _inner.ChildrenReconciled(update);
+
+            internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step) => _inner.CommitUpdate(update, step);
 
             internal override void EnterRender() => _inner.EnterRender();
 
             internal override void ExitRender() => _inner.ExitRender();
+
+            internal override HostInstance FindPortalTarget(HostInstance anchor, VNode portal)
+                => _inner.FindPortalTarget(anchor, portal);
+
+            internal override HostInstance OpenPortal(HostInstance anchor, VNode portal, HostInstance found, HostInstance near)
+                => _inner.OpenPortal(anchor, portal, found, near);
+
+            internal override void SetHidden(HostInstance instance, bool hidden) => _inner.SetHidden(instance, hidden);
+
+            internal override void Disappear(HostInstance instance) => _inner.Disappear(instance);
+
+            internal override void Reappear(List<HostInstance> roots) => _inner.Reappear(roots);
+
+            internal override Action? AttachRef(HostInstance instance, Delegate callback) => _inner.AttachRef(instance, callback);
 
             internal override void PrepareLayoutRead(HostInstance instance) => throw new InvalidOperationException("measure");
 
@@ -182,6 +304,82 @@ namespace Velvet.Tests
                 + "RenderCommitted"));
         }
 
+        [Component]
+        private static VNode NamedInNamed()
+        {
+            var (count, _) = EventLog.UseState("Count", 0);
+            return V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "count:" + count) });
+        }
+
+        // Committing the tail ahead of AfterChildren in RecordedUpdate reddens it.
+        [Test]
+        public void Given_AnElementInsideAnother_When_BothAreUpdated_Then_TheHostPreparesInTheWalkAndWritesBehindIt()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(NamedInNamed)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Count").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.StartWith(
+                "EnterRender Prepare:outer EnterChildren:outer Prepare:inner EnterChildren:inner ExitChildren:inner "
+                + "ChildrenReconciled:inner ExitChildren:outer ChildrenReconciled:outer ExitRender BeforeWrites "
+                + "BeforeChildren:outer BeforeChildren:inner AfterChildren:inner Tail:inner AfterChildren:outer Tail:outer "
+                + "WritesApplied"));
+        }
+
+        // Calling ChildrenReconciled behind UpdateAfterChildren in NodePatchWalk.PatchElement reddens it.
+        [Test]
+        public void Given_AnElementPatchedOutsideAPass_When_TheHostWritesItAsTheWalkRuns_Then_TheWrapperIsSettledAheadOfItsClassesAndTheTailComesLast()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var reconciler = new Reconciler();
+            var bridge = (IReconcilerBridge)reconciler;
+            var before = V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "before") });
+            var element = bridge.CreateElementForController(before);
+            var host = reconciler.Context.HostConfig;
+            reconciler.Context.HostConfig = new RecordingHost(host, log);
+
+            // Act
+            bridge.PatchNodeForController(element, before,
+                V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "after") }));
+            reconciler.Context.HostConfig = host;
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "Prepare:outer BeforeChildren:outer EnterChildren:outer Prepare:inner BeforeChildren:inner EnterChildren:inner "
+                + "ExitChildren:inner ChildrenReconciled:inner AfterChildren:inner Tail:inner ExitChildren:outer "
+                + "ChildrenReconciled:outer AfterChildren:outer Tail:outer"));
+        }
+
+        // Finishing the instance ahead of RenderInto in NodeCreateWalk.CreateElement reddens it.
+        [Test]
+        public void Given_AnElementInsideAnother_When_TheyAreCreated_Then_TheHostFinishesEachBehindItsChildren()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var reconciler = new Reconciler();
+            var bridge = (IReconcilerBridge)reconciler;
+            var host = reconciler.Context.HostConfig;
+            reconciler.Context.HostConfig = new RecordingHost(host, log);
+
+            // Act
+            bridge.CreateElementForController(
+                V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner") }));
+            reconciler.Context.HostConfig = host;
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "Create:outer EnterChildren:outer Create:inner Finish:inner ExitChildren:outer Finish:outer"));
+        }
+
         // Dropping the rethrow of what WritesApplied threw reddens it.
         [Test]
         public void Given_AHostThatThrowsAtWritesApplied_When_ThePassEnds_Then_ItSkipsToTheEndOfThePass()
@@ -245,7 +443,194 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(log.ToString(), Does.Contain("BeforeWrites RevealsDone WritesApplied"));
+            Assert.That(log.ToString(), Does.Contain("RevealsDone WritesApplied"));
+        }
+
+        // Dropping the SetHidden call in HiddenInstances.HideHeld reddens it.
+        [Test]
+        public void Given_ASuspenseShowingItsChildren_When_OneOfThemSuspends_Then_TheHostHidesItOnceTheWritesBegin()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(SuspenseHost, new Gate())));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Block").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("BeforeWrites Disappear Hide"));
+        }
+
+        // Attaching the ref ahead of LayoutReads.Prepare in ReconcilerContext.SetRefUp reddens it.
+        [Test]
+        public void Given_AComponentWithACallbackRef_When_ACommitAttachesIt_Then_TheHostLaysOutAheadOfIt()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(RefPerCount)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Count").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("LayoutEffectsNext PrepareLayoutRead AttachRef LayoutEffectsDone"));
+        }
+
+        [Component]
+        private static VNode Shown(int count) => V.Label(text: "shown:" + count);
+
+        private static readonly Func<VisualElement, Action?> s_attach = static _ => static () => { };
+
+        [Component]
+        private static VNode TwoActivities()
+        {
+            var (hides, _) = EventLog.UseState("Hides", 0);
+            var mode = hides > 0 ? ActivityMode.Hidden : ActivityMode.Visible;
+            return V.Fragment(new VNode[]
+            {
+                V.Activity(mode, new VNode?[] { V.Label(text: "first", refCallback: s_attach) }),
+                V.Component(Shown, hides),
+                V.Activity(mode, new VNode?[] { V.Label(text: "last") }),
+            });
+        }
+
+        // Announcing the step at each place the walk hides something reddens it.
+        [Test]
+        public void Given_AComponentBetweenTwoActivities_When_OneUpdateRendersItAndHidesBoth_Then_TheHostHearsOfTheRevealsOnce()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(TwoActivities)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Hides").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.Contain("BeforeWrites Disappear Hide Disappear Hide RevealsDone WritesApplied"));
+        }
+
+        private static string Only(EventLog log, params string[] steps)
+            => string.Join(" ", log.ToString().Split(' ').Where(steps.Contains));
+
+        // Dropping the Reappear call in SuspenseOffscreenCommit.Show reddens it, and so does calling it for each element.
+        [Test]
+        public void Given_TwoHiddenActivities_When_OneUpdateShowsBoth_Then_TheHostHearsOfBothOnceBothAreShown()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(TwoActivities)));
+            mounted.DrainForTest();
+            log.Setter<int>("Hides").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Hides").Invoke(0);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(Only(log, "Show", "Reappear", "AttachRef"), Is.EqualTo("Show Show Reappear AttachRef"));
+        }
+
+        // Leaving the instance in HiddenInstances' s_hidden as Reveal shows it reddens it.
+        [Test]
+        public void Given_TwoActivitiesHiddenAndShown_When_TheyAreHiddenAgain_Then_TheHostHidesBothAgain()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(TwoActivities)));
+            mounted.DrainForTest();
+            foreach (var hides in new[] { 1, 0 })
+            {
+                log.Setter<int>("Hides").Invoke(hides);
+                mounted.GetSchedulerForTest().DrainImmediateForTest();
+            }
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Hides").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString().Split(' ').Count(static step => step == "Hide"), Is.EqualTo(2));
+        }
+
+        [Component]
+        private static VNode LayerInLayer()
+        {
+            var (opens, _) = EventLog.UseState("Opens", 0);
+            return V.Div(children: new VNode?[]
+            {
+                opens == 0 ? null : V.Portal(UILayer.Overlay, children: new VNode?[]
+                {
+                    V.Div(children: new VNode?[] { V.Portal(UILayer.Topmost, children: new VNode?[] { V.Label(text: "inner") }) }),
+                }),
+            });
+        }
+
+        private static VisualElement TopOf(HostInstance instance)
+        {
+            var top = (VisualElement)instance.Value!;
+            while (top.hierarchy.parent is { } above) top = above;
+            return top;
+        }
+
+        // Handing over no instance near the anchor in ChildReconciler.DestinationOf reddens it.
+        [Test]
+        public void Given_ALayerPortalInsideAnother_When_BothMount_Then_TheInnerOneIsOpenedNearAnInstanceOnTheSurfaceOfTheOuter()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(LayerInLayer)));
+            mounted.DrainForTest();
+            var host = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            ContextOf(mounted).HostConfig = host;
+
+            // Act
+            log.Setter<int>("Opens").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(TopOf(host.Opened[1].Near), Is.SameAs(TopOf(host.Opened[0].Opened)));
+        }
+
+        [Component]
+        private static VNode PortalOnAnId()
+            => V.Div(children: new VNode?[] { V.Portal("host-step-target", children: new VNode?[] { V.Label(text: "row") }) });
+
+        // Opening the target in the walk in PortalWalk.MoveOnto reddens it.
+        [Test]
+        public void Given_APortalOnAnId_When_TheIdIsRegisteredForAnotherElement_Then_TheHostOpensThatOneAmongTheWrites()
+        {
+            // Arrange
+            var log = new EventLog();
+            FiberPortalRegistry.Register("host-step-target", new VisualElement());
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(PortalOnAnId)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            FiberPortalRegistry.Register("host-step-target", new VisualElement());
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            FiberPortalRegistry.Unregister("host-step-target");
+
+            // Assert
+            Assert.That(Only(log, "BeforeWrites", "OpenPortal", "WritesApplied"), Is.EqualTo("BeforeWrites OpenPortal WritesApplied"));
         }
 
         // Dropping the catch around PrepareLayoutRead for a fiber in LayoutReads reddens it.

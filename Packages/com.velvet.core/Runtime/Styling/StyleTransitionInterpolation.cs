@@ -714,26 +714,55 @@ namespace Velvet
                 }
                 Reading(() =>
                 {
-                    var system = SystemOf(_element);
-                    if (system == null)
+                    foreach (var (entry, running, index) in RunningNow())
                     {
-                        return;
-                    }
-                    var byProperty = (IDictionary)s_valuesByProperty!.GetValue(system)!;
-                    foreach (DictionaryEntry pair in byProperty)
-                    {
-                        var set = !_ids.Contains(pair.Key) || pair.Value == null ? null : Set.Of(pair.Value);
-                        if (set?.Current == null)
-                        {
-                            continue;
-                        }
-                        var entry = new Entry(_element, system, pair.Value, pair.Key, set);
-                        if (entry.TryLocate(out var running, out var index))
-                        {
-                            Pin(entry, running, index, seeded, (double)s_systemTime!.GetValue(system)!);
-                        }
+                        Pin(entry, running, index, seeded, (double)s_systemTime!.GetValue(entry.AnimationSystem)!);
                     }
                 });
+            }
+
+            private IEnumerable<(Entry Entry, object Running, int Index)> RunningNow()
+            {
+                var system = SystemOf(_element);
+                if (system == null)
+                {
+                    yield break;
+                }
+                var byProperty = (IDictionary)s_valuesByProperty!.GetValue(system)!;
+                foreach (DictionaryEntry pair in byProperty)
+                {
+                    var set = !_ids.Contains(pair.Key) || pair.Value == null ? null : Set.Of(pair.Value);
+                    if (set?.Current == null)
+                    {
+                        continue;
+                    }
+                    var entry = new Entry(_element, system, pair.Value, pair.Key, set);
+                    if (entry.TryLocate(out var running, out var index))
+                    {
+                        yield return (entry, running, index);
+                    }
+                }
+            }
+
+            /// <summary>
+            /// Has a change back to where a transition running now started run for its whole duration, as motion.dev plays
+            /// a value back, in place of the part of it CSS gives a reversal.
+            /// </summary>
+            public void EndReversals()
+                => Reading(() =>
+                {
+                    foreach (var (entry, running, index) in RunningNow())
+                    {
+                        EndReversal(entry.Set, running, index);
+                    }
+                });
+
+            private static void EndReversal(Set set, object running, int index)
+            {
+                var styles = (Array)set.Styles.GetValue(running)!;
+                var style = styles.GetValue(index)!;
+                set.ReversingStart.SetValue(style, set.End.GetValue(style));
+                styles.SetValue(style, index);
             }
 
             private void Pin(Entry entry, object running, int index, bool started, double now)
@@ -833,8 +862,8 @@ namespace Velvet
                     if (s_propertyId?.GetValue(property) is not { } id) return;
                     if (!_records.TryGetValue(id, out var record)) return;
                     if (!record.Entry.TryLocate(out var running, out var index)) return;
-                    if (!StyleFilterTransitionDriver.TryFindTransition(_element, property.ToString(), null,
-                        out var durationMs, out var delayMs, out var easing))
+                    if (!StyleFilterTransitionDriver.TryFindTransition(_element, property.ToString(),
+                        MotionNativeTransitionGuard.ShorthandNamed(_element, property), out var durationMs, out var delayMs, out var easing))
                     {
                         return;
                     }
@@ -854,10 +883,7 @@ namespace Velvet
                     set.StartTime.SetValue(timing, now + delayMs / 1000.0);
                     timings.SetValue(timing, index);
                     // No later change is the reversal of a run that has not been to the end it now has.
-                    var styles = (Array)set.Styles.GetValue(running)!;
-                    var style = styles.GetValue(index)!;
-                    set.ReversingStart.SetValue(style, set.End.GetValue(style));
-                    styles.SetValue(style, index);
+                    EndReversal(set, running, index);
                     _records.Remove(id);
                     if (Interpolates(property) || StyleFontTransition.Handles(property)) Take(_element, property);
                 });

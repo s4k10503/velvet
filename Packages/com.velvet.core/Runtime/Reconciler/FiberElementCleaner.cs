@@ -18,22 +18,16 @@ namespace Velvet
         }
 
         // `plan` is the deletion that took the element down ahead of its removal, where one did.
-        public void RemoveElement(VisualElement parent, int index, DeletionPlan? plan = null,
+        public void RemoveElement(VisualElement parent, VisualElement element, DeletionPlan? plan = null,
             long turn = ReconcilePass.NoPlace)
         {
-            var element = ChildListWrites.ElementAtPhysical(parent, index);
-            if (element == null)
-            {
-                return;
-            }
-
             var poolable = plan?.PoolableOf(element.AsInstance()).ElementOrNull() ?? PoolableOccupantOf(element);
             // A walk whose pass can still be discarded takes nothing down: the teardown is recorded ahead of the
             // removal, and a discard drops both.
             if (ChildListWrites.Undoable)
             {
                 MarkFibersLeaving(element);
-                ChildListWrites.RecordTeardownAt(new TurnTeardown(this, element, poolable, plan), parent, turn);
+                ChildListWrites.RecordTeardownAt(new TurnTeardown(this, element, poolable, plan), parent.AsInstance(), turn);
                 RemoveCleaned(parent, element);
                 return;
             }
@@ -78,8 +72,8 @@ namespace Velvet
         internal void TakeOutTornDown(VisualElement row, bool observedWithin)
         {
             ExceptionDispatchInfo? first = null;
-            var ordered = observedWithin || _ctx.PendingZLayerDeadReals.Count > 0 || _ctx.ZLayerPlaceholders.Count > 0;
-            if (ChildListWrites.RemoveTornDown(row, ordered, ref first))
+            var ordered = observedWithin || _ctx.PendingZLayerDeadReals.Count > 0 || _ctx.Host.Occupants.ZLayerPlaceholders.Count > 0;
+            if (_ctx.ChildLists.RemoveTornDown(row.AsInstance(), ordered, ref first))
             {
                 ReleaseRetiredZLayerReals(static (cleaner, real, poolable) => cleaner.ReturnOccupantToPool(real, poolable), ref first);
             }
@@ -130,7 +124,7 @@ namespace Velvet
         // structural wrapper, and the wrapper — not the widget — is the slot's element. Must run
         // BEFORE CleanupElement, which consumes the wrapper map entry.
         internal VisualElement PoolableOccupantOf(VisualElement element)
-            => _ctx.WrapperToInnerMap.TryGetValue(element, out var inner) ? inner : element;
+            => _ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var inner) ? inner : element;
 
         // Reclaims the slot's poolable occupant after cleanup. An open pass keeps the element until FinishPass has
         // applied its recorded writes (ReleasePendingPoolReturns), so it is reset after its removal, as it is where
@@ -152,8 +146,11 @@ namespace Velvet
             // A removal of it threw: it is neither unwrapped, which would remove its inner a second time, nor handed to a
             // pool as that removal left it.
             if (ChildListWrites.RemovalThrew(removed)) return;
+            // Other code has put it somewhere of its own.
+            if (removed.hierarchy.parent != null) return;
             if (!ReferenceEquals(poolable, removed))
             {
+                if (!ReferenceEquals(poolable.hierarchy.parent, removed)) return;
                 ChildListWrites.RemoveFromHierarchy(poolable);
             }
             ReturnToPool(poolable);
@@ -203,11 +200,11 @@ namespace Velvet
             // returns the wrapper). Detach the inner from the wrapper, then reclaim it by the rules below —
             // they release its binding-tracked resources (clip VectorImage, the wrapper-less skew + shadow
             // paint bindings, geometry callbacks, the binding dictionary entries) and either pool it or recurse.
-            if (_ctx.WrapperToInnerMap.TryGetValue(element, out var innerOfWrapper))
+            if (_ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var innerOfWrapper))
             {
                 // The factory records stacking facts on the wrapper, which the inner's cleanup below does not reach.
                 _ctx.ClearElementSideTables(element);
-                _ctx.WrapperToInnerMap.Remove(element);
+                _ctx.Host.Occupants.WrapperToInnerMap.Remove(element);
                 ChildListWrites.RemoveFromHierarchy(innerOfWrapper);
                 ReturnRolledBackOrphan(innerOfWrapper);
                 return;
@@ -427,6 +424,8 @@ namespace Velvet
         {
             DetachRef(instance);
             _ctx.StyleAnimationScheduler.CancelEnter(element, teardown: true);
+            ActivityMotions.ForgetPresetEnter(_ctx, element);
+            _ctx.MotionsInActivities.GetValueOrDefault(element)?.LetGoOfPaint();
             // Teardown-flavored: this element is being released for good (pool return / disposal), not merely
             // interrupted, so an ordinary CancelExit's reversal hand-off (which assumes the element keeps
             // living) must not run even though it can still be attached at this point — DOM detachment is the
@@ -755,7 +754,7 @@ namespace Velvet
         // Entry removal happens before target mutation to prevent double processing via CleanupDescendants recursion.
         private void CleanupPortal(VisualElement element, DeletionPlan? plan)
         {
-            _ctx.PendingHostPlaceholders.Remove(element);
+            _ctx.PendingHostPlaceholders.Remove(element.AsInstance());
             var instance = element.AsInstance();
             if (plan?.TakePortal(instance) is { } detached)
             {
@@ -784,7 +783,7 @@ namespace Velvet
             ForgetPortalPlaceholder(instance);
 
             // Read before any is cleaned: the cleanup of one row can take the rows of a Portal inside it.
-            var rows = ChildListWrites.RowsOf(portalInfo.Container);
+            var rows = _ctx.ChildLists.RowsOf(portalInfo.Container);
             foreach (var row in rows)
             {
                 var child = row.Element();
@@ -838,7 +837,7 @@ namespace Velvet
 
         // Takes a Portal's rows out of the element it is mounted into and leaves it in exactly the
         // unresolved state a Portal that mounted before its id existed carries, so
-        // FiberNodePatcher.ResolvePortalTarget's tail mounts both the same way. Called before
+        // PortalWalk.ContainerToPatch mounts both the same way. Called before
         // anything creates the replacements, which would otherwise pair with the departing children.
         internal void ReleasePortalRangeForRetarget(VisualElement placeholder)
         {
@@ -849,7 +848,7 @@ namespace Velvet
             }
             if (info.Container != null && ChildListWrites.IsRecording)
             {
-                _ctx.PendingHostPlaceholders.Remove(placeholder);
+                _ctx.PendingHostPlaceholders.Remove(instance);
                 DeletionCommit.ReleasePortalRows(_ctx, this, instance);
                 ForgetPortalPlaceholder(instance);
             }
@@ -971,13 +970,13 @@ namespace Velvet
                 if (ChildListWrites.RemovalThrewAbove(real) && DetachBegan(real)) continue;
                 try
                 {
-                    ChildListWrites.AtOnce(() => ChildListWrites.RemoveFromHierarchy(real));
+                    _ctx.ChildLists.AtOnce(() => ChildListWrites.RemoveFromHierarchy(real));
                 }
                 catch (Exception exception)
                 {
                     var filed = owner != null
                         ? ChildListWrites.FileUnderTheOwner(owner, exception)
-                        : ChildListWrites.FileUnderTheRun(_ctx.Pass, root, null, exception);
+                        : ChildListWrites.FileUnderTheRun(_ctx.Pass, root, default, exception);
                     if (!filed) first ??= ExceptionDispatchInfo.Capture(exception);
                 }
                 release(this, real, poolable);
@@ -1044,12 +1043,12 @@ namespace Velvet
         // element of RemoveElement and CleanupPortal.
         private void CleanupElementCore(VisualElement element, DeletionPlan? plan = null)
         {
-            var isWrapper = _ctx.WrapperToInnerMap.TryGetValue(element, out var innerElement);
+            var isWrapper = _ctx.Host.Occupants.WrapperToInnerMap.TryGetValue(element, out var innerElement);
             if (isWrapper)
             {
                 CleanupElementResources(innerElement);
                 CleanupDescendants(innerElement, plan: plan);
-                _ctx.WrapperToInnerMap.Remove(element);
+                _ctx.Host.Occupants.WrapperToInnerMap.Remove(element);
             }
 
             CleanupElementResources(element);

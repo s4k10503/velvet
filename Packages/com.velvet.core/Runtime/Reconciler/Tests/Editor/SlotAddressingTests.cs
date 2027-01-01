@@ -7,7 +7,7 @@ namespace Velvet.Tests
     /// Specifies where a container's rendered slots sit among its invisible children: that a slot past the last
     /// rendered child is empty at the append position ahead of a trailing invisible child, that a slot below another is
     /// found across an invisible child and a negative one is empty, and that <see cref="HostCommitQueue.InsertAtSlot"/>
-    /// puts a child where <see cref="LogicalChildSlots.ToPhysical"/> does when the container was changed without
+    /// puts a child where <see cref="ChildListWrites.ToPhysical"/> does when the container was changed without
     /// going through the row model.
     /// </summary>
     /// <remarks>
@@ -44,6 +44,14 @@ namespace Velvet.Tests
             return container;
         }
 
+        // The rows as Velvet puts them in: one other code puts in holds no slot.
+        private static VisualElement ContainerOfRows(int count)
+        {
+            var container = new VisualElement();
+            for (var i = 0; i < count; i++) ChildListWrites.Add(container, Named("r" + i));
+            return container;
+        }
+
         private static string Names(VisualElement container)
         {
             var names = new string[container.childCount];
@@ -59,26 +67,26 @@ namespace Velvet.Tests
             // Arrange — the spacer puts the append position (3) short of childCount (4).
             var container = Container(3);
             container.Add(Marked("spacer", SilhouetteBoundsSpacer.MarkerClass));
-            LogicalChildSlots.TryGetPhysical(container, 1, out _);
+            RowModelAccess.TryGetPhysical(container, 1, out _);
 
             // Act
-            var occupied = LogicalChildSlots.TryGetPhysical(container, 5, out var physical);
+            var occupied = RowModelAccess.TryGetPhysical(container, 5, out var physical);
 
             // Assert — NaN stands where the slot was reported occupied, which no physical index equals.
             Assert.That(occupied ? float.NaN : physical, Is.EqualTo(3));
         }
 
-        // GREEN_ON_BASE(characterization): the base answers a slot across an invisible child by its own walk.
+        // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
         [Test]
         public void Given_ASpacerBetweenRenderedChildren_When_ASlotBelowAnotherIsAsked_Then_ItIsFoundAcrossTheSpacer()
         {
             // Arrange — r0 r1 spacer r2 r3: slot 1 is physical 1.
-            var container = Container(4);
+            var container = ContainerOfRows(4);
             container.Insert(2, Marked("spacer", SilhouetteBoundsSpacer.MarkerClass));
-            LogicalChildSlots.TryGetPhysical(container, 3, out _);
+            RowModelAccess.TryGetPhysical(container, 3, out _);
 
             // Act
-            var found = LogicalChildSlots.TryGetPhysical(container, 1, out var physical);
+            var found = RowModelAccess.TryGetPhysical(container, 1, out var physical);
 
             // Assert — NaN stands where the slot was reported empty.
             Assert.That(found ? physical : float.NaN, Is.EqualTo(1));
@@ -90,10 +98,10 @@ namespace Velvet.Tests
         {
             // Arrange
             var container = Container(3);
-            LogicalChildSlots.TryGetPhysical(container, 2, out _);
+            RowModelAccess.TryGetPhysical(container, 2, out _);
 
             // Act
-            var occupied = LogicalChildSlots.TryGetPhysical(container, -1, out _);
+            var occupied = RowModelAccess.TryGetPhysical(container, -1, out _);
 
             // Assert
             Assert.That(occupied, Is.False);
@@ -115,11 +123,12 @@ namespace Velvet.Tests
             Assert.That(Names(container), Is.EqualTo("r0,r1,n2,n3,n4,spacer"));
         }
 
+        // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
         [Test]
         public void Given_RenderedChildrenBeyondTheSlots_When_RowsAreInsertedAtAscendingSlotsAmongThem_Then_EachLandsBeforeTheChildHoldingItsSlot()
         {
             // Arrange
-            var container = Container(4);
+            var container = ContainerOfRows(4);
 
             // Act
             Host.InsertAtSlot(container.AsInstance(), 1, Named("n1").AsInstance());
