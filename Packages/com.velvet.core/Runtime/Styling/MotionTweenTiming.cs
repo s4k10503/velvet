@@ -74,6 +74,10 @@ namespace Velvet
             Apply(element.style, hold);
         }
 
+        // Whether no play that times element began after play.
+        internal static bool IsLatest(VisualElement element, Play play)
+            => s_holds.TryGetValue(element, out var hold) && hold.Plays.Count > 0 && ReferenceEquals(hold.Plays[^1], play);
+
         // What gives play the lists it has now, and transition-property names; nothing once it has ended.
         internal static System.Action PutBack(VisualElement element, Play play, StyleList<StylePropertyName> names)
         {

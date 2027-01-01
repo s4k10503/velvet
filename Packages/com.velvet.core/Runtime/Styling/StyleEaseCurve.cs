@@ -278,6 +278,8 @@ namespace Velvet
             public List<(string Name, double StartSec)>? RunningAtListen;
             public List<(object Id, double StartSec)>? Run;
             public bool Registered;
+            // What a transition of each property named eases by over every other source (MotionFollowedValues).
+            public Dictionary<string, EaseFunction>? Followed;
 
             public bool HasEntryFor(string property)
                 => DrivenTweenTiming.LastNaming(TweenOverrides, DrivenTweenTiming.Named(property)) != null;
@@ -307,6 +309,28 @@ namespace Velvet
             binding.Layer = function;
             binding.LayerMode = mode;
             Sync(element, binding);
+        }
+
+        internal static void Follow(VisualElement element, string property, EaseFunction curve)
+        {
+            var binding = s_bindings.GetValue(element, static _ => new Binding());
+            (binding.Followed ??= new())[property] = curve;
+            Sync(element, binding);
+        }
+
+        internal static void Unfollow(VisualElement element, string property, EaseFunction curve)
+        {
+            if (!Nullable.Equals(FollowedBy(element, property), curve)) return;
+            var binding = s_bindings.GetOrCreateValue(element);
+            binding.Followed!.Remove(property);
+            Sync(element, binding);
+        }
+
+        private static EaseFunction? FollowedBy(VisualElement element, string property)
+        {
+            if (!s_bindings.TryGetValue(element, out var binding)) return null;
+            if (binding.Followed == null) return null;
+            return binding.Followed.TryGetValue(property, out var curve) ? curve : null;
         }
 
         // Whether name can give an element a timing keyword that takes a Tailwind curve: ease-in, ease-out,
@@ -390,6 +414,7 @@ namespace Velvet
         internal static Func<float, float> TakenOver(VisualElement element, string property, object id, double startSec,
             Func<float, float> curve)
         {
+            if (FollowedBy(element, property) is { } followed) return followed.Evaluate;
             if (MotionTweenTiming.PlaysCurve(element))
             {
                 return RanAtTween(element, property, startSec) ? curve
@@ -460,13 +485,14 @@ namespace Velvet
                 binding.Layer = null;
                 binding.Classed = false;
                 binding.Tweened = false;
+                binding.Followed = null;
                 Sync(element, binding);
             }
         }
 
         private static void Sync(VisualElement element, Binding binding)
         {
-            var wanted = binding.Layer.HasValue || binding.Classed || binding.Tweened;
+            var wanted = binding.Layer.HasValue || binding.Classed || binding.Tweened || binding.Followed is { Count: > 0 };
             if (wanted == binding.Registered)
             {
                 return;
@@ -502,7 +528,8 @@ namespace Velvet
                 {
                     continue;
                 }
-                var given = classes == null ? TweenCurveOf(element, name.ToString()) : null;
+                var given = FollowedBy(element, name.ToString())
+                    ?? (classes == null ? TweenCurveOf(element, name.ToString()) : null);
                 if (RunningStyleTransition.Retime(element, name,
                         given is { } curve ? _ => curve.Evaluate : classes ?? (OnWebAnimations(element, name.ToString()) ? s_engineToAcceleratedMotion : s_engineToMotion))
                     is { } run)

@@ -551,8 +551,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
 - **What a driver does not read** (`blur-*` and the other filters, `backdrop-*`, `grow`, an em letter spacing, a class only
   a project's sheet declares) moves on UI Toolkit's transition beside the driver, along the play's own curve: the
   cubic-bezier for its duration, or the spring as Framer Motion runs one on a value it cannot count, from 0 to 100 percent
-  of the way. A play that repeats, is on a playback or is on another clock (*Clocks* below), and an exit inside a
-  `PopLayout` ghost, land such a value with the pose.
+  of the way. It goes back as the play repeats in reverse, and stops, seeks and changes pace with the play's playback or
+  clock (*Clocks* below).
 - A target-only uniform scale lands instantly when the sampled x and y scale values differ. The edge
   a `divide-dashed` or `divide-dotted` divider draws is sampled as the color its dash takes.
 - **Percentage translate** (`translate-x-1/2`, `translate-x-full`, `translate-1/2`, `translate-full`, `translate-x-[50%]`)
@@ -598,8 +598,7 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   When it does, the play narrows the element's transitions: the longhands it writes come out of the list (an `all`
   or a shorthand becoming the other longhands it covers, on its own timing) and the element's other
   transitions keep running, as Framer Motion takes over only the values it animates. Off a panel the element's
-  transitions cannot be read, so none runs until the next tick reads them. A driven Tween (*Clocks*) lands
-  everything the swap changes, its other properties included, with the swap. Two overlapping plays
+  transitions cannot be read, so none runs until the next tick reads them. Two overlapping plays
   each hold their own claim, so the first to finish cannot release the second's, and the narrowing lifts as soon
   as the last one settles or is cancelled. Reach for `Tween` on the default clock, on no sequence's playback and repeating nothing, when you want the
   class's own transition to do the work instead; any other `Tween` is driven (*Clocks* below).
@@ -1030,9 +1029,7 @@ frame's worth:
   transition, which would run on the panel's time: on the tween's own duration, delay and
   `PropertyOverrides`, eased by the curve that transition runs each `Easing` on ([Named eases](#named-eases)). So it
   animates the channels *Driven channels* lists, a `StyleTransition` preset's opacity, translate and scale
-  among them. A property outside them lands with the swap where the play suspends the element's own
-  transitions, which it does while they name a property one of its channels writes (`transition-all` does);
-  transitions naming no such property, `transition-filter` among them, are left running. The play
+  among them, and moves a property outside them with the play (*What a driver does not read*). The play
   completes once its slowest `PropertyOverrides` entry has run, whether or not a channel plays that entry's property.
 - **A `layoutId` move**, the opacity a crossfade hands back as it ends, and the rotate and border radius a move
   runs on past its landing.

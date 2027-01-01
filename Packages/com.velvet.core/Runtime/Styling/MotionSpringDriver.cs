@@ -201,6 +201,8 @@ namespace Velvet
         // double, since an endless repeat adds to it for as long as the play runs.
         public MotionRepeat Repeat;
         public double ElapsedSec;
+        // Where the last entry ends that times a value following the play (MotionFollowedValues), which the play waits for.
+        public double FollowedEndSec;
 
         // The recurring tick, scheduled on the panel root. Paused (and nulled) once every channel has settled,
         // or on cancel.
@@ -575,7 +577,7 @@ namespace Velvet
         // times seekScale.
         private static bool SampleAll(VisualElement element, MotionSpringState state, float dtSec, float? seekScale)
         {
-            var settled = true;
+            var settled = state.ElapsedSec >= state.FollowedEndSec;
             if (state.Opacity != null) settled &= SampleRepeating(state, state.Opacity, dtSec, seekScale);
             if (state.TranslateX != null) settled &= SampleRepeating(state, state.TranslateX, dtSec, seekScale);
             if (state.TranslateY != null) settled &= SampleRepeating(state, state.TranslateY, dtSec, seekScale);

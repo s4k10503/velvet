@@ -489,6 +489,34 @@ namespace Velvet
             Cancel(b);
         }
 
+        // For a play whose progress curve gives. One cut short leaves the value to the play that takes over, which has it held
+        // or started on by the next tick, and lands it where none does.
+        internal static void EndFollowing(VisualElement element, EaseFunction curve, bool landed)
+        {
+            if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (!Follows(b, curve)) return;
+            if (landed || element.panel == null)
+            {
+                Settle(element, b);
+                return;
+            }
+            PanelHostContent.TreeOf(element)!.schedule.Execute(() =>
+            {
+                if (Follows(b, curve) && b.Clock is not MotionClock.Stopped) Settle(element, b);
+            });
+        }
+
+        internal static void StepFollowing(VisualElement element, EaseFunction curve)
+        {
+            if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (!Follows(b, curve)) return;
+            if (element.panel == null || b.Clock is MotionClock.Stopped) return;
+            ApplyFrame(element, b, Progress(b));
+        }
+
+        private static bool Follows(StyleFilterTransitionBinding b, EaseFunction curve)
+            => b.Scheduled != null && Nullable.Equals(b.Curve, curve);
+
         // Pauses + drops the tick, keeping the binding registered (idle). Used when a change resolves to an
         // instant write (off-panel / zero-duration / not the tween's to run / non-interpolable) and by Detach.
         private static void Cancel(StyleFilterTransitionBinding b)

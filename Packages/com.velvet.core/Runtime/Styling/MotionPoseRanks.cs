@@ -35,6 +35,12 @@ namespace Velvet
                 if (s_ranks.TryGetValue(element, out var left)) Rank(ctx, element, left, Array.Empty<string>());
                 return;
             }
+            Note(ctx, element, node, classes);
+        }
+
+        // Apart from Written, as MotionPoseSheets.NotePose is from PoseWritten.
+        private static void Note(ReconcilerContext ctx, VisualElement element, MotionNode node, string[] classes)
+        {
             classes = StyleThemeTokens.Decide(classes);
             var own = StyleThemeTokens.Decide(node.ClassNames ?? Array.Empty<string>());
             var resting = StyleThemeTokens.Decide(ctx.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>());

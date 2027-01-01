@@ -81,6 +81,12 @@ namespace Velvet.Tests
             internal override bool StepsOnPanelTime => true;
         }
 
+        // A clock of an application's own, at half the panel's pace.
+        private sealed class HalfPaceClock : MotionClock
+        {
+            public override double NowSec => UseFrameFakeClockHost.Ms / 2000.0;
+        }
+
         private static VNode Child(string key, string label)
             => s_poses == null
                 ? V.Motion(key: key, name: key, transition: s_transition)
@@ -159,7 +165,7 @@ namespace Velvet.Tests
             ForcePanelUpdate(Panel);
         }
 
-        private void Mount(Func<VNode> component)
+        private void Mount(Func<VNode> component, MotionClock clock = null)
         {
             UseFrameFakeClockHost.Reset();
             EditorPanelTestHelpers.SetPanelTimeFunction(Panel, UseFrameFakeClockHost.ReadFakeClock);
@@ -167,7 +173,7 @@ namespace Velvet.Tests
             MotionClock.RetainMount();
             _retained = true;
             _mounted = V.Mount(_window.rootVisualElement, V.Component(component, key: "root"),
-                new MountOptions { MotionClock = new PanelClock() });
+                new MountOptions { MotionClock = clock ?? new PanelClock() });
         }
 
         private VisualElement Second => _window.rootVisualElement.Q("b");
@@ -3425,6 +3431,202 @@ namespace Velvet.Tests
             // Assert — NaN where the parent has not begun.
             var parent = _window.rootVisualElement.Q("app-parent");
             Assert.That(Blur(parent) > 0.5f ? Second.resolvedStyle.opacity : float.NaN, Is.EqualTo(0f));
+        }
+
+        // Exit's transition, run twice, the second time back.
+        private static StyleTransitionConfig Returning(TransitionType type)
+            => new()
+            {
+                Type = type, DurationSec = 1f, Easing = EasingMode.Linear, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+                Repeat = 1f, RepeatType = TransitionRepeatType.Mirror,
+            };
+
+        // The second child, a frame into its enter between two poses that name a value and its opacity.
+        private VisualElement EnteringBetween((string Before, string After) ends, StyleTransitionConfig transition,
+            MotionClock clock = null)
+        {
+            (s_staggerSec, s_transition) = (0f, transition);
+            s_poses = Poses("opacity-0 " + ends.Before, "opacity-100 " + ends.After, "");
+            Mount(Toggler, clock);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            return Second;
+        }
+
+        [Test]
+        public void Given_APoseWithAValueNoDriverReads_When_ARepeatingPlayIsOnItsWayBack_Then_TheValueIsWhereTheOpacityIs(
+            [Values] TransitionType type,
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing, Undriven.GrowByItsShorthand)] Undriven value)
+        {
+            // Arrange
+            var element = EnteringBetween(EndsOf(value), Returning(type));
+
+            // Act
+            var (arrived, reached) = (false, float.NaN);
+            for (var i = 0; i < 150 && float.IsNaN(reached); i++)
+            {
+                Frame(20);
+                arrived |= element.resolvedStyle.opacity > 0.97f;
+                if (arrived) reached = PartWay(element.resolvedStyle.opacity);
+            }
+
+            // Assert — NaN where the opacity never came back part way.
+            Assert.That(WayOf(element, value) - reached, Is.EqualTo(0f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_APoseWithAValueNoDriverReads_When_ThePlayIsOnAClockAtHalfPace_Then_TheValueIsWhereTheOpacityIs(
+            [Values] TransitionType type,
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
+        {
+            // Arrange
+            var element = EnteringBetween(EndsOf(value), Exit(type), new HalfPaceClock());
+
+            // Act
+            Frame(type == TransitionType.Spring ? 240 : 1000);
+
+            // Assert — NaN where the opacity is not part way.
+            Assert.That(WayOf(element, value) - PartWay(element.resolvedStyle.opacity), Is.EqualTo(0f).Within(0.05f));
+        }
+
+        // The second child at rest at a pose it is then played to again on a playback at half pace, from one naming before.
+        private (VisualElement Element, MotionPlayback Playback) OnAPlayback(Undriven value, StyleTransitionConfig config)
+        {
+            var (before, after) = EndsOf(value);
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 " + after, ""));
+            MountAtRest(Toggler);
+            var (element, playback) = (Second, new MotionPlayback { Rate = 0.5f });
+            _mounted.Root.Reconciler.Context.StyleAnimationScheduler.PlayVariantEnter(element, new[] { "opacity-0", before },
+                new[] { "opacity-100", after }, config, playback: playback);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            return (element, playback);
+        }
+
+        [Test]
+        public void Given_APoseWithAValueNoDriverReads_When_ItsPlaybackIsPausedPartWay_Then_TheValueStopsWhereTheOpacityDoes(
+            [Values] TransitionType type,
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
+        {
+            // Arrange
+            var (element, playback) = OnAPlayback(value, Exit(type));
+
+            // Act
+            Frame(type == TransitionType.Spring ? 240 : 1000);
+            playback.IsPaused = true;
+            Frame(700);
+
+            // Assert — NaN where the opacity is not part way.
+            Assert.That(WayOf(element, value) - PartWay(element.resolvedStyle.opacity), Is.EqualTo(0f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AFilterOnATransitionOfItsOwn_When_ThePlayIsOnAPlaybackAtHalfPace_Then_TheFilterKeepsItsOwnDurationAtThatPace(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var config = new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 4f, Easing = EasingMode.Linear,
+                PropertyOverrides = new[] { new StylePropertyTransition("filter", durationSec: 1f, easing: EasingMode.Linear) },
+            };
+            var (element, _) = OnAPlayback(Undriven.Blur, config);
+
+            // Act
+            Frame(1000);
+
+            // Assert
+            Assert.That(WayOf(element, Undriven.Blur), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_APopLayoutGhost_When_ASpringOrABezierTakesItToAValueNoDriverReads_Then_TheValueKeepsUpWithTheOpacity(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
+        {
+            // Arrange
+            var (before, after) = EndsOf(value);
+            (s_mode, s_staggerSec) = (AnimatePresenceMode.PopLayout, 0f);
+            s_poses = Poses("opacity-100 " + before, "opacity-100 " + before, "opacity-0 " + after, Exit(type));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(type == TransitionType.Spring ? 120 : 500);
+
+            // Assert — NaN where the opacity is not part way.
+            Assert.That(WayOf(element, value) - PartWay(1f - element.resolvedStyle.opacity), Is.EqualTo(0f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_ARepeatingPlayPartWay_When_ALabelTakesAValueNoDriverReadsBack_Then_ItGoesBackFromWhereItWasInTheNewTime(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type, [Values] bool repeatsAgain,
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
+        {
+            // Arrange
+            var ends = EndsOf(value);
+            var element = EnteringBetween(ends, Returning(type));
+            s_poses["third"] = new MotionVariant("opacity-0 " + ends.Before, repeatsAgain ? Returning(type) : Exit(type));
+            Frame(FrameMs);
+            Frame(500);
+            var reached = PartWay(WayOf(element, value));
+
+            // Act
+            SetLabel("third");
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(WayOf(element, value) / reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AParentWhosePoseMovesOnlyAFilterTwice_When_TheFirstPassHasRun_Then_ItsChildrenStillWait(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            s_parentThird = "blur-[8px]";
+            s_parentTransition = new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f, Repeat = 1f,
+                When = TransitionWhen.BeforeChildren,
+            };
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["hidden"] = "opacity-0", ["visible"] = "opacity-0", ["third"] = "opacity-100",
+            };
+            Mount(Labelled);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+
+            // Act
+            SetLabel("third");
+            Frame(FrameMs);
+            Frame(1000);
+            Frame(300);
+
+            // Assert — NaN where the parent is not in its second pass.
+            var parent = _window.rootVisualElement.Q("app-parent");
+            Assert.That(Blur(parent) > 0.5f ? Second.resolvedStyle.opacity : float.NaN, Is.EqualTo(0f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes no transition list for such a value. Drop the restore at the end of
+        // MotionFollowedValues.Release and this reddens: the names stay inline.
+        [Test]
+        public void Given_ARepeatingPlayToAValueNoDriverReads_When_ItHasEnded_Then_NoTransitionListIsLeftInline()
+        {
+            // Arrange
+            var element = EnteringBetween(EndsOf(Undriven.LetterSpacing), Driven(TransitionType.Bezier));
+
+            // Act
+            Frame(1500);
+            Frame(1500);
+
+            // Assert
+            Assert.That(element.style.transitionProperty.keyword + " at " + element.resolvedStyle.letterSpacing,
+                Is.EqualTo(StyleKeyword.Null + " at 10"));
         }
 
         // GREEN_ON_BASE(characterization): the base's spring exit, which leaves the blur to land, lasts as long. Have

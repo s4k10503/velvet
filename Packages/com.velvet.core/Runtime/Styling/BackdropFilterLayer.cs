@@ -206,6 +206,30 @@ namespace Velvet
             }
         }
 
+        // StyleFilterTransitionDriver.EndFollowing's counterpart. The next tick ends it, and what waits for a transition to none
+        // with it.
+        internal void EndFollowing(EaseFunction curve, bool landed)
+        {
+            if (!Follows(curve)) return;
+            if (landed || _element.panel == null)
+            {
+                End(_transition!);
+                return;
+            }
+            PanelHostContent.TreeOf(_element)!.schedule.Execute(() =>
+            {
+                if (Follows(curve) && _transition!.Clock is not MotionClock.Stopped) End(_transition);
+            });
+        }
+
+        private void End(BackdropTransition transition)
+        {
+            (transition.DurationSec, transition.DelaySec) = (0f, -1f);
+            _poll.RunAgain();
+        }
+
+        private bool Follows(EaseFunction curve) => _transition != null && Nullable.Equals(_transition.Curve, curve);
+
         // Runs what waited for a transition to none, and says whether it did: the layer is off the tree from there.
         private bool SettledToNone(BackdropBinding binding)
         {

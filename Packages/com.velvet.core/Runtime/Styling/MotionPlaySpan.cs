@@ -19,6 +19,11 @@ namespace Velvet
                     : System.Math.Max(0f, config.DelaySec
                         + StylePropertyTransition.EarliestAfterSec(config.PropertyOverrides, config.DelaySec));
 
+        // HeldBy of values that follow a driven play (MotionFollowedValues) alone.
+        internal static double FollowedSec(StyleTransitionConfig config, MotionBesideCurve.Values values)
+            => config.DelaySec + TransitionsEndSec(config, values,
+                (float)Of(config, new MotionSpringClassParser.SpringPlan { Paint = MotionFollowedValues.Measured }));
+
         internal static bool SameClasses(string[]? a, string[]? b)
             => new System.Collections.Generic.HashSet<string>(a ?? System.Array.Empty<string>()).SetEquals(b ?? System.Array.Empty<string>());
 
