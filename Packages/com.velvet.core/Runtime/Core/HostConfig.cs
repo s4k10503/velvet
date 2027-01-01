@@ -104,8 +104,8 @@ namespace Velvet
         // in or is. Its owner is in a hidden V.Activity (HiddenActivities.Hide) or behind a fallback.
         internal virtual void Disappear(HostInstance instance) { }
 
-        // In the commit, behind SetHidden and the refs of every instance a walk showed, which roots holds. One of them can
-        // be below another, and what is below them can still be hidden.
+        // In the commit, behind SetHidden for every instance a walk showed, which roots holds, and ahead of AttachRef for
+        // those whose refs come back. One of them can be below another, and what is below them can still be hidden.
         internal virtual void Reappear(List<HostInstance> roots) { }
 
         // In the commit, behind the layout cleanups and ref detaches below instance for a hide, and ahead of the refs coming
