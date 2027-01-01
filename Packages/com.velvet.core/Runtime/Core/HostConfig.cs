@@ -90,6 +90,41 @@ namespace Velvet
         // A component takes what it throws.
         internal abstract void CommitUpdate(in HostUpdate update, HostUpdateStep step);
 
+        // In the render: whether the walk has to update an instance whose node is the very one it was last updated with.
+        internal virtual bool UpdatesForTheSameNode(HostInstance instance) => false;
+
+        // Ahead of a walk that puts container's rows in and takes them out by index, and again where a parked one resumes.
+        // container can be one At can name.
+        internal virtual void BeforeRows(HostInstance container) { }
+
+        // Around the walk of what is rendered into container, which can be one At can name. ExitRows follows, also where
+        // the walk throws, where this answered true.
+        internal virtual bool EnterRows(HostInstance container) => false;
+
+        internal virtual void ExitRows() { }
+
+        // In the commit, ahead of the first row a mounted Portal puts into target.
+        internal virtual void BeforeFirstPortalRow(HostInstance target) { }
+
+        // For a container whose rows are reconciled where HostStep.PassEnding does not name it, or not in this pass yet.
+        // container can be one At can name.
+        internal virtual void RowsReconciled(HostInstance container) { }
+
+        // In the commit, for an instance the host made to keep it somewhere else than in row, the row that FinishCreate
+        // returned for it: row is in its parent's child list now.
+        internal virtual void PlaceKept(HostInstance row, HostInstance kept) { }
+
+        // In the render: how much the host has queued for the commit. A mark is taken where a part of the render starts that
+        // can be given up alone. Marks nest, and are cut to newest first.
+        internal virtual int Mark() => 0;
+
+        // Drops what was queued since mark was taken, and all that was queued for one of created, which the part given up
+        // made. They are released behind this.
+        internal virtual void CutTo(int mark, HashSet<HostInstance> created) { }
+
+        // As CutTo, for all that the render queued.
+        internal virtual void DropQueued() { }
+
         // Behind the writes to parent's rows, once for each walk of them. Not asked for where FollowsRows is false.
         internal virtual void CommitChildren(HostInstance parent) { }
 
@@ -244,5 +279,31 @@ namespace Velvet
         }
 
         public void Dispose() => _host?.ExitRender();
+    }
+
+    // For a using statement.
+    internal readonly struct RowsBracket : IDisposable
+    {
+        private readonly HostConfig? _entered;
+
+        internal RowsBracket(HostConfig host, HostInstance container) => _entered = host.EnterRows(container) ? host : null;
+
+        public void Dispose() => _entered?.ExitRows();
+    }
+
+    // An instance the host keeps somewhere else than in the row it made for it, from its creation until the commit has the
+    // row in place (HostConfig.PlaceKept).
+    internal sealed class KeptPlacement
+    {
+        internal HostInstance Instance { get; init; }
+
+        // The component that rendered the instance, which a wave files the placement's error under, and the Portal whose
+        // children it was created among (ComponentBoundarySearch.PlacementSearchStart).
+        internal ComponentFiber? Owner { get; init; }
+        internal HostInstance Portal { get; init; }
+
+        // Where the wave meets the placement (ReconcilePass.PlaceBehindRecorded), NoPlace where no wave recorded the
+        // instance.
+        internal long Place { get; set; } = ReconcilePass.NoPlace;
     }
 }

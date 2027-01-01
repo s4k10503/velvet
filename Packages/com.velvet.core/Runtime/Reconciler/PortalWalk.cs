@@ -128,10 +128,7 @@ namespace Velvet
             var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
             try
             {
-                if (_ctx.ChildLists.HostOf(container.AsInstance()).ElementOrNull() is { } target)
-                {
-                    PointerEventsScope.NoteReconciledInto(_ctx, target);
-                }
+                _ctx.HostConfig.RowsReconciled(_ctx.ChildLists.HostOf(container.AsInstance()));
                 _host.ReconcileChildren(container.AsInstance(), oldChildren, newChildren);
                 if (declaringFiber != null) StampNewTopLevelChildren(placeholder, declaringFiber, appendedFrom, newChildren);
             }

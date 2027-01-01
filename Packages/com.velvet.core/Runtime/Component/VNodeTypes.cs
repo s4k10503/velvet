@@ -346,9 +346,13 @@ namespace Velvet
         /// </summary>
         public bool IsErrorBoundary { get; init; }
 
-        // reusedAsIs: the component was there, and did not render.
-        internal ComponentFiber Mount(ComponentRegistry registry, VisualElement wrapper, out bool reusedAsIs)
-            => registry.GetOrCreate(this, wrapper.AsInstance(), out reusedAsIs);
+        // Called in the walk while the Providers around wrapper are on the ComponentContextStack, which UseContext reads
+        // live. An isolated render of the component later rebuilds them (FiberContextSpine).
+        internal void MountIn(HostInstance wrapper, ReconcilerContext ctx)
+        {
+            var fiber = ctx.ComponentRegistry.GetOrCreate(this, wrapper, out var reusedAsIs);
+            if (reusedAsIs && ctx.PatchesEveryNode) FiberRenderer.WalkCommittedOutput(fiber);
+        }
     }
 
     /// <summary>

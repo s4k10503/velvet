@@ -5,23 +5,6 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Internal-only carrier that shuttles a fully-built relocated element through the EXISTING
-    // ReconcilerContext.PendingPortalMounts queue, so it joins its parent where a Portal mount
-    // resolves (ChildReconciler.PlacePortalMounts). Never appears in an actual VNode tree:
-    // FiberNodeFactory synthesizes and enqueues it, so RequiresInlineExpansion / CanPatch / ExpandInlineRecursive
-    // never see it.
-    internal sealed class ZLayerMountNode : VNode
-    {
-        public VisualElement Real = null!;
-        // The component that rendered the element, which a wave files the placement's error under, and the Portal whose
-        // children it was created among (ComponentBoundarySearch.PlacementSearchStart).
-        public ComponentFiber? Owner;
-        public VisualElement? Portal;
-        // Where the wave meets the placement (ReconcilePass.PlaceBehindRecorded), NoPlace where no wave recorded the
-        // element.
-        public long Place = ReconcilePass.NoPlace;
-    }
-
     // Brings CSS's paint order among siblings — z-index, positioned before unpositioned, flex order — to UI Toolkit,
     // which paints, picks and lays out one child list in one order. A child that has to paint somewhere other than
     // its declared slot is RELOCATED within its own parent: a zero-size placeholder keeps the declared slot for the
@@ -348,11 +331,11 @@ namespace Velvet
             Hold(outer, RoleFor(facts!.Value.Z), null, placeholder);
             ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = outer;
             ctx.PendingPortalMounts.Add(
-                (placeholder.AsInstance(), new ZLayerMountNode
+                (placeholder.AsInstance(), new KeptPlacement
                 {
-                    Real = outer,
+                    Instance = outer.AsInstance(),
                     Owner = ctx.FiberStack.Current,
-                    Portal = ctx.CurrentPortalPlaceholder.Element(),
+                    Portal = ctx.CurrentPortalPlaceholder,
                     Place = ctx.WaveRecords ? ctx.Pass.PlaceBehindRecorded : ReconcilePass.NoPlace,
                 }));
             return placeholder;
@@ -360,7 +343,7 @@ namespace Velvet
 
         // Drain-time resolution of a queued mount. By now placeholder.parent is set, so the parent is known. An
         // element whose facts changed before the drain (a custom property that stopped resolving) takes its slot.
-        internal static void ResolveQueuedMount(ReconcilerContext ctx, VisualElement placeholder, ZLayerMountNode node)
+        internal static void ResolveQueuedMount(ReconcilerContext ctx, VisualElement placeholder, VisualElement real)
         {
             var parent = ChildListWrites.ParentOf(placeholder);
             // The parent alone cannot say the pair was torn down: a placeholder inside an element whose creation
@@ -370,7 +353,6 @@ namespace Velvet
             {
                 return;
             }
-            var real = node.Real;
             Realign(ctx, parent);
             if (!IsExplicit(ctx, real, ctx.StackingFacts.TryGetValue(real, out var facts) ? facts : null, parent))
             {
@@ -746,7 +728,7 @@ namespace Velvet
             ctx.PendingZLayerRemovals.Clear();
         }
 
-        // Called where a diff starts over parent's children: the diff inserts and removes by index, which UI
+        // Called ahead of a diff of parent's children, or a list's rewrite of them: it inserts and removes by index, which UI
         // Toolkit applies to the layout list at the same index, so the list goes back to physical order first.
         internal static void NoteChildrenReconciled(ReconcilerContext ctx, VisualElement? parent)
         {

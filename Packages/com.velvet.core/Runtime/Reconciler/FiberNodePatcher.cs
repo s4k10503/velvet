@@ -2064,21 +2064,6 @@ namespace Velvet
 
         #endregion
 
-        #region Component Handling
-
-        internal void HandleComponentMount(VisualElement wrapper, ComponentNode? componentNode)
-        {
-            if (componentNode == null) return;
-            // The wrapper-mounted Component is mounted during the reconcile walk's commit while its
-            // enclosing Providers are live on the ComponentContextStack. UseContext reads that live
-            // cursor, so no snapshot is captured here; an isolated re-render reconstructs the enclosing
-            // Providers via FiberContextSpine.
-            var fiber = componentNode.Mount(_ctx.ComponentRegistry, wrapper, out var reusedAsIs);
-            if (reusedAsIs && _ctx.PatchesEveryNode) FiberRenderer.WalkCommittedOutput(fiber);
-        }
-
-        #endregion
-
         #region Manipulator Configure
 
         // One manipulator family's tracking table, constructor and update call. Implementations must be

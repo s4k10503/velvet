@@ -513,7 +513,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base reports an error a wave's write throws ahead of a layout cleanup's.
         // Filing a relocated element's failed placement in ChildReconciler.PlaceRelocated at the place behind every op
-        // applied, rather than at ZLayerMountNode.Place, reddens it: the placement then follows the component's turn.
+        // applied, rather than at KeptPlacement.Place, reddens it: the placement then follows the component's turn.
         [Test]
         public void Given_ABoundaryOverANewStackedElementThatThrowsAsItAttachesAheadOfAComponentWhoseLayoutCleanupThrows_When_TheyCommit_Then_TheAttachErrorIsReportedFirst()
         {

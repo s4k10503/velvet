@@ -11,15 +11,13 @@ namespace Velvet
     internal sealed class NodeCreateWalk
     {
         private readonly ReconcilerContext _ctx;
-        private readonly FiberNodePatcher _patcher;
         private readonly PortalWalk _portals;
         private readonly FiberElementCleaner _cleaner;
         private IReconcilerHost _host = null!;
 
-        public NodeCreateWalk(ReconcilerContext ctx, FiberNodePatcher patcher, PortalWalk portals, FiberElementCleaner cleaner)
+        public NodeCreateWalk(ReconcilerContext ctx, PortalWalk portals, FiberElementCleaner cleaner)
         {
             _ctx = ctx;
-            _patcher = patcher;
             _portals = portals;
             _cleaner = cleaner;
         }
@@ -78,7 +76,7 @@ namespace Velvet
                     // rules a ComponentNode out on both of its paths — the fast one runs only where
                     // GeneralPathReconciler.NeedsExpansion found none, and the general one expands each one it
                     // reaches, a Memo's resolved inner and an AnimatePresence keyed entry included.
-                    _patcher.HandleComponentMount(made.Instance.Element(), component);
+                    component.MountIn(made.Instance, _ctx);
                     break;
                 case ContextProviderNode provider:
                     // Reached the one way the component above is.

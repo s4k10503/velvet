@@ -1673,7 +1673,7 @@ namespace Velvet
                 if (pass.Owners.TryGetValue(added, out var rendered))
                 {
                     pass.Fail(ComponentBoundarySearch.PlacementSearchStart(rendered.Owner, rendered.Portal), rendered.Owner,
-                        exception, added.Value as VisualElement, rendered.Place);
+                        exception, added, rendered.Place);
                     return true;
                 }
             }
@@ -1692,7 +1692,7 @@ namespace Velvet
             {
                 return pass.UnmountingFiber != null && CommitErrors.Capture(pass.UnmountingFiber, null, exception);
             }
-            pass.Fail(root, root, exception, element.Value as VisualElement, pass.PlaceNow);
+            pass.Fail(root, root, exception, element, pass.PlaceNow);
             return true;
         }
 

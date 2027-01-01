@@ -25,7 +25,7 @@ namespace Velvet
         private int _slotStart;
         private int _count;
         private int _slotLimit;
-        private FiberNodePatcher? _patcher;
+        private ReconcilerContext? _ctx;
         private bool _read;
 
         // Where the walk these are the old side of began among the pass's recorded writes, which what it removes is torn
@@ -44,20 +44,20 @@ namespace Velvet
             return (uint)index < (uint)entries.Count ? entries[index] : none;
         }
 
-        internal void Resolve(HostInstance parent, int slotStart, int count, int slotLimit, FiberNodePatcher patcher)
+        internal void Resolve(HostInstance parent, int slotStart, int count, int slotLimit, ReconcilerContext ctx)
         {
-            Defer(parent, slotStart, count, slotLimit, patcher);
+            Defer(parent, slotStart, count, slotLimit, ctx);
             Read();
         }
 
-        internal void Defer(HostInstance parent, int slotStart, int count, int slotLimit, FiberNodePatcher patcher)
+        internal void Defer(HostInstance parent, int slotStart, int count, int slotLimit, ReconcilerContext ctx)
         {
             Clear();
             _parent = parent;
             _slotStart = slotStart;
             _count = count;
             _slotLimit = slotLimit;
-            _patcher = patcher;
+            _ctx = ctx;
             TurnPlace = ChildListWrites.PlaceOfTheNextOp;
         }
 
@@ -71,10 +71,10 @@ namespace Velvet
         // are not taken for this container's.
         private void Read()
         {
-            _patcher!.ChildLists.Rows(_parent, _slotStart, Math.Min(_slotStart + _count, _slotLimit), _occupants);
+            _ctx!.ChildLists.Rows(_parent, _slotStart, Math.Min(_slotStart + _count, _slotLimit), _occupants);
             for (var i = 0; i < _occupants.Count; i++)
             {
-                _resolved.Add(_patcher!.HostConfig.WrappedIn(_occupants[i]));
+                _resolved.Add(_ctx!.HostConfig.WrappedIn(_occupants[i]));
             }
             // MUTANT_SURVIVES(equivalent): an entry padded past the count reads as an index past the entries does.
             // Entry answers such an index with the same null written here.
@@ -92,7 +92,7 @@ namespace Velvet
         {
             if (_parent.IsNone) return;
             var turn = TurnPlace;
-            Resolve(_parent, _slotStart, _count, _slotLimit, _patcher!);
+            Resolve(_parent, _slotStart, _count, _slotLimit, _ctx!);
             TurnPlace = turn;
         }
 
@@ -106,7 +106,7 @@ namespace Velvet
             {
                 if (_occupants[i] != from) continue;
                 _occupants[i] = to;
-                _resolved[i] = _patcher!.HostConfig.WrappedIn(to);
+                _resolved[i] = _ctx!.HostConfig.WrappedIn(to);
             }
         }
 
@@ -118,7 +118,7 @@ namespace Velvet
             _slotStart = 0;
             _count = 0;
             _slotLimit = 0;
-            _patcher = null;
+            _ctx = null;
             TurnPlace = default;
             _read = false;
         }

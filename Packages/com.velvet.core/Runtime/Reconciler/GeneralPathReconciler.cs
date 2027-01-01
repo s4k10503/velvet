@@ -20,7 +20,6 @@ namespace Velvet
         private readonly ReconcilerContext _ctx;
         private readonly NodePatchWalk _patchWalk;
         private readonly NodeCreateWalk _createWalk;
-        private readonly FiberNodePatcher _patcher;
         private readonly FiberElementCleaner _cleaner;
         // Shared with the keyed/indexed fast path.
         private readonly ChildElementPlacement _placement;
@@ -32,7 +31,6 @@ namespace Velvet
             ReconcileKeying keying)
         {
             _ctx = ctx;
-            _patcher = patchWalk.Patcher;
             _patchWalk = patchWalk;
             _createWalk = createWalk;
             _cleaner = cleaner;
@@ -215,7 +213,7 @@ namespace Velvet
             {
                 commit.RecordsTurns = oldNodes.Length > 0 || oldFibers.Count > 0;
                 commit.ContainerAnchor = RecordTurn(commit, owner, 0, parent);
-                if (!parent.IsNone) commit.OldOccupants.Resolve(parent, slotStart, oldNodes.Length, int.MaxValue, _patcher);
+                if (!parent.IsNone) commit.OldOccupants.Resolve(parent, slotStart, oldNodes.Length, int.MaxValue, _ctx);
                 _ctx.OpenOldInstances.Add(commit.OldOccupants);
                 if (commit.OldKeys.Count == 0)
                 {
@@ -412,7 +410,7 @@ namespace Velvet
                 var existingDom = commit.OldOccupants.Occupant(oldIndex);
                 if (reusedByOwner && !_ctx.PatchesEveryNode && ReferenceEquals(oldNode, node) && node is ElementNode
                     && _ctx.HostConfig.SlotOwnerOf(existingDom) == existingDom
-                    && (_ctx.StackingFacts.Count == 0 || !_ctx.StackingFacts.ContainsKey(existingDom.Element())))
+                    && !_ctx.HostConfig.UpdatesForTheSameNode(existingDom))
                 {
                     commit.NewElements.Add((existingDom, true));
                 }
@@ -3426,8 +3424,7 @@ namespace Velvet
         {
             var walked = WalkedAs(element, roots);
             if (walked.IsNone) return false;
-            var shown = walked.ElementOrNull();
-            if (shown != null && _ctx.MotionNodes.ContainsKey(shown)) return true;
+            if (_ctx.ElementNodes.TryGetValue(walked, out var node) && node is MotionNode) return true;
             foreach (var child in WalkedBelow(_ctx, walked))
             {
                 if (HoldsAMotionUnder(new HostInstance(child), roots)) return true;
@@ -3453,9 +3450,9 @@ namespace Velvet
             }
             for (var i = 0; i < ctx.ChildLists.HierarchyCount(walked); i++)
             {
-                // A relocated element is reached through its placeholder, which the walk follows already.
+                // One kept elsewhere is reached through the row that holds its slot, which the walk follows already.
                 var child = ctx.ChildLists.HierarchyChild(walked, i);
-                if (!FiberZLayerCoordinator.IsRelocatedReal(child.ElementOrNull())) yield return child.Value!;
+                if (!ctx.HostConfig.IsCleanedElsewhere(child)) yield return child.Value!;
             }
         }
 

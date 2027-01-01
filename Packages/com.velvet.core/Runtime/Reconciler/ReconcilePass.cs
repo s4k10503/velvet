@@ -297,9 +297,9 @@ namespace Velvet
         // runs that work.
         internal bool RunsTurnEnds => Segments.Count > 0;
 
-        internal void Fail(ComponentFiber? start, ComponentFiber owner, System.Exception error, VisualElement? element,
+        internal void Fail(ComponentFiber? start, ComponentFiber owner, System.Exception error, HostInstance instance,
             long place)
-            => Failures.Add((start, owner, error, element?.panel != null ? element : null, place));
+            => Failures.Add((start, owner, error, instance.ElementOrNull() is { panel: not null } element ? element : null, place));
 
         // The renders of the pass on the stack, which a suspend nothing catches takes back.
         internal FiberPassJournal Journal { get; } = new();

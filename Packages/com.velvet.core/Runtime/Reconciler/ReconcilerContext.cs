@@ -1079,7 +1079,7 @@ namespace Velvet
         // has applied them otherwise, in the order the walk reached it (ChildReconciler.PlacePortalMounts): a mounted
         // Portal's or WorldSpace's children, which stand in a staged PortalContainer until then, or the element Relocated names (FiberZLayerCoordinator.OnCreated). A Portal is
         // queued ahead of its children's walk, so what they queue finds them on the target.
-        public List<(HostInstance Placeholder, ZLayerMountNode? Relocated)> PendingPortalMounts { get; } = new();
+        public List<(HostInstance Placeholder, KeptPlacement? Relocated)> PendingPortalMounts { get; } = new();
 
         // The Portal / WorldSpace placeholders queued in PendingPortalMounts and not torn down since. A
         // placeholder's parent cannot answer that: one built inside an element whose creation then failed or

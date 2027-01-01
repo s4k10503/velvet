@@ -184,6 +184,45 @@ namespace Velvet
             else _patcher.CommitUpdate(update, step);
         }
 
+        internal override bool UpdatesForTheSameNode(HostInstance instance)
+            => _ctx.StackingFacts.Count > 0 && _ctx.StackingFacts.ContainsKey(instance.Element());
+
+        internal override void BeforeRows(HostInstance container)
+            => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container.ElementOrNull());
+
+        internal override void BeforeFirstPortalRow(HostInstance target)
+            => SharedRowContainers.NotePlacer(this, _ctx, target.Element());
+
+        internal override void RowsReconciled(HostInstance container)
+        {
+            if (container.ElementOrNull() is { } element) PointerEventsScope.NoteReconciledInto(_ctx, element);
+        }
+
+        internal override void PlaceKept(HostInstance row, HostInstance kept)
+            => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, row.Element(), kept.Element());
+
+        internal override int Mark() => _ctx.PendingSettles.Count;
+
+        internal override void CutTo(int mark, HashSet<HostInstance> created)
+        {
+            var settles = _ctx.PendingSettles;
+            if (settles.Count > mark) settles.RemoveRange(mark, settles.Count - mark);
+            foreach (var instance in created)
+            {
+                if (instance.ElementOrNull() is not { } element) continue;
+                _ctx.PendingZLayerResorts.Remove(element);
+                _ctx.TreeRestyleSeeds.Remove(element);
+            }
+        }
+
+        internal override void DropQueued()
+        {
+            _ctx.PendingZLayerResorts.Clear();
+            _ctx.TreeRestyleSeeds.Clear();
+            _ctx.PendingSettles.Clear();
+            _ctx.DeclaringResolveMisses.Clear();
+        }
+
         internal override void CommitChildren(HostInstance parent) => _patcher.ApplyStructuralVariants(parent.Element());
 
         // A root without a rule of its own still moves the rows of another root that has one, where the two share a container.
@@ -280,6 +319,13 @@ namespace Velvet
 
         private void EndPass(HostInstance reconciledInto)
         {
+            // MUTANT_SURVIVES(equivalent, line removed): a seed left behind is re-derived again at the end of
+            // the next pass, which reads the tree as it stands then.
+            _ctx.TreeRestyleSeeds.Clear();
+            _ctx.PendingSettles.Clear();
+            // Declaring-resolution misses are scoped to one top-level pass: retrying the
+            // scan next pass is what lets a late-arriving declaring panel resolve.
+            _ctx.DeclaringResolveMisses.Clear();
             // After the placement of the Portals' children, which stand in their targets only then.
             StyleRelationalVariantManipulator.RetargetAll(_ctx);
             // For the same reason: a Portal's target can sit inside a scope. Every walk

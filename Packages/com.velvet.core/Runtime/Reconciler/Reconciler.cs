@@ -210,9 +210,9 @@ namespace Velvet
             _ctx.Motions ??= new ActivityMotions(_ctx, patcher);
             var factory = new FiberNodeFactory(_ctx, patcher, this);
             var portals = new PortalWalk(_ctx, this);
-            var createWalk = new NodeCreateWalk(_ctx, patcher, portals, cleaner);
-            var patchWalk = new NodePatchWalk(_ctx, patcher, portals);
-            var childReconciler = new ChildReconciler(_ctx, patcher, patchWalk, createWalk, cleaner) { Parked = MarkOwnerParked };
+            var createWalk = new NodeCreateWalk(_ctx, portals, cleaner);
+            var patchWalk = new NodePatchWalk(_ctx, portals);
+            var childReconciler = new ChildReconciler(_ctx, patchWalk, createWalk, cleaner) { Parked = MarkOwnerParked };
 
             createWalk.SetHost(this);
             patcher.SetHost(this);
@@ -387,7 +387,6 @@ namespace Velvet
         // Inside a wave the pass is the wave's and ends where the wave does (FiberWave.End).
         private void FinishTopLevelPass(HostInstance reconciledInto, bool walked)
         {
-            var element = PortalContainer.HostOf(reconciledInto).ElementOrNull();
             TakeAbort();
             if (_ctx.WaveRecords && HasPendingWork) _ctx.Pass.NoteSegmentParked(Owner);
             if (walked && HasPendingWork && !_ctx.ParkedRenders.Contains(this)) _ctx.ParkedRenders.Add(this);
@@ -395,7 +394,7 @@ namespace Velvet
             {
                 if (walked && _ctx.HasParkedRender)
                 {
-                    if (element != null) PointerEventsScope.NoteReconciledInto(_ctx, element);
+                    _ctx.HostConfig.RowsReconciled(PortalContainer.HostOf(reconciledInto));
                     _ctx.SuspendPass();
                     return;
                 }
@@ -403,7 +402,7 @@ namespace Velvet
                 ChildListWrites.VerifyPass(_ctx, IsParked);
                 return;
             }
-            if (element != null) PointerEventsScope.NoteReconciledInto(_ctx, element);
+            _ctx.HostConfig.RowsReconciled(PortalContainer.HostOf(reconciledInto));
         }
 
         private bool JoinsTheWavesPass() => _ctx.WaveRecords && _ctx.Pass.Recording;
@@ -547,15 +546,11 @@ namespace Velvet
             }
             finally
             {
-                // MUTANT_SURVIVES(equivalent, line removed): a seed left behind is re-derived again at the end of
-                // the next pass, which reads the tree as it stands then.
-                _ctx.TreeRestyleSeeds.Clear();
                 // Always clear the queue at top-level boundary so an aborted pass does not leak
                 // placeholders into the next reconcile.
                 _ctx.PendingPortalMounts.Clear();
                 // Not where a pass begins: the settles above record one ahead of the placement that reads the set.
                 _ctx.Pass.ForgetPlaced();
-                _ctx.PendingSettles.Clear();
                 _ctx.CleanedElements.Clear();
                 _ctx.CarriedReads.DisposeDropped();
                 // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,
@@ -563,9 +558,6 @@ namespace Velvet
                 // the queue cleared above is never read again; what keeping it costs is holding the element.
                 _ctx.PendingHostPlaceholders.Clear();
                 _ctx.IsAborted = false;
-                // Declaring-resolution misses are scoped to one top-level pass: retrying the
-                // scan next pass is what lets a late-arriving declaring panel resolve.
-                _ctx.DeclaringResolveMisses.Clear();
                 // Inside a wave the wave's commit does
                 // this instead: its passes are one render.
                 if (!_ctx.DeferDrainLayoutEffects) host.At(HostStep.RenderCommitted);
@@ -807,12 +799,11 @@ namespace Velvet
         void IReconcilerBridge.ClearRowsForController(VisualElement container)
             => _ctx.HostCommit.ClearListRows(container.AsInstance());
 
-        // Ahead of a rewrite of the rows by index, as FiberZLayerCoordinator.NoteChildrenReconciled is ahead of a diff.
         void IReconcilerBridge.WriteForController(VisualElement element, System.Action write)
             => _ctx.HostCommit.WriteAtCommit(element.AsInstance(), write);
 
         void IReconcilerBridge.BeginRowPlacementForController(VisualElement container)
-            => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container);
+            => _ctx.HostConfig.BeforeRows(container.AsInstance());
 
         void IReconcilerBridge.EndRowPlacementForController(VisualElement container)
         {
@@ -851,7 +842,7 @@ namespace Velvet
         {
             _ctx.SharedReconcileDepth--;
             _ctx.RangeBracketDepth = 0;
-            PointerEventsScope.NoteReconciledInto(_ctx, container);
+            _ctx.HostConfig.RowsReconciled(container.AsInstance());
             var givenUp = _ctx.SuspendDiscardsWave;
             FiberWave.End(_ctx);
             return givenUp;

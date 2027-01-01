@@ -101,6 +101,26 @@ namespace Velvet.Tests
 
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
 
+            internal override bool UpdatesForTheSameNode(HostInstance instance) => _inner.UpdatesForTheSameNode(instance);
+
+            internal override void BeforeRows(HostInstance container) => _inner.BeforeRows(container);
+
+            internal override bool EnterRows(HostInstance container) => _inner.EnterRows(container);
+
+            internal override void ExitRows() => _inner.ExitRows();
+
+            internal override void BeforeFirstPortalRow(HostInstance target) => _inner.BeforeFirstPortalRow(target);
+
+            internal override void RowsReconciled(HostInstance container) => _inner.RowsReconciled(container);
+
+            internal override void PlaceKept(HostInstance row, HostInstance kept) => _inner.PlaceKept(row, kept);
+
+            internal override int Mark() => _inner.Mark();
+
+            internal override void CutTo(int mark, HashSet<HostInstance> created) => _inner.CutTo(mark, created);
+
+            internal override void DropQueued() => _inner.DropQueued();
+
             internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner)
             {
                 var made = _inner.CreateInstance(node, owner);
@@ -265,6 +285,26 @@ namespace Velvet.Tests
             internal override void ClosePortal(HostInstance anchor) => _inner.ClosePortal(anchor);
 
             internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override bool UpdatesForTheSameNode(HostInstance instance) => _inner.UpdatesForTheSameNode(instance);
+
+            internal override void BeforeRows(HostInstance container) => _inner.BeforeRows(container);
+
+            internal override bool EnterRows(HostInstance container) => _inner.EnterRows(container);
+
+            internal override void ExitRows() => _inner.ExitRows();
+
+            internal override void BeforeFirstPortalRow(HostInstance target) => _inner.BeforeFirstPortalRow(target);
+
+            internal override void RowsReconciled(HostInstance container) => _inner.RowsReconciled(container);
+
+            internal override void PlaceKept(HostInstance row, HostInstance kept) => _inner.PlaceKept(row, kept);
+
+            internal override int Mark() => _inner.Mark();
+
+            internal override void CutTo(int mark, HashSet<HostInstance> created) => _inner.CutTo(mark, created);
+
+            internal override void DropQueued() => _inner.DropQueued();
 
             internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _inner.CreateInstance(node, owner);
 

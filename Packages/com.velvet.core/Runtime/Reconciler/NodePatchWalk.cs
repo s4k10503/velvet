@@ -9,18 +9,14 @@ namespace Velvet
     internal sealed class NodePatchWalk
     {
         private readonly ReconcilerContext _ctx;
-        private readonly FiberNodePatcher _patcher;
         private readonly PortalWalk _portals;
         private IReconcilerHost _host = null!;
 
-        public NodePatchWalk(ReconcilerContext ctx, FiberNodePatcher patcher, PortalWalk portals)
+        public NodePatchWalk(ReconcilerContext ctx, PortalWalk portals)
         {
             _ctx = ctx;
-            _patcher = patcher;
             _portals = portals;
         }
-
-        internal FiberNodePatcher Patcher => _patcher;
 
         internal void SetHost(IReconcilerHost host)
         {
@@ -65,7 +61,7 @@ namespace Velvet
                     _ctx.HostCommit.UpdateRows(instance);
                     break;
                 case ComponentNode node when oldNode is ComponentNode:
-                    _patcher.HandleComponentMount(instance.Element(), node);
+                    node.MountIn(instance, _ctx);
                     break;
             }
             _ctx.RecordElementNode(instance, newNode);

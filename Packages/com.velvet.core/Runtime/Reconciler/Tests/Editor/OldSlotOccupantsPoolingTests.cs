@@ -171,11 +171,8 @@ namespace Velvet.Tests
             var pool = _reconciler.Context.BufferPool;
             var parent = new VisualElement();
             for (var i = 0; i < 3; i++) parent.Add(new VisualElement());
-            var patcher = (FiberNodePatcher)typeof(Reconciler)
-                .GetProperty("NodePatcher", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .GetValue(_reconciler);
             var occupants = pool.RentOldSlotOccupants();
-            occupants.Resolve(parent.AsInstance(), 1, 2, int.MaxValue, patcher);
+            occupants.Resolve(parent.AsInstance(), 1, 2, int.MaxValue, _reconciler.Context);
             var fields = typeof(OldSlotOccupants)
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             var unfilled = fields.Where(f => Held(f.GetValue(occupants)) == 0).Select(f => f.Name).ToList();

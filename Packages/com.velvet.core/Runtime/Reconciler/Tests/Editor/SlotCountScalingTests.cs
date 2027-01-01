@@ -123,7 +123,7 @@ namespace Velvet.Tests
             {
                 var middle = box.hierarchy.childCount / 2;
                 var occupants = new OldSlotOccupants();
-                occupants.Resolve(box.AsInstance(), middle, 10, int.MaxValue, new FiberNodePatcher(reconciler.Context));
+                occupants.Resolve(box.AsInstance(), middle, 10, int.MaxValue, reconciler.Context);
                 return occupants.Occupant(0).Value is Label { text: var text } && text == "row " + middle ? middle : -1;
             };
 

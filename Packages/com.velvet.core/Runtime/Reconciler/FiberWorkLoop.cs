@@ -1435,7 +1435,6 @@ namespace Velvet
             foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
             context.DeferredInlineLayoutEffectFibers.Clear();
             context.PendingDrainLayoutEffects.Clear();
-            context.PendingZLayerResorts.Clear();
             var created = new HashSet<HostInstance>();
             foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
             created.UnionWith(context.ChildLists.Abandon(pass));
@@ -1451,16 +1450,14 @@ namespace Velvet
                 fiber.PendingOldTree = null;
             }
             context.WaveHasVariantRegions.Clear();
-            context.TreeRestyleSeeds.Clear();
             context.PendingPortalMounts.Clear();
-            context.PendingSettles.Clear();
+            context.HostConfig.DropQueued();
             context.RetriesOwed.Clear();
             context.DropBoundaryReproductions();
             context.CleanedElements.Clear();
             // Ahead of the release below, which returns to the pools what the pass created.
             context.PendingPoolReturns.Clear();
             context.PendingHostPlaceholders.Clear();
-            context.DeclaringResolveMisses.Clear();
             context.Root!.ReleaseDiscardedCreations(created);
             context.ComponentRegistry.DisposeMounts(mounted);
             FiberEffects.ReleaseHoldsOfDiscardedPass(context);

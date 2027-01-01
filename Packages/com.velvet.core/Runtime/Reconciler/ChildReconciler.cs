@@ -22,7 +22,6 @@ namespace Velvet
     internal sealed class ChildReconciler
     {
         private readonly ReconcilerContext _ctx;
-        private readonly FiberNodePatcher _patcher;
         private readonly NodePatchWalk _patchWalk;
         private readonly NodeCreateWalk _createWalk;
         private readonly FiberElementCleaner _cleaner;
@@ -91,11 +90,10 @@ namespace Velvet
         // because the park it answers for is this instance's own while the context is shared.
         private readonly List<ReconcilerContext.BoundaryReproductionKey> _boundaryOwedByThisPark = new();
 
-        public ChildReconciler(ReconcilerContext ctx, FiberNodePatcher patcher, NodePatchWalk patchWalk,
-            NodeCreateWalk createWalk, FiberElementCleaner cleaner)
+        public ChildReconciler(ReconcilerContext ctx, NodePatchWalk patchWalk, NodeCreateWalk createWalk,
+            FiberElementCleaner cleaner)
         {
             _ctx = ctx;
-            _patcher = patcher;
             _patchWalk = patchWalk;
             _createWalk = createWalk;
             _cleaner = cleaner;
@@ -205,7 +203,7 @@ namespace Velvet
             double frameBudgetMs, int slotStart, int slotLimit)
         {
             if (_ctx.IsAborted) return;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(parent).ElementOrNull());
+            _ctx.HostConfig.BeforeRows(PortalContainer.HostOf(parent));
 
             // Slot indices are LOGICAL throughout: a slot counts rendered children only, and the
             // reconciler-invisible ones (a relocated z-* element, a filter bounds spacer, a ring band)
@@ -374,8 +372,7 @@ namespace Velvet
             for (var i = 0; i < pending.Count;)
             {
                 var (placeholder, relocated) = pending[i];
-                if (relocated != null && relocated.Place <= place && _ctx.HostConfig.ParentOf(placeholder).ElementOrNull() is { } parent
-                    && _ctx.ChildLists.ParentOf(placeholder) == parent.AsInstance())
+                if (relocated != null && relocated.Place <= place && StandsInItsParent(placeholder))
                 {
                     pending.RemoveAt(i);
                     PlaceRelocated(placeholder, relocated, _ctx.Pass, relocated.Owner);
@@ -383,6 +380,12 @@ namespace Velvet
                 }
                 i++;
             }
+        }
+
+        private bool StandsInItsParent(HostInstance placeholder)
+        {
+            var parent = _ctx.HostConfig.ParentOf(placeholder);
+            return !parent.IsNone && parent.Value is not PortalContainer && _ctx.ChildLists.ParentOf(placeholder) == parent;
         }
 
         private PortalContainer? StagingOf(HostInstance placeholder)
@@ -431,12 +434,9 @@ namespace Velvet
             var placeholder = staging.Placeholder;
             if (staging.Rows.Count == 0)
             {
-                if (target.ElementOrNull() is { } element)
-                {
-                    SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, element);
-                    PointerEventsScope.NoteReconciledInto(_ctx, element);
-                    FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, element);
-                }
+                _ctx.HostConfig.BeforeFirstPortalRow(target);
+                _ctx.HostConfig.RowsReconciled(target);
+                _ctx.HostConfig.BeforeRows(target);
             }
             var declaring = _ctx.PortalState[placeholder].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
             var rows = new List<HostInstance>();
@@ -453,7 +453,7 @@ namespace Velvet
                 {
                     if (wave != null && declaring != null)
                     {
-                        wave.Fail(declaring, declaring, exception, placeholder.ElementOrNull(), wave.PlaceNow);
+                        wave.Fail(declaring, declaring, exception, placeholder, wave.PlaceNow);
                     }
                     else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
@@ -495,10 +495,10 @@ namespace Velvet
             }
         }
 
-        private void PlaceRelocated(HostInstance placeholder, ZLayerMountNode node, ReconcilePass? wave,
+        private void PlaceRelocated(HostInstance placeholder, KeptPlacement kept, ReconcilePass? wave,
             ComponentFiber? owner)
         {
-            void Place() => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder.Element(), node);
+            void Place() => _ctx.HostConfig.PlaceKept(placeholder, kept.Instance);
             if (wave == null || owner == null)
             {
                 _ctx.ChildLists.AtOnce(Place);
@@ -510,8 +510,8 @@ namespace Velvet
             }
             catch (Exception exception)
             {
-                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, node.Portal.AsInstance()), owner, exception, node.Real,
-                    node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
+                wave.Fail(ComponentBoundarySearch.PlacementSearchStart(owner, kept.Portal), owner, exception, kept.Instance,
+                    kept.Place != ReconcilePass.NoPlace ? kept.Place : wave.PlaceNow);
             }
         }
 
@@ -545,7 +545,7 @@ namespace Velvet
 
             var state = PendingIndexedState.Value;
             PendingIndexedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(state.Parent).ElementOrNull());
+            _ctx.HostConfig.BeforeRows(PortalContainer.HostOf(state.Parent));
             // Read only when the resume unwinds, for the reason Reconcile's own initialiser carries.
             // Deriving the outcome inside the finally instead is what this shape rejects: measured, the
             // unwound resume then retires an entry whose slots the unfinished diff never emptied.
@@ -572,7 +572,7 @@ namespace Velvet
 
             var state = PendingKeyedState;
             PendingKeyedState = null;
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, PortalContainer.HostOf(state.Parent).ElementOrNull());
+            _ctx.HostConfig.BeforeRows(PortalContainer.HostOf(state.Parent));
             // Same initialiser discipline as ContinueIndexed.
             var removals = ReconcilerContext.BoundaryRemovalOutcome.Skipped;
             try
@@ -704,7 +704,7 @@ namespace Velvet
             var rows = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
-                rows.Resolve(parent, slotStart, available, slotLimit, _patcher);
+                rows.Resolve(parent, slotStart, available, slotLimit, _ctx);
                 for (var i = 0; i < available; i++)
                 {
                     var row = rows.Occupant(i);
@@ -790,7 +790,7 @@ namespace Velvet
             if (occupants == null)
             {
                 occupants = _ctx.BufferPool.RentOldSlotOccupants();
-                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _patcher);
+                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _ctx);
             }
             var inputs = new IndexedPassInputs(parent, oldNodes, newNodes, slotStart, slotLimit, occupants);
 
@@ -1063,7 +1063,7 @@ namespace Velvet
             var occupants = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
-                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _patcher);
+                occupants.Defer(parent, slotStart, oldNodes.Length, slotLimit, _ctx);
                 var pass = new KeyedSyncPass
                 {
                     Parent = parent,
@@ -1432,7 +1432,7 @@ namespace Velvet
             if (state.OldOccupants == null && !state.Parent.IsNone)
             {
                 state.OldOccupants = _ctx.BufferPool.RentOldSlotOccupants();
-                state.OldOccupants.Defer(state.Parent, state.SlotStart, state.OldNodes.Length, state.SlotLimit, _patcher);
+                state.OldOccupants.Defer(state.Parent, state.SlotStart, state.OldNodes.Length, state.SlotLimit, _ctx);
             }
 
             if (frameBudgetMs > 0)
