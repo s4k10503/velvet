@@ -11,3 +11,5 @@
   Portal, or where an effect, a cleanup or a ref would see the children half placed, it moves the ones React moves even
   where those are more. Before, which ones moved could differ from React's in both cases, so the rows of Portals sharing
   a target ended in another order than React's.
+- A child a keyed reorder moves stays on its panel, so a transition on it goes on and it keeps a pointer it captured.
+  Before, moving it took it off the panel and put it back, which ended both.
