@@ -1026,6 +1026,7 @@ namespace Velvet.Tests
             return underline.style.scale.keyword == StyleKeyword.Null ? underline.style.translate.value.x.value : float.NaN;
         }
 
+        // GREEN_ON_BASE(characterization): the base already tweens the underline. An underline that is scaled as well reddens it.
         [Test]
         public void Given_TwoTabComponentsOnOneStore_When_TheSecondIsSelected_Then_TheUnderlineTweensFromTheFirst()
         {
@@ -1033,11 +1034,11 @@ namespace Velvet.Tests
             var translate = UnderlineTranslateAfterSelecting(0, 1);
 
             // Assert — pinned near the first tab, 200px left of the second.
-            Assert.That(UnityEngine.Mathf.Abs(translate + 200f), Is.LessThan(50f));
+            Assert.That(translate, Is.InRange(-250f, -150f));
         }
 
-        // GREEN_ON_BASE(characterization): the base already tweens the underline in this direction.
-        // Making the other direction tween must leave this one as it was.
+        // GREEN_ON_BASE(characterization): the base already tweens the underline in this direction. An underline that is
+        // scaled as well reddens it.
         [Test]
         public void Given_TwoTabComponentsOnOneStore_When_TheFirstIsSelected_Then_TheUnderlineTweensFromTheSecond()
         {
@@ -1045,7 +1046,7 @@ namespace Velvet.Tests
             var translate = UnderlineTranslateAfterSelecting(1, 0);
 
             // Assert — pinned near the second tab, 200px right of the first.
-            Assert.That(UnityEngine.Mathf.Abs(translate - 200f), Is.LessThan(50f));
+            Assert.That(translate, Is.InRange(150f, 250f));
         }
 
         [Test]

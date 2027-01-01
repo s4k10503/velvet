@@ -35,11 +35,10 @@ namespace Velvet
         internal const int TransitionExpirationMs = 5000;
 
         internal static bool IsTransitionExpired(ComponentFiber fiber)
-        {
-            return fiber.Lanes?.TransitionPendingSince is { } since
-                && fiber.Reconciler is { } reconciler
-                && reconciler.Context.HostScheduler.Now - since >= TransitionExpirationMs;
-        }
+            => fiber.Reconciler is { } reconciler && HasExpired(reconciler.Context.HostScheduler, fiber.Lanes?.TransitionPendingSince);
+
+        // since: the host's time the work has been pending from, null for none.
+        internal static bool HasExpired(IHostScheduler host, double? since) => host.Now - since >= TransitionExpirationMs;
 
         // The highest-priority pending lane on the fiber (lowest enum value wins); Transition when the
         // lane queue is empty. Shared by ScheduleRerender's escalation check.
