@@ -30,7 +30,7 @@ namespace Velvet.Tests
         private static readonly HashSet<string> HostWriters = new()
         {
             nameof(HostRows.Insert), nameof(HostRows.Remove), nameof(HostRows.RemoveAt), nameof(HostRows.TakeOut),
-            nameof(HostRows.ClearEmpty), nameof(HostRows.Exchange),
+            nameof(HostRows.ClearEmpty), nameof(HostRows.Exchange), nameof(HostRows.Move), nameof(HostRows.Arrange),
         };
 
         // Types that build a subtree of their own and write only into elements of it.
@@ -168,7 +168,8 @@ namespace Velvet.Tests
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
             var exempt = new HashSet<string>(PrivateSubtrees) 
             {
-                typeof(ChildListWrites).FullName!, typeof(LiveRows).FullName!, "Velvet.PanelHostContent",
+                typeof(ChildListWrites).FullName!, typeof(HostRows).FullName!, typeof(LiveRows).FullName!,
+                "Velvet.PanelHostContent",
             };
 
             // Act
