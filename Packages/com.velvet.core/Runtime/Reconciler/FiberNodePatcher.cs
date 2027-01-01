@@ -1369,8 +1369,8 @@ namespace Velvet
             string[] fromVariantClasses, MotionAppliedClassSet target)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            var heldTokens = Array.FindAll(CollectInlineResolved(fromVariantClasses), WaitsForSwap);
-            if (SameTokens(heldTokens, Array.FindAll(CollectInlineResolved(target.VariantClasses), WaitsForSwap)))
+            var heldTokens = WrittenAtSwap(fromVariantClasses);
+            if (SameTokens(heldTokens, WrittenAtSwap(target.VariantClasses)))
             {
                 return null;
             }
@@ -1514,6 +1514,9 @@ namespace Velvet
         private static bool IsWrittenInline(string cls)
             => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.IsRead(core)
                 || StyleThemeClass.IsClearedBundled(core);
+
+        // Those of a pose's classes a play's onSwap writes the inline values of.
+        internal static string[] WrittenAtSwap(string[] classes) => Array.FindAll(CollectInlineResolved(classes), WaitsForSwap);
 
         private static bool WaitsForSwap(string cls) => !MotionAtOnce.Holds(LonghandsOf(new[] { cls }));
 

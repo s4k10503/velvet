@@ -6890,22 +6890,18 @@ namespace Velvet.Tests
 
         // What lays a clipped Motion out is the wrapper that clips it.
         [Test]
-        public void Given_AClippedMotionOfAnApplicationsPose_When_AnExitOfAnotherIsHalfWay_Then_ItsBoxIsHalfWay(
-            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        public void Given_AClippedMotionWithAnApplicationsWidthOfItsOwn_When_APoseOfAnotherLands_Then_ItsBoxHasThePoses()
         {
             // Arrange
-            AttachSheet(".app-gone { width: 0px; } .app-open { width: 200px; }");
-            (s_className, s_staggerSec) = ("h-[20px] clip-path-[inset(0)]", 0f);
-            s_poses = Poses("", "opacity-100 app-open", "opacity-0 app-gone", Exit(type));
-            MountAtRest(Toggler);
-            var element = Second;
+            AttachSheet(".app-narrow { width: 50px; } .app-wide { width: 200px; }");
+            (s_className, s_staggerSec) = ("app-wide h-[20px] clip-path-[inset(0)]", 0f);
+            s_poses = Poses("", "app-narrow", "");
 
             // Act
-            Remove();
-            Frame(500);
+            MountAtRest(Toggler);
 
             // Assert
-            Assert.That(ClipPathLayoutBox.Of(element).layout.width, Is.EqualTo(100f).Within(10f));
+            Assert.That(ClipPathLayoutBox.Of(Second).layout.width, Is.EqualTo(50f).Within(0.5f));
         }
 
         [Test]

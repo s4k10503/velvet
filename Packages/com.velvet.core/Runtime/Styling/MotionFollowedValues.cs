@@ -17,8 +17,8 @@ namespace Velvet
     // (StyleEaseCurve.OwnTiming).
     internal sealed class FollowedRun
     {
-        // The driver's ticks a change of classes has started its transition within.
-        private const int StartsWithinTicks = 2;
+        // The frames of the driver a change of classes has started its transition within.
+        private const int StartsWithinFrames = 2;
 
         private sealed class Pace
         {
@@ -28,7 +28,8 @@ namespace Velvet
         private Pace _pace = new();
         // Of the transition that is the play's: null until it starts, and NaN where none is to.
         private double? _startSec;
-        private int _ticks;
+        private int _frames;
+        private double _frameSec;
 
         // What the play's transition eases by.
         public Func<float, float> Curve { get; private set; } = static _ => 0f;
@@ -37,12 +38,16 @@ namespace Velvet
         public void Expect(Func<float> progress)
         {
             var pace = new Pace { Progress = progress };
-            (_pace, Curve, _startSec, _ticks) = (pace, _ => pace.Progress(), null, 0);
+            (_pace, Curve, _startSec) = (pace, _ => pace.Progress(), null);
+            (_frames, _frameSec) = (0, double.NegativeInfinity);
         }
 
-        public void Tick()
+        // frameSec: StyleTransitionInterpolation.Now, as a play writes its values more than once in the frame it starts in.
+        public void Tick(double frameSec)
         {
-            if (++_ticks > StartsWithinTicks) ExpectNone();
+            if (_frameSec.Equals(frameSec)) return;
+            _frameSec = frameSec;
+            if (++_frames > StartsWithinFrames) ExpectNone();
         }
 
         // Has the play's transition, where no other takes its place, go on to its end over durationSec instead.
@@ -270,7 +275,11 @@ namespace Velvet
         public void Apply(float progress)
         {
             _progress = progress;
-            foreach (var (_, run, _) in _followed) run.Tick();
+            if (_followed.Count > 0)
+            {
+                var frameSec = StyleTransitionInterpolation.Now(_element);
+                foreach (var (_, run, _) in _followed) run.Tick(frameSec);
+            }
             _drawn?.Apply(progress);
             // The filter's own tick runs ahead of the driver's.
             StyleFilterTransitionDriver.StepFollowing(_element, _filter);

@@ -1647,11 +1647,21 @@ namespace Velvet
             if (play.FromShown && _pendingEnters.GetValueOrDefault(element) is { SwapsAtStart: false, AwaitsStart: false } pending
                 && State(pending) != null && CanRunOn(element, pending))
             {
-                var kept = new List<string>(play.ToClasses);
+                var kept = new List<string>(ListedAheadOfSwap(in play));
                 kept.AddRange(pending.KeptClasses ?? Array.Empty<string>());
                 CancelPending(_pendingEnters, element, restingOverride: Array.Empty<string>(), keptClasses: kept.ToArray(),
                     runsOn: true);
             }
+        }
+
+        // The classes of play's poses the element lists until its swap: what runs on is written over what they name
+        // (ReapplyMotionOwnedInlineValues), and OnSwap has yet to write the new pose's inline values.
+        private string[] ListedAheadOfSwap(in VariantPlay play)
+        {
+            if (play.OnSwap == null) return play.ToClasses;
+            using var themeScope = StyleThemeTokens.Use(Context, play.Element);
+            var comes = FiberNodePatcher.WrittenAtSwap(play.ToClasses);
+            return play.ToClasses.Except(comes).Concat(FiberNodePatcher.WrittenAtSwap(play.FromClasses)).ToArray();
         }
 
         // Lands a driven play's pose as it starts, ahead of any delay. Returns the classes it took off.
