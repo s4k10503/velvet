@@ -24,6 +24,7 @@ namespace Velvet
             _cleaner = core.ElementCleaner;
             _portals = new PanelPortals(_ctx);
             _teardown = new ElementTeardown(_ctx);
+            Motion = new PresenceMotions(_ctx, _patcher);
             Container = container.AsInstance();
             FrameClock = new PanelFrameClock(_ctx.StyleAnimationScheduler);
             if (container != null)
@@ -39,6 +40,8 @@ namespace Velvet
         internal override IHostScheduler Scheduler => PanelHostScheduler.Instance;
 
         internal override IFrameClock FrameClock { get; }
+
+        internal override IMotionHost Motion { get; }
 
         internal void ReadThemeFrom(VisualElement root)
         {

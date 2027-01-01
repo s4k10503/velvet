@@ -16,6 +16,8 @@ namespace Velvet
 
         internal abstract IFrameClock FrameClock { get; }
 
+        internal virtual IMotionHost? Motion => null;
+
         // After the tree's last row has left and its cleanups have run, or where its first render threw and no handle
         // to it was made.
         public virtual void Dispose() { }

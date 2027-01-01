@@ -66,9 +66,9 @@ namespace Velvet
             _ctx.StyleAnimationScheduler.CancelExitForTeardown(element);
             // A descendant Motion leaving before its presence exit completes stops holding the exiting child;
             // the cancel above keeps that exit from completing as well.
-            if (_ctx.PresenceDescendantExitWaits.Remove(element, out var exitWait))
+            if (_ctx.PresenceDescendantExitPlans.Remove(element, out var exitPlan))
             {
-                exitWait.TearDown(element);
+                exitPlan.TearDown(element);
             }
             // Must run BEFORE SweepElementSideTables below: it reads ElementToLayoutId (one of the
             // pure side-tables that call clears) to find this element's layoutId, if any, and cancels

@@ -37,6 +37,8 @@ namespace Velvet.Tests
 
             internal override IFrameClock FrameClock => _inner.FrameClock;
 
+            internal override IMotionHost? Motion => _inner.Motion;
+
             public override void Dispose() => _inner.Dispose();
 
             internal override HostRows Rows => _inner.Rows;
@@ -223,6 +225,8 @@ namespace Velvet.Tests
             internal override IHostScheduler Scheduler => _inner.Scheduler;
 
             internal override IFrameClock FrameClock => _inner.FrameClock;
+
+            internal override IMotionHost? Motion => _inner.Motion;
 
             public override void Dispose() => _inner.Dispose();
 

@@ -68,7 +68,7 @@ namespace Velvet
             // The exit pose a child re-added mid-exit goes back from, and the transition it goes back on.
             internal string[]? ReturnsFrom;
             internal StyleTransitionConfig? ReturnTransition;
-            internal ReconcilerContext.PresenceReturnPlays? Returns;
+            internal PresenceReturnPlays? Returns;
         }
 
         // A Motion's return from the exit its key was re-added in.
@@ -187,7 +187,7 @@ namespace Velvet
             }
             if (motion.ReturnsFrom != null)
             {
-                motion.Returns!.Add(element, new ReturnPlay { Motion = motion, BaseClasses = node.ClassNames, Start = start });
+                motion.Returns!.Add(element.AsInstance(), new ReturnPlay { Motion = motion, BaseClasses = node.ClassNames, Start = start });
             }
         }
 
@@ -802,9 +802,9 @@ namespace Velvet
 
         // The variant exit element has finished while the child it is of waits for another.
         private StyleTransitionConfig? CompletedExitOf(VisualElement element, MotionNode node)
-            => _ctx.PresenceDescendantExitWaits.TryGetValue(element, out var wait) ? wait.CompletedExitOf(element)
+            => _ctx.PresenceDescendantExitPlans.TryGetValue(element, out var plan) ? plan.CompletedExitOf(element)
                 : ReferenceEquals(node, _ctx.PresenceAnchorMotion) && _ctx.EnclosingPresenceChild is { } child
-                    && child.State.ExitWaits.TryGetValue(child.Key, out var own) ? own.CompletedAnchorExit
+                    && child.State.ExitWaits.TryGetValue(child.Key, out var own) ? (own.Plan as PresenceMotions.ExitPlan)?.CompletedAnchorExit
                 : null;
 
         // Whether a Motion of a child re-added mid-exit starts its children again, as motion.dev plays the whole animate

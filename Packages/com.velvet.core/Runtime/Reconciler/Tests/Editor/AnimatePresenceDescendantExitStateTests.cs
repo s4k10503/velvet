@@ -127,7 +127,7 @@ namespace Velvet.Tests
             var ctx = mounted.Root.Reconciler.Context;
             var state = ctx.PresenceStates.Values.Single();
             return $"{state.MotionElements.Count},{state.ChildRoots.Count},{state.ExitWaits.Count},"
-                + $"{ctx.PresenceDescendantExitWaits.Count}";
+                + $"{ctx.PresenceDescendantExitPlans.Count}";
         }
 
         [Test]

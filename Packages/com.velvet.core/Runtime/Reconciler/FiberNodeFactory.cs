@@ -531,7 +531,7 @@ namespace Velvet
             var initialLabel = MotionVariantResolver.InitialLabel(motionNode,
                 _ctx.ComponentContextStack.Get(MotionContext.InitialLabel));
             var ambient = _ctx.ComponentContextStack.Get(MotionContext.Orchestration);
-            var resolved = PresenceMotions.TryResolveVariantEnter(motionNode, initialLabel,
+            var resolved = MotionVariantResolver.TryResolveVariantEnter(motionNode, initialLabel,
                 MotionVariantResolver.LabelForChildren(motionNode, motionAmbient), out var from, out var to,
                 out var transition);
             var claims = MotionVariantResolver.IsVariantChild(motionNode) && ambient != null;

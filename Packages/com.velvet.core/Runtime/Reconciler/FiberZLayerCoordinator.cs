@@ -74,7 +74,7 @@ namespace Velvet
         private static readonly ConditionalWeakTable<VisualElement, Held> s_held = new();
 
         // A relocated real element: painted outside its declared slot, which its placeholder holds.
-        internal static bool IsRelocatedReal(VisualElement child)
+        internal static bool IsRelocatedReal(VisualElement? child)
             => child != null && s_held.TryGetValue(child, out var held)
                 && held.Role is Role.BackReal or Role.MiddleReal or Role.FrontReal;
 
