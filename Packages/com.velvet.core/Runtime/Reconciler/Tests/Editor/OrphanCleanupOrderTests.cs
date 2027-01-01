@@ -59,6 +59,7 @@ namespace Velvet.Tests
                 : Array.Empty<VNode>());
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NestedInlineComponentsAreOrphanedTogether_When_CleanupsRun_Then_TheParentCleansUpBeforeTheChild()
         {

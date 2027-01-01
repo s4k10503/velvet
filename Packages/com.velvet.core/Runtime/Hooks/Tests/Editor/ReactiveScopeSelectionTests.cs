@@ -456,6 +456,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base keys the label on the field it reads off the state object.
         // An equal object then keeps the label, and reading `==` as `!=` where `ReadLocal` decides whether to read a
         // member keys the label on the object instead.
+        // The test renderer passes it too.
         [Test]
         public void Given_AStateObjectsField_When_AnEqualObjectIsSet_Then_TheLabelReadingTheFieldIsNotBuiltAgain()
         {

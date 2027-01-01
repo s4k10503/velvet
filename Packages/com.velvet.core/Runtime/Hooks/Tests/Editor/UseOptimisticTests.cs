@@ -59,6 +59,7 @@ namespace Velvet.Tests
         [TearDown]
         public void TearDown() => AsyncActionsInFlightTestAccess.ResetForTest();
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoOptimisticUpdate_When_FirstRender_Then_ReturnsPassthroughState()
         {
@@ -73,6 +74,7 @@ namespace Velvet.Tests
                 "With no optimistic update outstanding, the pass-through state is returned");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_AddOptimisticInvoked_Then_OptimisticStateIsShownImmediately()
         {
@@ -90,6 +92,7 @@ namespace Velvet.Tests
                 "addOptimistic derives the optimistic state via the apply function and shows it");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_OptimisticState_When_AddOptimisticInvokedAgain_Then_ComposesOnPreviousValue()
         {
@@ -119,6 +122,7 @@ namespace Velvet.Tests
 
         #region Action-scoped lifetime
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnEntryAddedInsideASyncTransition_When_TheTransitionSettlesWithThePassthroughUnchanged_Then_ThePassthroughStateIsShownAgain()
         {
@@ -140,6 +144,7 @@ namespace Velvet.Tests
                 "The entry shows ahead of the transition's commit and is discarded once that transition settles");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_APendingTransitionsEntry_When_ItsStarterStartsAgainBeforeItSettles_Then_TheEntryStaysUntilThePendingStateClears()
         {
@@ -164,6 +169,7 @@ namespace Velvet.Tests
                 "Only isPending clearing retires the entry, not a further start on the same starter");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ATransitionThatRetiredAnEntry_When_ItsStarterRunsAgainAddingNothing_Then_OnlyItsFlagIsRendered()
         {
@@ -183,6 +189,7 @@ namespace Velvet.Tests
                 "A settled transition keeps no claim on the optimistic slot whose entries it already retired");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnEntryAddedByAnAsyncAction_When_TheActionCompletesWithThePassthroughUnchanged_Then_ThePassthroughStateIsShownAgain()
         {
@@ -208,6 +215,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
         // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
+        // The test renderer passes it too.
         [Test]
         public void Given_AnEntryAddedByAnAsyncAction_When_TheActionFaults_Then_ThePassthroughStateIsShownAgain()
         {
@@ -232,6 +240,7 @@ namespace Velvet.Tests
                 "A faulted action discards its entry as a completed one does");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoPendingActions_When_TheFirstSettlesHavingChangedThePassthrough_Then_BothEntriesReplayOverTheNewStateUntilTheSecondSettles()
         {
@@ -266,6 +275,7 @@ namespace Velvet.Tests
                 "Entangled actions hold every entry, folded over the pass-through state, until the last completes");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoPendingActions_When_TheLaterOneSettlesFirst_Then_NeitherEntryIsDiscardedUntilTheFirstSettlesToo()
         {
@@ -298,6 +308,7 @@ namespace Velvet.Tests
                 "An action settling ahead of another in flight leaves its entry in place until that one settles");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnAsyncActionInFlight_When_ASyncTransitionAddingAnEntryCommitsItsWork_Then_TheEntryStaysUntilTheActionCompletes()
         {
@@ -322,6 +333,7 @@ namespace Velvet.Tests
                 "A transition started while an async action is in flight holds its entry until that action completes");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnEntryOwnedByAPendingAction_When_TheComponentDeclaringItsTransitionUnmounts_Then_TheEntryStaysUntilTheActionCompletes()
         {
@@ -347,6 +359,7 @@ namespace Velvet.Tests
                 "The action counts until its task completes, the component that started it mounted or not");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnEntryAddedOutsideAnyTransition_When_TheNextTransitionLaneRenderRuns_Then_ItIsDiscarded()
         {
@@ -365,6 +378,7 @@ namespace Velvet.Tests
                 "An entry no transition owns shows at the next render and is discarded by the Transition-lane one");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnUnownedEntryAlreadyShown_When_AParentPassSubsumesTheComponent_Then_TheTransitionLaneRenderStillDiscardsIt()
         {
@@ -386,6 +400,7 @@ namespace Velvet.Tests
                 "A subsumed render that leaves the entry standing asks for the Transition-lane render again");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnEntryAddedByASyncCallbackThatQueuesNothing_When_TheCallbackReturns_Then_TheEntryIsShownOnceBeforeItIsDiscarded()
         {
@@ -403,6 +418,7 @@ namespace Velvet.Tests
                 "An entry no render showed before its transition settled is shown once, then discarded");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnAsyncActionInFlight_When_AnEntryIsAddedOutsideEveryScope_Then_ItStaysUntilTheActionCompletes()
         {
@@ -423,6 +439,7 @@ namespace Velvet.Tests
                 "An entry added while an async action is in flight belongs to the actions in flight");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnEntryOwnedByTheActionsInFlight_When_TheOnlyOnesDeclaringComponentUnmounts_Then_TheEntryStaysUntilTheActionCompletes()
         {
@@ -445,6 +462,7 @@ namespace Velvet.Tests
                 "An unmount does not count the action out, so the entry waits for the task");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ASyncTransitionsEntryAlreadyShown_When_TheDrainLandingItsWorkRenders_Then_ThatRenderLeavesItOut()
         {
@@ -466,6 +484,7 @@ namespace Velvet.Tests
                 "The first render the drain makes already shows the pass-through state");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ADescendantHoldingASyncTransitionsEntry_When_TheParentsDrainLandsTheWork_Then_TheDescendantsRenderLeavesItOut()
         {
@@ -490,6 +509,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base logged no warning from addOptimistic anywhere. What this
         // pins is that the warning this change adds stays out of a callback run by a starter whose component
         // has unmounted, which is a transition with nothing left to own the entry.
+        // The test renderer passes it too.
         [Test]
         public void Given_AStarterWhoseComponentUnmounted_When_ItsCallbackAddsAnEntry_Then_NoWarningIsLogged()
         {
@@ -507,6 +527,7 @@ namespace Velvet.Tests
             LogAssert.NoUnexpectedReceived();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AFiberUnmountedWithAnEntryOutstanding_When_ItIsMountedAgainAndTheEntrysActionSettles_Then_NeitherReachesTheRemount()
         {
@@ -554,6 +575,7 @@ namespace Velvet.Tests
                 "The set-up reset reaches the subsystem reset, or the ownership cases are order-dependent");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnEntryOwnedByTheActionsInFlight_When_TheSubsystemResetRuns_Then_TheEntryIsDiscarded()
         {
@@ -574,6 +596,7 @@ namespace Velvet.Tests
                 "The reset retires what the stale count held, on a root that is still mounted");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnActionCountedBeforeTheSubsystemReset_When_ItCompletesAfterwards_Then_ALaterActionsEntryStaysUntilThatOneCompletes()
         {
@@ -598,6 +621,7 @@ namespace Velvet.Tests
                 "A completion from before the reset does not count the later action out");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ATransitionWritingASiblingOfItsEntrysHolder_When_TheParentsOtherTransitionRendersTheHolderFirst_Then_ThatRenderLeavesTheEntryOut()
         {

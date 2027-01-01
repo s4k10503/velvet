@@ -43,6 +43,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base already renders a component reached with another node here; no case asserted it before.
+        // The test renderer passes it too.
         [Test]
         public void Given_APlainComponentInABailedRowLastRenderedFromAnotherNode_When_TheParentReRenders_Then_ItRendersAgain()
         {

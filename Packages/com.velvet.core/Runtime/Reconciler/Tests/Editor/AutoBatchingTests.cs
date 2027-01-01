@@ -33,6 +33,7 @@ namespace Velvet.Tests
             ResetAll();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_SettersOnThreeFibers_When_OneEventHandler_Then_SchedulesSingleDrainCallback()
         {
@@ -70,6 +71,7 @@ namespace Velvet.Tests
                 "No render runs before the frame-boundary drain");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_SettersOnThreeFibers_When_BatchDrained_Then_EachRendersExactlyOnce()
         {
@@ -87,6 +89,7 @@ namespace Velvet.Tests
                 "Each fiber renders exactly once in the single batch pass");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_SettersOnThreeFibers_When_BatchDrained_Then_EachCommitsItsLatestValue()
         {
@@ -103,6 +106,7 @@ namespace Velvet.Tests
             Assert.AreEqual(("a-updated", "b-updated", "c-updated"), (s_lastA, s_lastB, s_lastC));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_SameFiberSetTwice_When_Drained_Then_LastValueWinsInOneRender()
         {
@@ -120,6 +124,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base flushed the Normal-lane fiber in the immediate drain too.
+        // The test renderer passes it too.
         [Test]
         public void Given_MixedNormalAndTransition_When_ImmediateDrained_Then_TheNormalLaneFiberRenders()
         {
@@ -135,6 +140,7 @@ namespace Velvet.Tests
             Assert.AreEqual(2, s_renderCountA, "The immediate drain flushes the Normal-lane fiber");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MixedNormalAndTransition_When_ImmediateDrained_Then_TheTransitionLaneFiberRendersItsPendingState()
         {
@@ -152,6 +158,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base left the Transition-lane fiber's content pending in the
         // immediate drain by not rendering it. The case before it is what shows the head rendered it.
+        // The test renderer passes it too.
         [Test]
         public void Given_MixedNormalAndTransition_When_ImmediateDrained_Then_TheTransitionContentIsStillPending()
         {
@@ -168,6 +175,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(refactor): the delayed drain commits the Transition-lane value on the base as well.
+        // The test renderer passes it too.
         [Test]
         public void Given_MixedNormalAndTransition_When_DelayedDrained_Then_TransitionLaneFiberFlushes()
         {
@@ -184,6 +192,7 @@ namespace Velvet.Tests
             Assert.AreEqual("b-transition", s_lastB, "The delayed drain commits the Transition-lane value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MixedNormalAndTransition_When_DelayedDrained_Then_OneContentRenderFollowsThePendingRender()
         {
@@ -201,6 +210,7 @@ namespace Velvet.Tests
                 "The mount, the immediate drain's pending render and the content commit");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LeadFiberUnmountedBeforeDrain_When_BatchDrained_Then_ItDoesNotRender()
         {
@@ -219,6 +229,7 @@ namespace Velvet.Tests
                 "The unmounted lead fiber does not render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LeadFiberUnmountedBeforeDrain_When_BatchDrained_Then_SurvivingFiberStillFlushes()
         {
@@ -240,6 +251,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base's depth sort also flushes the parent ahead of its child.
+        // The test renderer passes it too.
         [Test]
         public void Given_NestedParentAndChildBothDirty_When_Drained_Then_TheParentFlushesBeforeTheChild()
         {
@@ -257,6 +269,7 @@ namespace Velvet.Tests
                 "The drain flushes the parent ahead of its child");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ImmediateFlushDuringDrain_When_TheDelayedDrainEnds_Then_TheSiblingCommitsAtTheBoundaryNotReentrantly()
         {
@@ -283,6 +296,7 @@ namespace Velvet.Tests
                 "The sibling update commits once, at the delayed drain's boundary");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ImmediateFlushDuringDrain_When_ThePassThatCommitsTheHostEnds_Then_TheSiblingHasRendered()
         {
@@ -304,6 +318,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(refactor): two post-await setters already shared one drain callback.
         // Swapping the completion source they resume from must not split them into two.
+        // The test renderer passes it too.
         [Test]
         public void Given_TwoSettersAfterTheSameAwait_When_ContinuationRuns_Then_SchedulesSingleDrainCallback()
         {
@@ -343,6 +358,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(refactor): each fiber already renders once for a batch of two setters.
         // A continuation the new source resumed twice would render each of them twice.
+        // The test renderer passes it too.
         [Test]
         public void Given_TwoSettersAfterTheSameAwait_When_BatchDrained_Then_EachRendersExactlyOnce()
         {
@@ -362,6 +378,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(refactor): each fiber already commits the value its own setter wrote.
         // What the new completion source resumes is what makes those writes happen at all.
+        // The test renderer passes it too.
         [Test]
         public void Given_TwoSettersAfterTheSameAwait_When_BatchDrained_Then_EachCommitsItsLatestValue()
         {

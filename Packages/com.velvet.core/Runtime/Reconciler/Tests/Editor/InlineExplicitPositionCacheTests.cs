@@ -134,6 +134,7 @@ namespace Velvet.Tests
                 Is.EqualTo((0, 0)));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoRegistrationsAtOneExplicitPosition_When_EachUnmounts_Then_TheCacheReferenceCountTracksThem()
         {
@@ -156,6 +157,7 @@ namespace Velvet.Tests
                 Is.EqualTo((2, 3, 2, 2, 1)));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RegistryHoldingInlineFibersAndAnUnregisteredExplicitPosition_When_Disposed_Then_ThePositionCacheIsCleared()
         {

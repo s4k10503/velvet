@@ -34,6 +34,7 @@ namespace Velvet.Tests
             s_depsOf = static tick => tick;
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AShownProbeHiddenAndRenderedTwice_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {
@@ -55,6 +56,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base holds the passive effects of a hidden fiber and queues them at
         // the reveal. What this pins is that the hold added for insertion effects leaves them alone.
+        // The test renderer passes it too.
         [Test]
         public void Given_AShownProbeHiddenAndRenderedTwice_When_TheBoundaryReveals_Then_ItsPassiveEffectRunsOnlyThen()
         {
@@ -79,6 +81,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base cleans the layout effects up at the hide and queues them all at
         // the reveal. What this pins is that the hold added for insertion effects leaves them alone.
+        // The test renderer passes it too.
         [Test]
         public void Given_AShownProbeHiddenAndRendered_When_TheBoundaryReveals_Then_ItsLayoutEffectRunsOnlyThen()
         {
@@ -96,6 +99,7 @@ namespace Velvet.Tests
                 "The hide cleans the layout effect up and nothing sets it up again before the reveal");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AChildMountedWhileItsPrimaryIsHidden_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {
@@ -113,6 +117,7 @@ namespace Velvet.Tests
                 "A child mounted into a primary the Suspense hides is committed with the reveal");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_APrimaryFirstMountedUnderTheFallback_When_ItsHostRendersItAgainWithChangedDeps_Then_ItsInsertionEffectRunsOnlyOnReveal()
         {
@@ -130,6 +135,7 @@ namespace Velvet.Tests
                 "A tree that never showed commits nothing until the reveal, which runs its effect once");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_APrimaryFirstMountedUnderTheFallback_When_ItsHostRendersItAgainWithUnchangedDeps_Then_ItsInsertionEffectRunsOnlyOnReveal()
         {
@@ -148,6 +154,7 @@ namespace Velvet.Tests
                 "A tree that never showed commits nothing until the reveal, which runs its effect once");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AShownProbeHiddenAndRevealedOnce_When_ItIsHiddenAgainWithItsDepsUnchangedAndRevealed_Then_ItsInsertionEffectDoesNotRunAgain()
         {
@@ -170,6 +177,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base runs the insertion effect of a hidden fiber only at the reveal.
         // What this pins is that a component with a ref'd portal child, whose ref no longer attaches while hidden, keeps that.
+        // The test renderer passes it too.
         [Test]
         public void Given_AComponentMountedWhileItsPrimaryIsHiddenWithARefdPortalChild_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {

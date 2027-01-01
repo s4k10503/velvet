@@ -65,6 +65,7 @@ namespace Velvet.Tests
 
         // React calls onUncaughtError in the commit that unmounts the tree and runs the unmounted components' passive
         // cleanups after that commit, so the handler runs ahead of the sibling's cleanup.
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnOnUncaughtErrorHandler_When_AChildsUpdateRenderThrows_Then_ASiblingsEffectHasNotBeenCleanedUpWhenItIsCalled()
         {
@@ -80,6 +81,7 @@ namespace Velvet.Tests
             Assert.That(string.Join(" / ", _reports), Is.EqualTo("0"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ACleanupThatThrowsWhileTheTreeUnmounts_When_AChildsUpdateRenderThrows_Then_TheRenderErrorIsReportedFirst()
         {
@@ -98,6 +100,7 @@ namespace Velvet.Tests
                 Is.EqualTo($"{UncaughtErrorRootTests.RenderMessage} / {UncaughtErrorRootTests.CleanupMessage}"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoEffectCleanupsThatThrow_When_TheTreeIsDisposed_Then_EachIsReportedOnceBothHaveRun()
         {
@@ -113,6 +116,7 @@ namespace Velvet.Tests
             Assert.That(string.Join(" / ", _reports), Is.EqualTo("2 / 2"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ABoundaryWhoseChildsCleanupThrows_When_TheTreeIsDisposed_Then_TheHandlerIsHandedIt()
         {

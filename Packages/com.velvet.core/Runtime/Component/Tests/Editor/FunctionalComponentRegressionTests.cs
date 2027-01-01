@@ -47,6 +47,7 @@ namespace Velvet.Tests
             s_setter = null;
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_FirstRender_Then_ReturnsInitialValue()
         {
@@ -60,6 +61,7 @@ namespace Velvet.Tests
             Assert.That(s_lastValue, Is.EqualTo(0), "The first render returns the initial value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvoked_Then_NextRenderReturnsUpdatedValue()
         {
@@ -74,6 +76,7 @@ namespace Velvet.Tests
             Assert.That(s_lastValue, Is.EqualTo(42), "The slot retains its value and returns the setter's value on re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvokedTwice_Then_SecondValueIsRetainedAcrossRenders()
         {
@@ -90,6 +93,7 @@ namespace Velvet.Tests
             Assert.That(s_lastValue, Is.EqualTo(100), "The slot identity is preserved, so a later setter value is retained");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvoked_Then_ReRendersExactlyOnce()
         {
@@ -123,6 +127,7 @@ namespace Velvet.Tests
             return V.Label(text: "effect");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ComponentWithLayoutEffect_When_Mounted_Then_EffectRunsOnce()
         {
@@ -137,6 +142,7 @@ namespace Velvet.Tests
             Assert.That(s_effectRunCount, Is.EqualTo(1), "UseLayoutEffect with empty deps runs once at mount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponentWithLayoutEffect_When_Unmounted_Then_CleanupRunsOnce()
         {
@@ -168,6 +174,7 @@ namespace Velvet.Tests
             return V.Label(text: s_capturedRef.Current!.Value.ToString());
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_ReturnsSameRefInstance()
         {
@@ -184,6 +191,7 @@ namespace Velvet.Tests
             Assert.That(s_capturedRef, Is.SameAs(firstRef), "UseRef returns the same instance across re-renders of one mount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstMountDisposed_When_RemountedAtSameKey_Then_UsesADifferentRefInstance()
         {
@@ -200,6 +208,7 @@ namespace Velvet.Tests
             Assert.That(s_capturedRef, Is.Not.SameAs(firstRef), "A fresh mount uses a different fiber and a different ref instance");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstMountDisposed_When_RemountedAtSameKey_Then_InitializerRunsAgain()
         {

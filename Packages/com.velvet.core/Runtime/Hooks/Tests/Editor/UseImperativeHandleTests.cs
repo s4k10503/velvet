@@ -41,6 +41,7 @@ namespace Velvet.Tests
             ResetFactoryToggle();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstRender_When_Mounted_Then_FactoryRunsExactlyOnce()
         {
@@ -56,6 +57,7 @@ namespace Velvet.Tests
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(1), "The factory runs once on the first render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstRender_When_Mounted_Then_HandleIsAssignedToRef()
         {
@@ -71,6 +73,7 @@ namespace Velvet.Tests
             Assert.That(handleRef.Current, Is.SameAs(handle), "The produced handle is assigned to the parent ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_SameDeps_When_ReRendered_Then_FactoryDoesNotRunAgain()
         {
@@ -88,6 +91,7 @@ namespace Velvet.Tests
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(1), "Unchanged deps do not re-invoke the factory");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_FactoryRunsAgain()
         {
@@ -108,6 +112,7 @@ namespace Velvet.Tests
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(2), "Changed deps re-invoke the factory");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_NewHandleIsAssignedToRef()
         {
@@ -129,6 +134,7 @@ namespace Velvet.Tests
             Assert.That(handleRef.Current, Is.SameAs(second), "The rebuilt handle is assigned to the parent ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RenderPhaseDepOscillation_When_SettledToCommittedDep_Then_FactoryDoesNotRunAgain()
         {
@@ -148,6 +154,7 @@ namespace Velvet.Tests
                 "An unchanged committed dep across the re-run does not rebuild the handle");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RenderPhaseDepOscillation_When_SettledToCommittedDep_Then_RefKeepsCommittedHandle()
         {
@@ -166,6 +173,7 @@ namespace Velvet.Tests
                 "The parent ref still points at the committed handle after the oscillation");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RefSwapped_When_ReRendered_Then_OldRefIsCleared()
         {
@@ -190,6 +198,7 @@ namespace Velvet.Tests
             Assert.That(firstRef.Current, Is.Null, "The old ref is cleared when the parent swaps the ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RefSwapped_When_ReRendered_Then_HandleIsAssignedToNewRef()
         {
@@ -213,6 +222,7 @@ namespace Velvet.Tests
             Assert.That(secondRef.Current, Is.SameAs(handle), "The handle is assigned into the new ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RefSwappedToNull_When_ReRendered_Then_OldRefIsCleared()
         {
@@ -236,6 +246,7 @@ namespace Velvet.Tests
             Assert.That(handleRef.Current, Is.Null, "Resetting componentRef to null detaches the hook from the old ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoRef_When_Mounted_Then_FactoryStillRuns()
         {
@@ -250,6 +261,7 @@ namespace Velvet.Tests
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(1), "Without a ref the hook still evaluates the factory");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NullFactory_When_Mounted_Then_LogsArgumentNullException()
         {
@@ -263,6 +275,7 @@ namespace Velvet.Tests
             // Assert — LogAssert.Expect verifies the exception was logged
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FactoryBecomesNull_When_ReRendered_Then_LogsArgumentNullException()
         {
@@ -280,6 +293,7 @@ namespace Velvet.Tests
             // Assert — LogAssert.Expect verifies the exception was logged
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_Unmounted_Then_RefCurrentBecomesNull()
         {

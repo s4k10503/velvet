@@ -58,6 +58,7 @@ namespace Velvet.Tests
         // ObjectIs.AreEqual perturbed to EqualityComparer<T>.Default, measured: the UseState setter holding
         // the value then bails on the fresh instance, the host does not re-render, and the consumer stays
         // at one render.
+        // The test renderer passes it too.
         [Test]
         public void Given_RecordProvider_When_NewInstanceWithSameContent_Then_ConsumerReRenders()
         {
@@ -74,6 +75,7 @@ namespace Velvet.Tests
                 "A new record class instance with identical content propagates as a change (instance, not structure)");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RecordProvider_When_SameReferenceReapplied_Then_ConsumerDoesNotReRender()
         {
@@ -91,6 +93,7 @@ namespace Velvet.Tests
                 "Reapplying the same reference is a no-op and skips consumer re-notification");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FloatProvider_When_NaNReplacesNaN_Then_ConsumerDoesNotReRender()
         {
@@ -107,6 +110,7 @@ namespace Velvet.Tests
                 "NaN equals itself by bit pattern, so replacing NaN with NaN is not a change");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FloatProvider_When_PositiveZeroReplacedWithNegativeZero_Then_ConsumerReRenders()
         {

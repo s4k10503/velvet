@@ -30,6 +30,7 @@ namespace Velvet.Tests
             ResetState();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialProps_When_FirstRender_Then_ChildObservesPropValue()
         {
@@ -44,6 +45,7 @@ namespace Velvet.Tests
             Assert.AreEqual(42, s_lastValue, "The first render delivers the parent's prop value to the child");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialProps_When_FirstRender_Then_ChildRendersExactlyOnce()
         {
@@ -58,6 +60,7 @@ namespace Velvet.Tests
             Assert.AreEqual(1, s_renderCount, "The child renders exactly once on the first mount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ParentRerendersWithDifferentProps_Then_ChildObservesNewValue()
         {
@@ -74,6 +77,7 @@ namespace Velvet.Tests
             Assert.AreEqual(99, s_lastValue, "A parent re-render with a different prop propagates the new value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ParentRerendersWithDifferentProps_Then_ChildReRendersExactlyOnce()
         {
@@ -90,6 +94,7 @@ namespace Velvet.Tests
             Assert.AreEqual(2, s_renderCount, "A parent re-render with a different prop re-renders the child once");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MemoizedChild_When_ParentRerendersWithShallowEqualProps_Then_ChildDoesNotReRender()
         {
@@ -107,6 +112,7 @@ namespace Velvet.Tests
             Assert.AreEqual(1, s_renderCount, "A memoized child bails the parent-driven re-render when props are shallow-equal");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_StableDependencies_When_PropsRenderRepeats_Then_UseCallbackReturnsSameDelegate()
         {
@@ -124,6 +130,7 @@ namespace Velvet.Tests
             Assert.AreSame(firstCallback, s_lastCallback, "UseCallback returns the same delegate while its dependencies are unchanged");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDependency_When_PropsRenderRepeats_Then_UseCallbackRebuilds()
         {

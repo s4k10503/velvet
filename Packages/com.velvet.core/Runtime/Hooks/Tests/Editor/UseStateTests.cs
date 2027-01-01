@@ -37,6 +37,7 @@ namespace Velvet.Tests
             ResetUpdater();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValue_When_FirstRender_Then_ReturnsInitialValue()
         {
@@ -50,6 +51,7 @@ namespace Velvet.Tests
             Assert.AreEqual(42, s_counterLastValue);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvokedWithNewValue_Then_NewValueIsObserved()
         {
@@ -64,6 +66,7 @@ namespace Velvet.Tests
             Assert.AreEqual(7, s_counterLastValue);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvokedWithNewValue_Then_ComponentReRendersExactlyOnce()
         {
@@ -79,6 +82,7 @@ namespace Velvet.Tests
             Assert.AreEqual(2, s_counterRenderCount);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_SetterReferenceIsStable()
         {
@@ -94,6 +98,7 @@ namespace Velvet.Tests
             Assert.AreSame(firstSetter, s_counterSetter, "Setter reference is identical after re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_SetterInvokedWithSameValue_Then_NoRerender()
         {
@@ -109,6 +114,7 @@ namespace Velvet.Tests
             Assert.AreEqual(renderCountBefore, s_counterRenderCount, "Setting an equal value schedules no re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoStateSlots_When_FirstSlotUpdated_Then_SecondSlotUnchanged()
         {
@@ -123,6 +129,7 @@ namespace Velvet.Tests
             Assert.AreEqual(0, s_twoCountersB, "Updating one slot leaves the other slot untouched");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoStateSlots_When_SecondSlotUpdated_Then_FirstSlotUnchanged()
         {
@@ -137,6 +144,7 @@ namespace Velvet.Tests
             Assert.AreEqual(0, s_twoCountersA, "Updating one slot leaves the other slot untouched");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_HookCountChangesBetweenRenders_When_ReRendered_Then_LogsInvalidOperationException()
         {
@@ -150,6 +158,7 @@ namespace Velvet.Tests
             // Assert — LogAssert.Expect verifies the exception was logged
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_SlotTypeChangesBetweenRenders_When_ReRendered_Then_LogsInvalidOperationException()
         {
@@ -163,6 +172,7 @@ namespace Velvet.Tests
             // Assert — LogAssert.Expect verifies the exception was logged
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_SlotTypeChangesBetweenRenders_When_ReRendered_Then_ExceptionMessageNamesDeclaringComponent()
         {
@@ -176,6 +186,7 @@ namespace Velvet.Tests
             // Assert — LogAssert.Expect verifies the exception message names the declaring component
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FunctionalUpdater_When_Invoked_Then_ComputesNewValueFromPrevious()
         {
@@ -191,6 +202,7 @@ namespace Velvet.Tests
                 "A functional updater (prev => prev + 5) reads the previous value and computes the new one");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_UpdaterReferenceIsStable()
         {
@@ -206,6 +218,7 @@ namespace Velvet.Tests
             Assert.AreSame(firstUpdater, s_updaterUpdater, "Updater reference is identical after re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MultipleUpdatersInOneFrame_When_Invoked_Then_EachReadsLatestValue()
         {
@@ -226,6 +239,7 @@ namespace Velvet.Tests
                 "Successive functional updaters chain by reading the previous updater's result");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_StaleUpdaterReference_When_Invoked_Then_ReadsLatestValueAtExecutionTime()
         {
@@ -244,6 +258,7 @@ namespace Velvet.Tests
                 "A stale updater reference still reads the latest committed value at execution time");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FunctionalUpdater_When_ReturnsSameValue_Then_NoRerender()
         {
@@ -260,6 +275,7 @@ namespace Velvet.Tests
                 "An updater that returns an equal value schedules no re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NullUpdater_When_Invoked_Then_ThrowsArgumentNullException()
         {
@@ -407,6 +423,7 @@ namespace Velvet.Tests
 
         #region Lazy initializer (UseState(() => factory))
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_FirstRender_Then_FactoryRunsExactlyOnce()
         {
@@ -421,6 +438,7 @@ namespace Velvet.Tests
                 "The factory runs exactly once during slot allocation on the first render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_FirstRender_Then_ReturnsFactoryResult()
         {
@@ -434,6 +452,7 @@ namespace Velvet.Tests
             Assert.That(s_lazyLastValue, Is.EqualTo(123), "The initial value comes from the factory result");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_ReRendered_Then_FactoryDoesNotRunAgain()
         {

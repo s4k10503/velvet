@@ -36,6 +36,7 @@ namespace Velvet.Tests
             ResetMemo();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnchangedDeps_When_ReRendered_Then_ReturnsSameValueReference()
         {
@@ -51,6 +52,7 @@ namespace Velvet.Tests
             Assert.AreSame(first, s_singleLastValue, "Unchanged deps reuse the cached value reference");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_RecomputesNewValue()
         {
@@ -66,6 +68,7 @@ namespace Velvet.Tests
             Assert.AreNotSame(first, s_singleLastValue, "A changed dep recomputes a new value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_RecomputedValueReflectsDep()
         {
@@ -79,6 +82,7 @@ namespace Velvet.Tests
             Assert.AreEqual(2, s_singleLastValue.Count, "The recomputed value reflects the latest committed dep");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoDepsOverload_When_ReRendered_Then_RecomputesEveryRender()
         {
@@ -94,6 +98,7 @@ namespace Velvet.Tests
             Assert.AreNotSame(first, s_noDepsLastValue, "The no-deps overload recomputes on every render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ExplicitNullDeps_When_ReRendered_Then_RecomputesEveryRender()
         {
@@ -110,6 +115,7 @@ namespace Velvet.Tests
                 "A null deps argument is no dependency array, so the value is never frozen to an earlier render's");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RecordDep_When_FreshButContentEqualInstance_Then_Recomputes()
         {
@@ -133,6 +139,7 @@ namespace Velvet.Tests
             Assert.Throws<ArgumentNullException>(() => Hooks.UseMemo<object>(null));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_OnlyTheInvalidatedSlotRecomputes()
         {
@@ -149,6 +156,7 @@ namespace Velvet.Tests
             Assert.AreSame(firstB, s_dualLastValueB, "Slot B's unchanged dep keeps its cached value independently");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RenderPhaseDepOscillation_When_SettledToCommittedDep_Then_KeepsValueReference()
         {
@@ -167,6 +175,7 @@ namespace Velvet.Tests
                 "The cached value stays stable when render-phase state oscillates back to the committed dep");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnmountedComponent_When_Remounted_Then_CacheIsReset()
         {

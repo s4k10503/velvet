@@ -29,6 +29,7 @@ namespace Velvet.Tests
             ResetLazy();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValue_When_FirstRender_Then_CurrentReturnsInitialValue()
         {
@@ -42,6 +43,7 @@ namespace Velvet.Tests
             Assert.AreEqual(42, s_counterCapturedRef.Current);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_CurrentMutated_Then_NoRerender()
         {
@@ -58,6 +60,7 @@ namespace Velvet.Tests
                 "Writing to MutableRef.Current schedules no re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_CurrentMutated_Then_MutationPersistsOnSameInstance()
         {
@@ -72,6 +75,7 @@ namespace Velvet.Tests
             Assert.AreEqual(7, s_counterCapturedRef.Current, "The mutation persists on the same MutableRef instance");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_SameInstanceIsReturned()
         {
@@ -87,6 +91,7 @@ namespace Velvet.Tests
             Assert.AreSame(firstRef, s_counterCapturedRef, "The same MutableRef instance is returned across re-renders");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MutatedRef_When_ReRendered_Then_CurrentValuePersists()
         {
@@ -102,6 +107,7 @@ namespace Velvet.Tests
             Assert.AreEqual(99, s_counterCapturedRef.Current, "Current value persists across re-renders");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyFactory_When_FirstRender_Then_CurrentReturnsFactoryResult()
         {
@@ -112,6 +118,7 @@ namespace Velvet.Tests
             Assert.AreEqual(123, s_lazyCapturedRef.Current, "Current is seeded from the lazy factory result");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyFactory_When_ReRendered_Then_FactoryRunsExactlyOnce()
         {

@@ -31,6 +31,7 @@ namespace Velvet.Tests
 
         private static string Texts(TestRenderer mounted) => mounted.Host.Root.DisplayedTexts("|");
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_ThePrimaryStaysShown()
         {
@@ -45,6 +46,7 @@ namespace Velvet.Tests
             Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_TheTransitionIsStillPending()
         {
@@ -61,6 +63,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the merge base already logs no cleanup and no ref detach when a
         // transition suspends a revealed primary; this case keeps that from regressing.
+        // The test renderer passes it too.
         [Test]
         public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_NoCleanupAndNoRefDetachIsLogged()
         {
@@ -77,6 +80,7 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo(""));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_TheResourceResolves_Then_TheNewContentIsShown()
         {
@@ -94,6 +98,7 @@ namespace Velvet.Tests
             Assert.That((whileSuspended, Texts(mounted)), Is.EqualTo(("value:0", "value:7")));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_AnotherTransitionSupersedesIt_Then_ThePrimaryStaysShown()
         {
@@ -110,6 +115,7 @@ namespace Velvet.Tests
             Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_AnotherTransitionSupersedesItAndTheFirstResolves_Then_ThePrimaryStaysShown()
         {
@@ -128,6 +134,7 @@ namespace Velvet.Tests
             Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_TheResourceFaults_Then_TheErrorBoundaryShowsItsFallback()
         {
@@ -147,6 +154,7 @@ namespace Velvet.Tests
             Assert.That((whileSuspended, Texts(mounted)), Is.EqualTo(("value:0", "errors-fallback")));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_APendingTransitionSuspendingARevealedPrimary_When_AnUrgentUpdateRendersAndTheResourceResolves_Then_TheUrgentUpdateAndTheTransitionBothShow()
         {
@@ -165,6 +173,7 @@ namespace Velvet.Tests
             Assert.That((whileSuspended, Texts(mounted)), Is.EqualTo(("tick:1|value:0", "tick:1|value:7")));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AHostUnderAnOuterBoundary_When_ATransitionSuspendsItsRevealedPrimary_Then_NeitherFallbackIsShown()
         {
@@ -179,6 +188,7 @@ namespace Velvet.Tests
             Assert.That(Texts(mounted), Is.EqualTo("value:0"));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AComponentBelowABoundary_When_ItsOwnTransitionSuspendsIt_Then_TheBoundaryKeepsItsPrimary()
         {
@@ -195,6 +205,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base reveals it ahead of the transition's tier. HeldUpdates.TransitionWaitsForAReadOf
         // answering true whenever a transition waits for any read reddens it.
+        // The test renderer passes it too.
         [Test]
         public void Given_ATransitionGivenUpOnOneBoundarysRead_When_AnotherBoundarysReadResolves_Then_ThatBoundaryShowsItsContent()
         {
@@ -216,6 +227,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base renders the host's body for the transition as well.
         // FiberRenderer.TakeSuspenseRetry and FiberWorkLoop.FlushFiber both taking the retry of another lane for the one
         // they render redden it.
+        // The test renderer passes it too.
         [Test]
         public void Given_ATransitionGivenUpBesideABoundaryThatHasShownItsContentSince_When_TheTransitionsReadResolves_Then_ItsUpdateIsShown()
         {
@@ -235,6 +247,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base already keeps the update; leaving the lanes of the given-up render out of HeldUpdates in FiberWorkLoop.RestoreLanes reddens it.
+        // The test renderer passes it too.
         [Test]
         public void Given_ATransitionWhoseLaterSliceSuspendsARevealedPrimary_When_TheResourceResolves_Then_TheNewContentIsShown()
         {
@@ -274,6 +287,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when an urgent update
         // suspends a revealed primary; what this pins is that only a transition's render declines.
+        // The test renderer passes it too.
         [Test]
         public void Given_ARevealedPrimary_When_AnUrgentUpdateSuspendsIt_Then_TheFallbackIsShown()
         {
@@ -290,6 +304,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback for a boundary a transition
         // mounts that suspends; what this pins is that only a revealed primary is kept.
+        // The test renderer passes it too.
         [Test]
         public void Given_ANoBoundaryYet_When_ATransitionMountsOneThatSuspends_Then_TheFallbackIsShown()
         {

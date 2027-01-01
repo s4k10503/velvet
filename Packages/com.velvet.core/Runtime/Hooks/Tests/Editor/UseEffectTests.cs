@@ -41,6 +41,7 @@ namespace Velvet.Tests
 
         #region Deps-omitted overload (factory runs every render)
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoDeps_When_RerenderedAndFlushed_Then_RunsCleanupThenSetup()
         {
@@ -58,6 +59,7 @@ namespace Velvet.Tests
                 "A deps-omitted effect re-runs cleanup then setup on every render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoDeps_When_RerenderedMultipleTimes_Then_RunsCleanupThenSetupEachTime()
         {
@@ -81,6 +83,7 @@ namespace Velvet.Tests
             }), "Three re-renders trigger cleanup + setup each time when deps are omitted");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoDepsVsEmptyDeps_When_Rerendered_Then_OnlyDepsOmittedReRuns()
         {
@@ -96,6 +99,7 @@ namespace Velvet.Tests
                 "A deps-omitted effect re-runs on every render while an empty-deps effect stays mount-only");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoDeps_FuncIDisposableOverload_When_Rerendered_Then_DisposesBeforeReExecution()
         {
@@ -115,6 +119,7 @@ namespace Velvet.Tests
 
         #endregion
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialMount_When_NotYetFlushed_Then_AsyncEffectDoesNotRun()
         {
@@ -128,6 +133,7 @@ namespace Velvet.Tests
             Assert.That(s_effectRecorderRunLog, Is.Empty, "The async effect does not run during Mount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialMount_When_EffectsFlushed_Then_EffectRunsOnce()
         {
@@ -142,6 +148,7 @@ namespace Velvet.Tests
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect" }), "Flushing runs the mount effect once");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_StableDeps_When_Rerendered_Then_EffectRunsOnce()
         {
@@ -157,6 +164,7 @@ namespace Velvet.Tests
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect" }), "Stable deps do not re-run the effect");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_DepsChanged_When_Rerendered_Then_RunsCleanupThenEffect()
         {
@@ -174,6 +182,7 @@ namespace Velvet.Tests
                 "A deps change runs the previous cleanup then the new setup");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_EffectAlreadyRan_When_Unmounted_Then_CleanupRuns()
         {
@@ -189,6 +198,7 @@ namespace Velvet.Tests
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect", "cleanup" }), "Unmount runs the effect cleanup");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnmountedBeforeFlush_When_EffectsFlushed_Then_OnlyTheUnmountsSetupAndCleanupHaveRun()
         {
@@ -206,6 +216,7 @@ namespace Velvet.Tests
                 Is.EqualTo(new[] { "effect", "cleanup" }));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RerenderBeforeFlush_When_EffectsFlushed_Then_InitialEffectStillRuns()
         {
@@ -221,6 +232,7 @@ namespace Velvet.Tests
                 "Re-rendering before flush does not lose the initial mount effect");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FreshDepsArrayWithEqualValues_When_Rerendered_Then_DoesNotRerunEffect()
         {
@@ -249,6 +261,7 @@ namespace Velvet.Tests
         // is false for a string dep — so the case is green on both sides. What shows it can fail is the
         // reference fall-through of ObjectIs.AreEqualObjects perturbed to return true, measured: the
         // fresh dep then compares equal and the effect does not re-run.
+        // The test renderer passes it too.
         [Test]
         public void Given_FreshRecordDepWithEqualContent_When_Rerendered_Then_RerunsEffect()
         {
@@ -268,6 +281,7 @@ namespace Velvet.Tests
                 "A fresh content-equal record class dep re-runs the effect: Object.is compares it by instance");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialMountWithStableDeps_When_EffectsFlushed_Then_CleanupDoesNotRunBeforeUnmount()
         {
@@ -284,6 +298,7 @@ namespace Velvet.Tests
                 "Initial mount runs setup exactly once and does not double-invoke");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChildEffectStableDeps_When_ParentRerenders_Then_DoesNotRunChildCleanup()
         {
@@ -300,6 +315,7 @@ namespace Velvet.Tests
                 "A parent re-render does not cascade child cleanup when the child's deps are stable; child setup runs once across both renders");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_CleanupCancelsCtsOnly_When_Unmounted_Then_AsyncChainSurvivesWithoutObjectDisposed()
         {
@@ -317,6 +333,7 @@ namespace Velvet.Tests
                 "Cleanup runs once and only Cancels the CTS, so the async chain observes IsCancellationRequested without crashing");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_BothLayoutAndEffectScheduled_When_EffectsFlushed_Then_EffectRunsAfterLayout()
         {
@@ -333,6 +350,7 @@ namespace Velvet.Tests
                 "The async effect runs after the layout effect of the same commit");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RenderPhaseSetState_When_Mounted_Then_RendersExactlyTwice()
         {
@@ -345,6 +363,7 @@ namespace Velvet.Tests
                 "Render-phase setState re-runs Render() once before commit");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RenderPhaseSetState_When_EffectsFlushed_Then_PassiveEffectRunsOnce()
         {

@@ -33,6 +33,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(refactor): renaming the shared helper to UseProbeBody leaves every hook this case counts in place.
+        // The test renderer passes it too.
         [Test]
         public void Given_ComponentWithDisplayName_When_HookTypeChanges_Then_MessageUsesDisplayName()
         {
@@ -50,6 +51,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(refactor): renaming the shared helper to UseProbeBody leaves every hook this case counts in place.
+        // The test renderer passes it too.
         [Test]
         public void Given_ComponentWithEmptyDisplayName_When_HookTypeChanges_Then_MessageUsesDefaultName()
         {
@@ -67,6 +69,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(refactor): renaming the shared helper to UseProbeBody leaves every hook this case counts in place.
+        // The test renderer passes it too.
         [Test]
         public void Given_PropsComponentWithDisplayName_When_HookTypeChanges_Then_MessageUsesDisplayName()
         {
@@ -83,6 +86,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(refactor): this case mounts RefHookPropsComponent, which never calls the renamed UseProbeBody helper.
+        // The test renderer passes it too.
         [Test]
         public void Given_PropsComponentCallingAHookFromItsRefCallback_When_ItReRenders_Then_TheGuardNamesTheComponent()
         {

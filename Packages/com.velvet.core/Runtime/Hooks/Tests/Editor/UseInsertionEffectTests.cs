@@ -29,6 +29,7 @@ namespace Velvet.Tests
             ResetDeps();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InsertionAndLayoutEffect_When_Mounted_Then_InsertionRunsSynchronouslyBeforeLayout()
         {
@@ -40,6 +41,7 @@ namespace Velvet.Tests
                 "The insertion effect runs synchronously at mount, before the layout effect");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedInsertionEffect_When_Unmounted_Then_CleanupRuns()
         {
@@ -54,6 +56,7 @@ namespace Velvet.Tests
             Assert.That(s_log, Does.Contain("insertion-cleanup"), "The insertion effect cleanup runs on unmount");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedInsertionEffect_When_ReRenderedWithUnchangedDeps_Then_EffectIsSkipped()
         {
@@ -69,6 +72,7 @@ namespace Velvet.Tests
             Assert.That(s_depsRunCount, Is.EqualTo(1), "Unchanged deps skip the insertion effect re-run");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedInsertionEffect_When_ReRenderedWithChangedDeps_Then_EffectReRuns()
         {

@@ -26,6 +26,7 @@ namespace Velvet.Tests
             ResetCapture();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_IdIsStable()
         {
@@ -42,6 +43,7 @@ namespace Velvet.Tests
                 "Re-renders of the same component instance return the same id");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoComponentInstances_When_Mounted_Then_IdsDiffer()
         {
@@ -58,6 +60,7 @@ namespace Velvet.Tests
             Assert.That(idA, Is.Not.EqualTo(idB), "Distinct component instances return independent ids");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_TwoCallSites_When_Mounted_Then_IdsDiffer()
         {
@@ -69,6 +72,7 @@ namespace Velvet.Tests
                 "Distinct call sites within the same component yield different ids");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoPrefix_When_Mounted_Then_IdHasStandardForm()
         {
@@ -83,6 +87,7 @@ namespace Velvet.Tests
                 "Without a prefix the id has the :r{hex}: form");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_Prefix_When_Mounted_Then_PrefixIsPrependedToStandardForm()
         {

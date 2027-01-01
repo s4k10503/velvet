@@ -46,6 +46,7 @@ namespace Velvet.Tests
             ResetCapturing();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChildExposesHandle_When_Mounted_Then_ForwardedRefIsPopulated()
         {
@@ -57,6 +58,7 @@ namespace Velvet.Tests
                 "The forwarded ref holds the child's handle by the time Mount returns");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ForwardedHandle_When_ParentInvokesIt_Then_HandleReceivesTheCall()
         {
@@ -72,6 +74,7 @@ namespace Velvet.Tests
                 "Invoking the forwarded handle reaches the child's implementation");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FactoryReadsDescendantElementRef_When_Mounted_Then_ObservesAttachedElement()
         {
@@ -83,6 +86,7 @@ namespace Velvet.Tests
                 "The layout-phase factory runs after subtree refs are attached, so it observes the child element");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FactoryReadsDescendantElementRef_When_Mounted_Then_ParentRefHoldsBuiltHandle()
         {
@@ -94,6 +98,7 @@ namespace Velvet.Tests
                 "The parent ref is populated with the handle that wraps the child element");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_DepsChangeOnReRender_When_Flushed_Then_FactoryReInvokes()
         {
@@ -110,6 +115,7 @@ namespace Velvet.Tests
                 "A deps change (0 to 1) re-invokes the layout-phase factory");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_DepsChangeReInvokesFactory_When_Flushed_Then_FactoryStillObservesChildElement()
         {
@@ -127,6 +133,7 @@ namespace Velvet.Tests
                 "The re-invoked factory still observes the attached child element ref through the flush commit path");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedParentWithChildRef_When_ParentUnmounted_Then_ChildRefIsNullCleared()
         {
@@ -142,6 +149,7 @@ namespace Velvet.Tests
                 "Unmounting the parent unmounts the child and null-clears the forwarded ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoRefForwarded_When_HandleRequested_Then_ReturnsNull()
         {
@@ -153,6 +161,7 @@ namespace Velvet.Tests
                 "ForwardedRef returns null when the parent forwarded no ref");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RefForwarded_When_RequestedTypeMatches_Then_ReturnsSameRefInstance()
         {
@@ -167,6 +176,7 @@ namespace Velvet.Tests
                 "ForwardedRef of the matching type returns the exact ref the parent forwarded");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RefForwarded_When_RequestedTypeMismatches_Then_ReturnsNull()
         {

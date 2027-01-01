@@ -61,6 +61,7 @@ namespace Velvet.Tests
         private static int s_consumerRenderCount;
         private static int s_secondCtxLastSeen;
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_DirectProvider_When_ConsumerReRendersOnOwnSetState_Then_StillReadsProvidedValue()
         {
@@ -79,6 +80,7 @@ namespace Velvet.Tests
                 "An isolated re-render reconstructs the enclosing Provider and reads the live value, not the default");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_DeepProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsAncestorValueAcrossElementScopes()
         {
@@ -94,6 +96,7 @@ namespace Velvet.Tests
                 "Reconstruction descends through element scopes and intermediate components to re-push the Provider");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MaskingProviders_When_ConsumerReRendersOnOwnSetState_Then_ReadsNearestValue()
         {
@@ -109,6 +112,7 @@ namespace Velvet.Tests
                 "Reconstruction pushes outer then inner, so the nearest Provider value remains the live top");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_StackedDistinctContexts_When_ConsumerReRendersOnOwnSetState_Then_ReadsBothLiveValues()
         {
@@ -129,6 +133,7 @@ namespace Velvet.Tests
                 "Both stacked Providers of distinct types are reconstructed onto the cursor");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsDefaultValue()
         {
@@ -233,6 +238,7 @@ namespace Velvet.Tests
 
         private static readonly ComponentContext<string> TestCtx = ComponentContext<string>.Create("default");
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ConsumerUsingContext_When_ProviderValueChanges_Then_ConsumerObservesNewValue()
         {
@@ -249,6 +255,7 @@ namespace Velvet.Tests
                 "A Provider value change re-renders the consumer, which then observes the new value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ConsumerBehindMemoizedSubtree_When_ProviderValueChanges_Then_ConsumerObservesNewValue()
         {
@@ -267,6 +274,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base renders a plain sibling again with its parent, as this still does.
         // The parent is built without the compiler, so it hands the sibling a new node on every render.
+        // The test renderer passes it too.
         [Test]
         public void Given_PlainNonConsumerSibling_When_ProviderValueChanges_Then_SiblingReRendersWithParent()
         {
@@ -291,6 +299,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base reads that committed tree already and answers
         // "changed". What the case pins is what a mount-time snapshot of the enclosing Providers would
         // cost, which the change keeps by going on reading the tree.
+        // The test renderer passes it too.
         [Test]
         public void Given_AProviderValueChangedAfterMount_When_TheConsumerReRendersOnItsOwnSetState_Then_ItReadsTheChangedValue()
         {
@@ -324,6 +333,7 @@ namespace Velvet.Tests
             });
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MemoizedNonConsumerSibling_When_ProviderValueChanges_Then_SiblingIsNotForceRendered()
         {

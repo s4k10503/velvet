@@ -29,6 +29,7 @@ namespace Velvet.Tests
             ResetCounterReducer();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialState_When_FirstRender_Then_ReturnsInitialState()
         {
@@ -42,6 +43,7 @@ namespace Velvet.Tests
             Assert.AreEqual(10, s_counterReducerLastValue);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_IncrementDispatched_Then_StateIncreasesByOne()
         {
@@ -56,6 +58,7 @@ namespace Velvet.Tests
             Assert.AreEqual(1, s_counterReducerLastValue);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_DecrementDispatched_Then_StateDecreasesByOne()
         {
@@ -70,6 +73,7 @@ namespace Velvet.Tests
             Assert.AreEqual(4, s_counterReducerLastValue);
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_IncrementDispatchedTwice_Then_StateAccumulates()
         {
@@ -85,6 +89,7 @@ namespace Velvet.Tests
             Assert.AreEqual(2, s_counterReducerLastValue, "Successive dispatches accumulate through the reducer");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ActionLeavingStateUnchanged_When_Dispatched_Then_TheComponentStillRenders()
         {
@@ -101,6 +106,7 @@ namespace Velvet.Tests
                 "A dispatch renders the component whatever the reducer returns, as React's does");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRendered_Then_DispatchReferenceIsStable()
         {
@@ -116,6 +122,7 @@ namespace Velvet.Tests
             Assert.AreSame(firstDispatch, s_counterReducerDispatch, "Dispatch reference is identical after re-render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_MountedComponent_When_ReRenderedWithoutDispatch_Then_ReducerIsNotInvoked()
         {
@@ -198,6 +205,7 @@ namespace Velvet.Tests
             ResetLazyInit();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_FirstRender_Then_InitializerRunsExactlyOnce()
         {
@@ -211,6 +219,7 @@ namespace Velvet.Tests
             Assert.AreEqual(1, s_lazyInitCallCount, "The initializer runs exactly once on the first render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_FirstRender_Then_InitializerReceivesInitialArg()
         {
@@ -224,6 +233,7 @@ namespace Velvet.Tests
             Assert.AreEqual(7, s_lazyInitLastArg, "The initializer receives the initial argument");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_FirstRender_Then_StateComesFromInitializer()
         {
@@ -237,6 +247,7 @@ namespace Velvet.Tests
             Assert.AreEqual(5, s_lazyLastCount, "The initial state is produced by the initializer from the argument");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_Dispatched_Then_InitializerDoesNotRunAgain()
         {
@@ -256,6 +267,7 @@ namespace Velvet.Tests
             Assert.AreEqual(1, s_lazyInitCallCount, "The initializer does not run again on dispatch-triggered renders");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_LazyInitializer_When_UnrelatedHookRerenders_Then_InitializerDoesNotRunAgain()
         {

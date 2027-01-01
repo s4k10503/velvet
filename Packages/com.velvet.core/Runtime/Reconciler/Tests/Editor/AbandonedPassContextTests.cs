@@ -30,6 +30,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base restores the node with a transition showing the reader too; deleting `fiber.SourceNode = SourceNode;` from FiberInputs.WriteTo reddens it.
+        // The test renderer passes it too.
         [Test]
         public void Given_AComponentRenderedAheadOfASuspendNothingCaught_When_ItRendersAloneBeforeTheResolve_Then_ItReadsTheProvidersValue()
         {

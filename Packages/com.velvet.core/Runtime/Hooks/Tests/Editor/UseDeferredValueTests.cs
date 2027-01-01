@@ -39,6 +39,7 @@ namespace Velvet.Tests
             ResetFresh();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstRender_When_Mounted_Then_ReturnsInputValueAsIs()
         {
@@ -52,6 +53,7 @@ namespace Velvet.Tests
             Assert.That(s_deferredObserved, Is.EqualTo("alpha"), "The first render returns the input value as-is");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_CommittedValue_When_UrgentReRenderCarriesNewInput_Then_ReturnsPreviousValue()
         {
@@ -70,6 +72,7 @@ namespace Velvet.Tests
                 "An urgent re-render returns the previous value while the new value is pending on the transition lane");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_PendingValue_When_TransitionFlushed_Then_CommitsPendingValue()
         {
@@ -89,6 +92,7 @@ namespace Velvet.Tests
                 "The transition flush commits the pending value and returns the new value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnchangedInput_When_UrgentReRender_Then_ReturnsCurrentValue()
         {
@@ -104,6 +108,7 @@ namespace Velvet.Tests
             Assert.That(s_deferredObserved, Is.EqualTo("alpha"), "An unchanged input returns the current value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnchangedInput_When_UrgentReRender_Then_NoTransitionRenderScheduled()
         {
@@ -121,6 +126,7 @@ namespace Velvet.Tests
                 "An unchanged input schedules no transition lane and produces no extra render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_PendingValue_When_AnUnrelatedUrgentReRenderPrecedesTheTransitionFlush_Then_StillReturnsPreviousValue()
         {
@@ -142,6 +148,7 @@ namespace Velvet.Tests
                 "A re-render that is not the transition flush leaves the pending value deferred");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InputRevertedToCommitted_When_ChangedAgain_Then_DefersInsteadOfCommittingImmediately()
         {
@@ -169,6 +176,7 @@ namespace Velvet.Tests
                 "Reverting the input clears the pending value, so a later change defers again");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ADeferredProp_When_TheParentReRendersAndTheTransitionLaneDrains_Then_ItCommitsTheNewValue()
         {
@@ -187,6 +195,7 @@ namespace Velvet.Tests
                 "A transition lane queued during a subsuming parent render survives to commit the deferred value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ADeferredProp_When_TwoParentRendersPrecedeTheLaneDraining_Then_ItStillCommitsTheLatestValue()
         {
@@ -207,6 +216,7 @@ namespace Velvet.Tests
                 "A coalesced re-request survives the settle, so the lane is still there to commit on");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValueDifferentFromValue_When_FirstRender_Then_ReturnsInitialValue()
         {
@@ -221,6 +231,7 @@ namespace Velvet.Tests
                 "The initialValue overload returns initialValue on the first render, not the live value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AFiberUnmounted_When_ItIsMountedAgain_Then_TheInitialValueOverloadReturnsItsInitialValueAgain()
         {
@@ -248,6 +259,7 @@ namespace Velvet.Tests
                 "A remount is a first render, so the initialValue overload returns initialValue again");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValueDifferentFromValue_When_TransitionFlushed_Then_DefersTowardValue()
         {
@@ -264,6 +276,7 @@ namespace Velvet.Tests
                 "The transition flush commits the deferred value toward the live value");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_InitialValueEqualToValue_When_FirstRender_Then_CommitsValueWithNoTransition()
         {
@@ -278,6 +291,7 @@ namespace Velvet.Tests
                 "When initialValue equals value, the first render commits value with no transition");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AnInputBuiltAfreshOnEveryRender_When_TheTransitionLaneDrains_Then_ItCommitsThatRendersInput()
         {
@@ -364,6 +378,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(refactor): only how beta is left pending changed, since a Transition-lane render now commits it.
         // The immediate drain after the call renders the pending state on the head and finds the tier empty on
         // the base, where the transition lane stays queued for the flush that parks.
+        // The test renderer passes it too.
         [Test]
         public void Given_APendingValueUnderAParkedTransitionSlice_When_TheSliceResumes_Then_ItCommitsTheDeferredValue()
         {

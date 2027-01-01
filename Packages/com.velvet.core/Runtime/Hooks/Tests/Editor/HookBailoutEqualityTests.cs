@@ -45,6 +45,7 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is the comparer's string branch perturbed to compare by reference, measured: the
         // rebuilt-but-equal string then re-renders.
+        // The test renderer passes it too.
         [Test]
         public void Given_StringState_When_SetterInvokedWithRebuiltEqualString_Then_NoRerender()
         {
@@ -69,6 +70,7 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is the comparer's value-type fall-through perturbed to compare by reference, measured:
         // the field-equal struct then re-renders.
+        // The test renderer passes it too.
         [Test]
         public void Given_StructState_When_SetterInvokedWithFieldEqualInstance_Then_NoRerender()
         {
@@ -91,6 +93,7 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is the comparer's reference branch perturbed to EqualityComparer<T>.Default, measured:
         // the fresh record then bails instead.
+        // The test renderer passes it too.
         [Test]
         public void Given_RecordState_When_SetterInvokedWithFreshContentEqualInstance_Then_ComponentReRenders()
         {
@@ -114,6 +117,7 @@ namespace Velvet.Tests
         // that restated the comparer — so every case here is green on both sides. What shows this one
         // can fail is UseStore's default comparer swapped for EqualityComparer<TSel>.Default, measured: it
         // is the only case of the four that reddens there, which is why the surface carries its own case.
+        // The test renderer passes it too.
         [Test]
         public void Given_DefaultComparer_When_SelectorReturnsFreshContentEqualRecord_Then_ComponentReRenders()
         {

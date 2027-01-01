@@ -30,6 +30,7 @@ namespace Velvet.Tests
             s_probeRenders = 0;
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AShownProbeHiddenAndItsDepsChangedAndRestored_When_TheBoundaryReveals_Then_ItsInsertionEffectDoesNotRunAgain()
         {
@@ -47,6 +48,7 @@ namespace Velvet.Tests
                 "The reveal compares against the deps the last committed render left, and they are the restored ones");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AShownProbeHiddenAndItsDepsChangedAndRestored_When_TheBoundaryReveals_Then_ItsPassiveEffectDoesNotRunAgain()
         {
@@ -67,6 +69,7 @@ namespace Velvet.Tests
                 "The reveal compares against the deps the last committed render left, and they are the restored ones");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_AShownProbeInsideAnInnerBoundaryThatShowsItsChildrenUnderAHidingOuterOne_When_TheOuterRevealsAfterTheDepsChangedAndRestored_Then_ItsInsertionEffectDoesNotRunAgain()
         {
@@ -86,6 +89,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base renders the probe from the host's render that reveals it, once.
         // What this pins is that the render the attempts owe for the reveal is that one and no second.
+        // The test renderer passes it too.
         [Test]
         public void Given_AShownProbeRenderedWhileHidden_When_TheBoundaryReveals_Then_ItRendersOnce()
         {
@@ -105,6 +109,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base runs the effect the hidden render queued, at the reveal. What this
         // pins is that a memoized probe, which bails on unchanged props, still renders for the reveal and queues it.
+        // The test renderer passes it too.
         [Test]
         public void Given_AMemoizedShownProbeRenderedWhileHidden_When_TheBoundaryReveals_Then_ItsInsertionEffectRuns()
         {
@@ -124,6 +129,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base promotes the reveal's render the same way. What this pins is that
         // the commit of a render the Suspense shows promotes its deps.
+        // The test renderer passes it too.
         [Test]
         public void Given_AShownProbeRevealedAfterItsDepsChangedWhileHidden_When_TheHostRendersAgainWithTheSameDeps_Then_ItsInsertionEffectDoesNotRunAgain()
         {
@@ -144,6 +150,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base clears what a render that threw queued. What this pins is that
         // an insertion effect queued by a render that suspended does not run at the reveal of a later render whose
         // deps match the committed ones.
+        // The test renderer passes it too.
         [Test]
         public void Given_AShownProbeWhoseRenderWithChangedDepsSuspended_When_ItsDepsAreRestoredAndTheBoundaryReveals_Then_ItsInsertionEffectDoesNotRunAgain()
         {
@@ -161,6 +168,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base commits the context reads of every render. What this pins is that a
         // render under a shown Suspense does the same, so a context first read there still notifies the component.
+        // The test renderer passes it too.
         [Test]
         public void Given_AMemoizedConsumerThatFirstReadsAContextInARenderUnderAShownBoundary_When_TheProviderValueChanges_Then_ItShowsTheNewValue()
         {
@@ -179,6 +187,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base runs a memo factory once per render under a double render too.
         // What this pins is that a render under a shown Suspense, whose effect deps are committed later, is
         // repeated by the double render against the memo it just committed rather than one it has yet to.
+        // The test renderer passes it too.
         [Test]
         public void Given_StrictModeAndAMemoizingProbeUnderAShownBoundary_When_ItsPropChanges_Then_ItsMemoFactoryRunsOncePerRender()
         {

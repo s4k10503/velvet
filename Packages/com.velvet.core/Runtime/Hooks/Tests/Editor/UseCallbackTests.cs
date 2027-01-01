@@ -36,6 +36,7 @@ namespace Velvet.Tests
             ResetCallback();
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnchangedDeps_When_ReRendered_Then_ReturnsSameDelegateReference()
         {
@@ -51,6 +52,7 @@ namespace Velvet.Tests
             Assert.AreSame(first, s_singleLastCallback, "Unchanged deps reuse the cached delegate reference");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_ReturnsNewDelegateReference()
         {
@@ -66,6 +68,7 @@ namespace Velvet.Tests
             Assert.AreNotSame(first, s_singleLastCallback, "A changed dep yields a new delegate reference");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_RenderPhaseDepOscillation_When_SettledToCommittedDep_Then_KeepsDelegateReference()
         {
@@ -84,6 +87,7 @@ namespace Velvet.Tests
                 "The delegate reference stays stable when render-phase state oscillates back to the committed dep");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_NoDepsOverload_When_ReRendered_Then_ReturnsFreshClosure()
         {
@@ -99,6 +103,7 @@ namespace Velvet.Tests
             Assert.AreNotSame(first, s_emptyDepsLastCallback, "The no-deps overload returns a fresh closure every render");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ExplicitNullDeps_When_ReRendered_Then_ReturnsFreshClosure()
         {
@@ -120,6 +125,7 @@ namespace Velvet.Tests
         // green on both sides. What shows it can fail is the reference fall-through of
         // ObjectIs.AreEqualObjects cut to return true, measured: the fresh dep then compares equal and the
         // committed delegate is handed back.
+        // The test renderer passes it too.
         [Test]
         public void Given_RecordDep_When_FreshButContentEqualInstance_Then_ReturnsNewDelegate()
         {
@@ -144,6 +150,7 @@ namespace Velvet.Tests
                 () => Hooks.UseCallback<Func<string>>(null));
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_ReRendered_Then_OnlyTheInvalidatedSlotGetsNewDelegate()
         {
@@ -160,6 +167,7 @@ namespace Velvet.Tests
             Assert.AreSame(firstB, s_dualLastCallbackB, "Slot B's unchanged dep keeps its cached delegate independently");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_FirstRender_When_CallbackInvoked_Then_ReturnsCapturedState()
         {
@@ -173,6 +181,7 @@ namespace Velvet.Tests
             Assert.AreEqual("hello", result, "The returned delegate is invocable and reads the initial captured state");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_ChangedDeps_When_CallbackInvoked_Then_ReturnsNewlyCapturedState()
         {
@@ -187,6 +196,7 @@ namespace Velvet.Tests
             Assert.AreEqual("world", result, "A regenerated delegate captures the latest committed state");
         }
 
+        // GREEN_ON_BASE(refactor): the base gives the same result on the test renderer.
         [Test]
         public void Given_UnmountedComponent_When_Remounted_Then_CacheIsReset()
         {
