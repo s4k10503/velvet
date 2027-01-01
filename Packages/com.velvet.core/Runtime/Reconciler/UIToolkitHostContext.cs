@@ -14,6 +14,7 @@ namespace Velvet
         internal VariantGates VariantGates { get; }
         internal PaintState Paint { get; } = new();
         internal SceneState Scene { get; } = new();
+        internal MotionState Motion { get; }
         internal ElementsState Elements { get; }
         internal FocusState Focus { get; } = new();
         internal LayoutIdState LayoutId { get; } = new();
@@ -21,6 +22,7 @@ namespace Velvet
         internal UIToolkitHostContext(ReconcilerContext ctx)
         {
             Elements = new ElementsState(ctx.BatchScheduler);
+            Motion = new MotionState(ctx);
             Styling = new StylingState(ctx);
             StackedVariants = new StackedVariants(ctx);
             VariantGates = new VariantGates(ctx);
@@ -604,6 +606,61 @@ namespace Velvet
         {
             EventManager = new FiberEventBindingManager(scheduler);
             FiberElementFactory = new FiberElementFactory(EventManager);
+        }
+    }
+
+    internal sealed class MotionState
+    {
+        public StyleAnimationScheduler StyleAnimationScheduler { get; }
+
+        // Per-Motion-element bookkeeping of the class set actually APPLIED (base ClassNames plus any
+        // variant classes propagated from an ancestor Motion's active label, PLUS the variant-only classes
+        // alone — see MotionAppliedClassSet). The patch path diffs the new applied set against this stored one
+        // so a label change swaps the propagated classes even though the node's base ClassNames are unchanged,
+        // and replays that swap as a runtime variant transition when the variant-only classes actually
+        // changed and the node declares a Transition (see FiberNodePatcher.PlayMotionSwap).
+        public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
+
+        // Per-Motion-element hold on a pending tween swap's inline-resolved tokens (see MotionHeldInline).
+        public ElementSideTable<MotionHeldInline> MotionHeldInline { get; } = new();
+
+        // Per-Motion-element record of the inline-resolved tokens a variant exit's swap wrote (see
+        // FiberNodePatcher.PlanInlineExit).
+        public ElementSideTable<string[]> MotionInlineExits { get; } = new();
+
+        // Per-Motion-element bookkeeping of the label last propagated to CHILDREN (Animate ?? ambient) —
+        // independent of MotionAppliedClasses above, because a "coordinator" Motion may propagate a label to
+        // descendants (for staggerChildren/delayChildren orchestration) while carrying no Variants of its own,
+        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PrepareMotion compares the
+        // freshly-resolved child label against this stored one to detect an ACTUAL change (not merely an
+        // unrelated re-render that happens to re-propagate the same label) before establishing a fresh
+        // MotionOrchestrationFrame — a re-render that keeps the same label must not re-trigger the stagger.
+        public ElementSideTable<string> MotionChildLabel { get; } = new();
+
+        // The MotionNode each Motion element was last created or patched from. A keyed AnimatePresence child's
+        // removal reads it to find the Motions its committed subtree holds, including those behind a component
+        // or a memo, whose nodes the child's own VNode does not contain.
+        public ElementSideTable<MotionNode> MotionNodes { get; } = new();
+
+        internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
+
+        // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
+        internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
+
+        internal ActivityMotions? Motions { get; set; }
+
+        internal MotionState(ReconcilerContext ctx)
+            => StyleAnimationScheduler = new StyleAnimationScheduler { Context = ctx };
+
+        internal void Enroll(ElementSideTables pure)
+        {
+            pure.Enroll(MotionAppliedClasses);
+            pure.Enroll(MotionHeldInline);
+            pure.Enroll(MotionInlineExits);
+            pure.Enroll(MotionChildLabel);
+            pure.Enroll(MotionNodes);
+            pure.Enroll(MotionsInActivities);
+            pure.Enroll(PresetEnterTargets);
         }
     }
 

@@ -175,11 +175,11 @@ namespace Velvet
             StyleVariantPayload.Apply(target, classes, on, priority, _ctx, this);
             if (on)
             {
-                _ctx?.StyleAnimationScheduler.YieldToGesture(target, classes);
+                _ctx?.Host.Motion.StyleAnimationScheduler.YieldToGesture(target, classes);
             }
             else
             {
-                _ctx?.StyleAnimationScheduler.ReturnFromGesture(target, classes);
+                _ctx?.Host.Motion.StyleAnimationScheduler.ReturnFromGesture(target, classes);
             }
         }
     }

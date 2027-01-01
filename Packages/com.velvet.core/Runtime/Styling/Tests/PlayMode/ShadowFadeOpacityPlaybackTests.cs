@@ -118,7 +118,7 @@ namespace Velvet.Tests
             // Act — the same caster, same pinned opacity, with an enter running over it.
             yield return MountCaster("ShadowFading", 0.5f);
             var caster = _host.Root.Q<VisualElement>("caster");
-            _mounted.Root.Reconciler.Context.StyleAnimationScheduler.PlayEnter(caster, LongEnter);
+            _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.PlayEnter(caster, LongEnter);
             yield return WaitRealtimeDraining(1.2, _host.TargetTexture);
             var stillPlaying = caster.ClassListContains(EnterToClass);
             var casterOpacityPercent = Mathf.RoundToInt(caster.resolvedStyle.opacity * 100f);

@@ -207,7 +207,7 @@ namespace Velvet
         {
             var cleaner = new FiberElementCleaner(_ctx);
             var patcher = new FiberNodePatcher(_ctx);
-            _ctx.Motions ??= new ActivityMotions(_ctx, patcher);
+            _ctx.Host.Motion.Motions ??= new ActivityMotions(_ctx, patcher);
             var factory = new FiberNodeFactory(_ctx, patcher, this);
             var portals = new PortalWalk(_ctx, this);
             var createWalk = new NodeCreateWalk(_ctx, patcher, portals, cleaner);
@@ -1006,8 +1006,8 @@ namespace Velvet
 
             _ctx.MarkDisposed();
             _ctx.BatchScheduler.Clear();
-            _ctx.StyleAnimationScheduler.CancelAll();
-            _ctx.StyleAnimationScheduler.ReleaseClock();
+            _ctx.Host.Motion.StyleAnimationScheduler.CancelAll();
+            _ctx.Host.Motion.StyleAnimationScheduler.ReleaseClock();
             _ctx.Host.Elements.EventManager.Clear();
             _ctx.ComponentRegistry.Dispose();
             _ctx.PendingCaughtErrorReports.Clear();

@@ -392,7 +392,6 @@ namespace Velvet
     {
         public ComponentRegistry ComponentRegistry { get; }
         public FiberMemoCache FiberMemoCache { get; }
-        public StyleAnimationScheduler StyleAnimationScheduler { get; }
         public ComponentContextStack ComponentContextStack { get; }
         public FiberStack FiberStack { get; }
         public ReconcilerBufferPool BufferPool { get; }
@@ -439,41 +438,6 @@ namespace Velvet
 
         // Empties every side-table enrolled. Used by Reconciler.Dispose to drop all element references at once.
         internal void ClearAllSideTables() => _elementSideTables.Clear();
-
-        // Per-Motion-element bookkeeping of the class set actually APPLIED (base ClassNames plus any
-        // variant classes propagated from an ancestor Motion's active label, PLUS the variant-only classes
-        // alone — see MotionAppliedClassSet). The patch path diffs the new applied set against this stored one
-        // so a label change swaps the propagated classes even though the node's base ClassNames are unchanged,
-        // and replays that swap as a runtime variant transition when the variant-only classes actually
-        // changed and the node declares a Transition (see FiberNodePatcher.PlayMotionSwap). A pure side-table
-        // (bare Remove on teardown), so it is enrolled in _elementSideTables and cleared on element
-        // cleanup / reconciler dispose through that mechanism.
-        public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
-
-        // Per-Motion-element hold on a pending tween swap's inline-resolved tokens (see MotionHeldInline). A
-        // pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<MotionHeldInline> MotionHeldInline { get; } = new();
-
-        // Per-Motion-element record of the inline-resolved tokens a variant exit's swap wrote (see
-        // FiberNodePatcher.PlanInlineExit). A pure side-table, enrolled in _elementSideTables.
-        public ElementSideTable<string[]> MotionInlineExits { get; } = new();
-
-        // Per-Motion-element bookkeeping of the label last propagated to CHILDREN (Animate ?? ambient) —
-        // independent of MotionAppliedClasses above, because a "coordinator" Motion may propagate a label to
-        // descendants (for staggerChildren/delayChildren orchestration) while carrying no Variants of its own,
-        // and so never gets a MotionAppliedClasses entry at all. FiberNodePatcher.PrepareMotion compares the
-        // freshly-resolved child label against this stored one to detect an ACTUAL change (not merely an
-        // unrelated re-render that happens to re-propagate the same label) before establishing a fresh
-        // MotionOrchestrationFrame — a re-render that keeps the same label must not re-trigger the stagger.
-        // A pure side-table (bare Remove on teardown), so it is enrolled in _elementSideTables and cleared
-        // on element cleanup / reconciler dispose through that mechanism.
-        public ElementSideTable<string> MotionChildLabel { get; } = new();
-
-        // The MotionNode each Motion element was last created or patched from. A keyed AnimatePresence child's
-        // removal reads it to find the Motions its committed subtree holds, including those behind a component
-        // or a memo, whose nodes the child's own VNode does not contain. A pure side-table (bare Remove on
-        // teardown), enrolled in _elementSideTables.
-        public ElementSideTable<MotionNode> MotionNodes { get; } = new();
 
         // The AnimatePresence child each top-level element a keyed child emits belongs to, and the emission
         // that recorded it. An element that is the top of an inner presence's child as well stays that inner
@@ -1078,13 +1042,6 @@ namespace Velvet
 
         // Set by the first V.Activity, whose children mount behind it.
         internal bool HoldsAnActivity { get; set; }
-
-        internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
-
-        // The element each Motion's preset enter plays on, where MotionsInActivities holds it.
-        internal ElementSideTable<VisualElement> PresetEnterTargets { get; } = new();
-
-        internal ActivityMotions? Motions { get; set; }
 
         // The hidden V.Activity whose render a suspend gives up, while its updates are taken back.
         internal ComponentFiber? ActivityGivenUp { get; set; }
@@ -3076,7 +3033,6 @@ namespace Velvet
             ComponentRegistry = new ComponentRegistry(this);
             Remounts = new BoundaryRemounts(this);
             FiberMemoCache = new FiberMemoCache();
-            StyleAnimationScheduler = new StyleAnimationScheduler { Context = this };
             ComponentContextStack = new ComponentContextStack();
             FiberStack = new FiberStack();
             BufferPool = new ReconcilerBufferPool();
@@ -3085,16 +3041,10 @@ namespace Velvet
             _pendingCompletionsLog = new(PendingCompletions);
             _elementSideTables.Enroll(WalkPlaces);
             _elementSideTables.Enroll(ElementNodes);
-            _elementSideTables.Enroll(MotionAppliedClasses);
-            _elementSideTables.Enroll(MotionHeldInline);
-            _elementSideTables.Enroll(MotionInlineExits);
-            _elementSideTables.Enroll(MotionChildLabel);
-            _elementSideTables.Enroll(MotionNodes);
-            _elementSideTables.Enroll(MotionsInActivities);
-            _elementSideTables.Enroll(PresetEnterTargets);
             _elementSideTables.Enroll(PresenceChildRoots);
             Host.Styling.Enroll(_elementSideTables);
             Host.Paint.Enroll(_elementSideTables);
+            Host.Motion.Enroll(_elementSideTables);
             _elementSideTables.Enroll(Host.VariantGates.VariantGateClasses);
             Host.LayoutId.Enroll(_elementSideTables);
             _elementSideTables.Enroll(Host.DragAndDrop.NoDragElements);

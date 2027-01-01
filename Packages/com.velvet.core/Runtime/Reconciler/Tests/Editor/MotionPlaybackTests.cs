@@ -785,7 +785,7 @@ namespace Velvet.Tests
             var ctx = new ReconcilerContext();
             var element = OnPanel("hovered");
             var playback = new MotionPlayback();
-            ctx.StyleAnimationScheduler.PlayVariantEnter(element, s_hidden, s_visible, Linear(), playback: playback);
+            ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, s_hidden, s_visible, Linear(), playback: playback);
             Ticks(5);
             playback.CancelPlays();
 

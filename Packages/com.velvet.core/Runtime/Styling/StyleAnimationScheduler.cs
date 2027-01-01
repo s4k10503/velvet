@@ -1738,7 +1738,7 @@ namespace Velvet
         private IEnumerable<string> RestingClassesOf(VisualElement element)
         {
             var classes = new List<string>(element.GetClasses());
-            classes.AddRange(Context?.MotionAppliedClasses.GetValueOrDefault(element).Merged ?? Array.Empty<string>());
+            classes.AddRange(Context?.Host.Motion.MotionAppliedClasses.GetValueOrDefault(element).Merged ?? Array.Empty<string>());
             return classes;
         }
 
@@ -2012,7 +2012,7 @@ namespace Velvet
         // names too: such a class goes on applying unless the pose shown writes what it writes.
         private void Strip(VisualElement element, string[]? classes, string[] shown, string[]? kept = null)
         {
-            var own = Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames;
+            var own = Context?.Host.Motion.MotionNodes.GetValueOrDefault(element)?.ClassNames;
             if (own != null && classes != null)
             {
                 using var themeScope = StyleThemeTokens.Use(Context, element);
@@ -2045,7 +2045,7 @@ namespace Velvet
         internal string[] UncoveredBy(VisualElement element, string[]? shown)
         {
             if (!_covered.TryGetValue(element, out var covered)
-                || Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames is not { } own)
+                || Context?.Host.Motion.MotionNodes.GetValueOrDefault(element)?.ClassNames is not { } own)
             {
                 return Array.Empty<string>();
             }
@@ -2346,7 +2346,7 @@ namespace Velvet
             return () => Pose().AsSpan().SequenceEqual(pose) ? Read() : before;
 
             string[] Pose()
-                => Context?.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>();
+                => Context?.Host.Motion.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>();
 
             string[] Read()
             {
@@ -3662,7 +3662,7 @@ namespace Velvet
 
         private (float X, float Y) OwnSkew(VisualElement element)
         {
-            if (Context?.MotionNodes.GetValueOrDefault(element) is not { } motion) return RestingSkew(element);
+            if (Context?.Host.Motion.MotionNodes.GetValueOrDefault(element) is not { } motion) return RestingSkew(element);
             var (x, y) = StyleSkewClass.WrittenAngles(motion.ClassNames);
             return (x ?? 0f, y ?? 0f);
         }

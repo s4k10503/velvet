@@ -75,14 +75,14 @@ namespace Velvet
             // No zero: an instant spring lands at once there and has nothing to take back.
             var estimatedSec = Math.Max(start.WaitSec, 0.001f - start.SlotSec);
             play(start with { WaitSec = OrchestrationSec.Of(estimatedSec) });
-            if (!context.StyleAnimationScheduler.IsEntering(element)) return;
+            if (!context.Host.Motion.StyleAnimationScheduler.IsEntering(element)) return;
             var serial = context.CleanupSerial;
             context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
             {
                 if (context.CleanedSince(element.AsInstance(), serial)) return;
                 var measuredSec = start.WaitSec.Read();
                 if ((float)measuredSec == estimatedSec) return;
-                if (!fromShown) context.StyleAnimationScheduler.TakeBackEnter(element);
+                if (!fromShown) context.Host.Motion.StyleAnimationScheduler.TakeBackEnter(element);
                 play(start with { WaitSec = OrchestrationSec.Of(measuredSec) });
             }, null, null));
         }

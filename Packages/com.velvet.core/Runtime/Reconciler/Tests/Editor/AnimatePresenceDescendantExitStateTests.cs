@@ -201,7 +201,7 @@ namespace Velvet.Tests
             {
                 var item = _sim.rootVisualElement.Q<VisualElement>("item");
                 whileParked = Entries(mounted) + ","
-                    + mounted.Root.Reconciler.Context.StyleAnimationScheduler.IsExiting(item);
+                    + mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.IsExiting(item);
                 keys.Set("a");
             };
             keys.Set(string.Empty);

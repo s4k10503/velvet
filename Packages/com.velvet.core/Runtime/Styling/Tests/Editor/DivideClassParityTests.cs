@@ -2213,7 +2213,7 @@ namespace Velvet.Tests
             using var owned = store;
 
             // Act
-            _mounted.Root.Reconciler.Context.StyleAnimationScheduler.CancelEnter(child);
+            _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler.CancelEnter(child);
             EditorPanelTestHelpers.DriveSchedulerOnce(child.panel);
             ForcePanelUpdate(child.panel);
 
