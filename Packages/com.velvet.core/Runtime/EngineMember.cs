@@ -447,6 +447,9 @@ namespace Velvet
         internal static readonly EngineMember PanelChangeReceiver = Field(UIElements, "UnityEngine.UIElements.Panel",
             "m_PanelChangeReceiver", "UnityEngine.UIElements.IDebugPanelChangeReceiver");
 
+        internal static readonly EngineMember PanelChangeReceiverRead = ReadProperty(UIElements, "UnityEngine.UIElements.Panel",
+            "panelChangeReceiver", "UnityEngine.UIElements.IDebugPanelChangeReceiver");
+
         internal static readonly EngineMember StyleUpdaterApplying =
             Field(UIElements, "UnityEngine.UIElements.VisualTreeStyleUpdater", "m_IsApplyingStyles", "System.Boolean");
 
