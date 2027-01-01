@@ -755,6 +755,29 @@ namespace Velvet.Tests
             Assert.That(Root.Q<VisualElement>("a")!.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
+        [Test]
+        public void Given_ALayoutIdOnTheVisibleTab_When_AHiddenTabUnderItRendersAgain_Then_TheVisibleOneIsStillDrawn()
+        {
+            // Arrange
+            Mount(false, label => V.Div(children: new VNode[]
+            {
+                Underline("a", 0),
+                V.Activity(ActivityMode.Hidden, new VNode[]
+                {
+                    V.Motion(name: "b", layoutId: "underline", transition: s_linear,
+                        className: $"absolute left-[{(label == "dim" ? 400 : 300)}px] top-[0px] w-[100px] h-[10px]"),
+                }, key: "b"),
+            }));
+            Play(2);
+
+            // Act
+            Set(s_setLabel, "dim");
+            Play(2);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("a")!.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
+        }
+
         [TestCase("dim", "b", -225f)]
         [TestCase("visible", "a", 225f)]
         public void Given_ALayoutIdOnEachTab_When_TheTabsSwitch_Then_TheShownOneMovesFromTheOther(string label, string shown, float expected)

@@ -3897,7 +3897,7 @@ namespace Velvet
             if ((pending is { ShowsFromClasses: true } && !runs) || StyleInitialized(element) != true) return from;
             var to = pending?.ToClasses ?? Array.Empty<string>();
             using var themeScope = StyleThemeTokens.Use(Context, element);
-            var named = Named(element, from, to);
+            var named = Named(element, from, to).Union(LandedLonghands(from)).Union(LandedLonghands(to));
             var context = SlotContext(element, from, to);
             var (read, values) = (StyleLonghandSet.Empty, new MotionDrawnValues());
             foreach (var cls in to.Concat(from))
@@ -3924,7 +3924,7 @@ namespace Velvet
                 MotionPoseSpelling.AddSkew(pose, SkewOn(element));
             }
             pose.AddRange(from.Where(cls => !StyleSkewClass.HasSkewClass(new[] { cls })
-                && LacksAny(FiberNodePatcher.LonghandsOf(new[] { cls }))));
+                && LacksAny(LandedLonghands(new[] { cls }))));
             return pose.ToArray();
 
             bool LacksAny(StyleLonghandSet longhands) => longhands.IsEmpty || read.Union(longhands) != read;
