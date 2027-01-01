@@ -52,6 +52,7 @@ namespace Velvet.Tests
             {
                 WaitsOnAClock, DrivesFrames, WaitsOnAClock, DrivesFrames, DrivesFrames,
                 WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock,
+                WaitsOnAClock, "waits for the spring that runs beside a play, and ends with it",
             },
             ["Styling/StyleFilterTransitionDriver.cs"] = new[] { DrivesFrames },
             ["Styling/StyleTransitionHold.cs"] = new[] { "runs only while an exit holds an element's transitions" },

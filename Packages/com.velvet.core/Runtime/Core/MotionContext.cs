@@ -133,6 +133,18 @@ namespace Velvet
             else (_lateEnds ??= new List<OrchestrationSec>()).Add(endSec);
         }
 
+        // The slots claimed from this frame and the ends reported to it so far.
+        internal readonly record struct Mark(int NextChildIndex, OrchestrationSec ChildrenEndSec, int LateEnds);
+
+        internal Mark Here => new(_nextChildIndex, _childrenEndSec, _lateEnds?.Count ?? 0);
+
+        internal void BackTo(in Mark mark)
+        {
+            (_nextChildIndex, _childrenEndSec) = (mark.NextChildIndex, mark.ChildrenEndSec);
+            _lateEnds?.RemoveRange(mark.LateEnds, _lateEnds.Count - mark.LateEnds);
+            if (mark.LateEnds == 0) _lateEnds = null;
+        }
+
         private double ReadChildrenEnd(bool measures)
         {
             var latest = _childrenEndSec.Read(measures);

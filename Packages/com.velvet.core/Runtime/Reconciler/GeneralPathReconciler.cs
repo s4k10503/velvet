@@ -2230,6 +2230,9 @@ namespace Velvet
             private readonly int _rows, _placements, _providers, _offscreen, _records, _offscreenBefore, _putBacks, _drops;
             private readonly bool _notedOffscreen;
             private readonly bool _contextValueChanged;
+            private readonly Dictionary<VisualElement, FiberNodePatcher.ReturnPlay>? _returns;
+            private readonly MotionOrchestrationFrame? _stagger;
+            private readonly MotionOrchestrationFrame.Mark _staggerAt;
 
             internal PrimaryAttempt(ReconcilerContext ctx, InlineWalk walk)
             {
@@ -2250,6 +2253,9 @@ namespace Velvet
                 _drops = _commit.BeforeRemovals?.Count ?? 0;
                 _notedOffscreen = _commit.OffscreenAt != null;
                 _contextValueChanged = ctx.ContextValueChanged;
+                _returns = ctx.PresenceReturns?.Copy();
+                _stagger = ctx.ComponentContextStack.Get(MotionContext.Orchestration);
+                _staggerAt = _stagger?.Here ?? default;
                 _span = new PassSpan(ctx);
             }
 
@@ -2284,6 +2290,8 @@ namespace Velvet
                 // The old side counted the Providers of the committed primary, which is the one that stays.
                 _walk.NewProviderOrdinal = _providers + committedProviders;
                 _ctx.ContextValueChanged = _contextValueChanged;
+                if (_returns != null) _ctx.PresenceReturns!.PutBack(_returns);
+                _stagger?.BackTo(in _staggerAt);
             }
 
             // Returns the rows the attempt created.

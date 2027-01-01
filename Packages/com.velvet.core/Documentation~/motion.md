@@ -156,7 +156,8 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   the ghost holds its slot until the exit completes (the default `Sync` mode).
 - Re-adding a key mid-exit, with the same node or a new one, cancels the exit and plays the `animate` pose from what the element shows, as Framer does
   once `exit` lets go of the values it moved: on that pose's own transition and delay, its children again in the
-  stagger it gives them, with `onEnterComplete` once it is back. A Motion of
+  stagger it gives them, with `onEnterComplete` once it is back. This leaves out the Motions in a `V.Suspense` that shows its fallback in that
+  render. A Motion of
   the key whose own exit had ended while the key waited for another comes back the same way. Inline geometry the exit pose had overwritten comes
   back with it.
 - A key whose Motion is created again while the key stays, as an `elementType` change does, enters
