@@ -420,12 +420,15 @@ namespace Velvet.Tests
         {
             ("w-[0px]", "w-[100px]", static box => box.style.width.value.value / 100f),
             ("bg-[#000000]", "bg-[#ffffff]", static box => box.style.backgroundColor.value.r),
+            ("opacity-0 blur-[0px]", "opacity-100 blur-[40px]",
+                static box => box.style.filter.value is { Count: > 0 } filter ? filter[0].GetParameter(0).floatValue / 40f : float.NaN),
             ("translate-x-[0px]", "translate-x-[100px]", static box => box.style.translate.value.x.value / 100f),
         };
 
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
+        [TestCase(3)]
         public void Given_AMotionMovingAValuePartWay_When_ItIsHiddenAndShown_Then_ItGoesOnFromWhereItStopped(int value)
         {
             // Arrange
@@ -460,24 +463,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Opacity, Is.EqualTo(0.325f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_ABlurPartWay_When_ItsMotionIsHiddenAndShown_Then_ItGoesOnFromWhereItStopped()
-        {
-            // Arrange
-            var poses = new Dictionary<string, MotionVariant> { ["hidden"] = "blur-[0px]", ["visible"] = "blur-[40px]" };
-            Mount(false, label => Around(label, s_linear, V.Motion(name: "box", variants: poses, transition: s_linear)));
-            Play(0.5);
-            Set(s_setHidden, true);
-            Play(2);
-
-            // Act
-            Set(s_setHidden, false);
-
-            // Assert — the panel's own time moves a blur, and eight frames of it take one from the start under 6px.
-            var filter = Root.Q<VisualElement>("box")!.resolvedStyle.filter;
-            Assert.That(System.Linq.Enumerable.First(filter).GetParameter(0).floatValue, Is.InRange(15f, 39f));
         }
 
         private static AnimationSequenceControls s_sequence;
