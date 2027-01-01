@@ -52,9 +52,10 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(refactor): only how the case reads the table changed.
-        // The label sits in a Div of its own, patched before the next Div expands the component that throws, and the case
-        // pins that the text write recorded for it leaves no table entry.
+        // GREEN_ON_BASE(refactor): it reads the same element off the table's entries, where the base's text reads the keys.
+        // The label sits in a Div of its own, patched before the next Div expands the
+        // component that throws. The base writes the text at the patch and the boundary then cleans the label, so no
+        // table entry outlives it; the case pins that the text write recorded for that label leaves none either.
         [Test]
         public void Given_ALabelPatchedBeforeABoundaryCatchesInTheSamePass_When_ThePassEnds_Then_NoFlexMinManipulatorIsLeftOnAnElementOutsideTheTree()
         {
