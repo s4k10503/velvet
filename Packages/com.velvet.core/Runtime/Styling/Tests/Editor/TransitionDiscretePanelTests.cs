@@ -826,6 +826,20 @@ namespace Velvet.Tests
             Assert.That(landed == Justify.FlexEnd ? receiver.Heard : -1, Is.GreaterThan(0));
         }
 
+        [Test]
+        public void Given_APanelUnderAMount_When_TheEnginesGetterOfItsReceiverIsBoundToIt_Then_ItReadsVelvets()
+        {
+            // Arrange
+            var panel = Mounted("flex").panel;
+            var member = EngineMember.Declared().SingleOrDefault(declared => declared.Name == "panelChangeReceiver");
+
+            // Act
+            var read = member?.ResolveGetterOn<Func<IDebugPanelChangeReceiver>>(panel)?.Invoke();
+
+            // Assert
+            Assert.That(read, Is.TypeOf<PanelStyleChanges>());
+        }
+
         // An application's receiver that passes each change on to the one it replaced. It gives up at a small depth, since
         // an overflow would end the test run.
         private sealed class ForwardingReceiver : IDebugPanelChangeReceiver
