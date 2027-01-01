@@ -774,7 +774,7 @@ namespace Velvet
         {
             if (!s_withPendingPassiveWork.Contains(context)) s_withPendingPassiveWork.Add(context);
             if (context.PassiveEffectDrainScheduled) return;
-            // One drain serves the whole context and only that drain clears the latch below, so the
+            // One drain serves the whole context and only a drain clears the latch below, so the
             // registration has to sit on a host outliving any single subtree: the batch scheduler's
             // tree-stable anchor, the same hazard SetAnchor exists for, one level out. Whichever fiber
             // stages first is the one that registers, and that is routinely a descendant.
@@ -798,6 +798,8 @@ namespace Velvet
 
         private static void DrainScheduledPassiveEffects(ReconcilerContext context)
         {
+            // Here too, since what armed this may have been taken back with its render, and then no drain runs below.
+            context.PassiveEffectDrainScheduled = false;
             if (FiberExecutionContext.IsSet)
             {
                 FiberExecutionContext.Hold(FiberExecutionContext.Request.PassiveFlush, context, context.BatchScheduler, context,
