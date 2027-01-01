@@ -912,10 +912,8 @@ namespace Velvet
                     : MotionVariantResolver.ResolveApplied(newNode, motionAmbient,
                         out newVariantClasses, out swapTransition);
             }
-            if (!ReferenceEquals(oldNode.ClassNames, newNode.ClassNames) || !ReferenceEquals(oldNode.Variants, newNode.Variants))
-            {
-                MotionPoseSheets.RankPoses(element, newNode);
-            }
+            MotionPoseSheets.RankPose(element, newNode.ClassNames,
+                _ctx.StyleAnimationScheduler.PoseWaitedAt(element) ?? newVariantClasses);
             // Diff against the previously-APPLIED set (base + resolved variant), not the raw ClassNames — so a
             // changed effective label swaps the variant classes even when this node's base classes are equal.
             // When no entry exists (variant-less, never stored) the baseline is the node's base classes with no

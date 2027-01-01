@@ -58,9 +58,9 @@ namespace Velvet
 
         private sealed class Held
         {
-            public string[] Poses = Array.Empty<string>();
+            public string[] Pose = Array.Empty<string>();
             public string[] Exits = Array.Empty<string>();
-            // Those of the poses, then those of the exit.
+            // Those of the pose, then those of the exit.
             public List<StyleSheet> Ranked = new();
             // What lists them.
             public List<string> Marks = new();
@@ -109,19 +109,18 @@ namespace Velvet
 
         private static int s_made;
 
-        // Has the classes of a Motion's poses rank over its own, where stylesheets alone know both.
-        internal static void RankPoses(VisualElement element, MotionNode node)
+        // Has the classes of the pose a Motion shows rank over its own, where stylesheets alone know both. Another pose's would
+        // rank with them where the Motion's own className names one.
+        internal static void RankPose(VisualElement element, string[]? own, string[] shown)
         {
             if (!Builds) return;
-            var ranked = node.Variants != null && node.ClassNames != null
-                && Array.Exists(node.ClassNames, StyleTransitionHold.Moved.IsKnownToSheetsAlone)
-                ? node.Variants.Values.SelectMany(static pose => V.ParseClassNames(pose.ClassName))
-                    .Where(StyleTransitionHold.Moved.IsKnownToSheetsAlone).Select(Listed).Distinct().ToArray()
+            var ranked = own != null && Array.Exists(own, StyleTransitionHold.Moved.IsKnownToSheetsAlone)
+                ? shown.Where(StyleTransitionHold.Moved.IsKnownToSheetsAlone).Select(Listed).Distinct().ToArray()
                 : Array.Empty<string>();
             if (ranked.Length == 0 && !s_held.TryGetValue(element, out _)) return;
             var held = s_held.GetOrCreateValue(element);
-            if (ranked.SequenceEqual(held.Poses)) return;
-            held.Poses = ranked;
+            if (ranked.SequenceEqual(held.Pose)) return;
+            held.Pose = ranked;
             Attach(element, held);
         }
 
@@ -163,7 +162,7 @@ namespace Velvet
             if (element.panel == null) return;
             BorderPreflight.WatchSheets(element, self: true);
             var (wanted, marks) = (new List<StyleSheet>(), new List<string>());
-            Want("pose", held.Poses, PoseRank);
+            Want("pose", held.Pose, PoseRank);
             Want("exit", held.Exits, ExitRank);
             if (wanted.SequenceEqual(held.Ranked)) return;
             Detach(element, held.Ranked);
@@ -322,7 +321,8 @@ namespace Velvet
             return sheet;
         }
 
-        // The declarations of rule that write nothing beyond only. Parts is false where one writes on both sides of it.
+        // The declarations of rule that write one of only. Parts is asked ahead whether one writes on both sides of it, and a
+        // stylesheet edited since can hold one that does, which both sides then show.
         private static Array PropertiesOf(object rule, (StyleLonghandSet Longhands, bool Filter) only)
         {
             var all = (Array)s_properties!.GetValue(rule);
@@ -331,7 +331,7 @@ namespace Velvet
             {
                 if (s_name!.GetValue(property) is not string name) continue;
                 var longhands = MotionNativeTransitionGuard.LonghandsNamed(name);
-                if (name == "filter" ? only.Filter : !longhands.IsEmpty && longhands.Union(only.Longhands) == only.Longhands)
+                if (name == "filter" ? only.Filter : longhands.Overlaps(only.Longhands))
                 {
                     kept.Add(property);
                 }

@@ -386,6 +386,7 @@ namespace Velvet
             if (!IsPlayableDuration(durationSec))
             {
                 Cover(element, resolvedTo);
+                RankPose(element, resolvedTo);
                 CancelSwapAhead(element, resolvedTo, appliedClasses ?? resolvedTo);
                 LandWaitedPose(element, appliedClasses ?? resolvedTo);
                 RestPendingAt(element, resolvedTo, appliedClasses ?? resolvedTo);
@@ -552,6 +553,7 @@ namespace Velvet
                 }
                 StyleAnimationClassUtils.AddClasses(element, shownClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
+                if (variantMode) RankPose(element, shownClasses);
                 SetAtOnce(in play, shownClasses);
             }
             if (!play.FromShown || (!waits && ReferenceEquals(shownClasses, play.FromClasses)))
@@ -811,6 +813,7 @@ namespace Velvet
                 TakeOff(element, pending.FromClasses, toClasses);
                 StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
+                if (variantMode) RankPose(element, toClasses);
                 pending.Hold?.EndAtSwap(host);
                 RunOnSwap(pending);
             }
@@ -881,7 +884,6 @@ namespace Velvet
             }
 
             TakeScopedForExit(element, config.ExitToClasses);
-            if (restoreFromOnCancel) MotionPoseSheets.RankExit(element, RestingClassesOf(element), config.ExitToClasses);
             var (fromClasses, startsFrom, replaced) = ReadExitStart(element, config, restoreFromOnCancel);
             var play = new VariantPlay
             {
@@ -1140,6 +1142,7 @@ namespace Velvet
         {
             using (new StyleSwapBatch(element, Context))
             {
+                RankLanded(element, pending.RestingClasses, pending.ToClasses!, pending.IsExit);
                 TakeOff(element, pending.FromClasses, pending.ToClasses!);
                 PutBackWithheld(element, pending);
                 StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, priority, Context,
@@ -1149,6 +1152,23 @@ namespace Velvet
                 RunOnSwap(pending);
             }
             ReassertRunning(element);
+        }
+
+        // The pose an enter waits for its swap at, null where none does.
+        internal string[]? PoseWaitedAt(VisualElement element)
+            => _pendingEnters.GetValueOrDefault(element) is { ShowsFromClasses: true, RestingClasses: not null } pending
+                ? pending.FromClasses : null;
+
+        private void RankPose(VisualElement element, string[] shown)
+            => MotionPoseSheets.RankPose(element, Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames, shown);
+
+        // Ranks the pose a variant play lands at, whose element rests at resting. An exit's ranks over that one, which stays for
+        // the values the exit omits.
+        private void RankLanded(VisualElement element, string[]? resting, string[] toClasses, bool isExit)
+        {
+            if (resting == null) return;
+            RankPose(element, isExit ? resting : toClasses);
+            if (isExit) MotionPoseSheets.RankExit(element, RestingClassesOf(element), toClasses);
         }
 
         // Has UI Toolkit run what the pose about to land moves for the play's own duration, back to where a running
@@ -1322,6 +1342,7 @@ namespace Velvet
                 TakeOff(play.Element, play.ToClasses, shown);
                 TakeOff(play.Element, play.FromClasses, shown);
                 StyleAnimationClassUtils.AddClasses(play.Element, shown, StyleLayerPriority.Animation, Context);
+                if (play.RestingClasses != null) RankPose(play.Element, shown);
                 SetAtOnce(in play, shown);
             }
             return shown;
@@ -1512,6 +1533,8 @@ namespace Velvet
                 back = Array.FindAll(UncoveredBy(element, toClasses), cls => MotionAtOnce.Lands(element, cls));
             }
             StyleAnimationClassUtils.AddClasses(element, back, ctx: Context);
+            if (play.IsExit) MotionPoseSheets.RankExit(element, RestingClassesOf(element), lands);
+            else RankPose(element, shown.Except(leaves).Concat(lands).ToArray());
             StyleAnimationClassUtils.AddClasses(element, lands, StyleLayerPriority.PlayOf(play.IsExit), Context,
                 realiseInline: play.IsExit);
         }
@@ -1631,6 +1654,7 @@ namespace Velvet
             var element = play.Element;
             LandUnkept(element, moved);
             using var batch = new StyleSwapBatch(element, Context);
+            RankLanded(element, play.RestingClasses, play.ToClasses, play.IsExit);
             TakeOff(element, play.FromClasses, play.ToClasses);
             StyleAnimationClassUtils.AddClasses(element, play.ToClasses,
                 plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context);
@@ -1855,6 +1879,7 @@ namespace Velvet
                 StyleLayerPriority.Exit, Context, realiseInline: enterResting == null);
             StyleAnimationClassUtils.AddClasses(element, shownWhole, StyleLayerPriority.Animation, Context,
                 realiseInline: enterResting == null);
+            if (enterResting != null) RankPose(element, kept.Concat(shownWhole).ToArray());
             values?.Write(element);
             withheld = (takenOff, values);
             var shown = new List<string>(fromClasses);
@@ -4759,6 +4784,7 @@ namespace Velvet
                 // the MotionAppliedClasses cache (which still records the resting class as applied).
                 if (pending.RestingClasses != null)
                 {
+                    RankPose(element, pending.RestingClasses);
                     StyleAnimationClassUtils.AddClasses(element, pending.RestingClasses, ctx: Context);
                 }
                 // Interrupted enter / exit: the target returns to its resting (opaque) state, so stop this

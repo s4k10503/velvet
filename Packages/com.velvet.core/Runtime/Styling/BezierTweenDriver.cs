@@ -129,6 +129,12 @@ namespace Velvet
             else TranslateY = channel;
         }
 
+        // Has axis stand where it was last fed.
+        public void Halt(ArbitraryProperty axis)
+        {
+            if ((axis == ArbitraryProperty.TranslateX ? TranslateX : TranslateY) is { } channel) Feed(axis, channel.From, 0f);
+        }
+
         void IGestureMaskableState.HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit)
         {
             var masked = axis is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? TranslateX : Scale;

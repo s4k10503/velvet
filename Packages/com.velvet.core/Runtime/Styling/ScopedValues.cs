@@ -36,12 +36,13 @@ namespace Velvet
 
         public static void Forget(VisualElement element) => s_values.Remove(element);
 
-        // Takes channel for a call, from whatever moved it, and returns what TakesOf gives until the next takes it. motion.dev
+        // Takes channel for a call, from the one that moved it, and returns what TakesOf gives until the next takes it. motion.dev
         // starts one animation a value for a call, or for a whole sequence, and delays within it.
         public int Claim(AnimateChannel channel)
         {
+            if (HasLost(channel)) _fed.Remove(channel);
+            Settle(channel);
             _claimed.Add(channel);
-            if (_fed.TryGetValue(channel, out var fed) && !fed.IsFed(AxisOf(channel))) _fed.Remove(channel);
             return _takes[channel] = TakesOf(channel) + 1;
         }
 
@@ -70,10 +71,12 @@ namespace Velvet
             (entry.Value, entry.Velocity, entry.Moving) = (value, moving ? velocity : 0f, moving);
         }
 
+        // Has channel stand where it was last written.
         public void Settle(AnimateChannel channel)
         {
             _claimed.Remove(channel);
             if (_entries.TryGetValue(channel, out var entry)) (entry.Velocity, entry.Moving) = (0f, false);
+            if (_fed.TryGetValue(channel, out var fed)) fed.Halt(AxisOf(channel));
         }
 
         // Whether one of longhands moves on element, or was left away from where its classes had it.

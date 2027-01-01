@@ -4354,6 +4354,7 @@ namespace Velvet
                 return;
             }
             if (motionElement.IsNone) return;
+            MotionPoseSheets.EndExit(motionElement.Element());
 
             // The completed swap left the element AT variants[exit] with the resting
             // variants[animate] stripped; the no-initial enter branch plays nothing

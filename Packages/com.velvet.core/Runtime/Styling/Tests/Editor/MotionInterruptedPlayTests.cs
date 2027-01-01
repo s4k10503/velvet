@@ -5870,6 +5870,174 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.3f).Within(0.05f));
         }
 
+        [TestCase("", "app-dim")]
+        [TestCase("app-dim", "")]
+        public void Given_AClassOfTheMotionsOwnThatAnotherPoseNames_When_ItIsAtRest_Then_ItsPoseShows(
+            string hidden, string gone)
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_className, s_poses) = ("app-dim", Poses(hidden, "app-lit", gone));
+
+            // Act
+            MountAtRest(Toggler);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AClassOfTheMotionsOwnThatItsPoseNames_When_ItWaitsToEnterFromAnother_Then_ThatOneShows(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-dim { opacity: 0.2; } .app-lit { opacity: 1; }");
+            (s_className, s_transition, s_poses) = ("app-lit", Exit(type), Poses("app-dim", "app-lit", ""));
+
+            // Act
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.2f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AnExitToAClassOfTheMotionsOwn_When_TheChildStillWaitsForItsSlot_Then_ItStaysAtItsPose(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_className, s_poses) = ("app-dim", Poses("", "app-lit", "app-dim", Exit(type)));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_ACompletedExitToAClassOfTheMotionsOwn_When_TheChildIsReAddedBeforeItIsDropped_Then_ItRestsAtItsPose()
+        {
+            // Arrange
+            AttachSheet(".app-lit { opacity: 1; } .app-dim { opacity: 0.2; }");
+            (s_staggerSec, s_className, s_poses) = (0f, "app-dim", Poses("", "app-lit", "app-dim"));
+            MountAtRest(Toggler);
+            var element = Second;
+            Remove();
+            Frame(FrameMs);
+            Frame(2000);
+            var left = element.resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(2000);
+            Frame(2000);
+
+            // Assert — NaN where the exit had not ended, or its child was dropped.
+            Assert.That(left < 0.21f && ReferenceEquals(Second, element) ? element.resolvedStyle.opacity : float.NaN,
+                Is.EqualTo(1f).Within(0.001f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds the class whole. Have MotionPoseSheets.PropertiesOf keep only the
+        // declarations that write nothing beyond the values held and this reddens: the padding heads for rest.
+        [Test]
+        public void Given_AValueOfAnApplicationsClassHeldForAnExit_When_AnEditJoinsItsDeclarationToAnothers_Then_ItStaysHeld()
+        {
+            // Arrange
+            AttachSheet(".app-wide { padding-left: 40px; padding-right: 40px; } .app-lopsided { padding-left: 10px; }");
+            var first = _applicationSheet;
+            AttachSheet(".app-wide { padding: 40px; } .app-lopsided { padding-left: 10px; }");
+            var second = _applicationSheet;
+            Panel.visualTree.styleSheets.Remove(second);
+            using var restoring = new Restoring(() =>
+            {
+                Panel.visualTree.styleSheets.Remove(first);
+                UnityEngine.Object.DestroyImmediate(first);
+            });
+            s_poses = Poses("opacity-0 app-wide", "opacity-100", "opacity-0 app-lopsided");
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+            var element = Second;
+            Remove();
+
+            // Act
+            Panel.visualTree.styleSheets.Remove(first);
+            Panel.visualTree.styleSheets.Add(second);
+            Frame(FrameMs);
+            Frame(200);
+
+            // Assert
+            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(40f).Within(0.01f));
+        }
+
+        // Where a spring to 60 takes the child along x from about 90, where it stands, and the farthest it has been on the way.
+        private string SprungFromStanding(string springs)
+        {
+            var stood = Along(y: false);
+            if (stood < 65f || stood > 115f) return "stood at " + stood;
+            var farthest = stood;
+            SetLabel(springs);
+            for (var ms = 0; ms < 500; ms += 10)
+            {
+                Frame(10);
+                farthest = Math.Max(farthest, Along(y: false));
+            }
+            Frame(2000);
+            Frame(2000);
+            return $"{(farthest > stood + 10f ? "on to " + farthest : "straight")} to {Along(y: false):0}";
+        }
+
+        [Test]
+        public void Given_ACallThatStoppedAnotherAndWaits_When_ASpringTakesTheValue_Then_ItLeavesFromRest()
+        {
+            // Arrange
+            s_staggerSec = 0f;
+            s_poses = Poses("", "", "");
+            s_poses["third"] = new MotionVariant("translate-x-[60px]", Exit(TransitionType.Spring));
+            MountAtRest(Scoped);
+            s_animator.Animate(Second, new AnimateValues { X = new[] { 0f, 900f } }, s_linearSecond);
+            for (var ms = 0; ms < 100; ms += 10) Frame(10);
+            s_animator.Animate(Second, new AnimateValues { X = new[] { 0f, 10f } }, Exit(TransitionType.Tween, delaySec: 1f));
+            for (var ms = 0; ms < 100; ms += 10) Frame(10);
+
+            // Act
+            var way = SprungFromStanding("third");
+
+            // Assert
+            Assert.That(way, Is.EqualTo("straight to 60"));
+        }
+
+        [Test]
+        public void Given_ACallStoppedBesideAPlayOfTheOtherAxis_When_ASpringTakesTheValue_Then_ItLeavesFromRest()
+        {
+            // Arrange
+            s_staggerSec = 0f;
+            s_poses = Poses("", "", "");
+            s_poses["third"] = new MotionVariant("translate-y-[40px]", s_linearSecond);
+            s_poses["fourth"] = new MotionVariant("translate-x-[60px] translate-y-[40px]", Exit(TransitionType.Spring));
+            MountAtRest(Scoped);
+            var controls = s_animator.Animate(Second, new AnimateValues { X = new[] { 0f, 900f } }, s_linearSecond);
+            for (var ms = 0; ms < 50; ms += 10) Frame(10);
+            SetLabel("third");
+            for (var ms = 0; ms < 40; ms += 10) Frame(10);
+            controls.Stop();
+
+            // Act
+            var way = SprungFromStanding("fourth");
+
+            // Assert
+            Assert.That(way, Is.EqualTo("straight to 60"));
+        }
+
         private static IDisposable DarkScope()
         {
             var before = VelvetTheme.IsDark;
