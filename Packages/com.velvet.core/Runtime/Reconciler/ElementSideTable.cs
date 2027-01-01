@@ -376,20 +376,17 @@ namespace Velvet
             }
         }
 
-        internal readonly struct KeyView : IEnumerable<VisualElement>
+        // No IEnumerable: handed on as one, a read of the keys would box the view and its enumerator.
+        internal readonly struct KeyView
         {
             private readonly ElementSideTable<TValue> _table;
 
             internal KeyView(ElementSideTable<TValue> table) => _table = table;
 
             public KeyEnumerator GetEnumerator() => new(_table);
-
-            IEnumerator<VisualElement> IEnumerable<VisualElement>.GetEnumerator() => GetEnumerator();
-
-            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        internal struct KeyEnumerator : IEnumerator<VisualElement>
+        internal struct KeyEnumerator
         {
             private Enumerator _entries;
 
@@ -397,15 +394,7 @@ namespace Velvet
 
             public readonly VisualElement Current => _entries.Current.Key;
 
-            readonly object IEnumerator.Current => Current;
-
             public bool MoveNext() => _entries.MoveNext();
-
-            public void Reset() => _entries.Reset();
-
-            public readonly void Dispose()
-            {
-            }
         }
     }
 }
