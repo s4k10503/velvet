@@ -126,10 +126,10 @@ namespace Velvet.Tests
         public void Given_AnElementsOnlyEntry_When_ItsTableIsCleared_Then_TheElementIsNoLongerRecorded()
         {
             // Arrange
-            _context.SkewDriven[_element] = (1f, 1f);
+            _context.Host.Paint.SkewDriven[_element] = (1f, 1f);
 
             // Act
-            _context.SkewDriven.Clear();
+            _context.Host.Paint.SkewDriven.Clear();
 
             // Assert
             Assert.That(RecordedElements(), Is.Zero);

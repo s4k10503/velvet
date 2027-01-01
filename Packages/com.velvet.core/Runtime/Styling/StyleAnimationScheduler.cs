@@ -2099,7 +2099,7 @@ namespace Velvet
             var (context, slots) = ReadPlanContext(in play, fromClasses, toClasses);
             var waits = Waits(in play, slots, map.GetValueOrDefault(element));
             var drawnFrom = DrawnFrom(in play, fromClasses);
-            var paint = Context?.PaintLeases?.Open(element, drawnFrom, toClasses, isExit);
+            var paint = Context?.Host.Paint.PaintLeases?.Open(element, drawnFrom, toClasses, isExit);
             var plan = waits ? WaitingPlan(paint)
                 : WithoutRunning(in play, moved, Plan(element, drawnFrom, toClasses, slots, paint, play.Seen));
             var (repeat, perValueDefaults) = (play.Repeat, play.PerValueDefaults);
@@ -2683,7 +2683,7 @@ namespace Velvet
             var (context, slots) = ReadPlanContext(in play, planFrom, planTo);
             var drawnFrom = DrawnFrom(in play, planFrom);
             unstyled = slots.AwaitsStyles || slots.AwaitsLayout;
-            var lease = paints ? Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit) : null;
+            var lease = paints ? Context?.Host.Paint.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit) : null;
             var plan = Plan(element, drawnFrom, planTo, slots, lease, play.Seen);
             // UI Toolkit converts by the parent's border box, and a percentage is of its content box.
             if (play.BesideCurve == null) plan = MotionSpringClassParser.Keeping(plan, longhands.Union(plan.Converts));
@@ -3028,7 +3028,7 @@ namespace Velvet
             var (context, slots) = ReadPlanContext(in play, planFrom, planTo);
             var waits = Waits(in play, slots, map.GetValueOrDefault(element));
             var drawnFrom = DrawnFrom(in play, planFrom);
-            var paint = Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit);
+            var paint = Context?.Host.Paint.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit);
             var plan = waits ? WaitingPlan(paint)
                 : WithoutRunning(in play, moved, Plan(element, drawnFrom, planTo, slots, paint, play.Seen));
             // A bezier's invalid configuration (see ValidateBezierParameters) degrades exactly like its empty plan:
@@ -3609,7 +3609,7 @@ namespace Velvet
         // The angles the element's classes resolve its skew to, which a play's skew channels run toward or away from.
         private (float X, float Y) RestingSkew(VisualElement element)
         {
-            if (Context?.SkewDriven.TryGetValue(element, out var resting) == true)
+            if (Context?.Host.Paint.SkewDriven.TryGetValue(element, out var resting) == true)
             {
                 return resting;
             }

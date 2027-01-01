@@ -390,7 +390,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
         }
 
         // GREEN_ON_BASE(characterization): the base shows the child at the slot too, by taking the whole resting pose off,
@@ -936,7 +936,7 @@ namespace Velvet.Tests
             PassSlot(2000);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings.ContainsKey(element), Is.False);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings.ContainsKey(element), Is.False);
         }
 
         public enum Painted { Skew, BlankSkew, Shadow, BlankShadow, Gradient, Scale }
@@ -948,8 +948,8 @@ namespace Velvet.Tests
             return layer switch
             {
                 Painted.Skew or Painted.BlankSkew => AuthoredTransform.TryGetSkew(element, out var x, out _) ? x : float.NaN,
-                Painted.Shadow or Painted.BlankShadow => context.ShadowBindings.TryGetValue(element, out var shadow) ? shadow.Layers[0].Blur : float.NaN,
-                Painted.Gradient => context.GradientBackgrounds.TryGetValue(element, out var gradient)
+                Painted.Shadow or Painted.BlankShadow => context.Host.Paint.ShadowBindings.TryGetValue(element, out var shadow) ? shadow.Layers[0].Blur : float.NaN,
+                Painted.Gradient => context.Host.Paint.GradientBackgrounds.TryGetValue(element, out var gradient)
                     ? gradient.Spec.Stops[0].Color.r : float.NaN,
                 _ => element.resolvedStyle.scale.value.x,
             };
@@ -2045,7 +2045,7 @@ namespace Velvet.Tests
             // Assert — NaN where the first change was not part way.
             Assert.That(Brightness(), Is.EqualTo(reached).Within(0.02f));
 
-            float Brightness() => _mounted.Root.Reconciler.Context.BackdropBindings[Second].Layer.Shown()[0].A;
+            float Brightness() => _mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[Second].Layer.Shown()[0].A;
         }
 
         [Test]
@@ -3321,7 +3321,7 @@ namespace Velvet.Tests
         private float WayOf(VisualElement element, Undriven value)
             => value switch
             {
-                Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A,
+                Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.Host.Paint.BackdropBindings[element].Layer.Shown()[0].A,
                 Undriven.LetterSpacing => element.resolvedStyle.letterSpacing / 10f,
                 Undriven.GrowByItsShorthand => element.resolvedStyle.flexGrow,
                 _ => Blur(element) / 8f,

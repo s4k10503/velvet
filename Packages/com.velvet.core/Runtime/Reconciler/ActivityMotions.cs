@@ -92,8 +92,10 @@ namespace Velvet
             => ShownByTheRender(element) is { } entry ? PlayOf(element, node, entry, entry.Left ?? old) : ShownPlay.None;
 
         private Entry? ShownByTheRender(VisualElement element)
-            => _ctx.MotionsInActivities.GetValueOrDefault(element) is { Held: true } entry && !HiddenActivities.Hide(OwnerOf(element))
-                ? entry : null;
+        {
+            var entry = _ctx.MotionsInActivities.GetValueOrDefault(element);
+            return entry?.Held == true && !HiddenActivities.Hide(OwnerOf(element)) ? entry : null;
+        }
 
         private void Stop(VisualElement element, Entry entry)
         {
@@ -187,16 +189,16 @@ namespace Velvet
         // The play takes its paint layers from where the stopped one left them, to those of the classes element rests at.
         private void GoOnPainting(VisualElement element, Action play, MotionNode node)
         {
-            _ctx.PaintLeases!.PassFollows = true;
+            _ctx.Host.Paint.PaintLeases!.PassFollows = true;
             try
             {
                 play();
             }
             finally
             {
-                _ctx.PaintLeases.PassFollows = false;
+                _ctx.Host.Paint.PaintLeases.PassFollows = false;
             }
-            _ctx.PaintLeases.Note(element, _patcher.RestingClassSet(element, node.ClassNames).Merged);
+            _ctx.Host.Paint.PaintLeases.Note(element, _patcher.RestingClassSet(element, node.ClassNames).Merged);
         }
 
         private void Play(VisualElement element, MotionNode node, ShownPlay play, OrchestrationStart start, Action? onComplete,

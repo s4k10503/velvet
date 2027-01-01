@@ -109,7 +109,7 @@ namespace Velvet
                 var (_, element, hidden) = displayChanges[i];
                 if (!hidden && _lastEntry[element] == i) ActivityMotions.Show(Ctx, element.Element());
             }
-            FocusScopeDriver.FireDeferredAutoFocus(Ctx);
+            Ctx.HostConfig.At(HostStep.RevealsDone);
         }
 
         private void Disappear()

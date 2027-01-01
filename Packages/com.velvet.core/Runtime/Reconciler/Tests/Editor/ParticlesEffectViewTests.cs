@@ -109,7 +109,7 @@ namespace Velvet.Tests
             {
                 // Act
                 MountAndLayout(V.Particles(effect, name: "px-vfx-layer-eight", className: "w-[128px] h-[128px]"));
-                cloneLayer = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-layer-eight")]
+                cloneLayer = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-layer-eight")]
                     .EffectHost.gameObject.layer;
             }
             finally
@@ -166,7 +166,7 @@ namespace Velvet.Tests
         private ParticlesBinding MountVisualEffect(UnityEngine.VFX.VisualEffect effect, string name, PlayTrigger playOn = PlayTrigger.Mount)
         {
             MountAndLayout(V.Particles(effect, name: name, className: "w-[128px] h-[128px]", playOn: playOn));
-            return _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>(name)];
+            return _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>(name)];
         }
 
         // GREEN_ON_BASE(characterization): the clone is hidden from the hierarchy and from scene saves, as the ParticleSystem host is.
@@ -309,7 +309,7 @@ namespace Velvet.Tests
             s_visualEffect = CreateVisualEffectSource("fx-vfx-flip");
             s_visualEffect.initialEventName = "StartBurst";
             MountAndLayout(V.Component(PlayOnFlipHost, key: "root"));
-            var binding = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-flip")];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-flip")];
             var cleared = binding.EffectHost.initialEventName;
 
             // Act
@@ -332,7 +332,7 @@ namespace Velvet.Tests
         {
             s_visualEffect = CreateVisualEffectSource("fx-vfx-removed");
             MountAndLayout(V.Component(VisualEffectToNullHost, key: "root"));
-            var binding = _mounted.Root.Reconciler.Context.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-removed")];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.ParticlesBindings[_host.Root.Q<VisualElement>("px-vfx-removed")];
             s_setFlag.Invoke(true);
             FlushAndLayout();
             return binding;
