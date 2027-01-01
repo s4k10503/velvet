@@ -66,7 +66,7 @@ namespace Velvet
             known?.CopyTo(s_known);
             foreach (var row in s_known)
             {
-                if (!ReferenceEquals(row.hierarchy.parent, container) && !IsRecorded(known, pass, row)) NoteTakenOut(row);
+                if (!ReferenceEquals(row.hierarchy.parent, container)) NoteTakenOut(row);
             }
             for (var i = 0; i < container.hierarchy.childCount; i++)
             {
