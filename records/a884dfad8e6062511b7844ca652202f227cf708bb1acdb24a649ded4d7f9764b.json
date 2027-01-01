@@ -1,0 +1,24 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "16788167ed70f3b837b61f6a12b92f07aa6b8f19eb5b1d11d94313575e588d1d",
+ "killers": [],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "",
+  "before": " && !Swaps(static cls => cls.Backdrop)",
+  "column": 53,
+  "line": 109,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleTransitionHold.cs",
+  "shadowed": [
+   "line removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "survived"
+}

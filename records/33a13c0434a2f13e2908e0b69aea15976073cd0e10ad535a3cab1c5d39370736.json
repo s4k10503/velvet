@@ -1,5 +1,5 @@
 {
- "detail": "EditMode: 2 failed among the 478 case(s) that ran the site: 0f), 0f)",
+ "detail": "EditMode: 2 failed among the 756 case(s) that ran the site: 0f), 0f)",
  "file": "770138807ffda48b791c95f8b57f0d629b751e67e13e0e8d8f8b69e22984c775",
  "killers": [
   {
@@ -7,7 +7,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionThemeSpacingTests.cs": "30dbb40b906adef7924265b005bfbfae281d6390da8d0af39624b85eee3ae038",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -19,7 +19,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionThemeSpacingTests.cs": "30dbb40b906adef7924265b005bfbfae281d6390da8d0af39624b85eee3ae038",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -27,7 +27,7 @@
    }
   }
  ],
- "measured_by": "52203159490",
+ "measured_by": "53022604807",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -43,6 +43,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
  "verdict": "killed"
 }

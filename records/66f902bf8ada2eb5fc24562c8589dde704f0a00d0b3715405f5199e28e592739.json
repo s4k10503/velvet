@@ -5,8 +5,8 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(Tween,Bezier,ExitScalingX)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "17707edd7f7c5bf53867aa750c2021756e3e24a568a27a99501b19bc44f0813b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -18,8 +18,8 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(Tween,Bezier,ExitScalingY)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "17707edd7f7c5bf53867aa750c2021756e3e24a568a27a99501b19bc44f0813b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -31,8 +31,8 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(Tween,Spring,ExitScalingX)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "17707edd7f7c5bf53867aa750c2021756e3e24a568a27a99501b19bc44f0813b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -44,8 +44,8 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(Tween,Spring,ExitScalingY)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "17707edd7f7c5bf53867aa750c2021756e3e24a568a27a99501b19bc44f0813b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -57,8 +57,8 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(Tween,Tween,ExitScalingX)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "17707edd7f7c5bf53867aa750c2021756e3e24a568a27a99501b19bc44f0813b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -70,8 +70,8 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(Tween,Tween,ExitScalingY)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "17707edd7f7c5bf53867aa750c2021756e3e24a568a27a99501b19bc44f0813b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
@@ -81,7 +81,7 @@
    }
   }
  ],
- "measured_by": "52925105505",
+ "measured_by": "53022604807",
  "mutant": {
   "after": "!=",
   "before": "==",
@@ -95,6 +95,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "f2701ae8d2e193a398e558080faeb7bf218f78f677d02bed9c72a2419a9cac22",
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
  "verdict": "killed"
 }

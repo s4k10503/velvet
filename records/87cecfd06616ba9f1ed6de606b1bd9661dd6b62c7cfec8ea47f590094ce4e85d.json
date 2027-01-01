@@ -1,0 +1,25 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "c5245c8ff2828ebdc5db6402697a0b0636de5202131a0ccb3edde86bf8d4629c",
+ "killers": [],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 88,
+  "line": 672,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs",
+  "shadowed": [
+   "clause removed",
+   "line removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "survived"
+}

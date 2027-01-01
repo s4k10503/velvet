@@ -1,0 +1,33 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnUpdateWaitingForItsRead_When_ATransitionWritesAnotherState_Then_TheTransitionCommitsWithoutIt",
+ "file": "62e87c85c9713b1725fe19ee577f1d6128d09061c82551fdcf8ee77ab3233da7",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HeldUpdateLaneTests.Given_AnUpdateWaitingForItsRead_When_ATransitionWritesAnotherState_Then_TheTransitionCommitsWithoutIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldUpdateLaneTests.cs": "73ecbb5c074fcb16313eccff9340d7c2a1ba19df2574142e6db1434296e4fbaa",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 39,
+  "line": 810,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Hooks/HookSlots.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

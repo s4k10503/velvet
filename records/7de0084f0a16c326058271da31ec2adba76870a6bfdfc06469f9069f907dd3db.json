@@ -1,0 +1,41 @@
+{
+ "detail": "EditMode: 2 failed: Given_ARingedElement_When_AnAnimateClassDrivesItsOpacity_Then_ItsRingEndsNoFrameApart(\"animate-pulse\",20), Given_ARingedElement_When_AnAnimateClassDrivesItsOpacity_Then_ItsRingEndsNoFrameApart(\"animate-pulse\",8); 1 other editor(s) were up",
+ "file": "d2f239d15b1c07fe253e1b154c94c78bb1f19602d4ea3de629b6bb2823f67d07",
+ "killers": [
+  {
+   "case": "Velvet.Tests.WatchFrameTests.Given_ARingedElement_When_AnAnimateClassDrivesItsOpacity_Then_ItsRingEndsNoFrameApart(\"animate-pulse\",20)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/WatchFrameTests.cs": "d8aaaa7dbc642b337a3529c9ac4aa04e8f118bee9265571b1b6c045eaee266aa",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.WatchFrameTests.Given_ARingedElement_When_AnAnimateClassDrivesItsOpacity_Then_ItsRingEndsNoFrameApart(\"animate-pulse\",8)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/WatchFrameTests.cs": "d8aaaa7dbc642b337a3529c9ac4aa04e8f118bee9265571b1b6c045eaee266aa",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 66,
+  "line": 167,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/PanelTicker.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e261b03b084d209a83130ac7534e8205f889440bed6f215909617da365435adf",
+ "killers": [],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 43,
+  "line": 221,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/CarriedReads.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "survived"
+}

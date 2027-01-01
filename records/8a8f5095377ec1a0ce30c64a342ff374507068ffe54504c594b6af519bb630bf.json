@@ -6,14 +6,14 @@
    "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildDeclaringItsOwnColour_When_TheParentTurnsWhite_Then_TheChildKeepsItsOwn",
    "files": {
     "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
-    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
     "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
    }
   }
  ],
- "measured_by": "52065841283",
+ "measured_by": "53022604807",
  "mutant": {
   "after": ";",
   "before": "Inline = inline;",
@@ -27,6 +27,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
  "verdict": "killed"
 }

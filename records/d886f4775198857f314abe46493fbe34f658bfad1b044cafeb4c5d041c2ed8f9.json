@@ -1,0 +1,24 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "2dcfecbefe56935a40245be0aa6cb8a97e3ddadf1a7168d744c21d61d084c5bd",
+ "killers": [],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 38,
+  "line": 109,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/BoundaryRemounts.cs",
+  "shadowed": [
+   "guard removed",
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "survived"
+}

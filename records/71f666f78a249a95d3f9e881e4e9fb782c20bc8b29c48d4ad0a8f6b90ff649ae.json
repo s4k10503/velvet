@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed: Given_AHasClassElementInOneRoot_When_AnotherRootMountsWithAPortalOfAChildCarryingTheClassUnderIt_Then_ItMatches, Given_AHasClassElementMatchingTheRowOfARootMountedUnderIt_When_ThatRootIsDisposed_Then_ItStopsMatching",
+ "file": "b53d3085bae4d49245ae8ac5f4e78664eb0d1c4f2afcbaa99ac70e48545e92bb",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HasVariantTreeChangeTests.Given_AHasClassElementInOneRoot_When_AnotherRootMountsWithAPortalOfAChildCarryingTheClassUnderIt_Then_ItMatches",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HasVariantTreeChangeTests.cs": "85f749f7a38b9fd2967e594f034ad2804c81e94a3c271d3dee286c27adc402e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HasVariantTreeChangeTests.Given_AHasClassElementMatchingTheRowOfARootMountedUnderIt_When_ThatRootIsDisposed_Then_ItStopsMatching",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HasVariantTreeChangeTests.cs": "85f749f7a38b9fd2967e594f034ad2804c81e94a3c271d3dee286c27adc402e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 80,
+  "line": 68,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Component/V.Mount.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

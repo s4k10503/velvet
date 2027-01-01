@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 7 case(s) that ran the site: Given_ComponentRowsARangePlaced_When_TheFirstRendersAgainAsManyElements_Then_NoPassPlacesTheSecondAgain, Given_ComponentRowsARangePlaced_When_TheSecondRendersAgainAsManyElements_Then_NoPassPlacesTheFirstAgain",
+ "file": "5faea77ca5f73441ea8b65382c06e7a4b3610be21709edcfa79830f5b9e1fd24",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListComponentRowPlaceTests.Given_ComponentRowsARangePlaced_When_TheFirstRendersAgainAsManyElements_Then_NoPassPlacesTheSecondAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListComponentRowPlaceTests.cs": "abe98d7715799633f65ee97fbeb13788635de3488893dc65174b2ab525abeedf",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListComponentRowPlaceTests.Given_ComponentRowsARangePlaced_When_TheSecondRendersAgainAsManyElements_Then_NoPassPlacesTheFirstAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListComponentRowPlaceTests.cs": "abe98d7715799633f65ee97fbeb13788635de3488893dc65174b2ab525abeedf",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 19,
+  "line": 4246,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

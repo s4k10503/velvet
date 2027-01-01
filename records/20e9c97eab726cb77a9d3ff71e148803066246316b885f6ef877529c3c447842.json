@@ -1,0 +1,33 @@
+{
+ "detail": "EditMode: 1 failed among the 185 case(s) that ran the site: Given_APortalAheadOfAnotherOnItsTarget_When_ItsRowsChangeOrder_Then_TheOnesReactMovesGoToTheEnd(\"last goes ahead of the inner\",\"own B C A\")",
+ "file": "7c64162f5e03d5f13736ba329ea14ab6947585cae90364d8919356bbf69d00e7",
+ "killers": [
+  {
+   "case": "Velvet.Tests.NestedPortalRangeTests.Given_APortalAheadOfAnotherOnItsTarget_When_ItsRowsChangeOrder_Then_TheOnesReactMovesGoToTheEnd(\"last goes ahead of the inner\",\"own B C A\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/NestedPortalRangeTests.cs": "82d3aec00fcafc4d3c8a59705cdb36d0be44c0201374d9c0a81d84114512282f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 19,
+  "line": 173,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/PortalRowOrder.cs",
+  "shadowed": [
+   "guard removed",
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

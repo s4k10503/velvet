@@ -1,0 +1,46 @@
+{
+ "detail": "EditMode: 3 failed among the 140 case(s) that ran the site: Given_AChildMatchingOnlyInAComponentsElementWhoseUserDataTheApplicationWroteOver_When_AnotherRootIsMountedIntoIt_Then_ItStopsMatching, Given_AChildMatchingOnlyInAnElementWhoseUserDataTheApplicationWroteOver_When_AnotherRootsPortalMountsARowBesideIt_Then_ItStopsMatching, Given_AChildMatchingOnlyInARootsTopElementWhoseUserDataTheApplicationWroteOverMountedIntoAThirdRootsElement_When_AnotherRootsPortalMountsARowBesideIt_Then_ItStopsMatching",
+ "file": "2c187999e10698ea0d477b7d00bbd0d72fa4bf162b132b31e74cfd0827bb3392",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CrossRootStructuralVariantTests.Given_AChildMatchingOnlyInAComponentsElementWhoseUserDataTheApplicationWroteOver_When_AnotherRootIsMountedIntoIt_Then_ItStopsMatching",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CrossRootStructuralVariantTests.cs": "e48c99014cb47789a515416e49633f48e719d381941586dd35902843c8149546",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.CrossRootStructuralVariantTests.Given_AChildMatchingOnlyInARootsTopElementWhoseUserDataTheApplicationWroteOverMountedIntoAThirdRootsElement_When_AnotherRootsPortalMountsARowBesideIt_Then_ItStopsMatching",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CrossRootStructuralVariantTests.cs": "e48c99014cb47789a515416e49633f48e719d381941586dd35902843c8149546",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.CrossRootStructuralVariantTests.Given_AChildMatchingOnlyInAnElementWhoseUserDataTheApplicationWroteOver_When_AnotherRootsPortalMountsARowBesideIt_Then_ItStopsMatching",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CrossRootStructuralVariantTests.cs": "e48c99014cb47789a515416e49633f48e719d381941586dd35902843c8149546",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ";",
+  "before": "placers.Add(reconciler.Context);",
+  "column": 20,
+  "line": 65,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/SharedRowContainers.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

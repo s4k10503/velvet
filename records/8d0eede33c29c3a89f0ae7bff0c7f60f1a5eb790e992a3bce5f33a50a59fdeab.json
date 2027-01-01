@@ -1,0 +1,56 @@
+{
+ "detail": "EditMode: 4 failed: Given_ADelegateAllocatingAKnownArray_When_Probed_Then_TheProbeCountsIt, Given_AWarmQueue_When_AChildIsInsertedAtTheEnd_Then_NothingIsAllocated, Given_AWarmQueue_When_AChildIsRemoved_Then_NothingIsAllocated",
+ "file": "95b851db29f75f68b65171b27730d2204528a67b22b1ba4a7e3e6812de3b75b8",
+ "killers": [
+  {
+   "case": "Velvet.Tests.Performance.HostCommitQueueAllocationTests.Given_ADelegateAllocatingAKnownArray_When_Probed_Then_TheProbeCountsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HostCommitQueueAllocationTests.cs": "79c6aa6f8bb358b4f71a558440b4cf1175c62868eac84b76646ca3ecec582b26",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationCanary.cs": "fc61cead251d89e031e7591ac080a706d0568f2f3427cd7cda1ec3c93b965e58",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.Performance.HostCommitQueueAllocationTests.Given_AWarmQueue_When_AChildIsInsertedAtTheEnd_Then_NothingIsAllocated",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HostCommitQueueAllocationTests.cs": "79c6aa6f8bb358b4f71a558440b4cf1175c62868eac84b76646ca3ecec582b26",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationCanary.cs": "fc61cead251d89e031e7591ac080a706d0568f2f3427cd7cda1ec3c93b965e58",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.Performance.HostCommitQueueAllocationTests.Given_AWarmQueue_When_AChildIsRemoved_Then_NothingIsAllocated",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HostCommitQueueAllocationTests.cs": "79c6aa6f8bb358b4f71a558440b4cf1175c62868eac84b76646ca3ecec582b26",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationCanary.cs": "fc61cead251d89e031e7591ac080a706d0568f2f3427cd7cda1ec3c93b965e58",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.Performance.HostCommitQueueAllocationTests.Given_AWarmQueue_When_ARangeIsReorderedToMoveItsLastChildFirst_Then_NothingIsAllocated",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HostCommitQueueAllocationTests.cs": "79c6aa6f8bb358b4f71a558440b4cf1175c62868eac84b76646ca3ecec582b26",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationCanary.cs": "fc61cead251d89e031e7591ac080a706d0568f2f3427cd7cda1ec3c93b965e58",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 46,
+  "line": 2030,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

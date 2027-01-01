@@ -1,0 +1,70 @@
+{
+ "detail": "EditMode: 8 failed among the 355 case(s) that ran the site: Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsNotDisposed, Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsStashed, Given_AResourceNoTransitionStarted_When_ARenderAsksForAnotherKey_Then_ItIsDisposed",
+ "file": "2e92b3620c3f87235124bbdf80af18c1a4356d6832f43b7729238f1fe0485245",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsNotDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsStashed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AResourceNoTransitionStarted_When_ARenderAsksForAnotherKey_Then_ItIsDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AStashedResourceOfAKey_When_ATransitionsRenderAsksForThatKey_Then_ItIsGivenBack",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AStashedResourceOfAKey_When_ATransitionsRenderTakesItBack_Then_TheStashNoLongerHoldsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AStashedResourceOfAnotherType_When_ATransitionsRenderAsksForTheSlot_Then_ItIsDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AStashedResource_When_ARenderOutsideATransitionStashesAnotherInItsPlace_Then_TheFirstIsDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_NoResourceInTheSlotAndNoneStashed_When_ARenderOutsideATransitionAsks_Then_NoneIsGivenBack",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "439492663f37626bbf9a8f9e026a04b9861db97ea744b6374953c67096dc6145"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 28,
+  "line": 497,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

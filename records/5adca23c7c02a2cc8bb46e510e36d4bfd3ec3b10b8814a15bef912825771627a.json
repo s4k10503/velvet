@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 1 failed among the 8 case(s) that ran the site: Given_ABoundaryShowingAFallbackForACapturedError_When_TheFallbacksContentThrowsAsItFirstRenders_Then_TheBoundaryAboveReportsThatErrorAndTheTakedowns",
+ "file": "6eb7a4c79237834244c827c27373b6b4b4c2442b1d2796ea2f57960650c2555d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryShowingAFallbackForACapturedError_When_TheFallbacksContentThrowsAsItFirstRenders_Then_TheBoundaryAboveReportsThatErrorAndTheTakedowns",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "f3aacbc68360b7e84fec21c9270d6aef39f78f804e5464a14383fe5e46497d9e",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/UseFrameFakeClockHost.cs": "832e6d1a29eac04e37d6f7a12601c3572a72772621452748e332bb8c2d3d1194"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 97,
+  "line": 325,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberErrorBoundary.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

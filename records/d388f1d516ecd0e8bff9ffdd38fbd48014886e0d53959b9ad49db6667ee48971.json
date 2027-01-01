@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed among the 11 case(s) that ran the site: Given_AKeyedListLongerThanARowBlock_When_ATimeSlicedReconcileRemovesItsTail_Then_TheRowsItKeepsStay, Given_KeyedTailRemove_When_TimeSliced_Then_RemovesFromEnd",
+ "file": "c5245c8ff2828ebdc5db6402697a0b0636de5202131a0ccb3edde86bf8d4629c",
+ "killers": [
+  {
+   "case": "Velvet.Tests.TimeSlicedReconcilerTests.Given_AKeyedListLongerThanARowBlock_When_ATimeSlicedReconcileRemovesItsTail_Then_TheRowsItKeepsStay",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TimeSlicedReconcilerTests.cs": "8d84f2467b4238f8bf1e100baac36a53e5c1c684f75f1b8d78bff5659c5fa257",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.TimeSlicedReconcilerTests.Given_KeyedTailRemove_When_TimeSliced_Then_RemovesFromEnd",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TimeSlicedReconcilerTests.cs": "8d84f2467b4238f8bf1e100baac36a53e5c1c684f75f1b8d78bff5659c5fa257",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ";",
+  "before": "state.ResumeIndex = linearEnd;",
+  "column": 16,
+  "line": 1554,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

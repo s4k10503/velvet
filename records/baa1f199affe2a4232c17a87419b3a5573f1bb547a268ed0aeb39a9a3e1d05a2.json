@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 64 case(s) that ran the site: Given_StrictMode_When_ParentReRenderReexpandsChild_Then_LayoutEffectRunsCleanupSetupOnce",
+ "file": "1873ac4588bbcbcc2e3f1c40ed9d165b2a341742cc002a3f72b9cfe2a6e7f7c5",
+ "killers": [
+  {
+   "case": "Velvet.Tests.EffectOrderTests.Given_StrictMode_When_ParentReRenderReexpandsChild_Then_LayoutEffectRunsCleanupSetupOnce",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/EffectOrderTests.cs": "6aafa1fe972b57a7afd9e9d4cfb5e9ee381035b5bd712e49b833dbfe98c56c2e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ";",
+  "before": "_placed.Clear();",
+  "column": 12,
+  "line": 371,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberStrictMode.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

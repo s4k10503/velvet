@@ -1,0 +1,66 @@
+{
+ "detail": "EditMode: 5 failed among the 440 case(s) that ran the site: Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(False,ByTheCompiler,\"Host=1 Own=1\"), Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(False,FromAMemo,\"Host=1 Own=1\"), Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(True,ByTheCompiler,\"Host=1 Own=1\")",
+ "file": "8a4c13c66cfbf2cc6694adb036be953a8ffa698d8564af1ee461a0a2de19c419",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SameElementBailoutTests.Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(False,ByTheCompiler,\"Host=1 Own=1\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SameElementBailoutTests.cs": "b7275c0007726a7b6af0eea10909fd7c5ba3c1de7070cd0edebfc02f23a5ed3a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SameElementBailoutTests.Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(False,FromAMemo,\"Host=1 Own=1\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SameElementBailoutTests.cs": "b7275c0007726a7b6af0eea10909fd7c5ba3c1de7070cd0edebfc02f23a5ed3a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SameElementBailoutTests.Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(True,Afresh,\"Host=1 Own=1\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SameElementBailoutTests.cs": "b7275c0007726a7b6af0eea10909fd7c5ba3c1de7070cd0edebfc02f23a5ed3a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SameElementBailoutTests.Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(True,ByTheCompiler,\"Host=1 Own=1\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SameElementBailoutTests.cs": "b7275c0007726a7b6af0eea10909fd7c5ba3c1de7070cd0edebfc02f23a5ed3a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SameElementBailoutTests.Given_AReadWaitingInATransitionUnderNoSuspense_When_TheParentRendersUrgently_Then_OnlyAPlainFreshNodeRendersTheCommittedState(True,FromAMemo,\"Host=1 Own=1\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SameElementBailoutTests.cs": "b7275c0007726a7b6af0eea10909fd7c5ba3c1de7070cd0edebfc02f23a5ed3a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 42,
+  "line": 1458,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": [
+   "clause removed",
+   "literal",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 44 case(s) that ran the site: Given_AnOverlaidElement_When_TheStillPanelTicksPastTheRecheckInterval_Then_ItsVersionStays",
+ "file": "0dcf5b46615d27ebd43275921a981f70555efdf09a3673260d5b721e7072d17d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FaceBorderOverlayTests.Given_AnOverlaidElement_When_TheStillPanelTicksPastTheRecheckInterval_Then_ItsVersionStays",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FaceBorderOverlayTests.cs": "d7a029df2b6339547d00212a44f9436465be49ba059fedb909fd481ae0737abf",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelPollProbe.cs": "05218e839522b693e91d0b93b3bebb16c253bb0434bc7640635a0ac773c695ef",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 26,
+  "line": 133,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/FaceBorderOverlay.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

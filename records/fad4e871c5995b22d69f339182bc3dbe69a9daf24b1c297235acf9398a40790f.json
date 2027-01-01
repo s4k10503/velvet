@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "5dfd7718288c7a505e4115b56b3d9ddbe0ad80421dc4508107b9f63c98285dd7",
+ "killers": [],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ">",
+  "before": ">=",
+  "column": 45,
+  "line": 126,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs",
+  "shadowed": [
+   "arithmetic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "survived"
+}

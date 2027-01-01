@@ -1,0 +1,72 @@
+{
+ "detail": "EditMode: 5 failed: Given_AShadowWhoseBakeTheCacheLetGo_When_ItIsPaintedAtAnotherSize_Then_TheBakeIsDestroyed(False), Given_AShadowWhoseBakeTheCacheLetGo_When_ItIsPaintedAtAnotherSize_Then_TheBakeIsDestroyed(True), Given_AShadowWhoseBakeTheCacheLetGo_When_ItsElementLeavesThePanel_Then_TheBakeIsDestroyed",
+ "file": "9b75827aa653c3b9563b95b8c2f7a22b2320b066e32608036402aa4c2b7083b1",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PaintedBakesTests.Given_AShadowWhoseBakeTheCacheLetGo_When_ItIsPaintedAtAnotherSize_Then_TheBakeIsDestroyed(False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PaintedBakesTests.cs": "b6d14828ab749cd443d6bd2d3e3e1735a3984536f82c861c33d5b938e88e8af7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintedBakesTests.Given_AShadowWhoseBakeTheCacheLetGo_When_ItIsPaintedAtAnotherSize_Then_TheBakeIsDestroyed(True)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PaintedBakesTests.cs": "b6d14828ab749cd443d6bd2d3e3e1735a3984536f82c861c33d5b938e88e8af7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintedBakesTests.Given_AShadowWhoseBakeTheCacheLetGo_When_ItsElementLeavesThePanel_Then_TheBakeIsDestroyed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PaintedBakesTests.cs": "b6d14828ab749cd443d6bd2d3e3e1735a3984536f82c861c33d5b938e88e8af7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintedBakesTests.Given_AShadowWhoseBakeTheCacheLetGo_When_TheShadowIsTakenOff_Then_TheBakeIsDestroyed(False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PaintedBakesTests.cs": "b6d14828ab749cd443d6bd2d3e3e1735a3984536f82c861c33d5b938e88e8af7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PaintedBakesTests.Given_AShadowWhoseBakeTheCacheLetGo_When_TheShadowIsTakenOff_Then_TheBakeIsDestroyed(True)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PaintedBakesTests.cs": "b6d14828ab749cd443d6bd2d3e3e1735a3984536f82c861c33d5b938e88e8af7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ";",
+  "before": "s_byElement.Add(element, bakes);",
+  "column": 16,
+  "line": 26,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/PaintedBakes.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

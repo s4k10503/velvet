@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 434 case(s) that ran the site: Given_AComponentWithAnUpdateWaiting_When_AClickRetriesItsSuspense_Then_ItShowsTheUpdate",
+ "file": "bd35d7c0b9c72d2426f1d0f4e12d31725b8c0a98fe8b1cafb4bd62f9b2cdf008",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ImmediateLanesRenderTests.Given_AComponentWithAnUpdateWaiting_When_AClickRetriesItsSuspense_Then_ItShowsTheUpdate",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ImmediateLanesRenderTests.cs": "f8727eeb05e3c25e8b6da0afe07886166a579a0786fd8c66ff7d45ad4f129ca9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ";",
+  "before": "fiber.RetryBodyLanes.RetainAll(fiber.LaneQueue);",
+  "column": 12,
+  "line": 744,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRenderer.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

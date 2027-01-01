@@ -1,0 +1,35 @@
+{
+ "detail": "EditMode: 1 failed among the 733 case(s) that ran the site: Given_TwiceTheRowsInOneElement_When_TheirComponentsAreHidden_Then_TheElementIsReadNoMoreThanTwiceAsOften",
+ "file": "0f050bce2e55e8279344c1e80d0c3b7c844e4a5b9f3f12f3a10d32fe3c7a1b1b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CommitWorkCostTests.Given_TwiceTheRowsInOneElement_When_TheirComponentsAreHidden_Then_TheElementIsReadNoMoreThanTwiceAsOften",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CommitWorkCostTests.cs": "1edc0897a3a16652cfd22db45409ca1090baff74fd709766d189dd94504460ce",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 25,
+  "line": 354,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ContainerRows.cs",
+  "shadowed": [
+   "boundary",
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+ "file": "4b0dc57851685cfe00cb58ca7abbfbaf3ac5e50b6414564889cc664bc127f654",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "ca959301f13c2fc3c4f78421e421945e15b0bb56c9875f6ffd987faf9e17c60f",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerContextProbe.cs": "fab980e90dd35286af2b8eb17c1d19ef94e7b10d93e1f8b9965122f678a08f8b",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ";",
+  "before": "_pureElementSideTables.Enroll(MotionChildLabel);",
+  "column": 12,
+  "line": 3827,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

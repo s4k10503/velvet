@@ -1,5 +1,5 @@
 {
- "detail": "EditMode survived; PlayMode: 11 failed: Given_ALayoutIdMoveInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheMoveEnds, Given_AChildExitingInAHost_When_TheEngineReplacesTheHostsPanel_Then_TheChildIsRemoved, Given_ADisabledHostHoldingARetargetBack_When_AGroupIsAddedOutsideIt_Then_ARetargetRuns",
+ "detail": "EditMode survived; PlayMode: 14 failed: Given_ALayoutIdMoveInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheMoveEnds, Given_AChildExitingInAHost_When_TheEngineReplacesTheHostsPanel_Then_TheChildIsRemoved, Given_ADisabledHostHoldingARetargetBack_When_AGroupIsAddedOutsideIt_Then_ARetargetRuns",
  "file": "750aba930da5dcedb3ed7571794487b8b77d214f2410b117f2b4d73e898d2cc2",
  "killers": [
   {
@@ -13,7 +13,7 @@
   {
    "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AChildExitingInAHost_When_TheEngineReplacesTheHostsPanel_Then_TheChildIsRemoved",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
     "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
     "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
    }
@@ -21,7 +21,7 @@
   {
    "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_ADisabledHostHoldingARetargetBack_When_AGroupIsAddedOutsideIt_Then_ARetargetRuns",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
     "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
     "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
    }
@@ -29,7 +29,31 @@
   {
    "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AGroupAddedInAHostAheadOfItsPanelsLastTick_When_TheEngineReplacesThePanel_Then_ItsRetargetIsNotLeftPending",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AKeywordBehindAWaitInAHost_When_TheEngineReplacesTheHostsPanelDuringTheWait_Then_TheKeywordIsSet(Bezier)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AKeywordBehindAWaitInAHost_When_TheEngineReplacesTheHostsPanelDuringTheWait_Then_TheKeywordIsSet(Spring)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AKeywordBehindAWaitInAHost_When_TheEngineReplacesTheHostsPanelDuringTheWait_Then_TheKeywordIsSet(Tween)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
     "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
     "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
    }
@@ -37,7 +61,7 @@
   {
    "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_ASpinningElementInAHost_When_TheEngineReplacesTheHostsPanel_Then_ItGoesOnTurning",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
     "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
     "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
    }
@@ -45,7 +69,7 @@
   {
    "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AnEnterInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheEnterCompletes(Bezier,0.0f,3)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
     "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
     "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
    }
@@ -53,37 +77,13 @@
   {
    "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AnEnterInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheEnterCompletes(Spring,0.0f,3)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
-    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
-    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
-   }
-  },
-  {
-   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AnEnterInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheEnterCompletes(Spring,0.4f,3)",
-   "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
-    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
-    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
-   }
-  },
-  {
-   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AnEnterInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheEnterCompletes(Tween,0.0f,0)",
-   "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
-    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
-    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
-   }
-  },
-  {
-   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AnEnterInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheEnterCompletes(Tween,0.0f,3)",
-   "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "24a477aa13089ce16a80d5a3eece42e65092edc2bb20bf06d92142bea449d375",
     "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
     "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
    }
   }
  ],
- "measured_by": "52285354797",
+ "measured_by": "53022604807",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -97,6 +97,6 @@
  "platform": "PlayMode",
  "schema": 3,
  "stood": null,
- "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
  "verdict": "killed"
 }

@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 134 case(s) that ran the site: Given_APassResumedUnderAProvider_When_AComponentOutsideTheProviderRendersAfterTheResume_Then_ItReadsTheDefault",
+ "file": "8a4c13c66cfbf2cc6694adb036be953a8ffa698d8564af1ee461a0a2de19c419",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ParkedPassResumeTests.Given_APassResumedUnderAProvider_When_AComponentOutsideTheProviderRendersAfterTheResume_Then_ItReadsTheDefault",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedPassResumeTests.cs": "3883de20d0b27756f3dfe6090d30c7411fa24b4076e8d159bc6f646ed2ae32bf",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": ";",
+  "before": "contextSpine.Unwind();",
+  "column": 16,
+  "line": 1523,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

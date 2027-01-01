@@ -1,0 +1,51 @@
+{
+ "detail": "EditMode: 3 failed among the 533 case(s) that ran the site: Given_AComponentMountedLaterIntoAContainerAheadOfItsSiblings_When_BothAreSetInReverseTreeOrder_Then_TheComponentInTheEarlierContainerRendersFirst, Given_AComponentRenderingNothingAfterAContainerASiblingMountedLaterInto_When_BothAreSetInReverseTreeOrder_Then_TheSiblingInTheContainerRendersFirst, Given_AComponentRenderingNothingAheadOfTheElementASiblingRendersInto_When_BothAreSetInReverseTreeOrder_Then_TheComponentRenderingNothingRendersFirst",
+ "file": "80fe505d54556b5c6279f57b96c400a30157e863af651cad2462626c8678648a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DrainTreeOrderTests.Given_AComponentMountedLaterIntoAContainerAheadOfItsSiblings_When_BothAreSetInReverseTreeOrder_Then_TheComponentInTheEarlierContainerRendersFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DrainTreeOrderTests.cs": "8868c94779509f3adfe5556c2883ea3be26b15c60a24e343f249060b95133b23",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DrainTreeOrderTests.Given_AComponentRenderingNothingAfterAContainerASiblingMountedLaterInto_When_BothAreSetInReverseTreeOrder_Then_TheSiblingInTheContainerRendersFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DrainTreeOrderTests.cs": "8868c94779509f3adfe5556c2883ea3be26b15c60a24e343f249060b95133b23",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DrainTreeOrderTests.Given_AComponentRenderingNothingAheadOfTheElementASiblingRendersInto_When_BothAreSetInReverseTreeOrder_Then_TheComponentRenderingNothingRendersFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DrainTreeOrderTests.cs": "8868c94779509f3adfe5556c2883ea3be26b15c60a24e343f249060b95133b23",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 24,
+  "line": 309,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRefPlacement.cs",
+  "shadowed": [
+   "guard removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}

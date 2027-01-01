@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode: the editor was killed at 1390s, 1.5 times the baseline's 923s plus 5s, with no readable result",
+ "file": "9f72730b03c2ce995425b71294426b899329d39aed6a4371a4fb5d4b9f930c67",
+ "killers": [],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 73,
+  "line": 74,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/OldSlotOccupants.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed (timed out)"
+}

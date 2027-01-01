@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: 3 failed: Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayed_Then_ItShowsWhatReactShows, Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows, Given_ASuspenseHidingItsChildren_When_AnActionStartsInTheEventThatUpdatesTwoOfTheirStates_Then_ItShowsWhatReactShows; 1 other editor(s) were up",
+ "file": "2e92b3620c3f87235124bbdf80af18c1a4356d6832f43b7729238f1fe0485245",
+ "killers": [],
+ "measured_by": "53022604807",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 23,
+  "line": 458,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "7019653d68cbf8cfd23ccce2a5f7b4f41a92192ac0a1eba6ca790d3552cd31d9",
+ "verdict": "killed"
+}
