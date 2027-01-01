@@ -139,6 +139,7 @@ namespace Velvet.Tests
         public void Given_AMountedTree_When_ItIsDisposed_Then_TheHostIsDisposedBehindItsCleanups()
         {
             // Arrange
+            // Starts as the failing value, for a cleanup that never runs.
             var disposedAtTheCleanup = true;
             TestRenderer renderer = null!;
             renderer = CreateQuiet(V.Component<Action>(Cleaned, () => disposedAtTheCleanup = renderer.Host.Disposed));
@@ -146,7 +147,7 @@ namespace Velvet.Tests
             // Act
             renderer.Dispose();
 
-            // Assert — true twice over where the cleanup never ran or ran late
+            // Assert
             Assert.That(renderer.Host.Disposed && !disposedAtTheCleanup, Is.True);
         }
 
