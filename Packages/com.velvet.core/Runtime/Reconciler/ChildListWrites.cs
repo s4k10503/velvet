@@ -97,8 +97,8 @@ namespace Velvet
         internal bool HoldsOrLost(HostInstance container, HostInstance row)
         {
             var content = ContentOf(container);
-            if (s_rows.TryGetValue(content, out _)) Synced(content, -1);
-            return (s_anyTakenOut && s_takenOut.Remove(row)) || PhysicalIndexOf(container, row) >= 0;
+            var synced = s_rows.TryGetValue(content, out var rows) ? Synced(content, -1, rows) : SyncedIfAny(content, -1);
+            return (s_anyTakenOut && s_takenOut.Remove(row)) || synced?.Contains(row) == true;
         }
 
         // Whether the pass, or one parked with writes into the container rows is the model of, has a write of row to apply.
@@ -527,8 +527,9 @@ namespace Velvet
             return found;
         }
 
+        // For rows SyncedIfAny just answered with, whose count is the live list's where none is pending.
         private bool AgreesAt(ContainerRows rows, HostInstance content, int physical)
-            => s_open > 0 || rows.Pending > 0 || physical >= CountOf(content)
+            => s_open > 0 || rows.Pending > 0 || physical >= rows.TotalCount
                 || rows.ElementAt(physical) == LiveChild(content, physical);
 
         private ContainerRows Rebuilt(ContainerRows rows, HostInstance content)
@@ -1220,9 +1221,10 @@ namespace Velvet
         // live index instead of the recorded one it left one row off.
         internal void RemoveRow(HostInstance parent, HostInstance element)
         {
-            var at = PhysicalIndexOf(parent, element);
+            var content = ContentOf(parent);
+            var at = SyncedIfAny(content, -1)?.PhysicalIndexOf(element) ?? -1;
             if (at < 0) return;
-            if (RecordingPass(ContentOf(parent), element) is { } pass) RecordRemoveAt(pass, ContentOf(parent), parent, at);
+            if (RecordingPass(content, element) is { } pass) RecordRemoveAt(pass, content, parent, at);
             else RemoveAt(parent, at);
         }
 
@@ -1391,20 +1393,22 @@ namespace Velvet
             => s_current is { Recording: true, Applying: false } && !ParentOf(element).IsNone;
 
         // Records the first half of a patch behind every op recorded so far, to commit where the recorded ops apply.
-        internal static void RecordPatchPre(in PendingPatch patch) => RecordPatch(ReconcilePass.OpKind.PatchPre, patch);
+        internal static void RecordPatchPre(in RecordedUpdate update) => RecordPatch(ReconcilePass.OpKind.PatchPre, update);
 
         // Records the second half, behind the ops of the children the walk reconciled between the two.
-        internal static void RecordPatchPost(in PendingPatch patch) => RecordPatch(ReconcilePass.OpKind.PatchPost, patch);
+        internal static void RecordPatchPost(in RecordedUpdate update) => RecordPatch(ReconcilePass.OpKind.PatchPost, update);
 
-        // Records the post-children passes of an element patched at once, behind the ops of everything the walk recorded
-        // inside it, so the descendants' halves have written what those passes read by the time they run.
-        internal static void RecordPatchTail(in PendingPatch patch) => RecordPatch(ReconcilePass.OpKind.PatchTail, patch);
+        // Records the last part of an update written as the walk ran, behind the ops of everything the walk recorded inside
+        // the instance, whose writes it reads.
+        internal static void RecordPatchTail(in RecordedUpdate update) => RecordPatch(ReconcilePass.OpKind.PatchTail, update);
 
-        private static void RecordPatch(ReconcilePass.OpKind kind, in PendingPatch patch)
+        internal static void RecordPatchRows(in RecordedUpdate update) => RecordPatch(ReconcilePass.OpKind.PatchRows, update);
+
+        private static void RecordPatch(ReconcilePass.OpKind kind, in RecordedUpdate update)
         {
             var pass = s_current!;
-            pass.Patches.Add(patch);
-            pass.Ops.Add(new ReconcilePass.Op { Index = pass.Patches.Count - 1, Kind = kind, Fiber = patch.Patcher.WalkedComponent });
+            pass.Patches.Add(update);
+            pass.Ops.Add(new ReconcilePass.Op { Index = pass.Patches.Count - 1, Kind = kind, Fiber = update.Context.FiberStack.Current });
         }
 
         // The current pass where its recorded ops hold the container, the child or the live parent of the child; null
@@ -1643,10 +1647,10 @@ namespace Velvet
             ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
             pass.Meets = 2 * pass.Applied;
-            foreach (var (kind, patch, holder, owner) in pass.Released)
+            foreach (var (kind, update, holder, owner) in pass.Released)
             {
                 pass.ApplyingRoot = pass.Segments.Count > 0 ? holder : null;
-                HeldPatches.Commit(kind, patch, owner ?? holder, ref first);
+                HeldPatches.Commit(kind, update, owner ?? holder, ref first);
             }
         }
 
@@ -2426,9 +2430,6 @@ namespace Velvet
 
         internal static bool RecordSwap(VisualElement parent, VisualElement a, VisualElement b)
             => OfElements.RecordSwap(parent.AsInstance(), a.AsInstance(), b.AsInstance());
-
-        internal static bool StagesPatch(VisualElement element)
-            => OfElements.StagesPatch(element.AsInstance());
 
         internal static bool IsTakenOut(VisualElement element)
             => OfElements.IsTakenOut(element.AsInstance());

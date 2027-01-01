@@ -133,9 +133,8 @@ namespace Velvet.Tests
         {
             // Arrange
             var host = new VisualElement();
-            var patcher = new FiberNodePatcher(_first.Context);
             var tree = TreeMountingARootInsideTheWalk(host, _ => ChildListWrites.RecordPatchPre(
-                new PendingPatch(patcher, new Label(), null, new ElementNode(), 0)));
+                new RecordedUpdate(_first.Context, new HostUpdate(new Label().AsInstance(), null, new ElementNode()), 0)));
 
             // Act
             try

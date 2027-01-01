@@ -41,6 +41,45 @@ namespace Velvet.Tests
 
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
 
+            internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
+            {
+                var update = _inner.PrepareUpdate(instance, oldNode, newNode);
+                NoteUpdate("Prepare", update);
+                return update;
+            }
+
+            // Only for a named node, so that a case asks for the updates it is about.
+            private void NoteUpdate(string step, in HostUpdate update)
+            {
+                if (update.NewNode is BaseElementNode { Name: { } name }) _log.Add(step + ":" + name);
+            }
+
+            internal override void EnterChildren(in HostUpdate update)
+            {
+                NoteUpdate("EnterChildren", update);
+                _inner.EnterChildren(update);
+            }
+
+            internal override void ExitChildren(in HostUpdate update)
+            {
+                NoteUpdate("ExitChildren", update);
+                _inner.ExitChildren(update);
+            }
+
+            internal override void ChildrenReconciled(in HostUpdate update)
+            {
+                NoteUpdate("ChildrenReconciled", update);
+                _inner.ChildrenReconciled(update);
+            }
+
+            internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step)
+            {
+                NoteUpdate(step.ToString(), update);
+                _inner.CommitUpdate(update, step);
+            }
+
             internal override void EnterRender()
             {
                 _log.Add("EnterRender");
@@ -84,6 +123,19 @@ namespace Velvet.Tests
             internal override HostRows Rows => _inner.Rows;
 
             internal override HostInstance SlotHolderOf(HostInstance instance) => _inner.SlotHolderOf(instance);
+
+            internal override HostInstance ContainerOf(HostInstance instance) => _inner.ContainerOf(instance);
+
+            internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
+                => _inner.PrepareUpdate(instance, oldNode, newNode);
+
+            internal override void EnterChildren(in HostUpdate update) => _inner.EnterChildren(update);
+
+            internal override void ExitChildren(in HostUpdate update) => _inner.ExitChildren(update);
+
+            internal override void ChildrenReconciled(in HostUpdate update) => _inner.ChildrenReconciled(update);
+
+            internal override void CommitUpdate(in HostUpdate update, HostUpdateStep step) => _inner.CommitUpdate(update, step);
 
             internal override void EnterRender() => _inner.EnterRender();
 
@@ -180,6 +232,61 @@ namespace Velvet.Tests
                 "EnterRender ExitRender BeforeWrites WritesApplied PortalsPlaced PlacementEnded DisposalsDone DisposalsEnded "
                 + "PassEnding PassEnded FlushApplied LayoutEffectsNext PrepareLayoutRead commit:C=1 LayoutEffectsDone "
                 + "RenderCommitted"));
+        }
+
+        [Component]
+        private static VNode NamedInNamed()
+        {
+            var (count, _) = EventLog.UseState("Count", 0);
+            return V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "count:" + count) });
+        }
+
+        // Committing the tail ahead of AfterChildren in RecordedUpdate reddens it.
+        [Test]
+        public void Given_AnElementInsideAnother_When_BothAreUpdated_Then_TheHostPreparesInTheWalkAndWritesBehindIt()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(NamedInNamed)));
+            mounted.DrainForTest();
+            ContextOf(mounted).HostConfig = new RecordingHost(ContextOf(mounted).HostConfig, log);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Count").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Does.StartWith(
+                "EnterRender Prepare:outer EnterChildren:outer Prepare:inner EnterChildren:inner ExitChildren:inner "
+                + "ChildrenReconciled:inner ExitChildren:outer ChildrenReconciled:outer ExitRender BeforeWrites "
+                + "BeforeChildren:outer BeforeChildren:inner AfterChildren:inner Tail:inner AfterChildren:outer Tail:outer "
+                + "WritesApplied"));
+        }
+
+        // Calling ChildrenReconciled behind UpdateAfterChildren in NodePatchWalk.PatchElement reddens it.
+        [Test]
+        public void Given_AnElementPatchedOutsideAPass_When_TheHostWritesItAsTheWalkRuns_Then_TheWrapperIsSettledAheadOfItsClassesAndTheTailComesLast()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var reconciler = new Reconciler();
+            var bridge = (IReconcilerBridge)reconciler;
+            var before = V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "before") });
+            var element = bridge.CreateElementForController(before);
+            var host = reconciler.Context.HostConfig;
+            reconciler.Context.HostConfig = new RecordingHost(host, log);
+
+            // Act
+            bridge.PatchNodeForController(element, before,
+                V.Div(name: "outer", children: new VNode[] { V.Label(name: "inner", text: "after") }));
+            reconciler.Context.HostConfig = host;
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "Prepare:outer BeforeChildren:outer EnterChildren:outer Prepare:inner BeforeChildren:inner EnterChildren:inner "
+                + "ExitChildren:inner ChildrenReconciled:inner AfterChildren:inner Tail:inner ExitChildren:outer "
+                + "ChildrenReconciled:outer AfterChildren:outer Tail:outer"));
         }
 
         // Dropping the rethrow of what WritesApplied threw reddens it.

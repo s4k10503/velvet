@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -19,13 +18,13 @@ namespace Velvet
             // The component whose output the patched element is part of.
             internal ComponentFiber? Owner;
             internal ReconcilePass.OpKind Kind;
-            internal PendingPatch Patch;
+            internal RecordedUpdate Patch;
             internal bool Released;
         }
 
         private readonly List<Entry> _entries = new();
         // The index of the first entry of each element that its last cleanup has not outdated.
-        private readonly Dictionary<VisualElement, int> _liveFrom = new();
+        private readonly Dictionary<HostInstance, int> _liveFrom = new();
 
         // Takes the patches the pass recorded for diffs that are still parked out of its ops, and hands it the held ones
         // that are due (ReconcilePass.Released). Called where the walk has ended and nothing recorded has applied, so an
@@ -64,8 +63,8 @@ namespace Velvet
                 // Emptied rather than removed: segments and places count ops from the head of the list.
                 pass.Ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held, Ahead = op.Ahead };
                 var patch = pass.Patches[op.Index];
-                if (patch.Patcher.CleanedSince(patch)) continue;
-                _liveFrom.TryAdd(patch.Element, _entries.Count);
+                if (patch.Outdated) continue;
+                _liveFrom.TryAdd(patch.Instance, _entries.Count);
                 _entries.Add(new Entry { Holder = holder, Owner = op.Fiber, Kind = op.Kind, Patch = patch });
             }
         }
@@ -122,7 +121,7 @@ namespace Velvet
             return false;
         }
 
-        private bool IsLive(int index) => _liveFrom[_entries[index].Patch.Element] <= index;
+        private bool IsLive(int index) => _liveFrom[_entries[index].Patch.Instance] <= index;
 
         private void HandOver(ReconcilePass pass)
         {
@@ -141,11 +140,11 @@ namespace Velvet
         {
             _entries.RemoveRange(kept, _entries.Count - kept);
             _liveFrom.Clear();
-            for (var i = 0; i < _entries.Count; i++) _liveFrom.TryAdd(_entries[i].Patch.Element, i);
+            for (var i = 0; i < _entries.Count; i++) _liveFrom.TryAdd(_entries[i].Patch.Instance, i);
         }
 
         // Writes what is held of element now, for a patch of it that writes as the walk runs.
-        internal void Land(VisualElement element)
+        internal void Land(HostInstance element)
         {
             if (_entries.Count == 0 || !_liveFrom.ContainsKey(element)) return;
             var due = new List<Entry>();
@@ -154,7 +153,7 @@ namespace Velvet
             {
                 if (!IsLive(i)) continue;
                 var entry = _entries[i];
-                if (ReferenceEquals(entry.Patch.Element, element)) due.Add(entry);
+                if (entry.Patch.Instance == element) due.Add(entry);
                 else _entries[kept++] = entry;
             }
             KeepFirst(kept);
@@ -165,7 +164,7 @@ namespace Velvet
 
         // What a held write throws is filed under the component whose output the element is part of, as a throw in that
         // component's render would be, whichever render runs it. first keeps the earliest one no component takes.
-        internal static void Commit(ReconcilePass.OpKind kind, in PendingPatch patch, ComponentFiber? owner,
+        internal static void Commit(ReconcilePass.OpKind kind, in RecordedUpdate patch, ComponentFiber? owner,
             ref ExceptionDispatchInfo? first)
         {
             try
@@ -180,7 +179,7 @@ namespace Velvet
         }
 
         // A cleaned element can go to a pool and come back as another node's.
-        internal void NoteCleaned(VisualElement element)
+        internal void NoteCleaned(HostInstance element)
         {
             if (_entries.Count > 0 && _liveFrom.ContainsKey(element)) _liveFrom[element] = _entries.Count;
         }
