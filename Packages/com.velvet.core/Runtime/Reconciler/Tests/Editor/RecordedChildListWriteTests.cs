@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
+using Velvet.TestUtilities;
 
 namespace Velvet.Tests
 {
@@ -265,6 +266,37 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(removal, Throws.Nothing);
+        }
+
+        // GREEN_ON_BASE(refactor): the base walks nothing of an element without a content container; what this pins is
+        // that the teardown still does, whose walk of the element itself unbinds the button.
+        [Test]
+        public void Given_APortalIntoARowAnElementBuiltItself_When_TheElementIsRemoved_Then_ThePortalsButtonStillFires()
+        {
+            // Arrange
+            var clicks = 0;
+            var row = new VisualElement();
+            s_ownRow = row;
+            var portal = V.Portal(row, new VNode[] { V.Button(onClick: () => clicks++) }, key: "portal");
+            var oldTree = new VNode[] { V.Custom<BuildsItsOwnRows>(key: "list"), portal };
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), oldTree);
+            var button = row.Q<Button>();
+
+            // Act
+            _reconciler.Reconcile(_root, oldTree, new VNode[] { portal });
+            button.SimulateClick();
+
+            // Assert
+            Assert.That(clicks, Is.EqualTo(1));
+        }
+
+        private static VisualElement s_ownRow = null!;
+
+        private sealed class BuildsItsOwnRows : VisualElement
+        {
+            public BuildsItsOwnRows() => hierarchy.Add(s_ownRow);
+
+            public override VisualElement? contentContainer => null;
         }
     }
 }

@@ -55,6 +55,9 @@ namespace Velvet
         // The container of instance's rows, where the host keeps them in an instance of its own.
         internal virtual HostInstance ContainerOf(HostInstance instance) => instance;
 
+        // False for an instance that builds what is in it by itself, whose content is not the core's to tear down.
+        internal virtual bool HoldsRows(HostInstance instance) => true;
+
         // In the render: a new or reset instance for node, with its own properties and no children, rendered by owner. A
         // node that shows its children elsewhere, or holds nothing but a list row's, is made an instance to stand for it.
         internal abstract HostUpdate CreateInstance(VNode node, ComponentFiber? owner);

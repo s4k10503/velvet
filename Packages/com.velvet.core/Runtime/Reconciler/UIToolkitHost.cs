@@ -97,6 +97,8 @@ namespace Velvet
         internal override HostInstance ContainerOf(HostInstance instance)
             => FiberNodePatcher.GetChildContainer(instance.Element()).AsInstance();
 
+        internal override bool HoldsRows(HostInstance instance) => instance.Element().contentContainer != null;
+
         internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _factory.Create(node, owner);
 
         internal override HostInstance FinishCreate(in HostUpdate made) => _factory.FinishCreate(made);
