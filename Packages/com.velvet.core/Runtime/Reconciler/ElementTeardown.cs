@@ -164,9 +164,9 @@ namespace Velvet
             // (panel / canGrabFocus / Contains) all pass again for a recycled element mounted elsewhere,
             // so focus would land on a widget in a different logical role. Dropping the reference here
             // makes those paths fall back (ring-first entry / skipped restore) instead.
-            if (_ctx.FocusScopeBindings.Count > 0)
+            if (_ctx.Host.Focus.FocusScopeBindings.Count > 0)
             {
-                foreach (var scopeBinding in _ctx.FocusScopeBindings.Values)
+                foreach (var scopeBinding in _ctx.Host.Focus.FocusScopeBindings.Values)
                 {
                     if (ReferenceEquals(scopeBinding.LastFocusedMember, element)) scopeBinding.LastFocusedMember = null;
                     if (ReferenceEquals(scopeBinding.RestoreTarget, element)) scopeBinding.RestoreTarget = null;
@@ -175,17 +175,17 @@ namespace Velvet
             // A chained portal placeholder unmounting releases both chained registries; if it owned the
             // host's ring-edge escape, ownership is handed to a surviving chained placeholder of the same
             // host (removal from ChainedPlaceholders first, so the departing one cannot re-elect itself).
-            if (_ctx.ChainedPlaceholders.Remove(element, out var chainedRecord))
+            if (_ctx.Host.Focus.ChainedPlaceholders.Remove(element, out var chainedRecord))
             {
                 FiberFocusNavigator.ReleaseChainedOwnership(element, chainedRecord.Root, _ctx);
             }
-            if (_ctx.AppendedPlaceholders.Count > 0)
+            if (_ctx.Host.Focus.AppendedPlaceholders.Count > 0)
             {
                 FiberFocusNavigator.ReleaseAppended(element, _ctx);
             }
             // A deferred navigator attach hook still pending on this element unregisters with it — a
             // pooled element must not carry a live hook into its next role.
-            if (_ctx.NavigatorPendingAttachHooks.Count > 0)
+            if (_ctx.Host.Focus.NavigatorPendingAttachHooks.Count > 0)
             {
                 FiberFocusNavigator.ReleasePendingAttachHooks(element, _ctx);
             }
@@ -193,7 +193,7 @@ namespace Velvet
 
         private void TearDownFocusScope(VisualElement scope)
         {
-            if (!_ctx.FocusScopeBindings.Remove(scope, out var focusScopeBinding))
+            if (!_ctx.Host.Focus.FocusScopeBindings.Remove(scope, out var focusScopeBinding))
             {
                 return;
             }

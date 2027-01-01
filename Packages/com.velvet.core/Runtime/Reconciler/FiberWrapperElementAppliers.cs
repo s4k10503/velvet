@@ -210,19 +210,19 @@ namespace Velvet
         // scope registry and lazy panel attach live there), which the cached static delegates cannot carry.
         internal void ApplyFocusScope(VisualElement element, FocusScopeSettings? settings)
         {
-            if (_ctx.FocusScopeBindings.TryGetValue(element, out var binding))
+            if (_ctx.Host.Focus.FocusScopeBindings.TryGetValue(element, out var binding))
             {
                 if (settings == null)
                 {
                     FocusScopeDriver.Detach(element, binding);
-                    _ctx.FocusScopeBindings.Remove(element);
+                    _ctx.Host.Focus.FocusScopeBindings.Remove(element);
                     return;
                 }
                 FocusScopeDriver.Update(element, binding, settings);
             }
             else if (settings != null)
             {
-                _ctx.FocusScopeBindings[element] = FocusScopeDriver.Attach(element, settings, _ctx);
+                _ctx.Host.Focus.FocusScopeBindings[element] = FocusScopeDriver.Attach(element, settings, _ctx);
             }
         }
 

@@ -1167,15 +1167,15 @@ namespace Velvet
             // Focus-scope bindings own a registered attach callback each; the navigator's listeners
             // (and any still-pending attach hooks) sit on elements that outlive this reconciler, so both
             // are released explicitly.
-            foreach (var (element, binding) in _ctx.FocusScopeBindings)
+            foreach (var (element, binding) in _ctx.Host.Focus.FocusScopeBindings)
             {
                 FocusScopeDriver.Detach(element, binding);
             }
-            _ctx.FocusScopeBindings.Clear();
-            _ctx.ChainedPlaceholders.Clear();
-            _ctx.ChainedHostRoots.Clear();
-            _ctx.AppendedPlaceholders.Clear();
-            _ctx.AppendedHosts.Clear();
+            _ctx.Host.Focus.FocusScopeBindings.Clear();
+            _ctx.Host.Focus.ChainedPlaceholders.Clear();
+            _ctx.Host.Focus.ChainedHostRoots.Clear();
+            _ctx.Host.Focus.AppendedPlaceholders.Clear();
+            _ctx.Host.Focus.AppendedHosts.Clear();
             FiberFocusNavigator.DetachAll(_ctx);
         }
 

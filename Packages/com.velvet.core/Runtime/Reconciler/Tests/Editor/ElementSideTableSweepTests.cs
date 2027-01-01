@@ -236,6 +236,8 @@ namespace Velvet.Tests
         {
             nameof(LayoutIdState.LayoutIdBoxParents), nameof(LayoutIdState.LayoutIdPendingSettles),
             nameof(LayoutIdState.LayoutIdProjections), nameof(LayoutIdState.LayoutIdFrames),
+            nameof(FocusState.FocusScopeBindings), nameof(FocusState.ChainedPlaceholders), nameof(FocusState.ChainedHostRoots),
+            nameof(FocusState.AppendedPlaceholders), nameof(FocusState.NavigatorAttachments),
         };
 
         // PointerEventsAnchors is outside it: a set of what the next walk visits, not something an element holds.

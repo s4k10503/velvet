@@ -934,43 +934,6 @@ namespace Velvet
         // The parent the children being reconciled are placed under (ChildReconciler.Reconcile).
         internal HostInstance ReconcileParent;
 
-        // Per-focus-scope bookkeeping (FiberElementProps.FocusScope / V.FocusScope), keyed by the scope
-        // root element, or by a V.FocusScope's start sentinel. The binding owns a registered AttachToPanelEvent callback (AutoFocus / lazy
-        // navigator attach), so it is NOT a pure side-table: FiberElementCleaner fires RestoreFocus and
-        // detaches it on teardown, and Reconciler.Dispose sweeps any binding still live at root disposal.
-        // FiberFocusNavigator consults this registry at event time (its ScopeWalk resolves an element's scopes
-        // against these keys).
-        public Dictionary<VisualElement, FocusScopeBinding> FocusScopeBindings { get; } = new();
-
-        internal List<DeferredAutoFocus> DeferredAutoFocus { get; } = new();
-
-        // Chained-portal focus bookkeeping (PanelFocusOrder.Chained): the DECLARING-panel placeholder that
-        // acts as the portal's proxy tab stop → the host record its focus forwards into, plus the reverse
-        // index (host panel root → placeholder) the host-edge escape consults. Entries are added in
-        // PlacePortalMounts and removed by FiberElementCleaner when the portal unmounts;
-        // Reconciler.Dispose sweeps the rest.
-        public Dictionary<VisualElement, PanelHostRecord> ChainedPlaceholders { get; } = new();
-        public Dictionary<VisualElement, VisualElement> ChainedHostRoots { get; } = new();
-
-        // Appended-portal focus bookkeeping (PanelFocusOrder.Appended): each appended portal's placeholder → its
-        // host record, and the hosts in the order their first appended portal mounted, which is the order they
-        // follow the tree's own panel in Tab order. Maintained by FiberFocusNavigator.ConfigurePortalFocusOrder and
-        // ReleaseAppended; Reconciler.Dispose sweeps the rest.
-        public Dictionary<VisualElement, PanelHostRecord> AppendedPlaceholders { get; } = new();
-        public List<PanelHostRecord> AppendedHosts { get; } = new();
-
-        // The panel roots FiberFocusNavigator has attached its listeners to, with the registered
-        // callbacks retained so Reconciler.Dispose can unregister them (panel roots belong to the user /
-        // the host panels and can outlive this reconciler). Keyed by the panel's TRUE root
-        // (panel.visualTree), so two attach requests from different elements of one panel dedup.
-        public Dictionary<VisualElement, (EventCallback<NavigationMoveEvent> OnMove, EventCallback<NavigationMoveEvent> OnArrow, EventCallback<FocusInEvent> OnFocusIn, EventCallback<FocusOutEvent> OnFocusOut)> NavigatorAttachments { get; } = new();
-
-        // Deferred navigator attachments: elements whose panel was unresolved when EnsureAttached ran (a
-        // detached mount root, a placeholder configured before its declaring tree attaches), each holding
-        // a self-removing AttachToPanelEvent hook. Tracked so DetachAll can unregister hooks that never
-        // fired.
-        public List<NavigatorPendingAttach> NavigatorPendingAttachHooks { get; } = new();
-
         internal UIToolkitHostContext Host { get; } = new();
 
         // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:

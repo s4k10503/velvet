@@ -120,7 +120,7 @@ namespace Velvet.Tests
         }
 
         private bool NavigatorIsOn(VisualElement root)
-            => root.panel != null && Context.NavigatorAttachments.ContainsKey(root.panel.visualTree);
+            => root.panel != null && Context.Host.Focus.NavigatorAttachments.ContainsKey(root.panel.visualTree);
 
         // GREEN_ON_BASE(characterization): the base already attaches the navigator to a host's first panel.
         [UnityTest]
@@ -162,7 +162,7 @@ namespace Velvet.Tests
             yield return MountLayerHost(PanelFocusOrder.Chained);
 
             // Act
-            var owned = Context.ChainedHostRoots.ContainsKey(LayerDocument.rootVisualElement);
+            var owned = Context.Host.Focus.ChainedHostRoots.ContainsKey(LayerDocument.rootVisualElement);
 
             // Assert
             Assert.That(owned, Is.True);
@@ -182,7 +182,7 @@ namespace Velvet.Tests
             var root = document.rootVisualElement;
 
             // Assert — false where the host kept its panel
-            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.ChainedHostRoots.ContainsKey(root), Is.True);
+            Assert.That(Replaced(root, oldRoot, oldPanel) && Context.Host.Focus.ChainedHostRoots.ContainsKey(root), Is.True);
         }
 
         [UnityTest]

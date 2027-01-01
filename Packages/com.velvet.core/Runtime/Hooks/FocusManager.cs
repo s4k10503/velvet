@@ -96,7 +96,7 @@ namespace Velvet
             var range = NearestRangeAbove();
             for (var current = LogicalMountPoint(); current != null; current = FiberFocusNavigator.LogicalParentOf(current))
             {
-                if (current is FocusScopeStart || !ctx.FocusScopeBindings.ContainsKey(current))
+                if (current is FocusScopeStart || !ctx.Host.Focus.FocusScopeBindings.ContainsKey(current))
                 {
                     continue;
                 }
