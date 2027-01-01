@@ -1341,45 +1341,8 @@ namespace Velvet
                 : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds);
         }
 
-        internal readonly struct MotionChildScope
-        {
-            internal MotionNode Node { get; init; }
-            internal VisualElement Element { get; init; }
-            internal string? ChildLabel { get; init; }
-            internal string? InitialLabel { get; init; }
-            internal MotionPlayback? Playback { get; init; }
-            internal StyleTransitionConfig? Transition { get; init; }
-            internal bool Resolved { get; init; }
-            internal MotionOrchestrationFrame? Ambient { get; init; }
-            internal OrchestrationStart Claimed { get; init; }
-            internal string[]? From { get; init; }
-            internal string[]? To { get; init; }
-        }
-
-        // Runs body, which reconciles a Motion's children, under the labels and the orchestration the Motion hands
-        // them, and returns the frame its inheriting children claimed from. A Motion that plays no mount enter
-        // withholds the enters of the Motions below it as well. The body is a static lambda over a value state so
-        // that the create path allocates no closure; a patch opens the same scope from the walk
-        // (EnterMotionChildren), around children whose frame its first half resolved.
-        internal MotionOrchestrationFrame? ReconcileUnderMotion<TState>(in MotionChildScope scope, TState state,
-            Action<TState> body)
-        {
-            var childOrchestration = scope.ChildLabel != null
-                ? ResolveChildOrchestration(scope.Node, scope.Transition, scope.Resolved, scope.Ambient, scope.Claimed,
-                    scope.From, scope.To, scope.Element, _ctx.StyleAnimationScheduler)
-                : null;
-            EnterMotionChildren(scope.Node, scope.ChildLabel, scope.InitialLabel, childOrchestration, scope.Playback);
-            try
-            {
-                body(state);
-            }
-            finally
-            {
-                ExitMotionChildren(scope.Node, scope.ChildLabel);
-            }
-            return childOrchestration;
-        }
-
+        // The labels and the orchestration a Motion hands its children, around the walk of them. A Motion that plays no
+        // mount enter withholds the enters of the Motions below it as well.
         internal void EnterMotionChildren(MotionNode node, string? childLabel, string? initialLabel,
             MotionOrchestrationFrame? orchestration, MotionPlayback? playback)
         {

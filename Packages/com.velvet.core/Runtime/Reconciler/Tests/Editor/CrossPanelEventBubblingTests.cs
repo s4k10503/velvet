@@ -103,7 +103,7 @@ namespace Velvet.Tests
         {
             // Arrange — same shape as the Motion case above, but the portal's child renders a plain
             // V.Div (ElementNode) rather than V.Motion (MotionNode) — both element-creation paths in
-            // FiberNodeFactory.CreateElement independently stamp the userData reverse index.
+            // FiberNodeFactory independently stamp the userData reverse index.
             var binding = new PointerDownBinding
             {
                 Handler = evt =>

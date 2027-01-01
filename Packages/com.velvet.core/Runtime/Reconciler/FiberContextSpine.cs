@@ -241,7 +241,7 @@ namespace Velvet
                 }
 
                 // A child mounted into a wrapper of its own is a VirtualList row's top
-                // (FiberNodeFactory.CreateForComponentNode), whose edge is the detached one above once the item loop
+                // (NodeCreateWalk.RenderInto), whose edge is the detached one above once the item loop
                 // has stamped it, and no node of an ancestor's output resolves to it.
                 if (!registry.TryGetInlineKey(child, out _, out _, out var childScope, out var childContainer)) continue;
 

@@ -20,7 +20,7 @@ namespace Velvet
         private readonly ReconcilerContext _ctx;
         private readonly FiberNodePatcher _patcher;
         private readonly NodePatchWalk _patchWalk;
-        private readonly FiberNodeFactory _factory;
+        private readonly NodeCreateWalk _createWalk;
         private readonly FiberElementCleaner _cleaner;
         // Shared with the keyed/indexed fast path.
         private readonly ChildElementPlacement _placement;
@@ -28,13 +28,13 @@ namespace Velvet
         private readonly ReconcileKeying _keying;
 
         public GeneralPathReconciler(ReconcilerContext ctx, NodePatchWalk patchWalk,
-            FiberNodeFactory factory, FiberElementCleaner cleaner, ChildElementPlacement placement,
+            NodeCreateWalk createWalk, FiberElementCleaner cleaner, ChildElementPlacement placement,
             ReconcileKeying keying)
         {
             _ctx = ctx;
             _patcher = patchWalk.Patcher;
             _patchWalk = patchWalk;
-            _factory = factory;
+            _createWalk = createWalk;
             _cleaner = cleaner;
             _placement = placement;
             _keying = keying;
@@ -424,14 +424,14 @@ namespace Velvet
                 }
                 else
                 {
-                    commit.NewElements.Add((_factory.CreateElement(node).AsInstance(), false));
+                    commit.NewElements.Add((_createWalk.CreateElement(node), false));
                 }
                 commit.UsedOldIndices.Add(oldIndex);
             }
             else
             {
-                var newElement = _factory.CreateElement(node);
-                commit.NewElements.Add((newElement.AsInstance(), false));
+                var newElement = _createWalk.CreateElement(node);
+                commit.NewElements.Add((newElement, false));
             }
             // Claimed with the Committed entry rather than at the check above, because RollbackCommitTo takes back
             // only the keys of Committed entries, which a leaf whose create or patch throws never reaches.
@@ -3046,7 +3046,7 @@ namespace Velvet
 
             // Every child counts as removed while the enclosing child is leaving, so each takes the ghost path below.
             var leaving = ReadEnclosingPresence(state!, presence, walk.Parent, commit != null);
-            var givenKeyed = _factory.BuildKeyedMapCopy(presence.Children);
+            var givenKeyed = FiberNodeFactory.BuildKeyedMapCopy(_ctx.BufferPool, presence.Children);
             var newKeyed = leaving ? _ctx.BufferPool.RentKeyedList() : givenKeyed;
             var newKeySet = _ctx.BufferPool.RentPresenceKeySet();
             var prevCommitted = _ctx.BufferPool.RentKeyedList();
@@ -4742,7 +4742,7 @@ namespace Velvet
         // Wraps EmitPresenceChild with ReconcilerContext.PresenceAnchorMotion bookkeeping: anchorMotion is
         // whichever MotionNode this keyed child's enter/exit is dispatched against (this method's caller's own
         // FindFirstMotionDescendant resolution — null when the child has none, e.g. a plain Div wrapper), and
-        // recording it for the exact dynamic extent of the expansion below lets FiberNodeFactory.CreateElement
+        // recording it for the exact dynamic extent of the expansion below lets NodeCreateWalk.CreateElement
         // tell that ONE node apart from every OTHER Motion the expansion creates (nested deeper, sitting under
         // a non-anchor wrapper, or a later sibling keyed child) — only the anchor must skip its own standalone
         // enter (this class already plays it explicitly), everything else keeps its normal mount behavior.
@@ -4750,7 +4750,7 @@ namespace Velvet
         // child's own subtree — which sets its own anchor for ITS keyed children — does not leave the outer
         // anchor cleared once its own expansion returns and this child's subtree keeps unwinding.
         // anchorMotionElement: the anchor Motion's own live element, as recorded by CreateElement /
-        // NodePatchWalk.ReconcileUnderMotion during this very expansion — the target the caller's variant enter/exit
+        // NodePatchWalk.PatchElement during this very expansion — the target the caller's variant enter/exit
         // classes must land on (the resting variant classes live there, not on a wrapper anchor). Null when the
         // emission did not reach the Motion (or there is none); callers fall back to the classic, anchor-targeted
         // transition then.

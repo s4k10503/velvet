@@ -8,6 +8,7 @@ namespace Velvet
     internal sealed class UIToolkitHost : HostConfig
     {
         private readonly ReconcilerContext _ctx;
+        private readonly FiberNodeFactory _factory;
         private readonly FiberNodePatcher _patcher;
         private readonly FiberElementCleaner _cleaner;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
@@ -16,6 +17,7 @@ namespace Velvet
         internal UIToolkitHost(Reconciler core, VisualElement? container = null, MotionClock? motionClock = null)
         {
             _ctx = core.Context;
+            _factory = core.NodeFactory;
             _patcher = core.NodePatcher;
             _cleaner = core.ElementCleaner;
             Container = container.AsInstance();
@@ -91,12 +93,24 @@ namespace Velvet
         internal override HostInstance ContainerOf(HostInstance instance)
             => FiberNodePatcher.GetChildContainer(instance.Element()).AsInstance();
 
+        internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _factory.Create(node, owner);
+
+        internal override HostInstance FinishCreate(in HostUpdate made) => _factory.FinishCreate(made);
+
         internal override HostUpdate PrepareUpdate(HostInstance instance, VNode oldNode, VNode newNode)
             => _patcher.PrepareUpdate(instance, oldNode, newNode);
 
-        internal override void EnterChildren(in HostUpdate update) => _patcher.EnterChildren(update);
+        internal override void EnterChildren(in HostUpdate update)
+        {
+            if (update.OldNode == null) _factory.EnterChildren(update);
+            else _patcher.EnterChildren(update);
+        }
 
-        internal override void ExitChildren(in HostUpdate update) => _patcher.ExitChildren(update);
+        internal override void ExitChildren(in HostUpdate update)
+        {
+            if (update.OldNode == null) _factory.ExitChildren(update);
+            else _patcher.ExitChildren(update);
+        }
 
         internal override void ChildrenReconciled(in HostUpdate update) => _patcher.ChildrenReconciled(update);
 

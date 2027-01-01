@@ -36,12 +36,14 @@ namespace Velvet.TestUtilities.Rendering
 
         internal override HostRows Rows => _rows;
 
-        internal HostInstance Create(VNode node, ComponentFiber? owner)
+        internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner)
         {
             var made = TestNode.For(node, owner);
             _rows.Record("create", made);
-            return new HostInstance(made);
+            return new HostUpdate(new HostInstance(made), null, node);
         }
+
+        internal HostInstance Create(VNode node, ComponentFiber? owner) => CreateInstance(node, owner).Instance;
 
         internal void InsertBefore(HostInstance parent, HostInstance child, HostInstance before)
         {
