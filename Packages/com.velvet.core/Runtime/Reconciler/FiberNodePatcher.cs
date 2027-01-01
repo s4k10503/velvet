@@ -12,7 +12,6 @@ namespace Velvet
         private readonly ReconcilerContext _ctx;
         private readonly WrapperInfrastructure _wrappers;
         private readonly FiberWrapperElementAppliers _appliers;
-        private IReconcilerHost _host = null!;
 
         // The child lists of the host it patches on.
         internal ChildListWrites ChildLists => _ctx.ChildLists;
@@ -38,17 +37,6 @@ namespace Velvet
         // Exposed so the node factory can run the create-time appliers; the patch halves call the patch-time
         // ones directly through _appliers.
         internal FiberWrapperElementAppliers Appliers => _appliers;
-
-        internal void SetHost(IReconcilerHost host)
-        {
-            // Throw an exception (not Assert) so that release builds detect the issue.
-            // Double invocation indicates a Reconciler wiring-order bug, so fail fast.
-            if (_host != null)
-            {
-                throw new System.InvalidOperationException("[FiberNodePatcher] SetHost called twice");
-            }
-            _host = host;
-        }
 
         #region Node Patching
 
@@ -3222,7 +3210,7 @@ namespace Velvet
                 ctx!.Host.Styling.TreeRestyleSeeds.Add(element);
                 return;
             }
-            if (ctx is { IsDisposed: false }) ctx.Root?.ApplyStructuralVariantsOf(element);
+            if (ctx is { IsDisposed: false, Root: not null }) ctx.HostConfig.CommitChildren(element.AsInstance());
             ReevaluateHasOnAncestorChain(element);
         }
 

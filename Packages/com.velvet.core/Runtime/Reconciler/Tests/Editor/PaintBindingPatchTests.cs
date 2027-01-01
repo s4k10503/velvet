@@ -70,7 +70,7 @@ namespace Velvet.Tests
             // subscribes is not — which is what applies the payload off-panel here. Releasing the
             // manipulator at dispose then turns dark:shadow-sm off,
             // which moves a gate token and re-derives the element's passes — and shadow-lg is still on the
-            // resolved list, so the pass re-attaches into the table ReleasePaintBindings emptied a few
+            // resolved list, so the pass re-attaches into the table TreeRelease.ReleasePaint emptied a few
             // lines earlier. Emptying the gate table first is what stops it.
             var scope = new ReconcilerScope();
             var context = scope.Reconciler.Context;

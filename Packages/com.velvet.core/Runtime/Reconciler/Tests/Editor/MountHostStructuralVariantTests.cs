@@ -253,7 +253,7 @@ namespace Velvet.Tests
                 V.Provider(s_context, "value", Rows(3, "first:w-[10px] last:w-[30px]")));
 
             // Assert
-            Assert.That(Widths(wrapper), Is.EqualTo("10|-|30"));
+            Assert.That(Widths(wrapper.Element()), Is.EqualTo("10|-|30"));
         }
 
         [Test]
@@ -269,7 +269,7 @@ namespace Velvet.Tests
             bridge.PatchNodeForController(wrapper, before, V.Provider(s_context, "value", Rows(3, "last:w-[30px]")));
 
             // Assert
-            Assert.That(Widths(wrapper), Is.EqualTo("-|-|30"));
+            Assert.That(Widths(wrapper.Element()), Is.EqualTo("-|-|30"));
         }
 
         [Test]

@@ -172,8 +172,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the residue-free dispose the base already leaves, which the claim
-        // must not turn into a no-op — Reconciler.ReleaseManipulators empties every claim table, so that
-        // must happen after the loops whose releases read them and not before.
+        // must not turn into a no-op — Reconciler.Dispose empties every claim table, so that must happen after
+        // TreeRelease.ReleaseManipulators, whose releases read them, and not before.
         [Test]
         public void Given_AChildThatLeftAGapRow_When_TheReconcilerIsDisposed_Then_TheSpacingIsCleared()
         {

@@ -22,6 +22,15 @@ namespace Velvet
         // to it was made.
         public virtual void Dispose() { }
 
+        // The three a tree's release asks for, in turn. Ahead of its components' disposal: what would call into it.
+        internal virtual void BeginRelease() { }
+
+        // Once every ref is detached: what the instances the unmount skipped still hold.
+        internal virtual void ReleaseInstances() { }
+
+        // Behind the core's own tables: the surfaces opened for its Portals.
+        internal virtual void ReleaseSurfaces() { }
+
         // The child lists of the host's kind, one object to every tree on it.
         internal abstract HostRows Rows { get; }
 
@@ -115,6 +124,17 @@ namespace Velvet
         // For a container whose rows are reconciled where HostStep.PassEnding does not name it, or not in this pass yet.
         // container can be one At can name.
         internal virtual void RowsReconciled(HostInstance container) { }
+
+        // Ahead of a pass that no other one is around, of the rows of into, which is none where it names no single one. Not
+        // asked for where a parked pass resumes, nor for a range of a node whose rows the host picks.
+        internal virtual void BeforePass(HostInstance into) { }
+
+        // For a range of a node whose rows the host picks: its rows are placed or given up, and their refs and layout
+        // effects follow.
+        internal virtual void RangePlaced() { }
+
+        // Behind them, also where they threw.
+        internal virtual void RangeEnded() { }
 
         // In the commit, for an instance the host made to keep it somewhere else than in row, the row that FinishCreate
         // returned for it: row is in its parent's child list now.

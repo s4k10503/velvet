@@ -180,7 +180,7 @@ namespace Velvet.Tests
             var far = _window.rootVisualElement.Q<Toggle>("far");
 
             // Act
-            ((IReconcilerBridge)_mounted.Root.Reconciler).CleanupElementForController(far);
+            ((IReconcilerBridge)_mounted.Root.Reconciler).CleanupElementForController(far.AsInstance());
 
             // Assert
             Assert.That((before, Lit), Is.EqualTo((true, false)));

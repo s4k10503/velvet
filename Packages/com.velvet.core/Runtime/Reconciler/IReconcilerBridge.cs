@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using UnityEngine.UIElements;
-
 namespace Velvet
 {
     // Bridge interface that decouples FiberVirtualListController from Reconciler.
@@ -9,10 +6,10 @@ namespace Velvet
         // The controller keeps rows, not what holds their slots: CreateElementForController and
         // PatchNodeForController return the row's outermost element (a shadow-* / clip-path-* row's structural
         // WRAPPER), and SlotOccupantForController answers what holds its slot at the time it is asked.
-        VisualElement CreateElementForController(VNode node);
+        HostInstance CreateElementForController(VNode node);
         // turn: FiberElementCleaner.CleanupListRow's.
-        void CleanupElementForController(VisualElement row, TurnAnchor? turn = null);
-        VisualElement SlotOccupantForController(VisualElement row);
+        void CleanupElementForController(HostInstance row, TurnAnchor? turn = null);
+        HostInstance SlotOccupantForController(HostInstance row);
 
         // A row the item loop creates or patches attaches its refs and commits its layout work once the controller
         // has placed it in the list, rather than where the row was created, for the reason
@@ -36,36 +33,36 @@ namespace Velvet
         // Patches a row previously returned by CreateElementForController or by this method. Returns the row's
         // outermost element now — a class-driven wrap/unwrap during the patch swaps it, so the controller must
         // store this return value, not its stale pre-patch reference.
-        VisualElement PatchNodeForController(VisualElement row, VNode oldNode, VNode newNode);
+        HostInstance PatchNodeForController(HostInstance row, VNode oldNode, VNode newNode);
 
         // The controller's writes of the visible container's rows, routed through the commit queue, which owns
         // when each is recorded rather than made at once (HostCommitQueue).
-        void RemoveRowForController(VisualElement container, VisualElement row);
-        void InsertRowAtSlotForController(VisualElement container, int slot, VisualElement row);
-        void ClearRowsForController(VisualElement container);
+        void RemoveRowForController(HostInstance container, HostInstance row);
+        void InsertRowAtSlotForController(HostInstance container, int slot, HostInstance row);
+        void ClearRowsForController(HostInstance container);
 
         void CompleteParkedPassForController();
 
         // HostCommitQueue.WriteAtCommit.
-        void WriteForController(VisualElement element, System.Action write);
+        void WriteForController(HostInstance element, System.Action write);
 
         // Called before the controller's rewrite of the container's rows, which leaves standing what holds no slot
         // of its own.
-        void BeginRowPlacementForController(VisualElement container);
+        void BeginRowPlacementForController(HostInstance container);
 
         // Called after it: no walk reconciles the container, so this is its post-children structural pass.
-        void EndRowPlacementForController(VisualElement container);
+        void EndRowPlacementForController(HostInstance container);
 
         // Bracket a range rendered outside a pass, for which alone Begin returns true: Begin before its first row is
         // built, End once the buffers name the rows placed, and Commit once the rows' held layout work is released.
         // End returns whether a suspend gave the range up.
         bool BeginRangeForController(ComponentFiber? host);
-        bool EndRangeForController(VisualElement container);
+        bool EndRangeForController(HostInstance container);
         void CommitRangeForController();
 
         // Inside a pass this does nothing, so that no has- element reads a tree the pass has not finished. Outside one it
         // does for a range's container what the end of a flush does for the flush's region (FiberWave.RefreshHasVariants).
-        void RefreshHasVariantsForController(VisualElement container);
+        void RefreshHasVariantsForController(HostInstance container);
 
         // Brackets a controller's item create/patch loop so the items inherit the context that encloses the
         // V.VirtualList. Items a scroll or a geometry change renders mount outside any reconcile pass, where the
@@ -81,7 +78,7 @@ namespace Velvet
         // outsidePass is whether the range opened its bracket (BeginRangeForController). enclosingPortal is the Portal
         // placeholder the list was created under, which the items are stamped with outside a pass.
         object? BeginDetachedItemScope(
-            ComponentFiber? host, DetachedHost? detachedHost, VisualElement? enclosingPortal, bool outsidePass);
+            ComponentFiber? host, DetachedHost? detachedHost, HostInstance enclosingPortal, bool outsidePass);
 
         // Stamps the item fibers newly added under host since the last call with a DetachedMountContext whose
         // DescendantNodes is THIS item's rendered vnode and whose Row is the row's own — so an isolated re-render

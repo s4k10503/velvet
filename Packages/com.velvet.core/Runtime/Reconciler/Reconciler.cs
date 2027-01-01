@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 
 using Unity.Profiling;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -20,9 +19,7 @@ namespace Velvet
         // a component mounted inline, whose render its parent's pass reconciles, reaches none of them
         // (ReconcilerLazyPartsTests).
         private ChildReconciler? _childReconciler;
-        private FiberNodeFactory? _factory;
         private NodeCreateWalk? _createWalk;
-        private FiberNodePatcher? _patcher;
         private NodePatchWalk? _patchWalk;
         private FiberElementCleaner? _cleaner;
 
@@ -32,24 +29,6 @@ namespace Velvet
             {
                 if (_childReconciler == null) BuildParts();
                 return _childReconciler!;
-            }
-        }
-
-        internal FiberNodeFactory NodeFactory
-        {
-            get
-            {
-                if (_factory == null) BuildParts();
-                return _factory!;
-            }
-        }
-
-        internal FiberNodePatcher NodePatcher
-        {
-            get
-            {
-                if (_patcher == null) BuildParts();
-                return _patcher!;
             }
         }
 
@@ -71,7 +50,7 @@ namespace Velvet
             }
         }
 
-        internal FiberElementCleaner ElementCleaner
+        private FiberElementCleaner ElementCleaner
         {
             get
             {
@@ -134,13 +113,11 @@ namespace Velvet
         {
             _ctx = ctx;
             _ownsContext = makeHost != null;
-            // The root builds its parts now rather than at first use: constructing them is what assigns
-            // PaintState's PaintLeases and ClipPathReResolve and VariantGates' VariantGatedReSync.
             if (makeHost != null)
             {
-                BuildParts();
                 _ctx.HostConfig = makeHost(this);
                 _ctx.BatchScheduler.Host = _ctx.HostConfig.Scheduler;
+                BuildParts();
             }
             // The root Reconciler owns the bridge so internal elements (FiberVirtualListController etc.)
             // can re-enter the reconciler via _ctx.ReconcilerBridge. Inherited contexts already have a
@@ -206,21 +183,15 @@ namespace Velvet
         private void BuildParts()
         {
             var cleaner = new FiberElementCleaner(_ctx);
-            var patcher = new FiberNodePatcher(_ctx);
-            _ctx.Host.Motion.Motions ??= new ActivityMotions(_ctx, patcher);
-            var factory = new FiberNodeFactory(_ctx, patcher, this);
             var portals = new PortalWalk(_ctx, this);
             var createWalk = new NodeCreateWalk(_ctx, portals, cleaner);
             var patchWalk = new NodePatchWalk(_ctx, portals);
             var childReconciler = new ChildReconciler(_ctx, patchWalk, createWalk, cleaner) { Parked = MarkOwnerParked };
 
             createWalk.SetHost(this);
-            patcher.SetHost(this);
             patchWalk.SetHost(this);
             _cleaner = cleaner;
-            _patcher = patcher;
             _patchWalk = patchWalk;
-            _factory = factory;
             _createWalk = createWalk;
             _childReconciler = childReconciler;
         }
@@ -255,7 +226,7 @@ namespace Velvet
         /// outside this range untouched. Used by wrapper-less Component / Provider / Outlet fibers
         /// that share a parent VE with sibling slots.
         /// </param>
-        public void Reconcile(VisualElement? parent, VNode?[] oldChildren, VNode?[] newChildren,
+        public void Reconcile(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren,
             double frameBudgetMs = 0, int slotStart = 0, int slotLimit = int.MaxValue)
         {
             var request = (Reconciler: this, Parent: parent, Old: oldChildren, New: newChildren, Budget: frameBudgetMs,
@@ -269,7 +240,7 @@ namespace Velvet
             FiberExecutionContext.Enter(_ctx.BatchScheduler, request, static s =>
             {
                 FiberWorkLoop.InterruptParkedPass(s.Reconciler._ctx, urgent: true, superseding: s.Reconciler);
-                s.Reconciler.ReconcileCatching(s.Parent.AsInstance(), s.Old, s.New, s.Budget, s.Start, s.Limit);
+                s.Reconciler.ReconcileCatching(s.Parent, s.Old, s.New, s.Budget, s.Start, s.Limit);
             });
         }
 
@@ -284,7 +255,6 @@ namespace Velvet
             if (_ctx.IsDisposed) { return null; }
 
             var isTopLevel = _ctx.SharedReconcileDepth == 0;
-            var element = parent.ElementOrNull();
 
             ProfilerMarker.AutoScope profilerScope = default;
             if (isTopLevel)
@@ -292,7 +262,7 @@ namespace Velvet
                 UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A reconcile pass ran with no entry on the stack.");
                 profilerScope = s_reconcileMarker.Auto();
                 if (!JoinsTheWavesPass()) ChildListWrites.BeginPass();
-                _ctx.Host.Styling.RelationalTreeWatch.Watch(element?.panel);
+                _ctx.HostConfig.BeforePass(parent);
                 BeginOrJoinPass();
                 if (frameBudgetMs > 0) _ctx.Pass.Discardable = true;
             }
@@ -324,7 +294,7 @@ namespace Velvet
                     {
                         try
                         {
-                            FinishTopLevelPass(parent.Or(_ctx.MainPanelRoot.AsInstance()), walked);
+                            FinishTopLevelPass(parent.Or(_ctx.HostConfig.Container), walked);
                         }
                         finally
                         {
@@ -704,7 +674,7 @@ namespace Velvet
                     {
                         // A resume keeps no record of the element its pass reconciles into; the tree's own
                         // mount target is above every element the resume can insert outside a Portal.
-                        FinishTopLevelPass(_ctx.MainPanelRoot.AsInstance(), resumed);
+                        FinishTopLevelPass(_ctx.HostConfig.Container, resumed);
                     }
                     else
                     {
@@ -740,22 +710,17 @@ namespace Velvet
         #region IReconcilerBridge
 
         // The row is what the controller keeps: the element a placeholder stands for where the creation relocated it.
-        VisualElement IReconcilerBridge.CreateElementForController(VNode node)
-        {
-            var created = CreateWalk.CreateElement(node).Element();
-            return _ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
-        }
+        HostInstance IReconcilerBridge.CreateElementForController(VNode node)
+            => _ctx.HostConfig.SlotOwnerOf(CreateWalk.CreateElement(node));
 
-        void IReconcilerBridge.CleanupElementForController(VisualElement row, TurnAnchor? turn)
-            => ElementCleaner.CleanupListRow(SlotOccupantOf(row).AsInstance(), turn);
+        void IReconcilerBridge.CleanupElementForController(HostInstance row, TurnAnchor? turn)
+            => ElementCleaner.CleanupListRow(_ctx.HostConfig.SlotHolderOf(row), turn);
 
         // What holds the row's slot now: its placeholder while FiberZLayerCoordinator relocates it, which the settle of
         // a patch at the end of its pass, the arrangement at the end of a range or pass, and a variant toggled outside
         // any pass each decide afresh, so it is asked where the controller acts on the slot rather than kept. A row a
         // patch relocates in the pass still holds its slot itself until that pass applies its recorded writes.
-        VisualElement IReconcilerBridge.SlotOccupantForController(VisualElement row) => SlotOccupantOf(row);
-
-        private VisualElement SlotOccupantOf(VisualElement row) => FiberZLayerCoordinator.PlaceholderOf(_ctx, row) ?? row;
+        HostInstance IReconcilerBridge.SlotOccupantForController(HostInstance row) => _ctx.HostConfig.SlotHolderOf(row);
 
         FiberBatchScheduler IReconcilerBridge.SchedulerForController => _ctx.BatchScheduler;
 
@@ -768,47 +733,51 @@ namespace Velvet
         void IReconcilerBridge.CommitHeldRowLayoutEffects()
         {
             var held = _ctx.HeldRowLayoutEffects.Pop();
-            _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
+            _ctx.HostConfig.RangePlaced();
             FiberEffects.CommitHeldRowLayoutEffects(_ctx, held);
         }
 
         // Every range render ends here, ahead of the layout work, which reads the rows it placed.
         void IReconcilerBridge.CommitStrandedLayoutWorkForController()
         {
-            PointerEventsScope.RequestSyncAll(_ctx);
+            _ctx.HostConfig.RangeEnded();
             FiberEffects.CommitStrandedLayoutWork(_ctx);
         }
 
-        VisualElement IReconcilerBridge.PatchNodeForController(VisualElement row, VNode oldNode, VNode newNode)
+        HostInstance IReconcilerBridge.PatchNodeForController(HostInstance row, VNode oldNode, VNode newNode)
         {
             // Patched through the slot's occupant, as ChildReconciler patches it: a shadow-*/clip-path-* row's
             // occupant is its structural WRAPPER, and a relocated one's its placeholder, through which a patch that
             // wraps or unwraps it carries the relocation over.
-            var inner = NodePatcher.ResolveWrapped(row);
-            PatchWalk.PatchNode(NodePatcher.ResolveWrapped(SlotOccupantOf(row)).AsInstance(), oldNode, newNode);
+            var host = _ctx.HostConfig;
+            var inner = host.WrappedIn(row);
+            PatchWalk.PatchNode(host.WrappedIn(host.SlotHolderOf(row)), oldNode, newNode);
             // A class change can wrap or unwrap the row during the patch; return its outermost element now.
-            return NodePatcher.ResolveOuter(inner);
+            return host.SlotOwnerOf(host.RowOf(inner));
         }
 
-        void IReconcilerBridge.RemoveRowForController(VisualElement container, VisualElement row)
-            => _ctx.HostCommit.RemoveListRow(container.AsInstance(), row.AsInstance());
+        void IReconcilerBridge.RemoveRowForController(HostInstance container, HostInstance row)
+            => _ctx.HostCommit.RemoveListRow(container, row);
 
-        void IReconcilerBridge.InsertRowAtSlotForController(VisualElement container, int slot, VisualElement row)
-            => _ctx.HostCommit.InsertListRow(container.AsInstance(), slot, row.AsInstance());
+        void IReconcilerBridge.InsertRowAtSlotForController(HostInstance container, int slot, HostInstance row)
+            => _ctx.HostCommit.InsertListRow(container, slot, row);
 
-        void IReconcilerBridge.ClearRowsForController(VisualElement container)
-            => _ctx.HostCommit.ClearListRows(container.AsInstance());
+        void IReconcilerBridge.ClearRowsForController(HostInstance container) => _ctx.HostCommit.ClearListRows(container);
 
-        void IReconcilerBridge.WriteForController(VisualElement element, System.Action write)
-            => _ctx.HostCommit.WriteAtCommit(element.AsInstance(), write);
+        void IReconcilerBridge.WriteForController(HostInstance element, System.Action write)
+            => _ctx.HostCommit.WriteAtCommit(element, write);
 
-        void IReconcilerBridge.BeginRowPlacementForController(VisualElement container)
-            => _ctx.HostConfig.BeforeRows(container.AsInstance());
+        void IReconcilerBridge.BeginRowPlacementForController(HostInstance container)
+            => _ctx.HostConfig.BeforeRows(container);
 
-        void IReconcilerBridge.EndRowPlacementForController(VisualElement container)
+        void IReconcilerBridge.EndRowPlacementForController(HostInstance container)
         {
             ItemMountPlace.Placements++;
-            _ctx.HostCommit.WriteAtCommit(container.AsInstance(), () => NodePatcher.ApplyStructuralVariants(container));
+            _ctx.HostCommit.WriteAtCommit(container, () =>
+            {
+                var host = _ctx.HostConfig;
+                if (host.FollowsRows) host.CommitChildren(container);
+            });
         }
 
         // ChildReconciler.PlaceStagedAheadOf, for the pass that is applying (TurnPlacements).
@@ -817,9 +786,6 @@ namespace Velvet
         internal void PlaceAtTheEndOf(HostInstance placeholder) => ChildPass.PlaceAtTheEndOf(placeholder);
 
         internal void PlaceRelocatedAheadOf(long place) => ChildPass.PlaceRelocatedAheadOf(place);
-
-        // The structural half of FiberNodePatcher.RestyleTreeAround, which holds no patcher of its own.
-        internal void ApplyStructuralVariantsOf(VisualElement element) => NodePatcher.ApplyStructuralVariants(element);
 
         // A range rendered inside a pass is that pass's to end. One rendered outside a pass is a wave of its own
         // (FiberWave), as React renders the list for the scroll that set its state, and is bracketed by
@@ -838,11 +804,11 @@ namespace Velvet
             return true;
         }
 
-        bool IReconcilerBridge.EndRangeForController(VisualElement container)
+        bool IReconcilerBridge.EndRangeForController(HostInstance container)
         {
             _ctx.SharedReconcileDepth--;
             _ctx.RangeBracketDepth = 0;
-            _ctx.HostConfig.RowsReconciled(container.AsInstance());
+            _ctx.HostConfig.RowsReconciled(container);
             var givenUp = _ctx.SuspendDiscardsWave;
             FiberWave.End(_ctx);
             return givenUp;
@@ -850,9 +816,9 @@ namespace Velvet
 
         void IReconcilerBridge.CommitRangeForController() => FiberWave.Commit(_ctx);
 
-        void IReconcilerBridge.RefreshHasVariantsForController(VisualElement container)
+        void IReconcilerBridge.RefreshHasVariantsForController(HostInstance container)
         {
-            if (_ctx.SharedReconcileDepth == 0) FiberWave.RefreshHasVariants(_ctx, container.AsInstance());
+            if (_ctx.SharedReconcileDepth == 0) FiberWave.RefreshHasVariants(_ctx, container);
         }
 
         // What a detached item scope hands from Begin to Stamp and End: where in the host's append log the item fibers
@@ -864,15 +830,15 @@ namespace Velvet
             public FiberContextSpine Spine;
             public List<object>? PushedKeys;
             public ContextFrame EnclosingFrame;
-            public VisualElement? EnclosingPortal;
+            public HostInstance EnclosingPortal;
         }
 
         object? IReconcilerBridge.BeginDetachedItemScope(
-            ComponentFiber? host, DetachedHost? detachedHost, VisualElement? enclosingPortal, bool outsidePass)
+            ComponentFiber? host, DetachedHost? detachedHost, HostInstance enclosingPortal, bool outsidePass)
         {
             if (detachedHost == null) return null;
             var stack = _ctx.ComponentContextStack;
-            var scope = new DetachedItemScope { Host = detachedHost, EnclosingPortal = _ctx.CurrentPortalPlaceholder.Element() };
+            var scope = new DetachedItemScope { Host = detachedHost, EnclosingPortal = _ctx.CurrentPortalPlaceholder };
             var resolved = outsidePass ? detachedHost.Resolve() : null;
             if (resolved != null)
             {
@@ -887,7 +853,7 @@ namespace Velvet
                     // Outside a pass no walk names the Portal the list sits in, which the rows the loop creates or
                     // patches are stamped with (ComponentRegistry.ReconcileExistingFiber); inside one the walk
                     // reconciling the list has.
-                    _ctx.CurrentPortalPlaceholder = enclosingPortal.AsInstance();
+                    _ctx.CurrentPortalPlaceholder = enclosingPortal;
                     // Outside a pass no walk has pushed the Providers that enclose the host, so their committed values
                     // go on over the capture's snapshot. Inside a pass, including a row's walk in a range rendered
                     // outside one, the walk around the list has pushed them and what the host put around the list,
@@ -957,7 +923,7 @@ namespace Velvet
                 }
             }
             scope.Spine.Unwind();
-            _ctx.CurrentPortalPlaceholder = scope.EnclosingPortal.AsInstance();
+            _ctx.CurrentPortalPlaceholder = scope.EnclosingPortal;
         }
 
         #endregion
@@ -966,7 +932,6 @@ namespace Velvet
 
         void IReconcilerHost.ReleasePortalRangeForRetarget(HostInstance placeholder)
             => ElementCleaner.ReleasePortalRangeForRetarget(placeholder);
-
 
         void IReconcilerHost.ReconcileChildren(HostInstance parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart)
             => ChildPass.Reconcile(
@@ -997,21 +962,23 @@ namespace Velvet
 
             _ctx.MarkDisposed();
             _ctx.BatchScheduler.Clear();
-            _ctx.Host.Motion.StyleAnimationScheduler.CancelAll();
-            _ctx.Host.Motion.StyleAnimationScheduler.ReleaseClock();
-            _ctx.Host.Elements.EventManager.Clear();
+            _ctx.HostConfig.BeginRelease();
             _ctx.ComponentRegistry.Dispose();
             _ctx.PendingCaughtErrorReports.Clear();
             _ctx.FiberMemoCache.Clear();
-            _ctx.Host.Occupants.WrapperToInnerMap.Clear();
-            // Hosts go last: destroying a layer or world-space host takes its runtime-created panel with
-            // it, and every pass above detaches from elements that may be mounted inside one.
             ReleaseRefCallbacks();
-            ReleasePaintBindings();
-            ReleaseDriverBindings();
-            ReleaseDragAndDrop();
-            ReleaseManipulators();
-            ReleaseHostsAndScopes();
+            _ctx.HostConfig.ReleaseInstances();
+            // Behind the host's own release: a manipulator takes a value off a child only while its claim is in these.
+            _ctx.ClearAllSideTables();
+            _ctx.ClearSuspenseState();
+            _ctx.PortalState.Clear();
+            _ctx.PendingPortalMounts.Clear();
+            _ctx.HeldPatches.Clear();
+            _ctx.PendingPoolReturns.Clear();
+            _ctx.ParkedDiffParents.Clear();
+            // Last of the host's: a surface goes with what it shows, and each release above reaches instances on one.
+            _ctx.HostConfig.ReleaseSurfaces();
+            _ctx.RetireAllPresenceStates();
             // After ComponentRegistry.Dispose, whose disposals stage theirs too.
             FiberEffects.RunStagedDeletions(_ctx);
         }
@@ -1036,328 +1003,6 @@ namespace Velvet
                 }
             }
             _ctx.RefCallbacks.Clear();
-        }
-
-        private void ReleasePaintBindings()
-        {
-            // Shadowed elements hold paint + re-bake callbacks: detach so a still-mounted element released at
-            // root disposal carries no Velvet residue. Then dispose the shared bake Material once (the baked
-            // shadow textures are cached process-wide and outlive the reconciler, like the gradient bakes).
-            foreach (var (element, binding) in _ctx.Host.Paint.ShadowBindings)
-            {
-                BoxShadowSilhouette.Detach(element, binding);
-            }
-            _ctx.Host.Paint.ShadowBindings.Clear();
-            BoxShadowBaker.DisposeMaterial();
-            // Clip wrappers hold a baked VectorImage (a ScriptableObject): still-mounted clipped
-            // elements never pass through FiberElementCleaner at root disposal, so release here —
-            // symmetric with the ShadowBindings Material teardown above.
-            foreach (var binding in _ctx.Host.Paint.ClipPathBindings.Values)
-            {
-                binding.DisposeImage();
-            }
-            _ctx.Host.Paint.ClipPathBindings.Clear();
-            // A ring binding owns a band in its element's parent and a per-frame tick on the element: detach so
-            // a still-mounted element released at root disposal carries no Velvet residue.
-            foreach (var (element, binding) in _ctx.Host.Paint.RingBindings)
-            {
-                RingOverlay.Detach(element, binding);
-            }
-            _ctx.Host.Paint.RingBindings.Clear();
-            foreach (var (element, binding) in _ctx.Host.Paint.BackdropBindings)
-            {
-                BackdropFilterLayer.Detach(element, binding);
-            }
-            _ctx.Host.Paint.BackdropBindings.Clear();
-            // Skewed elements hold the composite in their rotate and scale slots: hand them back so a
-            // still-mounted element released at root disposal carries no Velvet residue.
-            foreach (var element in _ctx.Host.Paint.SkewTransformed.Keys)
-            {
-                AuthoredTransform.Release(element);
-            }
-            _ctx.Host.Paint.SkewTransformed.Clear();
-            _ctx.Host.Paint.SkewDriven.Clear();
-            // border-dashed / border-dotted elements hold a paint/stash callback and a border-color
-            // suppression: detach so a still-mounted element released at root disposal carries no residue.
-            foreach (var (element, binding) in _ctx.Host.Paint.BorderStyleBindings)
-            {
-                BorderStyleSilhouette.Detach(element, binding);
-            }
-            _ctx.Host.Paint.BorderStyleBindings.Clear();
-            // Detach each so a still-mounted divider at root disposal leaves no live delegate.
-            foreach (var (element, binding) in _ctx.Host.Styling.DivideDashBindings)
-            {
-                DivideDashPainter.Detach(element, binding);
-            }
-            _ctx.Host.Styling.DivideDashBindings.Clear();
-            // Detach each so a still-mounted text leaf at root disposal leaves no live delegate.
-            foreach (var (element, binding) in _ctx.Host.Styling.TextOverlineBindings)
-            {
-                TextOverlineSilhouette.Detach(element, binding);
-            }
-            _ctx.Host.Styling.TextOverlineBindings.Clear();
-            foreach (var (element, probe) in new List<KeyValuePair<VisualElement, LeadingLengthProbe>>(_ctx.Host.Styling.LeadingLengthProbes))
-            {
-                LeadingLengthProbe.Detach(_ctx, element, probe);
-            }
-            foreach (var (element, _) in new List<KeyValuePair<VisualElement, TextShownWatch>>(_ctx.Host.Styling.TextShownWatches))
-            {
-                TextShownWatch.Detach(_ctx, element);
-            }
-            _ctx.Host.Styling.FontScope.ForgetAll();
-            // Gradient elements hold an inline background-image referencing a shared baked texture: clear
-            // the inline image so a still-mounted element released at root disposal carries no residue
-            // (the cached textures themselves are shared and outlive the reconciler).
-            foreach (var (element, binding) in _ctx.Host.Paint.GradientBackgrounds)
-            {
-                GradientBackground.Detach(element, binding);
-                GradientBackground.Clear(element);
-            }
-            _ctx.Host.Paint.GradientBackgrounds.Clear();
-        }
-
-        private void ReleaseDriverBindings()
-        {
-            // animate-* motions hold a recurring scheduled tick: pause each (and restore the styles it drove)
-            // so a still-mounted animated element released at root disposal stops ticking and carries no residue.
-            foreach (var (element, binding) in _ctx.Host.Paint.AnimationBindings)
-            {
-                StyleAnimateDriver.Detach(element, binding);
-            }
-            _ctx.Host.Paint.AnimationBindings.Clear();
-            // filter-* transitions hold a one-shot scheduled tick: pause + unregister each binding transition-filter made,
-            // so a still-mounted element released at root disposal stops ticking its in-flight filter tween. A tween
-            // the write hook bound runs to its end and settles on its own target.
-            foreach (var (element, binding) in _ctx.Host.Paint.FilterTransitionBindings)
-            {
-                StyleFilterTransitionDriver.Detach(element, binding);
-            }
-            _ctx.Host.Paint.FilterTransitionBindings.Clear();
-            // SceneView bindings own a live RenderTexture with a camera rendering into it: release both
-            // ends so a still-mounted scene view at root disposal leaves no orphaned texture and no
-            // camera left targeting one.
-            foreach (var (element, binding) in _ctx.Host.Scene.SceneViewBindings)
-            {
-                SceneViewDriver.Detach(element, binding);
-            }
-            _ctx.Host.Scene.SceneViewBindings.Clear();
-            // Particles bindings own a live GameObject (the hidden simulation host): destroy each so a
-            // still-mounted particles element at root disposal leaves no orphaned system simulating.
-            foreach (var (element, binding) in _ctx.Host.Scene.ParticlesBindings)
-            {
-                ParticlesDriver.Detach(element, binding);
-            }
-            _ctx.Host.Scene.ParticlesBindings.Clear();
-            // Anchored bindings own a recurring projection tick: pause each so a still-mounted anchored
-            // element at root disposal leaves nothing still ticking.
-            foreach (var (element, binding) in _ctx.Host.Scene.AnchoredBindings)
-            {
-                AnchoredDriver.Detach(element, binding);
-            }
-            _ctx.Host.Scene.AnchoredBindings.Clear();
-            // Focus-scope bindings own a registered attach callback each; the navigator's listeners
-            // (and any still-pending attach hooks) sit on elements that outlive this reconciler, so both
-            // are released explicitly.
-            foreach (var (element, binding) in _ctx.Host.Focus.FocusScopeBindings)
-            {
-                FocusScopeDriver.Detach(element, binding);
-            }
-            _ctx.Host.Focus.FocusScopeBindings.Clear();
-            _ctx.Host.Focus.ChainedPlaceholders.Clear();
-            _ctx.Host.Focus.ChainedHostRoots.Clear();
-            _ctx.Host.Focus.AppendedPlaceholders.Clear();
-            _ctx.Host.Focus.AppendedHosts.Clear();
-            FiberFocusNavigator.DetachAll(_ctx);
-        }
-
-        private void ReleaseDragAndDrop()
-        {
-            // An active session scrubs first (it holds pointer capture, inline styles and
-            // classes on elements that outlive this reconciler), then the registries release their
-            // bindings (the draggable armer and the overlay's forced inline state are the two that own
-            // registered/forced element state).
-            // Inline (not deferred) user cancel: a deferred item would fire against the disposed tree,
-            // or never fire when the panel dies with it.
-            _ctx.ActiveDrag?.CancelForTeardown(deferUserCallback: false);
-            _ctx.Host.DragAndDrop.Release(_ctx);
-        }
-
-        private void ReleaseManipulators()
-        {
-            // First, and before any manipulator below turns a payload off: while VariantGateClasses holds
-            // state, moving a gate token signals the variant re-sync, which re-derives an element's passes
-            // into the paint and driver tables — and those were emptied before this method ran, so the
-            // re-derivation re-runs the whole pass tail against those tables; the paint and driver ones
-            // are the cost that lasts, nothing detaching what they hold again.
-            // Emptying it here makes every turn-off below inert on that path. A width token still re-derives
-            // the layout manipulators through the re-sync's other trigger, which the loops at the end of this
-            // method sweep.
-            _ctx.Host.VariantGates.VariantGateClasses.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.GestureManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.GestureManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.VariantManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.VariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.ConditionalVariantManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.ConditionalVariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.ContainerVariantManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.ContainerVariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.RelationalVariantManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.RelationalVariantManipulators.Clear();
-            _ctx.Host.Styling.RelationalTreeWatch.UnwatchAll();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.HasVariantManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.HasVariantManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.ChildVariantManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.ChildVariantManipulators.Clear();
-            // Over a copy: a detach closes its leaf through GateStackedVariant, which can remove from this table.
-            foreach (var stacked in new List<StyleStackedVariantManipulator>(_ctx.Host.StackedVariants.StackedVariantManipulators.Values))
-            {
-                stacked.target?.RemoveManipulator(stacked);
-            }
-
-            _ctx.Host.StackedVariants.ClearStackedVariants();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.GapManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.GapManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.CompositeFlowManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.CompositeFlowManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.DivideManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.DivideManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.GridManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.GridManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.TextBalanceManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.TextBalanceManipulators.Clear();
-            foreach (var (element, manipulator) in _ctx.Host.Styling.FlexMinSizeManipulators)
-            {
-                element.RemoveManipulator(manipulator);
-            }
-
-            _ctx.Host.Styling.FlexMinSizeManipulators.Clear();
-
-            foreach (var scope in _ctx.Host.Styling.PointerEventsScopes.Values)
-            {
-                // MUTANT_SURVIVES(unreachable): no case leaves a scope in the table by now, since the unmount
-                // reconcile ahead of Dispose releases the scope of each element it tears down; this loop is for an
-                // element that reconcile skipped, a shape no fixture builds.
-                scope.Release();
-            }
-
-            // MUTANT_SURVIVES(equivalent): a disposed context runs no pass that walks the table, and a second
-            // Release of a scope still listed drops nothing.
-            _ctx.Host.Styling.PointerEventsScopes.Clear();
-            // Empties every enrolled side-table in one call, mirroring the per-element ClearElementSideTables
-            // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
-            // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
-            // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and
-            // the z-layer host and member maps. The set is what ReconcilerContext's constructor enrols, its host
-            // sections' tables included.
-            // It runs last, after every loop above, for the claims specifically: the child-variant, gap,
-            // divide and grid manipulators each turn a value off only on a child whose claim is still
-            // their own, so emptying those tables ahead of a loop would make every release in it a no-op.
-            _ctx.ClearAllSideTables();
-        }
-
-        private void ReleaseHostsAndScopes()
-        {
-            _ctx.ClearSuspenseState();
-            _ctx.PortalState.Clear();
-            _ctx.PendingPortalMounts.Clear();
-            _ctx.PendingSettles.Clear();
-            _ctx.HeldPatches.Clear();
-            // MUTANT_SURVIVES(equivalent): as at the pass boundary, an entry outliving its queue is never read.
-            _ctx.PendingHostPlaceholders.Clear();
-            // ZLayerHosts/ZLayerMembers/StackingFacts are pure side-tables (dropped by ClearAllSideTables); these
-            // are not — a placeholder->real entry always accompanies a live relocation, and a retired child may
-            // still be attached — so they are dropped explicitly here, mirroring PortalState/PendingPortalMounts
-            // above.
-            _ctx.Host.Occupants.ZLayerPlaceholders.Clear();
-            _ctx.PendingZLayerRemovals.Clear();
-            _ctx.PendingZLayerDeadReals.Clear();
-            _ctx.PendingPoolReturns.Clear();
-            _ctx.PendingZLayerResorts.Clear();
-            _ctx.ParkedDiffParents.Clear();
-            // Detached explicitly rather than left to die with a GameObject, unlike the framework-owned
-            // hosts destroyed wholesale below — ReconcilerContext.SamePanelPortalBridges owns why.
-            foreach (var bridge in _ctx.SamePanelPortalBridges.Values)
-            {
-                bridge.Release();
-            }
-            _ctx.SamePanelPortalBridges.Clear();
-            // MUTANT_SURVIVES(unreachable, line removed): no fixture leaves a row in the table by now, for the reason
-            // ReconcilerContext.ReleasePortalRowFamilies gives.
-            _ctx.ReleasePortalRowFamilies();
-            // Layer and world-space hosts are framework-owned GameObjects with runtime-created
-            // panel assets: destroy them so a disposed tree leaves no hidden panels behind. The
-            // unmount reconcile already removed their children; a still-live layer host with zero
-            // children (layers persist across child removals) dies here too. World-space hosts are
-            // normally destroyed per placeholder by the cleaner — this sweep catches any still
-            // live at root disposal.
-            foreach (var record in _ctx.LayerHosts.Values)
-            {
-                PanelHostFactory.Destroy(record);
-            }
-            _ctx.LayerHosts.Clear();
-            foreach (var record in _ctx.WorldSpaceBindings.Values)
-            {
-                PanelHostFactory.Destroy(record);
-            }
-            _ctx.WorldSpaceBindings.Clear();
-            // MUTANT_SURVIVES(unreachable, line removed): no fixture leaves a retired host to the sweep.
-            // Each one a fixture retires goes in the FinishPass of the pass it was retired in.
-            PanelPortals.ReleaseRetired(_ctx);
-            foreach (var controller in _ctx.VirtualListControllers.Values)
-            {
-                controller.Dispose();
-            }
-
-            _ctx.VirtualListControllers.Clear();
-            _ctx.RetireAllPresenceStates();
         }
     }
 }

@@ -276,7 +276,7 @@ namespace Velvet.Tests
             // Act — the cleanup a virtual list gives a row it recycles, with no render in progress, and the row taken out
             // of the tree as the list takes it.
             var shared = Root.Q<VisualElement>("shared");
-            ((IReconcilerBridge)_mounted.Root.Reconciler).CleanupElementForController(shared);
+            ((IReconcilerBridge)_mounted.Root.Reconciler).CleanupElementForController(shared.AsInstance());
             shared.RemoveFromHierarchy();
 
             // Assert

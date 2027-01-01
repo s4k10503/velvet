@@ -596,7 +596,7 @@ namespace Velvet
             detachedHost.Capture(_ctx, null);
             var controller = new FiberVirtualListController(
                 scrollView, virtualListNode, bridge, owner, detachedHost,
-                _ctx.CurrentPortalPlaceholder.ElementOrNull());
+                _ctx.CurrentPortalPlaceholder);
             _ctx.VirtualListControllers[scrollView] = controller;
             _ctx.Host.Elements.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
 

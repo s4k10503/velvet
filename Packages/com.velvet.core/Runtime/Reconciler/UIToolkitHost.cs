@@ -13,6 +13,7 @@ namespace Velvet
         private readonly FiberElementCleaner _cleaner;
         private readonly PanelPortals _portals;
         private readonly ElementTeardown _teardown;
+        private readonly TreeRelease _release;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
         private readonly Stack<(bool Entered, int EnclosingLayoutIds)> _newPortals = new();
 
@@ -20,11 +21,13 @@ namespace Velvet
         internal UIToolkitHost(Reconciler core, VisualElement? container = null, MotionClock? motionClock = null)
         {
             _ctx = core.Context;
-            _factory = core.NodeFactory;
-            _patcher = core.NodePatcher;
-            _cleaner = core.ElementCleaner;
+            _patcher = new FiberNodePatcher(_ctx);
+            _ctx.Host.Motion.Motions = new ActivityMotions(_ctx, _patcher);
+            _factory = new FiberNodeFactory(_ctx, _patcher, core);
+            _cleaner = new FiberElementCleaner(_ctx);
             _portals = new PanelPortals(_ctx);
             _teardown = new ElementTeardown(_ctx);
+            _release = new TreeRelease(_ctx);
             Motion = new PresenceMotions(_ctx, _patcher);
             Container = container.AsInstance();
             FrameClock = new PanelFrameClock(_ctx.Host.Motion.StyleAnimationScheduler);
@@ -58,6 +61,20 @@ namespace Velvet
             // After the unmount, which releases what the tree itself holds.
             DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
         }
+
+        internal override void BeginRelease() => _release.Begin();
+
+        internal override void ReleaseInstances() => _release.ReleaseInstances();
+
+        internal override void ReleaseSurfaces() => _release.ReleaseSurfaces();
+
+        internal override void BeforePass(HostInstance into)
+            => _ctx.Host.Styling.RelationalTreeWatch.Watch(into.ElementOrNull()?.panel);
+
+        internal override void RangePlaced()
+            => _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
+
+        internal override void RangeEnded() => PointerEventsScope.RequestSyncAll(_ctx);
 
         internal override HostRows Rows => LiveRows.Instance;
 

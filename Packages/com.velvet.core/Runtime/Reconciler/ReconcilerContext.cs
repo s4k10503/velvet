@@ -2187,7 +2187,7 @@ namespace Velvet
         // the old-side structural walk can reproduce it for the diff, plus which keys are mid-exit (kept
         // mounted as ghosts) and which have finished exiting (dropped on the next render). PresenceStateOwner
         // enumerates what it is pruned with; RetireBoundaryStatesNotReRendered and the whole-table clear in
-        // Reconciler.ReleaseHostsAndScopes are the other two ways it ends.
+        // RetireAllPresenceStates are the other two ways it ends.
         internal sealed class PresenceBoundaryState
         {
             // Keyed children currently in the DOM (in DOM order), including exiting ghosts.

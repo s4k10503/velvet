@@ -920,7 +920,7 @@ namespace Velvet.Tests
             });
             Tick();
             var row = first.Q<VisualElement>("row");
-            ((IReconcilerBridge)_reconciler).CleanupElementForController(row);
+            ((IReconcilerBridge)_reconciler).CleanupElementForController(row.AsInstance());
             row.RemoveFromHierarchy();
             var host = new VisualElement();
             Root.Add(host);

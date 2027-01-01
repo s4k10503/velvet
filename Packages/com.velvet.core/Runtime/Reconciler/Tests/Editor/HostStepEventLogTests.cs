@@ -125,6 +125,22 @@ namespace Velvet.Tests
 
             internal override void DropQueued() => _inner.DropQueued();
 
+            internal override void BeginRelease() => _inner.BeginRelease();
+
+            internal override void ReleaseInstances() => _inner.ReleaseInstances();
+
+            internal override void ReleaseSurfaces() => _inner.ReleaseSurfaces();
+
+            internal override void BeforePass(HostInstance into) => _inner.BeforePass(into);
+
+            internal override void RangePlaced() => _inner.RangePlaced();
+
+            internal override void RangeEnded() => _inner.RangeEnded();
+
+            internal override void CommitChildren(HostInstance parent) => _inner.CommitChildren(parent);
+
+            internal override bool FollowsRows => _inner.FollowsRows;
+
             internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner)
             {
                 var made = _inner.CreateInstance(node, owner);
@@ -313,6 +329,22 @@ namespace Velvet.Tests
             internal override void CutTo(int mark, HashSet<HostInstance> created) => _inner.CutTo(mark, created);
 
             internal override void DropQueued() => _inner.DropQueued();
+
+            internal override void BeginRelease() => _inner.BeginRelease();
+
+            internal override void ReleaseInstances() => _inner.ReleaseInstances();
+
+            internal override void ReleaseSurfaces() => _inner.ReleaseSurfaces();
+
+            internal override void BeforePass(HostInstance into) => _inner.BeforePass(into);
+
+            internal override void RangePlaced() => _inner.RangePlaced();
+
+            internal override void RangeEnded() => _inner.RangeEnded();
+
+            internal override void CommitChildren(HostInstance parent) => _inner.CommitChildren(parent);
+
+            internal override bool FollowsRows => _inner.FollowsRows;
 
             internal override HostUpdate CreateInstance(VNode node, ComponentFiber? owner) => _inner.CreateInstance(node, owner);
 
