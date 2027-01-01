@@ -61,7 +61,7 @@ namespace Velvet.Tests
                 context.BatchScheduler.DrainImmediateForTest();
                 using var over = PointerOverEvent.GetPooled();
                 root.Q<VisualElement>("group").SimulateEvent(over);
-                built.UnionWith(context.StackedVariantManipulators.Values);
+                built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
             }
 
             // Assert
@@ -89,7 +89,7 @@ namespace Velvet.Tests
                 root.Q<VisualElement>("group").SimulateEvent(groupOver);
                 using var leafOver = PointerOverEvent.GetPooled();
                 leaf.SimulateEvent(leafOver);
-                built.UnionWith(context.StackedVariantManipulators.Values);
+                built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
             }
 
             // Assert
@@ -107,7 +107,7 @@ namespace Velvet.Tests
             var leaf = root.Q<VisualElement>("leaf");
             var built = new HashSet<StyleStackedVariantManipulator>();
             using (var over = PointerOverEvent.GetPooled()) group.SimulateEvent(over);
-            built.UnionWith(context.StackedVariantManipulators.Values);
+            built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
 
             // Act — the rule leaves with its manipulator and returns with a new one; the group is hovered again.
             foreach (var className in new[] { "p-1", "group-hover:hover:bg-hot p-1", "p-1",
@@ -117,7 +117,7 @@ namespace Velvet.Tests
                 context.BatchScheduler.DrainImmediateForTest();
                 using var over = PointerOverEvent.GetPooled();
                 group.SimulateEvent(over);
-                built.UnionWith(context.StackedVariantManipulators.Values);
+                built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
             }
 
             // Assert
@@ -133,7 +133,7 @@ namespace Velvet.Tests
             var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
             var built = new HashSet<StyleStackedVariantManipulator>();
             using (var over = PointerOverEvent.GetPooled()) leaf.SimulateEvent(over);
-            built.UnionWith(context.StackedVariantManipulators.Values);
+            built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
 
             // Act — the rule leaves with the element's variant manipulator and returns with a new one, hovered
             // again each time.
@@ -143,7 +143,7 @@ namespace Velvet.Tests
                 context.BatchScheduler.DrainImmediateForTest();
                 using var over = PointerOverEvent.GetPooled();
                 leaf.SimulateEvent(over);
-                built.UnionWith(context.StackedVariantManipulators.Values);
+                built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
             }
 
             // Assert

@@ -204,7 +204,7 @@ namespace Velvet.Tests
             var container = new VisualElement();
             container.Add(new VisualElement());
             var count = 0;
-            context.VariantGatedReSync = _ => count++;
+            context.Host.VariantGates.VariantGatedReSync = _ => count++;
             var declarations = empty ? Array.Empty<int>() : new[] { 2 };
             var manipulator = new StyleChildVariantManipulator(context, new[] { "leading-[20px]" }, declarations);
             container.AddManipulator(manipulator);
@@ -225,17 +225,17 @@ namespace Velvet.Tests
             var context = new ReconcilerContext();
             var target = new VisualElement();
             var owner = new object();
-            context.GateStackedVariant(target, owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 0);
-            context.GateStackedVariant(target, owner, "hover:w-[10px]", false, StyleLayerPriority.Data, 0);
+            context.Host.StackedVariants.GateStackedVariant(target, owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 0);
+            context.Host.StackedVariants.GateStackedVariant(target, owner, "hover:w-[10px]", false, StyleLayerPriority.Data, 0);
             StyleArbitraryValueResolver.TryParse("w-[20px]", out var competing);
             StyleArbitraryValueResolver.Apply(target, competing,
                 StyleLayerPriority.WithRule(StyleLayerPriority.Stack(StyleLayerPriority.Data, StyleLayerPriority.Hover), 1));
 
             // Act
-            context.GateStackedVariant(target, owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 2);
+            context.Host.StackedVariants.GateStackedVariant(target, owner, "hover:w-[10px]", true, StyleLayerPriority.Data, 2);
             using (var over = PointerOverEvent.GetPooled()) target.SimulateEvent(over);
             var width = target.style.width.value.value;
-            context.DropStackedVariants(owner);
+            context.Host.StackedVariants.DropStackedVariants(owner);
 
             // Assert
             Assert.That(width, Is.EqualTo(10f));
@@ -250,7 +250,7 @@ namespace Velvet.Tests
             var context = new ReconcilerContext();
             var target = new VisualElement();
             var count = 0;
-            context.VariantGatedReSync = _ => count++;
+            context.Host.VariantGates.VariantGatedReSync = _ => count++;
             StyleVariantPayload.Apply(target, new[] { token }, true, StyleLayerPriority.Hover, context);
 
             // Act

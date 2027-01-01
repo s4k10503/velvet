@@ -31,7 +31,7 @@ namespace Velvet
             // the paint layers (gradient / animate / shadow / border-style) and the skew. A variant that toggles
             // one of their gate tokens changes what the element should carry, and that toggle never reaches
             // the reconciled class array those passes are otherwise configured from.
-            _ctx.VariantGatedReSync ??= ReSyncVariantGatedPasses;
+            _ctx.Host.VariantGates.VariantGatedReSync ??= ReSyncVariantGatedPasses;
         }
 
         // The className-driven effect appliers (skew/gradient/motion/shadow/ring/clip-path/gesture).
@@ -130,18 +130,18 @@ namespace Velvet
             {
                 EnterMotionChildren((MotionNode)node, motion.ChildLabel, motion.InitialLabel, motion.ChildOrchestration,
                     motion.Playback);
-                if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth++;
+                if (((MotionNode)node).LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth++;
             }
-            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.ChildVariantHostDepth++;
+            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.Host.Styling.ChildVariantHostDepth++;
         }
 
         internal void ExitChildren(in HostUpdate update)
         {
             var node = (BaseElementNode)update.NewNode!;
-            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.ChildVariantHostDepth--;
+            if (StyleChildVariantClass.HasChildVariantClass(node.ClassNames)) _ctx.Host.Styling.ChildVariantHostDepth--;
             if (update.Payload is MotionUpdate { Patch: var motion })
             {
-                if (((MotionNode)node).LayoutId != null) _ctx.LayoutIdMotionDepth--;
+                if (((MotionNode)node).LayoutId != null) _ctx.Host.LayoutId.LayoutIdMotionDepth--;
                 ExitMotionChildren((MotionNode)node, motion.ChildLabel);
             }
         }
@@ -172,7 +172,7 @@ namespace Velvet
         private void ReportMotionPlayEnd(VisualElement element, MotionNode node, in MotionSelfPatch motion, OrchestrationStart start)
         {
             var shown = _ctx.HoldsAnActivity
-                ? _ctx.Motions!.PlayAtTheShow(element, node, motion.OldVariantClasses)
+                ? _ctx.Host.Motion.Motions!.PlayAtTheShow(element, node, motion.OldVariantClasses)
                 : ActivityMotions.ShownPlay.None;
             if (shown.Moves)
             {
@@ -334,8 +334,8 @@ namespace Velvet
         // The condition under which ResolveGateClasses hands back something other than the reconciled
         // array, which is what the class diff cannot answer for.
         private bool HasLitVariantGateTokens(VisualElement element)
-            => _ctx.VariantGateClasses.Count != 0
-                && _ctx.VariantGateClasses.TryGetValue(element, out var state)
+            => _ctx.Host.VariantGates.VariantGateClasses.Count != 0
+                && _ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state)
                 && state.Composes;
 
         // Whether a Motion play holds classElement's stack position, in which case the z this patch resolved is left
@@ -394,7 +394,7 @@ namespace Velvet
             // A field's input box decides its bounds-spacers from the payloads routed to it, applied or not
             // (WrapperInfrastructure.CarriesFilter), and a routed payload that is not applied re-syncs nothing.
             if (!ReferenceEquals(oldClassNames, newClassNames) && StyleInputBoxSurface.IsControl(element)
-                && StyleInputBoxSurface.TryGetBox(element, out var box) && _ctx.VariantGateClasses.ContainsKey(box))
+                && StyleInputBoxSurface.TryGetBox(element, out var box) && _ctx.Host.VariantGates.VariantGateClasses.ContainsKey(box))
             {
                 ReSyncVariantGatedPasses(box);
             }
@@ -439,7 +439,7 @@ namespace Velvet
             {
                 // A rule can match a descendant by this element's classes, so the loops beneath read theirs again.
                 StyleAnimateDriver.NotifySubtreeStyleChanged(element);
-                _ctx.StyleAnimationScheduler.ResyncTransitions(element);
+                _ctx.Host.Motion.StyleAnimationScheduler.ResyncTransitions(element);
             }
             _ctx.Host.Paint.PaintLeases!.Note(element, classNames);
             _appliers.ApplyGradientOnPatch(element, classNames);
@@ -481,7 +481,7 @@ namespace Velvet
                     var motion = ((MotionUpdate)update.Payload!).Patch;
                     if (motion.PlayedTransition != null)
                     {
-                        _ctx.StyleAnimationScheduler.LandNamedProperties(element, motion.OldVariantClasses,
+                        _ctx.Host.Motion.StyleAnimationScheduler.LandNamedProperties(element, motion.OldVariantClasses,
                             motion.NewVariantClasses, motion.PlayedTransition, motion.ExtraDelay);
                     }
                     var (syncOld, syncNew) = ResolveInlineHold(element, newMotion.ClassNames, motion);
@@ -549,7 +549,7 @@ namespace Velvet
                 (oldClasses, newClasses) = (motion.AppliedOld, motion.AppliedNew);
             }
             var clipActive = _appliers.RefreshClipMaskOnPatch(element, newClasses);
-            _ctx.ExpectPlayGates(element, node as MotionNode);
+            _ctx.Host.VariantGates.ExpectPlayGates(element, node as MotionNode);
             ApplyPostChildrenClassPasses(element, oldClasses, newClasses, clipActive);
             if (node is MotionNode motionNode)
             {
@@ -592,17 +592,17 @@ namespace Velvet
 
         private void RebindEvents(VisualElement element, FiberEventBinding[] newEvents)
         {
-            if (!_ctx.EventManager.HasSameBindings(element, newEvents))
+            if (!_ctx.Host.Elements.EventManager.HasSameBindings(element, newEvents))
             {
-                _ctx.EventManager.UnbindAll(element);
+                _ctx.Host.Elements.EventManager.UnbindAll(element);
                 if (newEvents != null)
                 {
                     foreach (var evt in newEvents)
                     {
-                        _ctx.EventManager.Bind(element, evt);
+                        _ctx.Host.Elements.EventManager.Bind(element, evt);
                     }
                 }
-                _ctx.EventManager.Rebound(element);
+                _ctx.Host.Elements.EventManager.Rebound(element);
             }
         }
 
@@ -626,7 +626,7 @@ namespace Velvet
 
         private HostUpdate PrepareMotion(VisualElement element, MotionNode oldNode, MotionNode newNode)
         {
-            _ctx.MotionNodes[element] = newNode;
+            _ctx.Host.Motion.MotionNodes[element] = newNode;
             // Effective label = own Animate, else the inherited MotionContext label (read BEFORE we push this
             // node's label for its own children).
             var motionAmbient = _ctx.ComponentContextStack.Get(MotionContext.ActiveLabel);
@@ -674,7 +674,7 @@ namespace Velvet
             if (MotionVariantResolver.IsVariantChild(newNode) && ambientOrchestration != null)
             {
                 extraDelay = ambientOrchestration.ClaimNextChildDelaySec();
-                if (_ctx.HoldsAnActivity) _ctx.Motions!.ClaimForTheShow(element, extraDelay);
+                if (_ctx.HoldsAnActivity) _ctx.Host.Motion.Motions!.ClaimForTheShow(element, extraDelay);
             }
             // Decided before the class-driven sync rather than beside the play below, because a tween swap
             // changes what that sync may write (ResolveInlineHold), and a zero-duration one what the element's
@@ -688,12 +688,12 @@ namespace Velvet
             // (the diff above still uses the stored old classes to REMOVE the now-stale variant utilities).
             if (variantApplied)
             {
-                _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedNew, newVariantClasses,
+                _ctx.Host.Motion.MotionAppliedClasses[element] = new MotionAppliedClassSet(appliedNew, newVariantClasses,
                     old.Carried);
             }
             else
             {
-                _ctx.MotionAppliedClasses.Remove(element);
+                _ctx.Host.Motion.MotionAppliedClasses.Remove(element);
             }
 
             var childLabel = MotionVariantResolver.LabelForChildren(newNode, motionAmbient);
@@ -703,7 +703,7 @@ namespace Velvet
             // OWN classes changed — a "coordinator" Motion may propagate a label while carrying no Variants of
             // its own) to detect an ACTUAL change before (re-)establishing a fresh orchestration frame: a
             // re-render that keeps the same label must not re-trigger the stagger.
-            var previousChildLabel = _ctx.MotionChildLabel.TryGetValue(element, out var prevChildLabel) ? prevChildLabel : null;
+            var previousChildLabel = _ctx.Host.Motion.MotionChildLabel.TryGetValue(element, out var prevChildLabel) ? prevChildLabel : null;
             var childLabelChanged = childLabel != previousChildLabel;
             var returnsFrom = _ctx.PresenceReturns == null ? null
                 : ReturnsFrom(element, newNode, oldVariantClasses, newVariantClasses);
@@ -715,11 +715,11 @@ namespace Velvet
             {
                 if (childLabel != null)
                 {
-                    _ctx.MotionChildLabel[element] = childLabel;
+                    _ctx.Host.Motion.MotionChildLabel[element] = childLabel;
                 }
                 else
                 {
-                    _ctx.MotionChildLabel.Remove(element);
+                    _ctx.Host.Motion.MotionChildLabel.Remove(element);
                 }
             }
 
@@ -730,7 +730,7 @@ namespace Velvet
             var childOrchestration = childLabel != null
                 ? ResolveChildOrchestration(newNode, swapTransition,
                     childLabelChanged || ReplaysLabel(newNode, returnsFrom, ambientOrchestration), ambientOrchestration,
-                    extraDelay, returnsFrom ?? oldVariantClasses, newVariantClasses, element, _ctx.StyleAnimationScheduler)
+                    extraDelay, returnsFrom ?? oldVariantClasses, newVariantClasses, element, _ctx.Host.Motion.StyleAnimationScheduler)
                 : null;
             PrepareGateSource(element, appliedOld, appliedNew);
             return new HostUpdate(element.AsInstance(), oldNode, newNode, HoldMotion(new MotionSelfPatch
@@ -777,12 +777,12 @@ namespace Velvet
             string[] newVariantClasses)
         {
             string[] from, to;
-            if (_ctx.StyleAnimationScheduler.PosesOf(element) is { IsExit: true } exit)
+            if (_ctx.Host.Motion.StyleAnimationScheduler.PosesOf(element) is { IsExit: true } exit)
             {
                 (from, to) = (exit.From, exit.To);
                 if (exit.ShowsFrom)
                 {
-                    if (!_ctx.StyleAnimationScheduler.ExitHoldsAnUnfinishedPlay(element)) return null;
+                    if (!_ctx.Host.Motion.StyleAnimationScheduler.ExitHoldsAnUnfinishedPlay(element)) return null;
                     // The exit has set none of these yet.
                     to = Array.FindAll(to, cls => !MotionAtOnce.Lands(element, cls));
                 }
@@ -821,19 +821,19 @@ namespace Velvet
         {
             var motion = play.Motion;
             var transition = motion.ReturnTransition!;
-            _ctx.StyleAnimationScheduler.LandNamedProperties(element, motion.ReturnsFrom!, motion.NewVariantClasses,
+            _ctx.Host.Motion.StyleAnimationScheduler.LandNamedProperties(element, motion.ReturnsFrom!, motion.NewVariantClasses,
                 transition, play.Start.Sec);
             MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, play.Start, measured =>
             {
                 var onSwap = HoldInlineForEnter(element, play.BaseClasses, motion.ReturnsFrom!, transition, measured);
-                _ctx.StyleAnimationScheduler.PlayVariantEnter(element, motion.ReturnsFrom, motion.NewVariantClasses,
+                _ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, motion.ReturnsFrom, motion.NewVariantClasses,
                     transition, onComplete, additionalDelaySec: measured.SlotSec, onSwap: onSwap,
                     appliedClasses: motion.AppliedNew, playback: motion.Playback, waitSec: measured.WaitSec, fromShown: true);
             }, fromShown: true);
         }
 
         private void PlaySwap(VisualElement element, in MotionSelfPatch motion, Action? onSwap, OrchestrationStart start)
-            => _ctx.StyleAnimationScheduler.PlayVariantEnter(element, motion.OldVariantClasses, motion.NewVariantClasses,
+            => _ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, motion.OldVariantClasses, motion.NewVariantClasses,
                 motion.PlayedTransition!, onComplete: null, additionalDelaySec: start.SlotSec, onSwap: onSwap,
                 appliedClasses: motion.AppliedNew, playback: motion.Playback, waitSec: start.WaitSec, fromShown: true);
 
@@ -878,7 +878,7 @@ namespace Velvet
                 if (playedTransition != null)
                 {
                     // A label change leaves no hold but the one ResolveInlineHold made for this swap.
-                    var onSwap = _ctx.MotionHeldInline.GetValueOrDefault(element)?.Release;
+                    var onSwap = _ctx.Host.Motion.MotionHeldInline.GetValueOrDefault(element)?.Release;
                     if (start.WaitSec.IsKnown) PlaySwap(element, motion, onSwap, start);
                     else PlaySwapOnceMeasured(element, motion, onSwap, start);
                 }
@@ -931,7 +931,7 @@ namespace Velvet
                 {
                     continue;
                 }
-                driving ??= _ctx.StyleAnimationScheduler.IsDriving(element);
+                driving ??= _ctx.Host.Motion.StyleAnimationScheduler.IsDriving(element);
                 written ??= LonghandsOf(next.Merged);
                 if (driving.Value && !LonghandsOf(new[] { cls }).Overlaps(written.Value))
                 {
@@ -942,7 +942,7 @@ namespace Velvet
             }
             if (carried != null)
             {
-                _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(next.Merged, next.VariantClasses,
+                _ctx.Host.Motion.MotionAppliedClasses[element] = new MotionAppliedClassSet(next.Merged, next.VariantClasses,
                     carried.ToArray());
             }
         }
@@ -976,11 +976,11 @@ namespace Velvet
         private StyleTransitionConfig? PlaysUnlessHidden(
             VisualElement element, string[] leaves, StyleTransitionConfig? transition)
         {
-            if (transition == null || !_ctx.HoldsAnActivity || !_ctx.Motions!.Holds(element, _ctx.FiberStack.Current))
+            if (transition == null || !_ctx.HoldsAnActivity || !_ctx.Host.Motion.Motions!.Holds(element, _ctx.FiberStack.Current))
             {
                 return transition;
             }
-            _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => _ctx.Motions!.HoldSwap(element, leaves));
+            _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => _ctx.Host.Motion.Motions!.HoldSwap(element, leaves));
             return null;
         }
 
@@ -988,7 +988,7 @@ namespace Velvet
             string[] oldVariantClasses, string[] newVariantClasses)
             // A label change with no transition lands like one on StyleTransitionConfig.None, so a play still running
             // on the element is handled the same way under both.
-            => !_ctx.StyleAnimationScheduler.IsExiting(element) && !SequenceEqual(oldVariantClasses, newVariantClasses)
+            => !_ctx.Host.Motion.StyleAnimationScheduler.IsExiting(element) && !SequenceEqual(oldVariantClasses, newVariantClasses)
                 ? swapTransition ?? StyleTransitionConfig.None
                 : null;
 
@@ -1009,11 +1009,11 @@ namespace Velvet
             var appliedNew = motion.AppliedNew;
             var syncOld = motion.AppliedOld;
             MotionHeldInline? kept = null;
-            if (_ctx.MotionHeldInline.Remove(element, out var hold))
+            if (_ctx.Host.Motion.MotionHeldInline.Remove(element, out var hold))
             {
                 syncOld = hold.Applied;
                 if (SequenceEqual(oldVariantClasses, newVariantClasses)
-                    && _ctx.StyleAnimationScheduler.IsSwapPending(element, hold.Release))
+                    && _ctx.Host.Motion.StyleAnimationScheduler.IsSwapPending(element, hold.Release))
                 {
                     // A re-render inside the window before the swap: the swap still owes the held tokens.
                     kept = hold;
@@ -1038,7 +1038,7 @@ namespace Velvet
             kept.Applied = ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), newVariantClasses,
                 kept.HeldTokens, setsAtOnce: true);
             kept.Target = appliedNew;
-            _ctx.MotionHeldInline[element] = kept;
+            _ctx.Host.Motion.MotionHeldInline[element] = kept;
             return (syncOld, kept.Applied);
         }
 
@@ -1058,19 +1058,19 @@ namespace Velvet
                 target.Merged);
             hold.Release = () =>
             {
-                if (ReferenceEquals(_ctx.MotionHeldInline.GetValueOrDefault(element), hold))
+                if (ReferenceEquals(_ctx.Host.Motion.MotionHeldInline.GetValueOrDefault(element), hold))
                 {
-                    _ctx.MotionHeldInline.Remove(element);
+                    _ctx.Host.Motion.MotionHeldInline.Remove(element);
                     SyncClassDrivenStyling(element, hold.Applied, hold.Target);
                 }
             };
-            _ctx.MotionHeldInline[element] = hold;
+            _ctx.Host.Motion.MotionHeldInline[element] = hold;
             return hold;
         }
 
         // The set the element rests at: its MotionAppliedClasses entry, else its base classes alone.
         internal MotionAppliedClassSet RestingClassSet(VisualElement element, string[]? baseClasses)
-            => _ctx.MotionAppliedClasses.TryGetValue(element, out var resting)
+            => _ctx.Host.Motion.MotionAppliedClasses.TryGetValue(element, out var resting)
                 ? resting
                 : new MotionAppliedClassSet(StyleThemeTokens.Decide(_ctx, baseClasses ?? Array.Empty<string>()),
                     Array.Empty<string>());
@@ -1100,7 +1100,7 @@ namespace Velvet
         // element carries at that moment.
         internal void LandInlineHold(VisualElement element)
         {
-            if (_ctx.MotionHeldInline.Remove(element, out var hold))
+            if (_ctx.Host.Motion.MotionHeldInline.Remove(element, out var hold))
             {
                 SyncClassDrivenStyling(element, hold.Applied, hold.Target);
             }
@@ -1111,7 +1111,7 @@ namespace Velvet
         internal Action<bool>? TakeInlineHold(VisualElement element, bool landsInExit)
         {
             if (!landsInExit) return null;
-            if (!_ctx.MotionHeldInline.Remove(element, out var hold)) return null;
+            if (!_ctx.Host.Motion.MotionHeldInline.Remove(element, out var hold)) return null;
             var landed = false;
             return lands =>
             {
@@ -1140,7 +1140,7 @@ namespace Velvet
                 using var swapScope = StyleThemeTokens.Use(_ctx);
                 var resting = RestingClassSet(element, baseClasses);
                 SyncClassDrivenStyling(element, resting.Merged, WithExitTokens(baseClasses, resting, exitTokens));
-                _ctx.MotionInlineExits[element] = exitTokens;
+                _ctx.Host.Motion.MotionInlineExits[element] = exitTokens;
             };
         }
 
@@ -1150,7 +1150,7 @@ namespace Velvet
         // recorded, and baseClasses are the re-added node's.
         internal void RestoreInlineAfterExit(VisualElement element, string[]? baseClasses)
         {
-            if (_ctx.MotionInlineExits.Remove(element, out var exitTokens))
+            if (_ctx.Host.Motion.MotionInlineExits.Remove(element, out var exitTokens))
             {
                 using var themeScope = StyleThemeTokens.Use(_ctx);
                 var resting = RestingClassSet(element, baseClasses);
@@ -1328,7 +1328,7 @@ namespace Velvet
             MotionOrchestrationWait.ReportEnd(ambientFrame, ownFrame, played == null
                 ? default
                 : playStartSec + MotionOrchestrationWait.HeldSec(played, fromClasses, toClasses, element,
-                    _ctx.StyleAnimationScheduler));
+                    _ctx.Host.Motion.StyleAnimationScheduler));
         }
 
         #endregion
@@ -2126,7 +2126,7 @@ namespace Velvet
                     element.RemoveManipulator(existing);
                     table.Remove(element);
                     // The stacked manipulators existing gated are keyed by it, so no gate of theirs opens again.
-                    _ctx.DropStackedVariants(existing);
+                    _ctx.Host.StackedVariants.DropStackedVariants(existing);
                 }
             }
             else if (wanted)
@@ -2265,7 +2265,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleChildVariantManipulator> Table(ReconcilerContext ctx)
-                => ctx.ChildVariantManipulators;
+                => ctx.Host.Styling.ChildVariantManipulators;
 
             public StyleChildVariantManipulator Create(ReconcilerContext ctx)
                 => new StyleChildVariantManipulator(ctx, _payloads, _declarations, _inputBoxOnly);
@@ -2284,7 +2284,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleGapManipulator> Table(ReconcilerContext ctx)
-                => ctx.GapManipulators;
+                => ctx.Host.Styling.GapManipulators;
 
             public StyleGapManipulator Create(ReconcilerContext ctx)
                 => new StyleGapManipulator(ctx, _spec);
@@ -2315,7 +2315,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleDivideManipulator> Table(ReconcilerContext ctx)
-                => ctx.DivideManipulators;
+                => ctx.Host.Styling.DivideManipulators;
 
             public StyleDivideManipulator Create(ReconcilerContext ctx)
                 => new StyleDivideManipulator(_spec, ctx);
@@ -2334,7 +2334,7 @@ namespace Velvet
             }
 
             public ElementSideTable<StyleGridManipulator> Table(ReconcilerContext ctx)
-                => ctx.GridManipulators;
+                => ctx.Host.Styling.GridManipulators;
 
             public StyleGridManipulator Create(ReconcilerContext ctx)
                 => new StyleGridManipulator(ctx, _spec);
@@ -2369,7 +2369,7 @@ namespace Velvet
         }
 
         // A stacked element-local inner (dark:hover:, has-[:checked]:hover:) is created when its outer gate opens
-        // and seeds itself from the element's own manipulator (ReconcilerContext.GateStackedVariant), so an element
+        // and seeds itself from the element's own manipulator (StackedVariants.GateStackedVariant), so an element
         // carrying one keeps that manipulator tracking its state even with no payload of its own. A has- token's
         // own payload is its first inner, so the chain is read from there.
         private static bool StacksElementLocalInner(string[] classNames)
@@ -2641,14 +2641,14 @@ namespace Velvet
             }
             using var batch = StyleTransitionBehavior.Batch();
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
-            var motion = _ctx.MotionNodes.GetValueOrDefault(element);
+            var motion = _ctx.Host.Motion.MotionNodes.GetValueOrDefault(element);
             if (!tracked && motion != null)
             {
                 using var earlier = StyleThemeTokens.Under(from, _ctx, element);
                 var list = MotionClassesNow(element, motion);
                 before = new StyleThemeTokens.ThemedClassList(list, AsWritten(element, list), from);
             }
-            _ctx.StyleAnimationScheduler.FollowTheme(element, from, () =>
+            _ctx.Host.Motion.StyleAnimationScheduler.FollowTheme(element, from, () =>
             {
                 if (tracked || motion != null) RewriteUnder(now, element, motion, before);
             });
@@ -2686,12 +2686,12 @@ namespace Velvet
         private string[] MotionClassesUnder(VisualElement element, MotionNode node,
             in StyleThemeTokens.ThemedClassList before)
         {
-            var poses = _ctx.StyleAnimationScheduler.PosesOf(element);
-            if (poses == null && _ctx.MotionHeldInline.ContainsKey(element))
+            var poses = _ctx.Host.Motion.StyleAnimationScheduler.PosesOf(element);
+            if (poses == null && _ctx.Host.Motion.MotionHeldInline.ContainsKey(element))
             {
                 return before.Written;
             }
-            var label = _ctx.MotionChildLabel.TryGetValue(element, out var active) ? active : node.Initial;
+            var label = _ctx.Host.Motion.MotionChildLabel.TryGetValue(element, out var active) ? active : node.Initial;
             bool named;
             MotionAppliedClassSet resting;
             using (StyleThemeTokens.Under(before.Scope, _ctx, element))
@@ -2705,7 +2705,7 @@ namespace Velvet
                 resting = new MotionAppliedClassSet(applied, variantClasses, resting.Carried);
                 if (variantClasses.Length > 0)
                 {
-                    _ctx.MotionAppliedClasses[element] = resting;
+                    _ctx.Host.Motion.MotionAppliedClasses[element] = resting;
                 }
             }
             else if (poses == null)
@@ -2723,15 +2723,15 @@ namespace Velvet
         {
             if (play.ShowsFrom)
             {
-                _ctx.MotionHeldInline.Remove(element);
-                _ctx.StyleAnimationScheduler.SwapWith(element, play.IsExit ? PlanInlineExit(element, baseClasses, play.From, play.To)
+                _ctx.Host.Motion.MotionHeldInline.Remove(element);
+                _ctx.Host.Motion.StyleAnimationScheduler.SwapWith(element, play.IsExit ? PlanInlineExit(element, baseClasses, play.From, play.To)
                     : TryHoldInline(element, baseClasses, play.From, resting)?.Release);
             }
             else if (play.IsExit)
             {
                 var exitTokens = ExitTokens(element, resting, play.From, play.To);
-                if (SameTokens(exitTokens, CollectInlineResolved(resting.VariantClasses))) _ctx.MotionInlineExits.Remove(element);
-                else _ctx.MotionInlineExits[element] = exitTokens;
+                if (SameTokens(exitTokens, CollectInlineResolved(resting.VariantClasses))) _ctx.Host.Motion.MotionInlineExits.Remove(element);
+                else _ctx.Host.Motion.MotionInlineExits[element] = exitTokens;
             }
         }
 
@@ -2739,12 +2739,12 @@ namespace Velvet
         // place of the resting pose's inline values.
         private string[] MotionClassesNow(VisualElement element, MotionNode node)
         {
-            if (_ctx.MotionHeldInline.TryGetValue(element, out var hold))
+            if (_ctx.Host.Motion.MotionHeldInline.TryGetValue(element, out var hold))
             {
                 return hold.Applied;
             }
             var resting = RestingClassSet(element, node.ClassNames);
-            return _ctx.MotionInlineExits.TryGetValue(element, out var exitTokens)
+            return _ctx.Host.Motion.MotionInlineExits.TryGetValue(element, out var exitTokens)
                 ? WithExitTokens(node.ClassNames, resting, exitTokens)
                 : resting.Merged;
         }
@@ -3234,7 +3234,7 @@ namespace Velvet
         {
             if (PassIsOpen(ctx))
             {
-                ctx!.TreeRestyleSeeds.Add(element);
+                ctx!.Host.Styling.TreeRestyleSeeds.Add(element);
                 return;
             }
             if (ctx is { IsDisposed: false }) ctx.Root?.ApplyStructuralVariantsOf(element);
@@ -3269,7 +3269,7 @@ namespace Velvet
         {
             if (PassIsOpen(ctx))
             {
-                ctx!.TreeRestyleSeeds.Add(element);
+                ctx!.Host.Styling.TreeRestyleSeeds.Add(element);
                 return;
             }
             if (s_hasContexts.Count == 0)
@@ -3840,13 +3840,13 @@ namespace Velvet
             => StyleTextEffectResolver.Apply(_ctx, element, ResolveGateClasses(element, classNames));
 
         // Re-runs every class-driven pass a variant payload can change, for an element a variant just
-        // toggled a gate token on (wired to ReconcilerContext.VariantGatedReSync). Runs the same bodies the
+        // toggled a gate token on (wired to VariantGates.VariantGatedReSync). Runs the same bodies the
         // reconcile path runs, against the same composed source, so a toggle lands where a full patch would
         // put it — bar the two wrapper layers, whose parent surgery is forbidden in the pointer / focus
         // callback or breakpoint notification this is called from.
         private void ReSyncVariantGatedPasses(VisualElement element)
         {
-            _ctx.VariantGateClasses.TryGetValue(element, out var state);
+            _ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state);
             // The array the element's own reconcile pass last applied, or none when no pass ever recorded one: the
             // trigger was a width payload, which gates nothing and so never earns an entry. A child of a [&>*]:
             // container is recorded as it is created or patched (RecordVariantGateSource), so its payload paints
@@ -3911,7 +3911,7 @@ namespace Velvet
         private void RecordVariantGateSource(VisualElement element, string[] classNames)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            if (_ctx.VariantGateClasses.TryGetValue(element, out var state))
+            if (_ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state))
             {
                 state.Reconciled = classNames;
                 state.ReadReplaced(classNames);
@@ -3919,11 +3919,11 @@ namespace Velvet
             }
             // A child of a [&>*]: container declares nothing itself, yet the container's payload reaches it, so
             // the array is put aside for the re-sync that payload raises.
-            if (_ctx.ChildVariantHostDepth > 0 || StyleVariantPayload.DeclaresGatePayload(classNames))
+            if (_ctx.Host.Styling.ChildVariantHostDepth > 0 || StyleVariantPayload.DeclaresGatePayload(classNames))
             {
                 state = new VariantGateState { Reconciled = classNames };
                 state.ReadReplaced(classNames);
-                _ctx.VariantGateClasses[element] = state;
+                _ctx.Host.VariantGates.VariantGateClasses[element] = state;
             }
         }
 
@@ -4012,8 +4012,8 @@ namespace Velvet
         private string[] ResolveVariantClasses(VisualElement element, string[] oldClassNames,
             string[] newClassNames, out bool changed)
         {
-            if (_ctx.VariantGateClasses.Count == 0
-                || !_ctx.VariantGateClasses.TryGetValue(element, out var state))
+            if (_ctx.Host.VariantGates.VariantGateClasses.Count == 0
+                || !_ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state))
             {
                 changed = !ReferenceEquals(oldClassNames, newClassNames);
                 return newClassNames;
@@ -4052,8 +4052,8 @@ namespace Velvet
         // and advancing it here would swallow a payload one of the has- / attribute passes in between had just
         // toggled.
         private string[] ResolveGateClasses(VisualElement element, string[] classNames)
-            => _ctx.VariantGateClasses.Count == 0
-                || !_ctx.VariantGateClasses.TryGetValue(element, out var state)
+            => _ctx.Host.VariantGates.VariantGateClasses.Count == 0
+                || !_ctx.Host.VariantGates.VariantGateClasses.TryGetValue(element, out var state)
                 || !state.Composes
                     ? classNames
                     : ComposeVariantClasses(element, classNames, state, state.Resolved);
@@ -4066,7 +4066,7 @@ namespace Velvet
         // reading them costs no enumerator — where walking the live list costs one per element per patch,
         // plus a membership test per class on it. The narrowing that buys is deliberate: a utility on the live
         // list drives a gate only when its writer signals it, as StyleVariantPayload.Apply and
-        // ReconcilerContext.TrackPlayGate do, and a writer with no signal could not keep a pass correct across
+        // VariantGates.TrackPlayGate do, and a writer with no signal could not keep a pass correct across
         // the toggle back off anyway.
         //
         // A token the reconciled array ALREADY names is appended again rather than left where it sits.

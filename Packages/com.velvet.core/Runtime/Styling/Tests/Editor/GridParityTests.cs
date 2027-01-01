@@ -285,10 +285,10 @@ namespace Velvet.Tests
         {
             var ctxField = typeof(Reconciler).GetField("_ctx", BindingFlags.NonPublic | BindingFlags.Instance);
             Assert.That(ctxField, Is.Not.Null, "_ctx field not found");
-            var ctx = ctxField.GetValue(reconciler);
-            var prop = ctx.GetType().GetProperty(propertyName);
+            var styling = ((ReconcilerContext)ctxField.GetValue(reconciler)).Host.Styling;
+            var prop = styling.GetType().GetProperty(propertyName);
             Assert.That(prop, Is.Not.Null, propertyName + " property not found");
-            var dict = prop.GetValue(ctx) as System.Collections.IDictionary;
+            var dict = prop.GetValue(styling) as System.Collections.IDictionary;
             return dict?.Count ?? 0;
         }
 

@@ -20,10 +20,10 @@ namespace Velvet.Tests
     internal sealed class StackedVariantTargetIndexTests
     {
         private static void Open(ReconcilerContext context, VisualElement target, object owner, string payload)
-            => context.GateStackedVariant(target, owner, payload, true, StyleLayerPriority.Data, 0);
+            => context.Host.StackedVariants.GateStackedVariant(target, owner, payload, true, StyleLayerPriority.Data, 0);
 
         private static void Close(ReconcilerContext context, VisualElement target, object owner, string payload)
-            => context.GateStackedVariant(target, owner, payload, false, StyleLayerPriority.Data, 0);
+            => context.Host.StackedVariants.GateStackedVariant(target, owner, payload, false, StyleLayerPriority.Data, 0);
 
         // How many manipulators the element-local settle copied is read off the pooled list it copied into, with
         // the pool emptied just before, so the list read is the one that settle grew and no earlier walk's.
@@ -68,13 +68,13 @@ namespace Velvet.Tests
             var target = new VisualElement();
             var owner = new object();
             Open(context, target, owner, "dark:w-[10px]");
-            var indexedWhileOpen = context.HasStackedVariantsOn(target);
+            var indexedWhileOpen = context.Host.StackedVariants.HasStackedVariantsOn(target);
 
             // Act
             Close(context, target, owner, "dark:w-[10px]");
 
             // Assert
-            Assert.That((indexedWhileOpen, context.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
+            Assert.That((indexedWhileOpen, context.Host.StackedVariants.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
         }
 
         [Test]
@@ -85,13 +85,13 @@ namespace Velvet.Tests
             var target = new VisualElement();
             var owner = new object();
             Open(context, target, owner, "hover:w-[10px]");
-            var indexedWhileOpen = context.HasStackedVariantsOn(target);
+            var indexedWhileOpen = context.Host.StackedVariants.HasStackedVariantsOn(target);
 
             // Act
-            context.DropStackedVariants(owner);
+            context.Host.StackedVariants.DropStackedVariants(owner);
 
             // Assert
-            Assert.That((indexedWhileOpen, context.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
+            Assert.That((indexedWhileOpen, context.Host.StackedVariants.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
         }
 
         [Test]
@@ -103,13 +103,13 @@ namespace Velvet.Tests
             var owner = new object();
             Open(context, target, owner, "hover:w-[10px]");
             Open(context, target, owner, "focus:w-[20px]");
-            var indexedWhileOpen = context.HasStackedVariantsOn(target);
+            var indexedWhileOpen = context.Host.StackedVariants.HasStackedVariantsOn(target);
 
             // Act
-            context.DetachStackedVariants(target);
+            context.Host.StackedVariants.DetachStackedVariants(target);
 
             // Assert
-            Assert.That((indexedWhileOpen, context.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
+            Assert.That((indexedWhileOpen, context.Host.StackedVariants.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
         }
 
         [Test]
@@ -121,10 +121,10 @@ namespace Velvet.Tests
             var owner = new object();
             Open(context, target, owner, "hover:w-[10px]");
             Open(context, target, owner, "focus:w-[20px]");
-            var built = context.StackedVariantManipulators.Values.ToList();
+            var built = context.Host.StackedVariants.StackedVariantManipulators.Values.ToList();
 
             // Act
-            context.DetachStackedVariants(target);
+            context.Host.StackedVariants.DetachStackedVariants(target);
 
             // Assert — the count rides along, so a pair that was never built cannot read as detached.
             Assert.That((built.Count, built.Count(manipulator => manipulator.target != null)), Is.EqualTo((2, 0)));
@@ -139,11 +139,11 @@ namespace Velvet.Tests
             var target = new VisualElement();
             var owner = new object();
             Open(context, target, owner, "hover:w-[10px]");
-            var hover = context.StackedVariantManipulators.Values.Single();
+            var hover = context.Host.StackedVariants.StackedVariantManipulators.Values.Single();
             var attachedWhileOpen = hover.target == target;
 
             // Act
-            context.DropStackedVariants(owner);
+            context.Host.StackedVariants.DropStackedVariants(owner);
 
             // Assert
             Assert.That((attachedWhileOpen, hover.target), Is.EqualTo((true, (VisualElement)null)));
@@ -158,13 +158,13 @@ namespace Velvet.Tests
             var scope = new ReconcilerScope();
             var context = scope.Reconciler.Context;
             Open(context, new VisualElement(), new object(), "hover:w-[10px]");
-            var registeredBeforeDispose = context.StackedVariantManipulators.Count;
+            var registeredBeforeDispose = context.Host.StackedVariants.StackedVariantManipulators.Count;
 
             // Act
             scope.Dispose();
 
             // Assert
-            Assert.That((registeredBeforeDispose, context.StackedVariantManipulators.Count), Is.EqualTo((1, 0)));
+            Assert.That((registeredBeforeDispose, context.Host.StackedVariants.StackedVariantManipulators.Count), Is.EqualTo((1, 0)));
         }
 
         [Test]
@@ -175,13 +175,13 @@ namespace Velvet.Tests
             var context = scope.Reconciler.Context;
             var target = new VisualElement();
             Open(context, target, new object(), "hover:w-[10px]");
-            var indexedBeforeDispose = context.HasStackedVariantsOn(target);
+            var indexedBeforeDispose = context.Host.StackedVariants.HasStackedVariantsOn(target);
 
             // Act
             scope.Dispose();
 
             // Assert
-            Assert.That((indexedBeforeDispose, context.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
+            Assert.That((indexedBeforeDispose, context.Host.StackedVariants.HasStackedVariantsOn(target)), Is.EqualTo((true, false)));
         }
 
         [Test]
@@ -192,15 +192,15 @@ namespace Velvet.Tests
             var target = new VisualElement();
             var owner = new object();
             Open(context, target, owner, "hover:w-[10px]");
-            var hover = context.StackedVariantManipulators.Single(kv => kv.Key.inner == StyleVariantKind.Hover).Value;
+            var hover = context.Host.StackedVariants.StackedVariantManipulators.Single(kv => kv.Key.inner == StyleVariantKind.Hover).Value;
             Open(context, target, owner, "dark:w-[20px]");
             var indexedWhileBothOpen = new List<StyleStackedVariantManipulator>();
-            context.CopyStackedVariantsOn(target, indexedWhileBothOpen);
+            context.Host.StackedVariants.CopyStackedVariantsOn(target, indexedWhileBothOpen);
             var indexed = new List<StyleStackedVariantManipulator>();
 
             // Act
             Close(context, target, owner, "dark:w-[20px]");
-            context.CopyStackedVariantsOn(target, indexed);
+            context.Host.StackedVariants.CopyStackedVariantsOn(target, indexed);
 
             // Assert — the count before the close rides along, so a dark registration that never reached the
             // index cannot read as one the close removed.

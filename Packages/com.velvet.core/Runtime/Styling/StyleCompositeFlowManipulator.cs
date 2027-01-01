@@ -48,7 +48,7 @@ namespace Velvet
             {
                 return;
             }
-            if (_ctx.GapManipulators.TryGetValue(target, out var gap))
+            if (_ctx.Host.Styling.GapManipulators.TryGetValue(target, out var gap))
             {
                 gap.Reapply();
             }

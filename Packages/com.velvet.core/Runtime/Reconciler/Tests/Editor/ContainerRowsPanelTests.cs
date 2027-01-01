@@ -94,7 +94,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base watches the panel a pass reconciles onto. Drop
-        // `_ctx.RelationalTreeWatch.Watch(parent?.panel);` and no pass registers the watch.
+        // `_ctx.Host.Styling.RelationalTreeWatch.Watch(parent?.panel);` and no pass registers the watch.
         [Test]
         public void Given_APassOnAPanel_When_ItBegins_Then_TheContextWatchesThatPanel()
         {
@@ -107,7 +107,7 @@ namespace Velvet.Tests
             // Assert
             var watched = (System.Collections.IDictionary)typeof(RelationalTreeWatch)
                 .GetField("_watched", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .GetValue(mounted.Root.Reconciler.Context.RelationalTreeWatch);
+                .GetValue(mounted.Root.Reconciler.Context.Host.Styling.RelationalTreeWatch);
             Assert.That(watched.Contains(panel), Is.True);
         }
 

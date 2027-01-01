@@ -225,10 +225,10 @@ namespace Velvet
         // family's first payload attaches its painter at once.
         public static void EnsurePaintState(ReconcilerContext ctx, VisualElement box)
         {
-            if (!ctx.VariantGateClasses.TryGetValue(box, out var state))
+            if (!ctx.Host.VariantGates.VariantGateClasses.TryGetValue(box, out var state))
             {
                 state = new VariantGateState();
-                ctx.VariantGateClasses[box] = state;
+                ctx.Host.VariantGates.VariantGateClasses[box] = state;
             }
             state.Reconciled ??= Array.Empty<string>();
             state.PaintTail = true;

@@ -34,8 +34,8 @@ namespace Velvet.Tests.Performance
             _context.Host.Styling.DataAttributes[held] = new();
             _context.Host.Styling.SupportsVariants[held] = new();
             _context.Host.Styling.CustomPropertyClasses[held] = new();
-            _context.MotionChildLabel[held] = "a";
-            _context.ElementToLayoutId[held] = "a";
+            _context.Host.Motion.MotionChildLabel[held] = "a";
+            _context.Host.LayoutId.ElementToLayoutId[held] = "a";
             _context.Host.Paint.SkewDriven[held] = default;
             _context.Host.Styling.TextRawText[held] = "a";
             _context.Host.Styling.TextRendered[held] = ("a", "a");
@@ -44,10 +44,10 @@ namespace Velvet.Tests.Performance
             _context.Host.Styling.ChildVariantOwners[held] = null!;
             _context.Host.Styling.ChildBoxOwners[held] = null!;
             _context.Host.Styling.ChildDividerOwners[held] = null!;
-            _context.VariantGateClasses[held] = null!;
+            _context.Host.VariantGates.VariantGateClasses[held] = null!;
             _context.StackingArrivals[held] = true;
             _context.StackingParents[held] = true;
-            _context.MotionInlineExits[held] = null!;
+            _context.Host.Motion.MotionInlineExits[held] = null!;
         }
 
         [TearDown]

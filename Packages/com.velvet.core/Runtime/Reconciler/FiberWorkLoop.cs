@@ -1451,7 +1451,7 @@ namespace Velvet
                 fiber.PendingOldTree = null;
             }
             context.WaveHasVariantRegions.Clear();
-            context.TreeRestyleSeeds.Clear();
+            context.Host.Styling.TreeRestyleSeeds.Clear();
             context.PendingPortalMounts.Clear();
             context.PendingSettles.Clear();
             context.RetriesOwed.Clear();

@@ -22,8 +22,8 @@ namespace Velvet.Tests
             var context = new ReconcilerContext();
             var toggle = new Toggle();
             toggle.SetValueWithoutNotify(true);
-            context.GateStackedVariant(toggle, new object(), "checked:dark:w-[10px]", true, StyleLayerPriority.Data, 0);
-            var dark = context.StackedVariantManipulators.Single(kv => kv.Key.inner == StyleVariantKind.Dark).Value;
+            context.Host.StackedVariants.GateStackedVariant(toggle, new object(), "checked:dark:w-[10px]", true, StyleLayerPriority.Data, 0);
+            var dark = context.Host.StackedVariants.StackedVariantManipulators.Single(kv => kv.Key.inner == StyleVariantKind.Dark).Value;
             toggle.SetValueWithoutNotify(false);
             var visited = new List<IVariantSettleTarget>();
 

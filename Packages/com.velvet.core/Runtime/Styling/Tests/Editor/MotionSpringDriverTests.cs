@@ -660,7 +660,7 @@ namespace Velvet.Tests
             var element = new VisualElement();
 
             // Act
-            ctx.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
+            ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
                 toClasses: new[] { "opacity-100" }, durationSec: 0.3f, easing: EasingMode.EaseOut, delaySec: 0f,
                 type: TransitionType.Spring, stiffness: 100f, damping: 20f, mass: 1f);
 
@@ -676,7 +676,7 @@ namespace Velvet.Tests
             var element = new VisualElement();
 
             // Act
-            ctx.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
+            ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
                 toClasses: new[] { "opacity-100" }, durationSec: 0.3f, easing: EasingMode.EaseOut, delaySec: 0f);
 
             // Assert
@@ -689,12 +689,12 @@ namespace Velvet.Tests
             // Arrange
             var ctx = new ReconcilerContext();
             var element = new VisualElement();
-            ctx.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
+            ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, fromClasses: new[] { "skew-x-12" },
                 toClasses: new[] { "opacity-100" }, durationSec: 0.3f, easing: EasingMode.EaseOut, delaySec: 0f,
                 type: TransitionType.Spring, stiffness: 100f, damping: 20f, mass: 1f);
 
             // Act
-            ctx.StyleAnimationScheduler.CancelEnter(element);
+            ctx.Host.Motion.StyleAnimationScheduler.CancelEnter(element);
 
             // Assert
             Assert.That((ctx.Host.Paint.SkewTransformed.ContainsKey(element), ctx.Host.Paint.SkewDriven.ContainsKey(element)),
@@ -757,7 +757,7 @@ namespace Velvet.Tests
             };
 
             // Act
-            ctx.StyleAnimationScheduler.PlayExit(ghost, config, onComplete: null, restoreFromOnCancel: true);
+            ctx.Host.Motion.StyleAnimationScheduler.PlayExit(ghost, config, onComplete: null, restoreFromOnCancel: true);
 
             // Assert
             Assert.That((ghost.style.opacity.keyword, ghost.style.opacity.value), Is.EqualTo((StyleKeyword.Undefined, 1f)));

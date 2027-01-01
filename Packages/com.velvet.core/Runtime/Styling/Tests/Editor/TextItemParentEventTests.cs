@@ -317,7 +317,7 @@ namespace Velvet.Tests
             var label = MountLabel(scope, NarrowRow, "", Sentence);
             var parent = label.parent;
             FireGeometry(parent);
-            var grids = ReconcilerContextProbe.Of(scope).GridManipulators;
+            var grids = ReconcilerContextProbe.Of(scope).Host.Styling.GridManipulators;
             grids[parent] = null!;
             ManipulatorOf(scope, label).Rederive();
             grids.Remove(parent);
@@ -339,7 +339,7 @@ namespace Velvet.Tests
             var label = MountLabel(scope, NarrowRow, "", Sentence);
             var parent = label.parent;
             FireGeometry(parent);
-            var grids = ReconcilerContextProbe.Of(scope).GridManipulators;
+            var grids = ReconcilerContextProbe.Of(scope).Host.Styling.GridManipulators;
             grids[parent] = null!;
             ManipulatorOf(scope, label).Rederive();
             FireGeometry(label);

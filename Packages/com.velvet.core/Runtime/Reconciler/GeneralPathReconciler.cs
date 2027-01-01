@@ -3427,7 +3427,7 @@ namespace Velvet
             var walked = WalkedAs(element, roots);
             if (walked.IsNone) return false;
             var shown = walked.ElementOrNull();
-            if (shown != null && _ctx.MotionNodes.ContainsKey(shown)) return true;
+            if (shown != null && _ctx.Host.Motion.MotionNodes.ContainsKey(shown)) return true;
             foreach (var child in WalkedBelow(_ctx, walked))
             {
                 if (HoldsAMotionUnder(new HostInstance(child), roots)) return true;

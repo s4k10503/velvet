@@ -186,8 +186,8 @@ namespace Velvet
             detachedHost.Capture(_ctx, children);
             var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
             // A layoutId Motion around the Portal is no ancestor of the children on their target.
-            var enclosingLayoutIds = _ctx.LayoutIdMotionDepth;
-            _ctx.LayoutIdMotionDepth = 0;
+            var enclosingLayoutIds = _ctx.Host.LayoutId.LayoutIdMotionDepth;
+            _ctx.Host.LayoutId.LayoutIdMotionDepth = 0;
             try
             {
                 _host.ReconcileChildren(staging.AsInstance(), Array.Empty<VNode>(), children);
@@ -195,7 +195,7 @@ namespace Velvet
             }
             finally
             {
-                _ctx.LayoutIdMotionDepth = enclosingLayoutIds;
+                _ctx.Host.LayoutId.LayoutIdMotionDepth = enclosingLayoutIds;
                 declaringFiber?.EndAppendLog();
                 _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
                 _ctx.ExitPortalChildKeyScope(enclosingChildScope);

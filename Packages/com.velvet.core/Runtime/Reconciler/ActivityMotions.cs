@@ -71,25 +71,25 @@ namespace Velvet
             if (entry.PresetOf is { } motion)
             {
                 ForgetPresetEnter(_ctx, motion);
-                _ctx.PresetEnterTargets[motion] = element;
+                _ctx.Host.Motion.PresetEnterTargets[motion] = element;
             }
-            _ctx.MotionsInActivities[element] = entry;
+            _ctx.Host.Motion.MotionsInActivities[element] = entry;
             if (!entry.Held) play();
         }
 
         // As the Motion at motion is torn down, or enters anew. The element around it outlasts it, and would enter again.
         internal static void ForgetPresetEnter(ReconcilerContext ctx, VisualElement motion)
         {
-            if (!ctx.PresetEnterTargets.Remove(motion, out var target)) return;
-            var entry = ctx.MotionsInActivities.GetValueOrDefault(target);
+            if (!ctx.Host.Motion.PresetEnterTargets.Remove(motion, out var target)) return;
+            var entry = ctx.Host.Motion.MotionsInActivities.GetValueOrDefault(target);
             if (entry == null || entry.PresetOf != motion) return;
             entry.LetGoOfPaint();
-            ctx.MotionsInActivities.Remove(target);
+            ctx.Host.Motion.MotionsInActivities.Remove(target);
         }
 
         // Whether element's plays wait for the commit that shows it.
         internal bool Holds(VisualElement element, ComponentFiber? owner)
-            => HiddenActivities.Hide(owner) || _ctx.MotionsInActivities.GetValueOrDefault(element) is { Held: true };
+            => HiddenActivities.Hide(owner) || _ctx.Host.Motion.MotionsInActivities.GetValueOrDefault(element) is { Held: true };
 
         internal void HoldSwap(VisualElement element, string[] left)
         {
@@ -110,7 +110,7 @@ namespace Velvet
 
         private Entry? ShownByTheRender(VisualElement element)
         {
-            var entry = _ctx.MotionsInActivities.GetValueOrDefault(element);
+            var entry = _ctx.Host.Motion.MotionsInActivities.GetValueOrDefault(element);
             return entry?.Held == true && !HiddenActivities.Hide(OwnerOf(element)) ? entry : null;
         }
 
@@ -118,11 +118,11 @@ namespace Velvet
         {
             if (entry.Held) return;
             entry.Held = true;
-            var exits = _ctx.StyleAnimationScheduler.IsExiting(element);
-            (entry.Left, entry.Paint) = _ctx.StyleAnimationScheduler.Stop(element);
+            var exits = _ctx.Host.Motion.StyleAnimationScheduler.IsExiting(element);
+            (entry.Left, entry.Paint) = _ctx.Host.Motion.StyleAnimationScheduler.Stop(element);
             _patcher.LandInlineHold(element);
             if (!exits || !_ctx.PresenceDescendantExitPlans.Remove(element, out var exit)) return;
-            _patcher.RestoreInlineAfterExit(element, _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames);
+            _patcher.RestoreInlineAfterExit(element, _ctx.Host.Motion.MotionNodes.GetValueOrDefault(element)?.ClassNames);
             exit.TearDown(element);
         }
 
@@ -131,8 +131,8 @@ namespace Velvet
         {
             if (!ctx.HoldsAnActivity || !HiddenActivities.Hide(OwnerOf(element))) return;
             MotionLayoutIdDriver.Hide(element, ctx);
-            if (!ctx.MotionNodes.ContainsKey(element) && !ctx.MotionsInActivities.ContainsKey(element)) return;
-            ctx.Motions!.Stop(element, ctx.Motions.EntryOf(element));
+            if (!ctx.Host.Motion.MotionNodes.ContainsKey(element) && !ctx.Host.Motion.MotionsInActivities.ContainsKey(element)) return;
+            ctx.Host.Motion.Motions!.Stop(element, ctx.Host.Motion.Motions.EntryOf(element));
         }
 
         // Behind the commit that shows roots and what is below them. The walk of one goes on into the rows of a Portal
@@ -144,7 +144,7 @@ namespace Velvet
             var shown = new HashSet<VisualElement>();
             foreach (var root in roots)
             {
-                ctx.Motions!.ShowUnder(root.Element(), frame: null, ctx.Motions.PlaybackAbove(root.Element()), plays, shown);
+                ctx.Host.Motion.Motions!.ShowUnder(root.Element(), frame: null, ctx.Host.Motion.Motions.PlaybackAbove(root.Element()), plays, shown);
             }
             // Once each Motion has claimed its slot, which a reversed stagger counts back from the last of.
             plays.ForEach(static play => play());
@@ -158,10 +158,10 @@ namespace Velvet
             if (HiddenActivities.Hide(OwnerOf(element)) || !shown.Add(element)) return;
             MotionLayoutIdDriver.Show(element, _ctx);
             DndActivityDriver.Show(element, _ctx);
-            var entry = _ctx.MotionsInActivities.GetValueOrDefault(element);
+            var entry = _ctx.Host.Motion.MotionsInActivities.GetValueOrDefault(element);
             var held = entry is { Held: true };
             if (held) entry!.Held = false;
-            if (!_ctx.MotionNodes.TryGetValue(element, out var node))
+            if (!_ctx.Host.Motion.MotionNodes.TryGetValue(element, out var node))
             {
                 foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder((VisualElement)child, frame, playback, plays, shown);
                 if (held) entry!.Classic?.Invoke();
@@ -173,9 +173,9 @@ namespace Velvet
             playback = MotionVariantResolver.PlaybackForChildren(node, playback);
             var play = held ? PlayOf(element, node, entry!, entry!.Left) : ShownPlay.None;
             if (held) entry!.Taken(play);
-            var own = _ctx.MotionChildLabel.ContainsKey(element)
+            var own = _ctx.Host.Motion.MotionChildLabel.ContainsKey(element)
                 ? FiberNodePatcher.ResolveChildOrchestration(node, play.Transition, childLabelChanged: true, frame, claimed,
-                    play.From, play.To, element, _ctx.StyleAnimationScheduler)
+                    play.From, play.To, element, _ctx.Host.Motion.StyleAnimationScheduler)
                 : null;
             foreach (var child in GeneralPathReconciler.WalkedBelow(_ctx, element.AsInstance())) ShowUnder((VisualElement)child, own, playback, plays, shown);
             var start = MotionOrchestrationWait.PlayStart(own, claimed);
@@ -187,7 +187,7 @@ namespace Velvet
         {
             var neverShown = entry.NeverShown;
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
-            var label = _ctx.MotionChildLabel.GetValueOrDefault(element);
+            var label = _ctx.Host.Motion.MotionChildLabel.GetValueOrDefault(element);
             var replays = neverShown || (entry.Enters && node.Initial != null && node.Animate != null);
             if (replays && MotionVariantResolver.TryResolveVariantEnter(node, neverShown ? entry.InitialLabel : node.Initial, label,
                     out var from, out var to, out var transition))
@@ -227,13 +227,13 @@ namespace Velvet
         private void Play(VisualElement element, MotionNode node, ShownPlay play, OrchestrationStart start, Action? onComplete,
             MotionPlayback? playback)
         {
-            var (from, besideAnAxis) = _ctx.StyleAnimationScheduler.TakeScopedForShow(element, play.From, play.To,
+            var (from, besideAnAxis) = _ctx.Host.Motion.StyleAnimationScheduler.TakeScopedForShow(element, play.From, play.To,
                 goesOn: !play.Enters);
             MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start, measured =>
             {
                 _patcher.LandInlineHold(element);
                 var onSwap = _patcher.HoldInlineForEnter(element, node.ClassNames, from, play.Transition!, measured);
-                _ctx.StyleAnimationScheduler.PlayVariantEnter(element, from, play.To, play.Transition!, onComplete,
+                _ctx.Host.Motion.StyleAnimationScheduler.PlayVariantEnter(element, from, play.To, play.Transition!, onComplete,
                     measured.SlotSec, onSwap, playback: playback, waitSec: measured.WaitSec, fromShown: besideAnAxis);
             }, fromShown: besideAnAxis);
         }
@@ -242,7 +242,7 @@ namespace Velvet
         {
             for (var at = ChildListWrites.Above(element); at != null; at = ChildListWrites.Above(at))
             {
-                if (_ctx.MotionNodes.TryGetValue(at, out var above))
+                if (_ctx.Host.Motion.MotionNodes.TryGetValue(at, out var above))
                 {
                     return MotionVariantResolver.PlaybackForChildren(above, PlaybackAbove(at));
                 }
@@ -252,9 +252,9 @@ namespace Velvet
 
         private Entry EntryOf(VisualElement element)
         {
-            if (!_ctx.MotionsInActivities.TryGetValue(element, out var entry))
+            if (!_ctx.Host.Motion.MotionsInActivities.TryGetValue(element, out var entry))
             {
-                _ctx.MotionsInActivities[element] = entry = new Entry { Owner = OwnerOf(element) };
+                _ctx.Host.Motion.MotionsInActivities[element] = entry = new Entry { Owner = OwnerOf(element) };
             }
             return entry;
         }

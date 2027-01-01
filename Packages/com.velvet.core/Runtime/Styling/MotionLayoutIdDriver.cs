@@ -57,7 +57,7 @@ namespace Velvet
         {
             for (var e = from; e != null; e = e.hierarchy.parent)
             {
-                if (ctx.ElementToLayoutId.ContainsKey(e)) return true;
+                if (ctx.Host.LayoutId.ElementToLayoutId.ContainsKey(e)) return true;
             }
             return false;
         }
@@ -84,22 +84,22 @@ namespace Velvet
         // is captured on this element's own first post-patch GeometryChangedEvent instead.
         internal static void OnPatched(VisualElement element, string layoutId, LayoutIdTiming timing, ReconcilerContext ctx)
         {
-            ctx.LayoutIdTimings[element] = timing;
+            ctx.Host.LayoutId.LayoutIdTimings[element] = timing;
             if (ctx.HoldsAnActivity && HiddenActivities.Hide(element.userData as ComponentFiber))
             {
-                ctx.LayoutIdsHidden[element] = layoutId;
+                ctx.Host.LayoutId.LayoutIdsHidden[element] = layoutId;
                 return;
             }
-            ctx.LayoutIdsHidden.Remove(element);
+            ctx.Host.LayoutId.LayoutIdsHidden.Remove(element);
             // A projection draws a class change the style pass has yet to take from this render on, read off the classes,
             // whether this render's pass ran before the patch or the panel's frame did.
-            if (BundledClassTransform.Observe(element) && ctx.LayoutIdProjections.TryGetValue(element, out var drawing))
+            if (BundledClassTransform.Observe(element) && ctx.Host.LayoutId.LayoutIdProjections.TryGetValue(element, out var drawing))
             {
                 Project(drawing.Host, ctx);
             }
-            ctx.ElementToLayoutId.TryGetValue(element, out var heldId);
+            ctx.Host.LayoutId.ElementToLayoutId.TryGetValue(element, out var heldId);
             var joins = heldId != layoutId;
-            var previous = ctx.LayoutIdRegistry.GetValueOrDefault(layoutId);
+            var previous = ctx.Host.LayoutId.LayoutIdRegistry.GetValueOrDefault(layoutId);
             // The lead is the member that joined last, as Framer's NodeStack promotes the node mounted last, so a
             // patch of any other member leaves it following the lead wherever that patch moved it.
             if (!joins && !ReferenceEquals(previous.Element, element)) return;
@@ -117,20 +117,20 @@ namespace Velvet
             {
                 if (heldId != null) RemoveMember(element, heldId, ctx);
                 Unfollow(element, ctx);
-                if (!ctx.LayoutIdMembers.TryGetValue(layoutId, out var members))
+                if (!ctx.Host.LayoutId.LayoutIdMembers.TryGetValue(layoutId, out var members))
                 {
-                    ctx.LayoutIdMembers[layoutId] = members = new List<VisualElement>();
+                    ctx.Host.LayoutId.LayoutIdMembers[layoutId] = members = new List<VisualElement>();
                 }
                 members.Add(element);
             }
-            ctx.ElementToLayoutId[element] = layoutId;
+            ctx.Host.LayoutId.ElementToLayoutId[element] = layoutId;
             SetEntry(ctx, layoutId, element, oldBox);
             // The lead this one took over from is hidden until this one's tween draws it again.
             if (joins) SyncFollows(layoutId, ctx);
 
             // A second patch before a layout settles the first replaces its wait rather than adding one, and carries on
             // from the box the first took from another holder, which this element has not been drawn at.
-            var taken = ctx.LayoutIdPendingSettles.TryGetValue(element, out var earlier) && earlier.From != null && !earlier.ReadOffItself;
+            var taken = ctx.Host.LayoutId.LayoutIdPendingSettles.TryGetValue(element, out var earlier) && earlier.From != null && !earlier.ReadOffItself;
             CancelPendingSettle(element, ctx);
             var startBox = taken ? earlier!.From : oldBox;
             // One with no box to start from and not laid out yet waits for its first layout all the same, so that
@@ -153,12 +153,12 @@ namespace Velvet
             pending.Callback = _ => Settle(element, ctx);
             pending.Target = Box(element);
             pending.Target.RegisterCallback(pending.Callback);
-            ctx.LayoutIdPendingSettles[element] = pending;
+            ctx.Host.LayoutId.LayoutIdPendingSettles[element] = pending;
         }
 
         private static void Settle(VisualElement element, ReconcilerContext ctx)
         {
-            if (!ctx.LayoutIdPendingSettles.TryGetValue(element, out var pending)) return;
+            if (!ctx.Host.LayoutId.LayoutIdPendingSettles.TryGetValue(element, out var pending)) return;
             // An ancestor whose layout moved settles in this same layout pass, and this element's old box is
             // taken into the frame that ancestor is drawn in, so the ancestor goes first whichever event fires
             // first.
@@ -172,7 +172,7 @@ namespace Velvet
             // tree without a teardown carries one to a tree without a frame, and Velvet moves none between trees: a
             // portal given another target remounts its children (portals.md), and a host's children keep theirs
             // (PanelHostContent.TreeOf). A first-layout wait settles on an element in a panel.
-            else if (host != null && ctx.LayoutIdFrames.ContainsKey(host)) Project(host, ctx);
+            else if (host != null && ctx.Host.LayoutId.LayoutIdFrames.ContainsKey(host)) Project(host, ctx);
             if (pending.From == null) RecordResting(element, ctx);
         }
 
@@ -180,8 +180,8 @@ namespace Velvet
         // element (a recycled virtual-list row is taken out of its parent first) leaves the box it last stood at.
         private static void RecordResting(VisualElement element, ReconcilerContext ctx)
         {
-            if (!ctx.ElementToLayoutId.TryGetValue(element, out var layoutId)) return;
-            if (!ctx.LayoutIdRegistry.TryGetValue(layoutId, out var entry)) return;
+            if (!ctx.Host.LayoutId.ElementToLayoutId.TryGetValue(element, out var layoutId)) return;
+            if (!ctx.Host.LayoutId.LayoutIdRegistry.TryGetValue(layoutId, out var entry)) return;
             if (!ReferenceEquals(entry.Element, element) || entry.Box != null) return;
             var box = ReadBox(element, ctx);
             if (box != null) SetEntry(ctx, layoutId, element, box.Value.Detached());
@@ -192,7 +192,7 @@ namespace Velvet
             List<VisualElement>? moved = null;
             for (var ancestor = ParentOf(element); ancestor != null; ancestor = ancestor.hierarchy.parent)
             {
-                if (ctx.LayoutIdPendingSettles.TryGetValue(ancestor, out var pending)
+                if (ctx.Host.LayoutId.LayoutIdPendingSettles.TryGetValue(ancestor, out var pending)
                     && IsFiniteRect(Layout(ancestor)) && Layout(ancestor) != pending.PatchedLayout)
                 {
                     (moved ??= new List<VisualElement>()).Add(ancestor);
@@ -210,8 +210,8 @@ namespace Velvet
         // (Given_ALayoutIdMotionThatLeftARemovedParent_When_ItsTweenStarts_Then_ItsIdNoLongerHoldsThatParent).
         private static void ForgetFallbackParent(VisualElement element, ReconcilerContext ctx)
         {
-            if (ctx.ElementToLayoutId.TryGetValue(element, out var layoutId)
-                && ctx.LayoutIdRegistry.TryGetValue(layoutId, out var entry)
+            if (ctx.Host.LayoutId.ElementToLayoutId.TryGetValue(element, out var layoutId)
+                && ctx.Host.LayoutId.LayoutIdRegistry.TryGetValue(layoutId, out var entry)
                 && ReferenceEquals(entry.Element, element) && entry.Box is { } box)
             {
                 SetEntry(ctx, layoutId, element, box.Detached());
@@ -249,12 +249,12 @@ namespace Velvet
             // crossfades with them where more than one holds the id and no ancestor is crossfading already
             // (setAnimationOrigin's shouldCrossfadeOpacity), and animates however little it moves, as Framer starts
             // a layout animation for a node resuming from another (resumeFrom) whether or not its layout changed.
-            var layoutId = ctx.ElementToLayoutId[element];
+            var layoutId = ctx.Host.LayoutId.ElementToLayoutId[element];
             var shared = !pending.ReadOffItself;
-            var crossfades = shared && ctx.LayoutIdMembers[layoutId].Count > 1 && !Crossfading(parent, ctx);
+            var crossfades = shared && ctx.Host.LayoutId.LayoutIdMembers[layoutId].Count > 1 && !Crossfading(parent, ctx);
             var moves = pending.Timing.Animates() && (shared || !ComputeDelta(from, layout, TransformOrigin(element)).IsEmpty);
 
-            ctx.LayoutIdProjections.TryGetValue(element, out var projection);
+            ctx.Host.LayoutId.LayoutIdProjections.TryGetValue(element, out var projection);
             if (!moves && projection == null && IsUnit(parentScale)) return;
             projection ??= CreateProjection(element, host, ctx);
             Share(projection, shared, crossfades, moves, fromBox.Look);
@@ -286,7 +286,7 @@ namespace Velvet
             // Where the element is drawn, which an inline value it was just given is not until a style pass has run: what a
             // projection that ended earlier in this render handed back, else the resolved style
             // (Given_AFollowerDrawnOverALead_When_TheLeadLeaves_Then_ItMovesFromItsOwnTransform).
-            ctx.LayoutIdRestored.Remove(element, out var restored);
+            ctx.Host.LayoutId.LayoutIdRestored.Remove(element, out var restored);
             var startTranslate = restored.Translate ?? slot.resolvedStyle.translate;
             var startScale = restored.Scale ?? AuthoredTransform.ResolvedScale(slot).value;
             // A running bounce or ping has its frame in the slot, and the frame is the loop's rather than the element's.
@@ -303,7 +303,7 @@ namespace Velvet
                 Boxed = !ReferenceEquals(slot, element),
             };
             LayoutIdLook.Settle(element, projection);
-            ctx.LayoutIdProjections[element] = projection;
+            ctx.Host.LayoutId.LayoutIdProjections[element] = projection;
             return projection;
         }
 
@@ -326,16 +326,16 @@ namespace Velvet
         private static void Project(VisualElement host, ReconcilerContext ctx)
         {
             var pass = ++s_pass;
-            foreach (var element in ctx.ElementToLayoutId.Keys)
+            foreach (var element in ctx.Host.LayoutId.ElementToLayoutId.Keys)
             {
-                if (!ctx.LayoutIdProjections.ContainsKey(element) && PanelHostContent.TreeOf(element) == host
+                if (!ctx.Host.LayoutId.LayoutIdProjections.ContainsKey(element) && PanelHostContent.TreeOf(element) == host
                     && IsFiniteRect(Layout(element))
                     && ParentOf(element) is { } parent && !IsUnit(ProjectedScale(parent, pass, ctx)))
                 {
                     CreateProjection(element, host, ctx);
                 }
             }
-            foreach (var entry in ctx.LayoutIdProjections)
+            foreach (var entry in ctx.Host.LayoutId.LayoutIdProjections)
             {
                 if (PanelHostContent.TreeOf(entry.Key) == host) Compute(entry.Key, entry.Value, pass, ctx);
             }
@@ -347,7 +347,7 @@ namespace Velvet
             var scale = Vector2.one;
             for (VisualElement? e = element; e != null; e = e.hierarchy.parent)
             {
-                if (ctx.LayoutIdProjections.TryGetValue(e, out var projection)) scale *= Compute(e, projection, pass, ctx);
+                if (ctx.Host.LayoutId.LayoutIdProjections.TryGetValue(e, out var projection)) scale *= Compute(e, projection, pass, ctx);
             }
             return scale;
         }
@@ -358,7 +358,7 @@ namespace Velvet
             var scale = Vector2.one;
             for (VisualElement? e = element; e != null; e = e.hierarchy.parent)
             {
-                if (ctx.LayoutIdProjections.TryGetValue(e, out var projection)) scale *= projection.Scale;
+                if (ctx.Host.LayoutId.LayoutIdProjections.TryGetValue(e, out var projection)) scale *= projection.Scale;
             }
             return scale;
         }
@@ -397,12 +397,12 @@ namespace Velvet
         // and 95% of the way, linearly; a lead alone under its id mixes from its previous holder's opacity to its own.
         private static LayoutIdFade? Fade(VisualElement element, LayoutIdProjection projection, ReconcilerContext ctx)
         {
-            var layoutId = ctx.ElementToLayoutId.GetValueOrDefault(element);
-            if (projection.Leader != null) return Behind(ctx.LayoutIdProjections.GetValueOrDefault(projection.Leader), layoutId, ctx);
+            var layoutId = ctx.Host.LayoutId.ElementToLayoutId.GetValueOrDefault(element);
+            if (projection.Leader != null) return Behind(ctx.Host.LayoutId.LayoutIdProjections.GetValueOrDefault(projection.Leader), layoutId, ctx);
             if (projection is { Shared: true, Moving: true, Held: { } held }) return new LayoutIdFade(held.Opacity, 0f, 1f);
             if (projection.Crossfade && projection.Moving) return new LayoutIdFade(0f, CrossfadeIn(CrossfadeProgress(projection)), 1f);
             if (projection is not { Shared: true, Moving: true, FromLook: { } look }) return null;
-            if (layoutId == null || ctx.LayoutIdMembers.GetValueOrDefault(layoutId)?.Count != 1) return null;
+            if (layoutId == null || ctx.Host.LayoutId.LayoutIdMembers.GetValueOrDefault(layoutId)?.Count != 1) return null;
             return new LayoutIdFade(PreviousOpacity(look, layoutId, ctx), CrossfadeProgress(projection), 1f);
         }
 
@@ -416,7 +416,7 @@ namespace Velvet
 
         // A Motion whose id a render has just taken away is still drawn by the pass that render runs, with none.
         private static float PreviousOpacity(LayoutIdLook look, string? layoutId, ReconcilerContext ctx) =>
-            layoutId != null && ctx.ElementToLayoutId.GetValueOrDefault(look.Source) == layoutId ? MotionOpacity.Own(look.Source) : look.Opacity;
+            layoutId != null && ctx.Host.LayoutId.ElementToLayoutId.GetValueOrDefault(look.Source) == layoutId ? MotionOpacity.Own(look.Source) : look.Opacity;
 
         // The slot is left alone until the projection first draws a fade, and handed back when it stops.
         private static void WriteOpacity(VisualElement element, LayoutIdProjection projection, LayoutIdFade? fade,
@@ -430,7 +430,7 @@ namespace Velvet
             else if (projection.WritesOpacity)
             {
                 projection.WritesOpacity = false;
-                MotionOpacity.End(element, ctx.StyleAnimationScheduler.Clock);
+                MotionOpacity.End(element, ctx.Host.Motion.StyleAnimationScheduler.Clock);
             }
         }
 
@@ -442,7 +442,7 @@ namespace Velvet
             Length[]? radii = null;
             if (projection.Leader != null)
             {
-                var leading = ctx.LayoutIdProjections.GetValueOrDefault(projection.Leader);
+                var leading = ctx.Host.LayoutId.LayoutIdProjections.GetValueOrDefault(projection.Leader);
                 rotate = LayoutIdLook.RotateOf(projection.Leader, leading, float.NaN);
                 radii = LayoutIdLook.RadiiOf(projection.Leader, leading, projection.LeadRadii);
                 RunOwnLook(element, projection);
@@ -511,7 +511,7 @@ namespace Velvet
         {
             for (var e = element; e != null; e = e.hierarchy.parent)
             {
-                if (IsCrossfading(ctx.LayoutIdProjections.GetValueOrDefault(e))) return true;
+                if (IsCrossfading(ctx.Host.LayoutId.LayoutIdProjections.GetValueOrDefault(e))) return true;
             }
             return false;
         }
@@ -713,10 +713,10 @@ namespace Velvet
 
         private static void EnsureFrame(VisualElement host, ReconcilerContext ctx)
         {
-            if (ctx.LayoutIdFrames.ContainsKey(host)) return;
-            var clock = ctx.StyleAnimationScheduler.Clock;
+            if (ctx.Host.LayoutId.LayoutIdFrames.ContainsKey(host)) return;
+            var clock = ctx.Host.Motion.StyleAnimationScheduler.Clock;
             var lastSec = clock.NowSec;
-            ctx.LayoutIdFrames[host] = host.schedule.Execute((TimerState ts) =>
+            ctx.Host.LayoutId.LayoutIdFrames[host] = host.schedule.Execute((TimerState ts) =>
             {
                 var dt = clock.StepSince(ref lastSec, ts);
                 if (dt <= 0f) return;
@@ -726,7 +726,7 @@ namespace Velvet
 
         private static void Frame(VisualElement host, float dt, ReconcilerContext ctx)
         {
-            foreach (var entry in ctx.LayoutIdProjections)
+            foreach (var entry in ctx.Host.LayoutId.LayoutIdProjections)
             {
                 var projection = entry.Value;
                 if (!projection.Moving || PanelHostContent.TreeOf(entry.Key) != host) continue;
@@ -740,7 +740,7 @@ namespace Velvet
             SettleLandings(ctx);
 
             var remaining = false;
-            foreach (var entry in ctx.LayoutIdProjections)
+            foreach (var entry in ctx.Host.LayoutId.LayoutIdProjections)
             {
                 var projection = entry.Value;
                 if (projection.Host != host) continue;
@@ -756,7 +756,7 @@ namespace Velvet
                 End(element, ctx);
             }
             s_ended.Clear();
-            if (!remaining && ctx.LayoutIdFrames.Remove(host, out var frame)) frame.Pause();
+            if (!remaining && ctx.Host.LayoutId.LayoutIdFrames.Remove(host, out var frame)) frame.Pause();
         }
 
         // A lead's shared tween ends when it lands, and hides the members drawn over it. Collected first, since
@@ -764,18 +764,18 @@ namespace Velvet
         private static void EndSharedTweens(ReconcilerContext ctx)
         {
             List<VisualElement>? landed = null;
-            foreach (var entry in ctx.LayoutIdProjections)
+            foreach (var entry in ctx.Host.LayoutId.LayoutIdProjections)
             {
                 if (entry.Value.Shared && !entry.Value.Moving) (landed ??= new List<VisualElement>()).Add(entry.Key);
             }
             foreach (var element in landed ?? s_none)
             {
-                if (!ctx.LayoutIdProjections.TryGetValue(element, out var projection)) continue;
+                if (!ctx.Host.LayoutId.LayoutIdProjections.TryGetValue(element, out var projection)) continue;
                 // MUTANT_SURVIVES(equivalent): left set, the flags bring this element here again on the next frame.
                 // There SyncFollows over an id whose lead is not moving leaves its other members hidden, and every
                 // other read of them asks for a tween moving.
                 projection.Shared = projection.Crossfade = false;
-                SyncFollows(ctx.ElementToLayoutId[element], ctx);
+                SyncFollows(ctx.Host.LayoutId.ElementToLayoutId[element], ctx);
             }
         }
 
@@ -783,12 +783,12 @@ namespace Velvet
         // it: the lead's frame runs until then.
         private static void SettleLandings(ReconcilerContext ctx)
         {
-            for (var i = ctx.LayoutIdLandings.Count - 1; i >= 0; i--)
+            for (var i = ctx.Host.LayoutId.LayoutIdLandings.Count - 1; i >= 0; i--)
             {
-                var landing = ctx.LayoutIdLandings[i];
-                var lead = ctx.LayoutIdRegistry.GetValueOrDefault(landing.LayoutId).Element;
+                var landing = ctx.Host.LayoutId.LayoutIdLandings[i];
+                var lead = ctx.Host.LayoutId.LayoutIdRegistry.GetValueOrDefault(landing.LayoutId).Element;
                 if (lead != null && IsMoving(lead, ctx)) continue;
-                ctx.LayoutIdLandings.RemoveAt(i);
+                ctx.Host.LayoutId.LayoutIdLandings.RemoveAt(i);
                 landing.Landed();
             }
         }
@@ -796,7 +796,7 @@ namespace Velvet
         // Hands the slots back to what held them before the projection, and the transition suspension with them.
         private static void End(VisualElement element, ReconcilerContext ctx)
         {
-            if (!ctx.LayoutIdProjections.Remove(element, out var projection)) return;
+            if (!ctx.Host.LayoutId.LayoutIdProjections.Remove(element, out var projection)) return;
             AdoptForeignWrites(element, projection);
             LayoutIdLook.Adopt(element, projection);
             // A translate or scale still carried is handed back as it lands, as the rotate is (LayoutIdLook.End).
@@ -824,14 +824,14 @@ namespace Velvet
             // The rotate is handed back by LayoutIdLook.End at once, or else drawn by its tail from the carry, which only takes
             // the slot after this render
             // (Given_AHolderThatTookTheLeadBackAtOnce_When_AnotherJoinsUnderAnotherParentInThatRender_Then_ItMixesFromItsOwnRotate).
-            var handed = LayoutIdLook.End(element, projection, ctx.StyleAnimationScheduler.Clock);
+            var handed = LayoutIdLook.End(element, projection, ctx.Host.Motion.StyleAnimationScheduler.Clock);
             if (projection.WritesRotate)
             {
                 restored.Rotate = handed ? LayoutIdLook.DeclaredRotate(element, projection).angle.ToDegrees() : projection.RotateCarry.Value;
             }
             if ((ctx.CurrentPass != null || ChildListWrites.IsApplying) && (restored.Translate != null || restored.Scale != null || restored.Rotate != null))
             {
-                ctx.LayoutIdRestored[element] = restored;
+                ctx.Host.LayoutId.LayoutIdRestored[element] = restored;
             }
         }
 
@@ -855,7 +855,7 @@ namespace Velvet
         }
 
         private static bool IsMoving(VisualElement element, ReconcilerContext ctx) =>
-            ctx.LayoutIdProjections.TryGetValue(element, out var projection) && projection.Moving;
+            ctx.Host.LayoutId.LayoutIdProjections.TryGetValue(element, out var projection) && projection.Moving;
 
         // The box the element is drawn at while its layout is the given one.
         private static bool TryReadBox(VisualElement element, Rect layout, ReconcilerContext ctx, out LayoutIdBox box) =>
@@ -868,7 +868,7 @@ namespace Velvet
             box = default;
             if (ParentOf(element) is not { } parent || !IsFiniteRect(layout)) return false;
             var parentScale = AncestorScale(parent, ctx);
-            var drawn = ctx.LayoutIdProjections.TryGetValue(element, out var projection) ? Drawn(projection, layout, parentScale) : layout;
+            var drawn = ctx.Host.LayoutId.LayoutIdProjections.TryGetValue(element, out var projection) ? Drawn(projection, layout, parentScale) : layout;
             var world = parent.worldTransform;
             box = new LayoutIdBox(parent, drawn, world.MultiplyPoint3x4(drawn.center), drawn.size * AxisLengths(world), parentScale,
                 readLook ? LayoutIdLook.Read(element, projection, RestoredRotate(element, ctx)) : null);
@@ -876,11 +876,11 @@ namespace Velvet
         }
 
         private static float RestoredRotate(VisualElement element, ReconcilerContext ctx) =>
-            ctx.LayoutIdRestored.TryGetValue(element, out var restored) && restored.Rotate is { } rotate ? rotate : float.NaN;
+            ctx.Host.LayoutId.LayoutIdRestored.TryGetValue(element, out var restored) && restored.Rotate is { } rotate ? rotate : float.NaN;
 
         private static void CancelPendingSettle(VisualElement element, ReconcilerContext ctx)
         {
-            if (ctx.LayoutIdPendingSettles.Remove(element, out var pending))
+            if (ctx.Host.LayoutId.LayoutIdPendingSettles.Remove(element, out var pending))
             {
                 var target = pending.Target ?? element;
                 target.UnregisterCallback(pending.Callback);
@@ -892,8 +892,8 @@ namespace Velvet
         // play this element's tween.
         internal static void CancelForTeardown(VisualElement element, ReconcilerContext ctx)
         {
-            if (ctx.ElementToLayoutId.TryGetValue(element, out var layoutId)) RemoveMember(element, layoutId, ctx);
-            if (ctx.LayoutIdProjections.Remove(element, out var projection)) LayoutIdPicking.Restore(projection);
+            if (ctx.Host.LayoutId.ElementToLayoutId.TryGetValue(element, out var layoutId)) RemoveMember(element, layoutId, ctx);
+            if (ctx.Host.LayoutId.LayoutIdProjections.Remove(element, out var projection)) LayoutIdPicking.Restore(projection);
             LayoutIdPicking.Release(element, ctx);
             MotionOpacity.Forget(element);
             LayoutIdLook.Forget(element);
@@ -907,12 +907,12 @@ namespace Velvet
         // registration to start from, since the new box has no layout until the next pass.
         internal static void BeforeReseat(VisualElement element, ReconcilerContext ctx)
         {
-            if (!ctx.ElementToLayoutId.TryGetValue(element, out var layoutId)) return;
+            if (!ctx.Host.LayoutId.ElementToLayoutId.TryGetValue(element, out var layoutId)) return;
             // Read before the projection ends, so a tween running now hands on the box it is drawn at.
             var box = ReadBox(element, ctx);
             CancelPendingSettle(element, ctx);
             End(element, ctx);
-            if (!ctx.LayoutIdRegistry.TryGetValue(layoutId, out var entry)) return;
+            if (!ctx.Host.LayoutId.LayoutIdRegistry.TryGetValue(layoutId, out var entry)) return;
             if (!ReferenceEquals(entry.Element, element)) return;
             if (box != null) SetEntry(ctx, layoutId, element, box);
         }
@@ -926,8 +926,8 @@ namespace Velvet
         // holding it, shown again, and its tween and its wait end.
         internal static void Forget(VisualElement element, ReconcilerContext ctx)
         {
-            ctx.LayoutIdsHidden.Remove(element);
-            if (!ctx.ElementToLayoutId.Remove(element, out var layoutId)) return;
+            ctx.Host.LayoutId.LayoutIdsHidden.Remove(element);
+            if (!ctx.Host.LayoutId.ElementToLayoutId.Remove(element, out var layoutId)) return;
             BundledClassTransform.Forget(element);
             RemoveMember(element, layoutId, ctx);
             Unfollow(element, ctx);
@@ -938,15 +938,15 @@ namespace Velvet
         // Framer Motion unmounts a Motion a V.Activity hides from its id's stack and mounts it there again as it is shown.
         internal static void Hide(VisualElement element, ReconcilerContext ctx)
         {
-            if (!ctx.ElementToLayoutId.TryGetValue(element, out var layoutId)) return;
+            if (!ctx.Host.LayoutId.ElementToLayoutId.TryGetValue(element, out var layoutId)) return;
             Forget(element, ctx);
-            ctx.LayoutIdsHidden[element] = layoutId;
+            ctx.Host.LayoutId.LayoutIdsHidden[element] = layoutId;
         }
 
         internal static void Show(VisualElement element, ReconcilerContext ctx)
         {
-            if (!ctx.LayoutIdsHidden.TryGetValue(element, out var layoutId)) return;
-            OnPatched(element, layoutId, ctx.LayoutIdTimings[element], ctx);
+            if (!ctx.Host.LayoutId.LayoutIdsHidden.TryGetValue(element, out var layoutId)) return;
+            OnPatched(element, layoutId, ctx.Host.LayoutId.LayoutIdTimings[element], ctx);
         }
 
         // Called from GeneralPathReconciler as a V.AnimatePresence child starts its exit. For each layoutId Motion in
@@ -959,17 +959,17 @@ namespace Velvet
             var moving = 0;
             foreach (var element in RegisteredWithin(root, ctx))
             {
-                ctx.LayoutIdExiting[element] = root;
-                var layoutId = ctx.ElementToLayoutId[element];
-                var members = ctx.LayoutIdMembers[layoutId];
+                ctx.Host.LayoutId.LayoutIdExiting[element] = root;
+                var layoutId = ctx.Host.LayoutId.ElementToLayoutId[element];
+                var members = ctx.Host.LayoutId.LayoutIdMembers[layoutId];
                 for (var i = members.IndexOf(element) - 1; i >= 0; i--)
                 {
-                    if (ctx.LayoutIdExiting.ContainsKey(members[i])) continue;
+                    if (ctx.Host.LayoutId.LayoutIdExiting.ContainsKey(members[i])) continue;
                     Resume(members[i], layoutId, ctx);
-                    var lead = ctx.LayoutIdRegistry[layoutId].Element!;
+                    var lead = ctx.Host.LayoutId.LayoutIdRegistry[layoutId].Element!;
                     if (IsMoving(lead, ctx))
                     {
-                        ctx.LayoutIdLandings.Add(new LayoutIdLanding(root, layoutId, landed));
+                        ctx.Host.LayoutId.LayoutIdLandings.Add(new LayoutIdLanding(root, layoutId, landed));
                         moving++;
                     }
                     break;
@@ -983,10 +983,10 @@ namespace Velvet
         // the landings the cancelled exit waited on are dropped, so that none settles an exit started later.
         internal static void Present(VisualElement root, ReconcilerContext ctx)
         {
-            ctx.LayoutIdLandings.RemoveAll(landing => ReferenceEquals(landing.Root, root));
+            ctx.Host.LayoutId.LayoutIdLandings.RemoveAll(landing => ReferenceEquals(landing.Root, root));
             foreach (var element in RegisteredWithin(root, ctx))
             {
-                if (ctx.LayoutIdExiting.Remove(element)) Resume(element, ctx.ElementToLayoutId[element], ctx);
+                if (ctx.Host.LayoutId.LayoutIdExiting.Remove(element)) Resume(element, ctx.Host.LayoutId.ElementToLayoutId[element], ctx);
             }
         }
 
@@ -1001,7 +1001,7 @@ namespace Velvet
 
         private static void CollectRegistered(VisualElement element, List<VisualElement> into, ReconcilerContext ctx)
         {
-            if (ctx.ElementToLayoutId.ContainsKey(element)) into.Add(element);
+            if (ctx.Host.LayoutId.ElementToLayoutId.ContainsKey(element)) into.Add(element);
             for (var i = 0; i < element.hierarchy.childCount; i++)
             {
                 CollectRegistered(element.hierarchy[i], into, ctx);
@@ -1017,10 +1017,10 @@ namespace Velvet
         // in this render or a later one, as Framer's stack keeps the snapshot of its last lead.
         private static void RemoveMember(VisualElement element, string layoutId, ReconcilerContext ctx)
         {
-            var members = ctx.LayoutIdMembers[layoutId];
+            var members = ctx.Host.LayoutId.LayoutIdMembers[layoutId];
             members.Remove(element);
-            if (members.Count == 0) ctx.LayoutIdMembers.Remove(layoutId);
-            var current = ctx.LayoutIdRegistry[layoutId];
+            if (members.Count == 0) ctx.Host.LayoutId.LayoutIdMembers.Remove(layoutId);
+            var current = ctx.Host.LayoutId.LayoutIdRegistry[layoutId];
             if (!ReferenceEquals(current.Element, element)) return;
 
             var box = (ReadBox(element, ctx) ?? current.Box)?.Released();
@@ -1052,13 +1052,13 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): Start's own guard ends a member not laid out in a panel, as this does.
                 if (element.panel != null && IsFiniteRect(Layout(element)))
                 {
-                    Start(element, new LayoutIdPendingSettle(box, Layout(element), ctx.LayoutIdTimings[element]), ctx);
+                    Start(element, new LayoutIdPendingSettle(box, Layout(element), ctx.Host.LayoutId.LayoutIdTimings[element]), ctx);
                     // Its patch earlier in this render may have moved it, and the layout that shows the move comes after
                     // the next frame's pass
                     // (Given_TwoLiveLayoutIdMotionsAtOneBox_When_TheLeadLeavesAndTheOtherMovesInOneRender_Then_TheOtherTweens).
-                    if (!ctx.LayoutIdPendingSettles.ContainsKey(element))
+                    if (!ctx.Host.LayoutId.LayoutIdPendingSettles.ContainsKey(element))
                     {
-                        Wait(element, new LayoutIdPendingSettle(null, Layout(element), ctx.LayoutIdTimings[element]), ctx);
+                        Wait(element, new LayoutIdPendingSettle(null, Layout(element), ctx.Host.LayoutId.LayoutIdTimings[element]), ctx);
                     }
                 }
             }
@@ -1071,7 +1071,7 @@ namespace Velvet
         private static void Resume(VisualElement element, string layoutId, ReconcilerContext ctx)
         {
             // A live member holds the id, so the id has a live lead.
-            var lead = ctx.LayoutIdRegistry[layoutId].Element!;
+            var lead = ctx.Host.LayoutId.LayoutIdRegistry[layoutId].Element!;
             if (!ReferenceEquals(lead, element)) Resume(element, layoutId, ReadBox(lead, ctx), ctx);
         }
 
@@ -1081,9 +1081,9 @@ namespace Velvet
         // LayoutIdRegistry names.
         private static void SyncFollows(string layoutId, ReconcilerContext ctx)
         {
-            if (!ctx.LayoutIdMembers.TryGetValue(layoutId, out var members)) return;
-            var lead = ctx.LayoutIdRegistry[layoutId].Element;
-            var leading = lead != null ? ctx.LayoutIdProjections.GetValueOrDefault(lead) : null;
+            if (!ctx.Host.LayoutId.LayoutIdMembers.TryGetValue(layoutId, out var members)) return;
+            var lead = ctx.Host.LayoutId.LayoutIdRegistry[layoutId].Element;
+            var leading = lead != null ? ctx.Host.LayoutId.LayoutIdProjections.GetValueOrDefault(lead) : null;
             // A member on another panel than the lead, or on none, has no box of the lead's to be drawn over.
             var fadeHost = leading is { Shared: true, Moving: true } ? leading.Host : s_nowhere;
             foreach (var member in members)
@@ -1093,15 +1093,15 @@ namespace Velvet
                 CancelPendingSettle(member, ctx);
                 if (ReferenceEquals(PanelHostContent.TreeOf(member), fadeHost))
                 {
-                    member.style.visibility = ctx.LayoutIdFollows[member];
-                    var projection = ctx.LayoutIdProjections.GetValueOrDefault(member) ?? CreateProjection(member, fadeHost, ctx);
+                    member.style.visibility = ctx.Host.LayoutId.LayoutIdFollows[member];
+                    var projection = ctx.Host.LayoutId.LayoutIdProjections.GetValueOrDefault(member) ?? CreateProjection(member, fadeHost, ctx);
                     projection.Leader = lead;
                     projection.Moving = false;
                 }
                 else
                 {
                     // Its own tween, if one is running, carries on out of sight.
-                    if (ctx.LayoutIdProjections.GetValueOrDefault(member)?.Leader != null) End(member, ctx);
+                    if (ctx.Host.LayoutId.LayoutIdProjections.GetValueOrDefault(member)?.Leader != null) End(member, ctx);
                     member.style.visibility = Visibility.Hidden;
                 }
             }
@@ -1111,18 +1111,18 @@ namespace Velvet
         // and suspending a transition that would carry its visibility across frames.
         private static void Follow(VisualElement element, ReconcilerContext ctx)
         {
-            if (ctx.LayoutIdFollows.ContainsKey(element)) return;
-            ctx.LayoutIdFollows[element] = element.style.visibility;
+            if (ctx.Host.LayoutId.LayoutIdFollows.ContainsKey(element)) return;
+            ctx.Host.LayoutId.LayoutIdFollows[element] = element.style.visibility;
             MotionNativeTransitionGuard.NarrowIfIntercepted(element, s_followOwner, MotionTransitionSlots.Visibility);
         }
 
         private static void Unfollow(VisualElement element, ReconcilerContext ctx)
         {
-            if (!ctx.LayoutIdFollows.Remove(element, out var visibility)) return;
+            if (!ctx.Host.LayoutId.LayoutIdFollows.Remove(element, out var visibility)) return;
             // Taken out of a list a variant swap wrote since Follow, whose `all` would carry the write below
             // (Given_AClosingModalWithATitle_When_ItComesBackMidExit_Then_ItsTitleDoesNotFadeAgain).
             MotionNativeTransitionGuard.ExcludeFromHeldList(element, s_visibility);
-            if (ctx.LayoutIdProjections.GetValueOrDefault(element)?.Leader != null) End(element, ctx);
+            if (ctx.Host.LayoutId.LayoutIdProjections.GetValueOrDefault(element)?.Leader != null) End(element, ctx);
             element.style.visibility = visibility;
             MotionNativeTransitionGuard.Release(element, s_followOwner);
         }
@@ -1130,11 +1130,11 @@ namespace Velvet
         // Called from FiberElementCleaner as it returns an element to the pool.
         internal static void ForgetParent(VisualElement parent, ReconcilerContext ctx)
         {
-            if (!ctx.LayoutIdBoxParents.Remove(parent, out var ids)) return;
+            if (!ctx.Host.LayoutId.LayoutIdBoxParents.Remove(parent, out var ids)) return;
             foreach (var layoutId in ids)
             {
-                var entry = ctx.LayoutIdRegistry[layoutId];
-                ctx.LayoutIdRegistry[layoutId] = (entry.Element, entry.Box!.Value.Detached());
+                var entry = ctx.Host.LayoutId.LayoutIdRegistry[layoutId];
+                ctx.Host.LayoutId.LayoutIdRegistry[layoutId] = (entry.Element, entry.Box!.Value.Detached());
             }
         }
 
@@ -1146,44 +1146,44 @@ namespace Velvet
         private static void SetEntry(ReconcilerContext ctx, string layoutId, VisualElement? element, LayoutIdBox? box)
         {
             DropIndex(ctx, layoutId);
-            ctx.LayoutIdRegistry[layoutId] = (element, box);
+            ctx.Host.LayoutId.LayoutIdRegistry[layoutId] = (element, box);
             if (box?.Parent is { } parent)
             {
-                if (!ctx.LayoutIdBoxParents.TryGetValue(parent, out var ids))
+                if (!ctx.Host.LayoutId.LayoutIdBoxParents.TryGetValue(parent, out var ids))
                 {
-                    ctx.LayoutIdBoxParents[parent] = ids = new HashSet<string>();
+                    ctx.Host.LayoutId.LayoutIdBoxParents[parent] = ids = new HashSet<string>();
                 }
                 ids.Add(layoutId);
             }
             if (element != null) return;
-            ctx.LayoutIdSnapshotOrder.Enqueue(layoutId);
-            while (ctx.LayoutIdSnapshotOrder.Count > MaxSnapshots)
+            ctx.Host.LayoutId.LayoutIdSnapshotOrder.Enqueue(layoutId);
+            while (ctx.Host.LayoutId.LayoutIdSnapshotOrder.Count > MaxSnapshots)
             {
-                var oldest = ctx.LayoutIdSnapshotOrder.Dequeue();
-                if (ctx.LayoutIdRegistry.TryGetValue(oldest, out var held) && held.Element == null) RemoveEntry(ctx, oldest);
+                var oldest = ctx.Host.LayoutId.LayoutIdSnapshotOrder.Dequeue();
+                if (ctx.Host.LayoutId.LayoutIdRegistry.TryGetValue(oldest, out var held) && held.Element == null) RemoveEntry(ctx, oldest);
             }
         }
 
         private static void RemoveEntry(ReconcilerContext ctx, string layoutId)
         {
             DropIndex(ctx, layoutId);
-            ctx.LayoutIdRegistry.Remove(layoutId);
+            ctx.Host.LayoutId.LayoutIdRegistry.Remove(layoutId);
         }
 
         private static void DropIndex(ReconcilerContext ctx, string layoutId)
         {
-            if (!ctx.LayoutIdRegistry.TryGetValue(layoutId, out var entry) || entry.Box?.Parent is not { } parent) return;
-            if (!ctx.LayoutIdBoxParents.TryGetValue(parent, out var ids)) return;
+            if (!ctx.Host.LayoutId.LayoutIdRegistry.TryGetValue(layoutId, out var entry) || entry.Box?.Parent is not { } parent) return;
+            if (!ctx.Host.LayoutId.LayoutIdBoxParents.TryGetValue(parent, out var ids)) return;
             ids.Remove(layoutId);
-            if (ids.Count == 0) ctx.LayoutIdBoxParents.Remove(parent);
+            if (ids.Count == 0) ctx.Host.LayoutId.LayoutIdBoxParents.Remove(parent);
         }
 
         // Called where a render ends: the commit of a wave (FiberWave), whose passes are one render, and the
         // boundary of a top-level pass outside a wave.
         internal static void EndRender(ReconcilerContext ctx)
         {
-            ctx.LayoutIdRestored.Clear();
-            foreach (var projection in ctx.LayoutIdProjections.Values)
+            ctx.Host.LayoutId.LayoutIdRestored.Clear();
+            foreach (var projection in ctx.Host.LayoutId.LayoutIdProjections.Values)
             {
                 projection.RestoredRotate = float.NaN;
             }
@@ -1248,12 +1248,12 @@ namespace Velvet
         public LayoutIdMotionScope(ReconcilerContext ctx, bool holdsId)
         {
             (_ctx, _holdsId) = (ctx, holdsId);
-            if (holdsId) ctx.LayoutIdMotionDepth++;
+            if (holdsId) ctx.Host.LayoutId.LayoutIdMotionDepth++;
         }
 
         public void Dispose()
         {
-            if (_holdsId) _ctx.LayoutIdMotionDepth--;
+            if (_holdsId) _ctx.Host.LayoutId.LayoutIdMotionDepth--;
         }
     }
 

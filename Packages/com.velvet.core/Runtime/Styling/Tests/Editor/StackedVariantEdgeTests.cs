@@ -307,11 +307,11 @@ namespace Velvet.Tests
                 for (var i = 0; i < 3; i++)
                 {
                     using (var over = PointerOverEvent.GetPooled()) leaf.SimulateEvent(over);
-                    built.UnionWith(context.StackedVariantManipulators.Values);
+                    built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
                     using (var leave = PointerOutEvent.GetPooled()) leaf.SimulateEvent(leave);
                 }
                 using (var over = PointerOverEvent.GetPooled()) leaf.SimulateEvent(over);
-                built.UnionWith(context.StackedVariantManipulators.Values);
+                built.UnionWith(context.Host.StackedVariants.StackedVariantManipulators.Values);
 
                 // Assert
                 Assert.That(built.Count(manipulator => manipulator.target == leaf), Is.EqualTo(2));
@@ -329,7 +329,7 @@ namespace Velvet.Tests
                 var context = _mounted.Root.Reconciler.Context;
                 using (var over = PointerOverEvent.GetPooled()) leaf.SimulateEvent(over);
                 using (var focus = FocusEvent.GetPooled()) leaf.SimulateEvent(focus);
-                var built = new List<StyleStackedVariantManipulator>(context.StackedVariantManipulators.Values);
+                var built = new List<StyleStackedVariantManipulator>(context.Host.StackedVariants.StackedVariantManipulators.Values);
 
                 // Act
                 _mounted.Dispose();

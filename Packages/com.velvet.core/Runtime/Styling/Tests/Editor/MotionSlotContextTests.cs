@@ -1079,18 +1079,18 @@ namespace Velvet.Tests
                 onEnterComplete: () =>
                 {
                     instantEnters++;
-                    enterTargetMatched = ReferenceEquals(ctx.MotionNodes.GetValueOrDefault(element), reentry)
+                    enterTargetMatched = ReferenceEquals(ctx.Host.Motion.MotionNodes.GetValueOrDefault(element), reentry)
                         && presence.MotionElements.GetValueOrDefault("entry") == element.AsInstance()
                         && ReferenceEquals(parent.hierarchy[0], element);
-                    ctx.MotionHeldInline.TryGetValue(element, out enterHold);
-                    enterSwapPending = enterHold != null && ctx.StyleAnimationScheduler.IsSwapPending(element, enterHold.Release);
+                    ctx.Host.Motion.MotionHeldInline.TryGetValue(element, out enterHold);
+                    enterSwapPending = enterHold != null && ctx.Host.Motion.StyleAnimationScheduler.IsSwapPending(element, enterHold.Release);
                     enterInline = element.style.translate.value.x.value;
                 });
             store.Set(2);
             _mounted.FlushStateForTest();
             var holdTargetsInitial = enterHold != null && enterHold.Target.Contains("translate-x-[40px]");
-            var retainedHold = enterHold != null && ReferenceEquals(ctx.MotionHeldInline.GetValueOrDefault(element), enterHold);
-            var swapPending = enterHold != null && ctx.StyleAnimationScheduler.IsSwapPending(element, enterHold.Release);
+            var retainedHold = enterHold != null && ReferenceEquals(ctx.Host.Motion.MotionHeldInline.GetValueOrDefault(element), enterHold);
+            var swapPending = enterHold != null && ctx.Host.Motion.StyleAnimationScheduler.IsSwapPending(element, enterHold.Release);
 
             // Assert
             Assert.That((completedGhost, attachedGhost, memoBefore, enterTargetMatched,
@@ -1567,7 +1567,7 @@ namespace Velvet.Tests
             bool NativeHeightRunning() => heightId != null && nativeMethod?.Invoke(owner, new[] { heightId }) is true;
             var nativeWidthBefore = ProbeNativeRunning(owner, ArbitraryProperty.Width);
             var nativeHeightBefore = NativeHeightRunning();
-            var scheduler = _mounted.Root.Reconciler.Context.StyleAnimationScheduler;
+            var scheduler = _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler;
 
             // Act
             Play(scheduler, element, type, false, new string[0], new[] { "w-[100px]" });
@@ -1621,7 +1621,7 @@ namespace Velvet.Tests
         private bool UnrelatedHeightChannel(VisualElement element, string phase)
         {
             if (phase != "unrelated") return false;
-            var scheduler = _mounted.Root.Reconciler.Context.StyleAnimationScheduler;
+            var scheduler = _mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler;
             var entries = (System.Collections.IDictionary)typeof(StyleAnimationScheduler)
                 .GetField("_pendingEnters", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .GetValue(scheduler);

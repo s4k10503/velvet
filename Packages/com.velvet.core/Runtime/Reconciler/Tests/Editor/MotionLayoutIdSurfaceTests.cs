@@ -86,7 +86,7 @@ namespace Velvet.Tests
             _mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.LayoutIdMembers.ContainsKey("shared-box"), Is.False);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdMembers.ContainsKey("shared-box"), Is.False);
         }
 
         // A holder torn down outside a render, as a recycled virtual-list row is, leaves its box and no entry naming it.
@@ -261,7 +261,7 @@ namespace Velvet.Tests
             _mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.LayoutIdRegistry.Count, Is.EqualTo(256));
+            Assert.That(_mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdRegistry.Count, Is.EqualTo(256));
         }
 
         [Test]
@@ -280,7 +280,7 @@ namespace Velvet.Tests
             shared.RemoveFromHierarchy();
 
             // Assert
-            ctx.LayoutIdRegistry.TryGetValue("shared-box", out var entry);
+            ctx.Host.LayoutId.LayoutIdRegistry.TryGetValue("shared-box", out var entry);
             Assert.That((entry.Element, entry.Box.HasValue), Is.EqualTo(((VisualElement)null, true)));
         }
 
@@ -312,7 +312,7 @@ namespace Velvet.Tests
             controller.UpdateVisibleRange(scrollY: 50f, viewportHeight: 100f);
 
             // Assert
-            Assert.That(_reconciler.Context.ElementToLayoutId.TryGetValue(row, out var id) ? id : null, Is.EqualTo("sel"));
+            Assert.That(_reconciler.Context.Host.LayoutId.ElementToLayoutId.TryGetValue(row, out var id) ? id : null, Is.EqualTo("sel"));
         }
 
         private static float TranslateX(VisualElement element) =>
@@ -363,7 +363,7 @@ namespace Velvet.Tests
             AdvancePast(3f);
 
             // Assert
-            Assert.That(_mounted.Root.Reconciler.Context.LayoutIdFrames, Is.Empty);
+            Assert.That(_mounted.Root.Reconciler.Context.Host.LayoutId.LayoutIdFrames, Is.Empty);
         }
     }
 }

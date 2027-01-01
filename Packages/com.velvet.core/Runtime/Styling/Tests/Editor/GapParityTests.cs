@@ -91,19 +91,19 @@ namespace Velvet.Tests
         {
             var ctxField = typeof(Reconciler).GetField("_ctx", BindingFlags.NonPublic | BindingFlags.Instance);
             Assert.That(ctxField, Is.Not.Null, "_ctx field not found");
-            var ctx = ctxField.GetValue(reconciler);
-            var prop = ctx.GetType().GetProperty("GapManipulators");
+            var styling = ((ReconcilerContext)ctxField.GetValue(reconciler)).Host.Styling;
+            var prop = styling.GetType().GetProperty("GapManipulators");
             Assert.That(prop, Is.Not.Null, "GapManipulators property not found");
-            var dict = prop.GetValue(ctx) as System.Collections.IDictionary;
+            var dict = prop.GetValue(styling) as System.Collections.IDictionary;
             return dict?.Count ?? 0;
         }
 
         private static StyleGapManipulator GetGapManipulator(Reconciler reconciler, VisualElement element)
         {
             var ctxField = typeof(Reconciler).GetField("_ctx", BindingFlags.NonPublic | BindingFlags.Instance);
-            var ctx = ctxField.GetValue(reconciler);
-            var prop = ctx.GetType().GetProperty("GapManipulators");
-            var dict = (IDictionary)prop.GetValue(ctx);
+            var styling = ((ReconcilerContext)ctxField.GetValue(reconciler)).Host.Styling;
+            var prop = styling.GetType().GetProperty("GapManipulators");
+            var dict = (IDictionary)prop.GetValue(styling);
             return dict.Contains(element) ? (StyleGapManipulator)dict[element] : null;
         }
 
@@ -645,7 +645,7 @@ namespace Velvet.Tests
             var container = Container(scope.Root);
 
             // Act — re-apply the row now that the overlay is in place.
-            scope.Reconciler.Context.GapManipulators[container].Apply();
+            scope.Reconciler.Context.Host.Styling.GapManipulators[container].Apply();
 
             // Assert — the overlay's presence and the second child's margin ride along, so a row whose ring
             // never landed or whose space never ran cannot pass.

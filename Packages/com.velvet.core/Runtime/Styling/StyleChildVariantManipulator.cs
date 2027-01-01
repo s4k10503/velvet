@@ -13,7 +13,7 @@ namespace Velvet
     // ANDed with the child's own hover / theme state, torn down with the child by the element cleaner.
     //
     // Lifecycle mirrors StyleGapManipulator / StyleDivideManipulator: the reconciler attaches one per
-    // container carrying a [&>*]: token, keeps it in ReconcilerContext.ChildVariantManipulators, and removes
+    // container carrying a [&>*]: token, keeps it in StylingState.ChildVariantManipulators, and removes
     // it on cleanup / dispose. UnregisterCallbacksFromTarget clears what it still owns and still tracks —
     // StylingState.ChildVariantOwners decides the first, and a child that went out of flow after being
     // written to leaves the second, so it keeps the payload. Re-application has the same three sources as gap / divide: the

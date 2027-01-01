@@ -84,7 +84,7 @@ namespace Velvet.Tests
         // completion schedules.
         private void RunUntilExitCompletes(MountedTree mounted, VisualElement element)
         {
-            var scheduler = mounted.Root.Reconciler.Context.StyleAnimationScheduler;
+            var scheduler = mounted.Root.Reconciler.Context.Host.Motion.StyleAnimationScheduler;
             for (var i = 0; i < 100 && scheduler.IsExiting(element); i++) Tick();
         }
 

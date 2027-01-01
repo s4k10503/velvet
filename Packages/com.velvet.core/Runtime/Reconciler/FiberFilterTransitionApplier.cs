@@ -21,7 +21,7 @@ namespace Velvet
         internal void ApplyFilterTransitionOnCreate(VisualElement element, string[] classNames)
         {
             // Whatever its classes, since a tween starts wherever the resolved lists run filter, not only under this one.
-            MotionClock.Record(element, _ctx.StyleAnimationScheduler.Clock);
+            MotionClock.Record(element, _ctx.Host.Motion.StyleAnimationScheduler.Clock);
             if (!HasFilterTransitionClass(classNames))
             {
                 return;

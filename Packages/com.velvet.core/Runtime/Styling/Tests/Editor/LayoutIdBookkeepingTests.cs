@@ -40,13 +40,13 @@ namespace Velvet.Tests
             _mounted = V.Mount(root, Card());
             var card = root.Q<VisualElement>("card");
             var ctx = _mounted.Root.Reconciler.Context;
-            var waited = ctx.LayoutIdPendingSettles.ContainsKey(card);
+            var waited = ctx.Host.LayoutId.LayoutIdPendingSettles.ContainsKey(card);
 
             // Act
             _mounted.Root.Reconciler.Reconcile(root, new VNode[] { Card() }, new VNode[] { V.Div() });
 
             // Assert — null where no wait was ever made, which false never equals.
-            Assert.That(waited ? ctx.LayoutIdPendingSettles.ContainsKey(card) : (bool?)null, Is.EqualTo(false));
+            Assert.That(waited ? ctx.Host.LayoutId.LayoutIdPendingSettles.ContainsKey(card) : (bool?)null, Is.EqualTo(false));
         }
 
         // GREEN_ON_BASE(characterization): the base cancels a layoutId Motion's wait when its box is reseated.
@@ -58,13 +58,13 @@ namespace Velvet.Tests
             _mounted = V.Mount(root, Card());
             var card = root.Q<VisualElement>("card");
             var ctx = _mounted.Root.Reconciler.Context;
-            var waited = ctx.LayoutIdPendingSettles.ContainsKey(card);
+            var waited = ctx.Host.LayoutId.LayoutIdPendingSettles.ContainsKey(card);
 
             // Act
             MotionLayoutIdDriver.BeforeReseat(card, ctx);
 
             // Assert — null where no wait was ever made, which false never equals.
-            Assert.That(waited ? ctx.LayoutIdPendingSettles.ContainsKey(card) : (bool?)null, Is.EqualTo(false));
+            Assert.That(waited ? ctx.Host.LayoutId.LayoutIdPendingSettles.ContainsKey(card) : (bool?)null, Is.EqualTo(false));
         }
 
         // GREEN_ON_BASE(characterization): the base unregisters a cancelled wait from the box it was registered on.
@@ -76,16 +76,16 @@ namespace Velvet.Tests
             _mounted = V.Mount(root, Card());
             var card = root.Q<VisualElement>("card");
             var ctx = _mounted.Root.Reconciler.Context;
-            var waitedOnItself = ctx.LayoutIdPendingSettles.TryGetValue(card, out var first) && ReferenceEquals(first.Target, card);
+            var waitedOnItself = ctx.Host.LayoutId.LayoutIdPendingSettles.TryGetValue(card, out var first) && ReferenceEquals(first.Target, card);
             MotionLayoutIdDriver.BeforeReseat(card, ctx);
             var newBox = new VisualElement();
-            var next = new LayoutIdPendingSettle(null, new Rect(float.NaN, float.NaN, float.NaN, float.NaN), ctx.LayoutIdTimings[card])
+            var next = new LayoutIdPendingSettle(null, new Rect(float.NaN, float.NaN, float.NaN, float.NaN), ctx.Host.LayoutId.LayoutIdTimings[card])
             {
                 Target = newBox,
             };
             next.Callback = _ => { };
             newBox.RegisterCallback(next.Callback);
-            ctx.LayoutIdPendingSettles[card] = next;
+            ctx.Host.LayoutId.LayoutIdPendingSettles[card] = next;
 
             // Act
             using (var changed = GeometryChangedEvent.GetPooled(Rect.zero, new Rect(0f, 0f, 40f, 40f)))
@@ -94,7 +94,7 @@ namespace Velvet.Tests
             }
 
             // Assert — null where the first wait was not registered on the card itself, which true never equals.
-            Assert.That(waitedOnItself ? ctx.LayoutIdPendingSettles.TryGetValue(card, out var standing) && ReferenceEquals(standing, next) : (bool?)null,
+            Assert.That(waitedOnItself ? ctx.Host.LayoutId.LayoutIdPendingSettles.TryGetValue(card, out var standing) && ReferenceEquals(standing, next) : (bool?)null,
                 Is.True);
         }
 
@@ -113,7 +113,7 @@ namespace Velvet.Tests
             MotionLayoutIdDriver.ForgetParent(first, ctx);
 
             // Assert
-            Assert.That(ctx.LayoutIdRegistry["card"].Box?.Parent, Is.SameAs(second));
+            Assert.That(ctx.Host.LayoutId.LayoutIdRegistry["card"].Box?.Parent, Is.SameAs(second));
         }
     }
 }

@@ -67,9 +67,9 @@ namespace Velvet
         private void Configure(VisualElement element, string[] hoverClasses, string[] tapClasses, string[] focusClasses,
             bool hasGesture, StyleThemeTokens.Scope? before)
         {
-            _ctx.ExpectGatePayload(element, hoverClasses);
-            _ctx.ExpectGatePayload(element, tapClasses);
-            _ctx.ExpectGatePayload(element, focusClasses);
+            _ctx.Host.VariantGates.ExpectGatePayload(element, hoverClasses);
+            _ctx.Host.VariantGates.ExpectGatePayload(element, tapClasses);
+            _ctx.Host.VariantGates.ExpectGatePayload(element, focusClasses);
 
             if (_ctx.Host.Styling.GestureManipulators.TryGetValue(element, out var existing))
             {
