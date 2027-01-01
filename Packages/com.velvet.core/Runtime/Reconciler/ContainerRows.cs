@@ -139,7 +139,7 @@ namespace Velvet
 
         internal int TotalCount => _total;
 
-        // The exclusive bound of the slot range: what LogicalChildSlots.Count returns.
+        // The exclusive bound of the slot range: what ChildListWrites.RenderedCount returns.
         internal int RenderedCount => _rendered;
 
         // MUTANT_SURVIVES(equivalent, arithmetic): nothing in the repository reads SkippedCount.
@@ -264,7 +264,7 @@ namespace Velvet
 
         internal bool Contains(HostInstance element) => TryFind(element, out _, out _);
 
-        // LogicalChildSlots.ToPhysical, over the model.
+        // ChildListWrites.ToPhysical, over the model.
         internal int ToPhysical(int logical)
         {
             // MUTANT_SURVIVES(equivalent, boundary): at zero the assignment writes the zero it already holds.
@@ -300,7 +300,7 @@ namespace Velvet
             return 0;
         }
 
-        // LogicalChildSlots.TryGetPhysical, over the model.
+        // ChildListWrites.TryGetPhysical, over the model.
         internal bool TryGetPhysical(int logical, out int physical)
         {
             physical = ToPhysical(logical);

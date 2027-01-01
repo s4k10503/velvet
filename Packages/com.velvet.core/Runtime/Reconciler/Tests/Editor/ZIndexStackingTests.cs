@@ -1483,7 +1483,7 @@ namespace Velvet.Tests
             var list = root.Q<VisualElement>("list");
             var memberAfter = default(ZLayerMember);
             if (zchild != null) { ctx.ZLayerMembers.TryGetValue(zchild, out memberAfter); }
-            var lastLogicalIndex = LogicalChildSlots.ToPhysical(list, LogicalChildSlots.Count(list) - 1);
+            var lastLogicalIndex = RowModelAccess.ToPhysical(list, ChildListWrites.RenderedCount(list) - 1);
             var stillRegisteredAtTrackedPosition = memberAfter.Placeholder != null
                 && ReferenceEquals(list.ElementAt(lastLogicalIndex), memberAfter.Placeholder);
             Assert.That((registeredBeforeTheMove, stillRegisteredAtTrackedPosition), Is.EqualTo((true, true)));

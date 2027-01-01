@@ -12,7 +12,7 @@ namespace Velvet
     // updates the ContainerRows of the container beside the write (a recorded write, below, is applied to the live list
     // later): the model first and then the UI Toolkit call, so a
     // write nested inside that call finds the child already in the model; only
-    // HierarchySort makes its call first and rebuilds after.
+    // Rearrange makes its call first and rebuilds after.
     //
     // A model is checked against the live list when an op starts: its count, its first and last child and the child at
     // the index the op reads, plus whether a change was announced that no op made (NoteHierarchyChange). A model that
@@ -441,8 +441,8 @@ namespace Velvet
             Refill(rows, container);
         }
 
-        // What LogicalChildSlots.Count answers, from the model of the container's content element, which is built here when
-        // the container has children and no model.
+        // The rendered children, the exclusive upper bound of the slot range, from the model of the container's content
+        // element, which is built here when the container has children and no model.
         internal int RenderedCount(HostInstance container)
             => SyncedIfAny(ModelledAs(container), -1)?.RenderedCount ?? 0;
 
@@ -473,14 +473,22 @@ namespace Velvet
             return low;
         }
 
-        // What LogicalChildSlots.ToPhysical and TryGetPhysical answer. The slot's element is compared with the live
-        // child at the index the model gave, so a model that drifted where the cheap probes do not look is rebuilt
-        // before the answer is returned.
+        // The index of the child holding the slot. Past the last slot, the index after the last rendered child and the nodes
+        // hosted after it (a ring band, a face border) rather than the end of the list, so an append lands ahead of a
+        // trailing invisible run, which the filter bounds spacer depends on. An append steps over an element in the back z
+        // band, so slot 0 of a parent holding nothing else is after it.
+        // An insert at the index puts the new child immediately before the one holding the slot, and so after every
+        // invisible child between that and the rendered one ahead of it. One hosted after its rendered child stays beside
+        // it; one hosted before its rendered child (a backdrop layer) is left before the new child, which is why
+        // BackdropFilterLayer places its layer again at the reconcile boundary.
+        //
+        // The slot's element is compared with the live child at the index the model gave, so a model that drifted where the
+        // cheap probes do not look is rebuilt before the answer is returned.
         internal int ToPhysical(HostInstance container, int logical)
         {
             if (AsPlaced(container) is { } portal)
             {
-                return TryGetPhysical(portal, logical, out var at) ? at : ToPhysical(portal.Destination.AsInstance(), int.MaxValue);
+                return TryGetPhysical(portal.AsInstance(), logical, out var at) ? at : ToPhysical(portal.Destination.AsInstance(), int.MaxValue);
             }
             var content = ContentOf(container);
             if (SyncedIfAny(content, -1) is not { } rows) return 0;
@@ -493,6 +501,8 @@ namespace Velvet
             return physical;
         }
 
+        // Whether a rendered child holds the slot, and where. physical is the append index where none does, so a caller that
+        // inserts then needs no second call.
         internal bool TryGetPhysical(HostInstance container, int logical, out int physical)
         {
             if (AsPlaced(container) is { } portal)
@@ -587,7 +597,7 @@ namespace Velvet
             Synced(content, Math.Min(start, CountOf(content) - 1)).PhysicalRange(start, end, into);
         }
 
-        // Inserts a rendered child where LogicalChildSlots.ToPhysical puts a child at the slot.
+        // Inserts a rendered child where ToPhysical puts a child at the slot.
         internal void InsertAtSlot(HostInstance parent, int slot, HostInstance child)
             => Insert(parent, ToPhysical(parent, slot), child);
 
@@ -935,7 +945,7 @@ namespace Velvet
         // above) answer from it meanwhile, and a container with a recorded write is skipped by the checks that compare the
         // model with the live list. Insert, Remove, RemoveAt, RemoveFromHierarchy, HierarchyRemove and Clear made into such
         // a container, or of a child one holds, are recorded behind them too, and so is one made while they apply.
-        // HierarchySort sorts the live list, and asserts that the pass holds no recorded write for the container, except
+        // Rearrange changes the live list, and asserts that the pass holds no recorded write for the container, except
         // while it applies.
         //
         // The list, and the parents it leaves pending, belong to the ReconcilePass that recorded them, and s_current is
@@ -2291,12 +2301,8 @@ namespace Velvet
             if (LiveCount(container) == 0 && !(s_rows.TryGetValue(container, out var rows) && rows.Pending > 0)) s_rows.Remove(container);
         }
 
-        // Sorts the live list and takes the order it came out in; the comparison runs in UI Toolkit's own sort, so the
-        // model never has to reproduce it.
-        internal static void HierarchySort(VisualElement parent, Comparison<VisualElement> comparison)
-            => OfElements.Rearrange(parent.AsInstance(), comparison, static (_, at, by) => at.Element().hierarchy.Sort(by));
-
-        private void Rearrange<T>(HostInstance parent, T by, Action<HostRows, HostInstance, T> arrange)
+        // Has arrange change the order of the live list, and takes the order it comes out in.
+        internal void Rearrange<T>(HostInstance parent, T by, Action<HostRows, HostInstance, T> arrange)
         {
             UnityEngine.Debug.Assert(HoldingPass(parent, default) == null,
                 "A live list is rearranged whose container still has recorded writes.");
@@ -2322,12 +2328,6 @@ namespace Velvet
 
         internal static bool? HideDecided(VisualElement element) => HideDecided(element.AsInstance());
 
-        internal static RowKind ClassifyIn(VisualElement container, VisualElement element)
-            => OfElements.ClassifyIn(container.AsInstance(), element.AsInstance());
-
-        internal static VisualElement? ContainerOf(VisualElement row)
-            => OfElements.ContainerOf(row.AsInstance()).ElementOrNull();
-
         internal static PortalContainer? PortalOf(VisualElement row)
             => OfElements.PortalOf(row.AsInstance());
 
@@ -2336,9 +2336,6 @@ namespace Velvet
 
         internal static void PassPortalSlot(VisualElement from, VisualElement to)
             => OfElements.PassPortalSlot(from.AsInstance(), to.AsInstance());
-
-        internal static ContainerRows Synced(VisualElement container, int readAt)
-            => OfElements.Synced(container.AsInstance(), readAt);
 
         internal static bool IsOwnWrite(VisualElement element, bool removed, bool reordered)
             => OfElements.IsOwnWrite(element.AsInstance(), removed, reordered);
@@ -2351,15 +2348,6 @@ namespace Velvet
 
         internal static int RenderedCount(VisualElement container)
             => OfElements.RenderedCount(container.AsInstance());
-
-        internal static int ToLogical(VisualElement container, int physical)
-            => OfElements.ToLogical(container.AsInstance(), physical);
-
-        internal static int ToPhysical(VisualElement container, int logical)
-            => OfElements.ToPhysical(container.AsInstance(), logical);
-
-        internal static bool TryGetPhysical(VisualElement container, int logical, out int physical)
-            => OfElements.TryGetPhysical(container.AsInstance(), logical, out physical);
 
         internal static int PhysicalIndexOf(VisualElement container, VisualElement element)
             => OfElements.PhysicalIndexOf(container.AsInstance(), element.AsInstance());
@@ -2381,12 +2369,6 @@ namespace Velvet
 
         internal static int ShownIndexOf(VisualElement container, VisualElement row)
             => OfElements.ShownIndexOf(container.AsInstance(), row.AsInstance());
-
-        internal static VisualElement? RowAt(VisualElement container, int logical)
-            => OfElements.RowAt(container.AsInstance(), logical).ElementOrNull();
-
-        internal static void InsertAtSlot(VisualElement parent, int slot, VisualElement child)
-            => OfElements.InsertAtSlot(parent.AsInstance(), slot, child.AsInstance());
 
         internal static void Reclassify(VisualElement element)
             => OfElements.Reclassify(element.AsInstance());
@@ -2417,12 +2399,6 @@ namespace Velvet
 
         internal static void RemoveAt(VisualElement parent, int index)
             => OfElements.RemoveAt(parent.AsInstance(), index);
-
-        internal static RowKind? RemoveAtForMove(VisualElement parent, int index)
-            => OfElements.RemoveAtForMove(parent.AsInstance(), index);
-
-        internal static void RemoveRow(VisualElement parent, VisualElement element)
-            => OfElements.RemoveRow(parent.AsInstance(), element.AsInstance());
 
         internal static void RemoveFromHierarchy(VisualElement child)
             => OfElements.RemoveFromHierarchy(child.AsInstance());

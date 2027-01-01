@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine.UIElements;
 
@@ -46,6 +47,17 @@ namespace Velvet.Tests
 
         internal static int SlotOf(ContainerRows rows, VisualElement element) => SlotOfDelegate(rows, element.AsInstance());
 
+        internal static int ToPhysical(VisualElement container, int logical) => Lists.ToPhysical(container.AsInstance(), logical);
+
+        internal static bool TryGetPhysical(VisualElement container, int logical, out int physical)
+            => Lists.TryGetPhysical(container.AsInstance(), logical, out physical);
+
+        internal static int ToLogical(VisualElement container, int physical) => Lists.ToLogical(container.AsInstance(), physical);
+
+        internal static void RemoveAtForMove(VisualElement parent, int index) => Lists.RemoveAtForMove(parent.AsInstance(), index);
+
+        private static ChildListWrites Lists => LiveRows.Instance.Writes;
+
         internal static int BlockCount(ContainerRows rows) => (int)BlockCountProperty.GetValue(rows)!;
 
         // What the array of the first block holds: its slots past the row count are what a removed row
@@ -60,6 +72,32 @@ namespace Velvet.Tests
 
         // Whether the model keeps the element-to-block table that only a container of several blocks needs.
         internal static bool HasElementTable(ContainerRows rows) => ElementTableField.GetValue(rows) != null;
+
+        // Counts the lookups the model of container makes in that table from here on, until a write has it built again.
+        internal static CountedLookups CountLookups(VisualElement container)
+        {
+            var lookups = new CountedLookups();
+            var rows = Peek(container)!;
+            var table = (IDictionary)ElementTableField.GetValue(rows)!;
+            var counted = (IDictionary)Activator.CreateInstance(ElementTableField.FieldType, lookups)!;
+            foreach (DictionaryEntry entry in table) counted.Add(entry.Key, entry.Value);
+            lookups.Count = 0;
+            ElementTableField.SetValue(rows, counted);
+            return lookups;
+        }
+
+        internal sealed class CountedLookups : IEqualityComparer<HostInstance>
+        {
+            internal int Count;
+
+            public bool Equals(HostInstance left, HostInstance right) => left == right;
+
+            public int GetHashCode(HostInstance instance)
+            {
+                Count++;
+                return instance.GetHashCode();
+            }
+        }
 
         private static VisualElement?[] ElementsOf(object block)
             => Array.ConvertAll((HostInstance[])block.GetType().GetField("Elements", Private)!.GetValue(block)!, row => row.ElementOrNull());

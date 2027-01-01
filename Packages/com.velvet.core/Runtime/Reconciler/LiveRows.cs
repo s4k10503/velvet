@@ -92,6 +92,10 @@ namespace Velvet
             }
         }
 
+        // The comparison runs in UI Toolkit's own sort, so the model never has to reproduce it.
+        internal static void HierarchySort(VisualElement parent, Comparison<VisualElement> comparison)
+            => Instance.Writes.Rearrange(parent.AsInstance(), comparison, static (_, at, by) => at.Element().hierarchy.Sort(by));
+
         internal override void Realign(HostInstance container) => ChildLayoutOrder.RebuildInLiveOrder(container.Element());
 
         internal override string Describe(HostInstance instance)
