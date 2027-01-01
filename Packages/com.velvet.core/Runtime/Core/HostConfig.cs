@@ -168,7 +168,8 @@ namespace Velvet
         // the read is for.
         internal virtual void PrepareLayoutRead(HostInstance instance) { }
 
-        // at is what the step names, and none where it names nothing. A throw belongs to no component: it leaves through
+        // at is what the step names, and none where it names nothing. The container of a Portal whose rows are still staged
+        // is no instance of the host's, and a step can name it. A throw belongs to no component: it leaves through
         // whoever ran the pass.
         internal virtual void At(HostStep step, HostInstance at = default) { }
     }
