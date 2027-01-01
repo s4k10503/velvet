@@ -549,7 +549,7 @@ namespace Velvet.Tests
             s_camera = CreateCamera("cam");
             MountAndLayout(V.SceneView(s_camera, className: "w-[100px] h-[100px]", name: "sv"));
             var element = _host.Root.Q<VisualElement>("sv");
-            var binding = _mounted.Root.Reconciler.Context.SceneViewBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.SceneViewBindings[element];
             Assume.That(binding.WidthWasQuantizedAxis, Is.EqualTo(true),
                 "Precondition: width-basis committed by the initial mount");
             element.UnregisterCallback(binding.OnGeometryChanged);
@@ -922,7 +922,7 @@ namespace Velvet.Tests
             MountAndLayout(V.SceneView(cam, className: "w-[128px] h-[64px]", name: "sv"));
             Assume.That(cam.targetTexture, Is.Not.Null, "Precondition: the camera targets the texture");
             var element = _host.Root.Q<VisualElement>("sv");
-            var binding = _mounted.Root.Reconciler.Context.SceneViewBindings[element];
+            var binding = _mounted.Root.Reconciler.Context.Host.Scene.SceneViewBindings[element];
             binding.Settings = new SceneViewSettings(cam, 2f);
 
             // Act
@@ -1257,7 +1257,7 @@ namespace Velvet.Tests
         }
 
         private RenderTexture TextureOf(string name) =>
-            _mounted.Root.Reconciler.Context.SceneViewBindings[_host.Root.Q<VisualElement>(name)].Texture;
+            _mounted.Root.Reconciler.Context.Host.Scene.SceneViewBindings[_host.Root.Q<VisualElement>(name)].Texture;
 
         [Test]
         public void Given_TwoSceneViewsSharingACamera_When_TheTickFires_Then_TheOneItDoesNotTargetIsRenderedInto()

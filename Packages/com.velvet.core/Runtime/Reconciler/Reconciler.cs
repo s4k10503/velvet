@@ -118,9 +118,13 @@ namespace Velvet
         {
             _ctx = ctx;
             _ownsContext = ownsContext;
-            // The root builds its parts now rather than at first use: constructing them is what assigns the
-            // context's PaintLeases, ClipPathReResolve and VariantGatedReSync.
-            if (ownsContext) BuildParts();
+            // The root builds its parts now rather than at first use: constructing them is what assigns
+            // PaintState's PaintLeases and ClipPathReResolve and the context's VariantGatedReSync.
+            if (ownsContext)
+            {
+                BuildParts();
+                _ctx.HostConfig = new UIToolkitHost(_ctx, NodePatcher, ElementCleaner);
+            }
             // The root Reconciler owns the bridge so internal elements (FiberVirtualListController etc.)
             // can re-enter the reconciler via _ctx.ReconcilerBridge. Inherited contexts already have a
             // bridge assigned; skipping the set avoids the fail-fast double-call check.
@@ -163,7 +167,7 @@ namespace Velvet
                         finally
                         {
                             _ctx.EndStoreSnapshotWave();
-                            if (!_ctx.PassSuspended) MotionLayoutIdDriver.EndRender(_ctx);
+                            if (!_ctx.PassSuspended) _ctx.HostConfig.At(HostStep.RenderCommitted);
                         }
                     });
             }
@@ -435,7 +439,9 @@ namespace Velvet
         private void FinishPass(VisualElement? reconciledInto)
         {
             var wave = _ctx.Pass.Segments.Count > 0 ? _ctx.Pass : null;
-            _ctx.Host.Styling.PointerEventsWalkHeld++;
+            var host = _ctx.HostConfig;
+            var into = reconciledInto.AsInstance();
+            host.At(HostStep.BeforeWrites);
             _ctx.ParkedRenders.Clear();
             // The flag stops sibling work inside the walk that just ended, and what runs below is commit work.
             _ctx.IsAborted = false;
@@ -463,7 +469,7 @@ namespace Velvet
                     ChildListWrites.BeginRecording(_ctx.Pass);
                     try
                     {
-                        FiberZLayerCoordinator.SettlePatched(_ctx);
+                        host.At(HostStep.WritesApplied);
                     }
                     catch (Exception exception)
                     {
@@ -482,12 +488,7 @@ namespace Velvet
                 try
                 {
                     ChildPass.PlacePortalMounts(wave);
-                    // After the Portals' children joined their targets, whose matches they can change.
-                    foreach (var seed in _ctx.TreeRestyleSeeds)
-                    {
-                        NodePatcher.ApplyStructuralVariants(seed);
-                    }
-                    FiberNodePatcher.RefreshHasVariantsAbove(_ctx.TreeRestyleSeeds);
+                    host.At(HostStep.PortalsPlaced);
                 }
                 finally
                 {
@@ -502,18 +503,16 @@ namespace Velvet
                     {
                         try
                         {
-                            ElementCleaner.ReleaseRetiredZLayerReals();
+                            host.At(HostStep.PlacementEnded);
                             // After the apply above: a recorded teardown that reached a wrapper-mounted
                             // fiber's disposal during it deferred the disposal to here, where the
                             // reconcile its unmount runs can begin a pass of its own.
                             DrainDeferredDisposalsInCommit();
-                            FiberZLayerCoordinator.DrainTeardowns(_ctx);
-                            FiberZLayerCoordinator.ResortLayers(_ctx);
+                            host.At(HostStep.DisposalsDone);
                         }
                         finally
                         {
-                            // Behind the z-* release, which removes a relocated element a host's root still holds.
-                            ElementCleaner.ReleaseRetiredWorldSpaceHosts();
+                            host.At(HostStep.DisposalsEnded);
                         }
                     }
                 }
@@ -542,29 +541,13 @@ namespace Velvet
                 _ctx.DeclaringResolveMisses.Clear();
                 // Inside a wave the wave's commit does
                 // this instead: its passes are one render.
-                if (!_ctx.DeferDrainLayoutEffects) MotionLayoutIdDriver.EndRender(_ctx);
-                // After the placement of the Portals' children, which stand in their targets only then.
-                StyleRelationalVariantManipulator.RetargetAll(_ctx);
-                // For the same reason: a Portal's target can sit inside a scope. Every walk
-                // requested since the pass started was held for this one.
-                _ctx.Host.Styling.PointerEventsWalkHeld--;
-                PointerEventsScope.OnPassEnd(_ctx, reconciledInto);
+                if (!_ctx.DeferDrainLayoutEffects) host.At(HostStep.RenderCommitted);
+                host.At(HostStep.PassEnding, into);
                 // Scoped to one top-level pass because that is the span holding both readings it
                 // compares, and placed after every walk of the pass so each wrapper one rendered is marked before
                 // the marks are read.
                 _ctx.RetireBoundaryStatesNotReRendered();
-                // A ring overlay is hosted beside the element it rings, so it can only be placed once that
-                // element is in its final parent. At create time it is not — the factory builds the element
-                // and the caller inserts it afterwards, and a z-* element is relocated again by the portal
-                // drain just above. Draining here, at the top-level boundary, is the first point where every
-                // element created in this pass has its final parent.
-                RingOverlay.DrainPendingPlacements(_ctx);
-                BackdropFilterLayer.DrainPendingPlacements(_ctx);
-                // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
-                _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
-                _ctx.SyncPortalRowFamilies();
-                // After the placement above, which puts Portals' children onto other panels.
-                _ctx.RelationalTreeWatch.SyncPanels(reconciledInto);
+                host.At(HostStep.PassEnded, into);
                 // Last, so a ref setup sees the element where the pass finally put it and every cleanup
                 // this pass owed has already run. Attaching where the walk creates the element instead would put an arriving
                 // element's setup ahead of a departing element's cleanup, because the general path
@@ -1042,47 +1025,47 @@ namespace Velvet
             // Shadowed elements hold paint + re-bake callbacks: detach so a still-mounted element released at
             // root disposal carries no Velvet residue. Then dispose the shared bake Material once (the baked
             // shadow textures are cached process-wide and outlive the reconciler, like the gradient bakes).
-            foreach (var (element, binding) in _ctx.ShadowBindings)
+            foreach (var (element, binding) in _ctx.Host.Paint.ShadowBindings)
             {
                 BoxShadowSilhouette.Detach(element, binding);
             }
-            _ctx.ShadowBindings.Clear();
+            _ctx.Host.Paint.ShadowBindings.Clear();
             BoxShadowBaker.DisposeMaterial();
             // Clip wrappers hold a baked VectorImage (a ScriptableObject): still-mounted clipped
             // elements never pass through FiberElementCleaner at root disposal, so release here —
             // symmetric with the ShadowBindings Material teardown above.
-            foreach (var binding in _ctx.ClipPathBindings.Values)
+            foreach (var binding in _ctx.Host.Paint.ClipPathBindings.Values)
             {
                 binding.DisposeImage();
             }
-            _ctx.ClipPathBindings.Clear();
+            _ctx.Host.Paint.ClipPathBindings.Clear();
             // A ring binding owns a band in its element's parent and a per-frame tick on the element: detach so
             // a still-mounted element released at root disposal carries no Velvet residue.
-            foreach (var (element, binding) in _ctx.RingBindings)
+            foreach (var (element, binding) in _ctx.Host.Paint.RingBindings)
             {
                 RingOverlay.Detach(element, binding);
             }
-            _ctx.RingBindings.Clear();
-            foreach (var (element, binding) in _ctx.BackdropBindings)
+            _ctx.Host.Paint.RingBindings.Clear();
+            foreach (var (element, binding) in _ctx.Host.Paint.BackdropBindings)
             {
                 BackdropFilterLayer.Detach(element, binding);
             }
-            _ctx.BackdropBindings.Clear();
+            _ctx.Host.Paint.BackdropBindings.Clear();
             // Skewed elements hold the composite in their rotate and scale slots: hand them back so a
             // still-mounted element released at root disposal carries no Velvet residue.
-            foreach (var element in _ctx.SkewTransformed.Keys)
+            foreach (var element in _ctx.Host.Paint.SkewTransformed.Keys)
             {
                 AuthoredTransform.Release(element);
             }
-            _ctx.SkewTransformed.Clear();
-            _ctx.SkewDriven.Clear();
+            _ctx.Host.Paint.SkewTransformed.Clear();
+            _ctx.Host.Paint.SkewDriven.Clear();
             // border-dashed / border-dotted elements hold a paint/stash callback and a border-color
             // suppression: detach so a still-mounted element released at root disposal carries no residue.
-            foreach (var (element, binding) in _ctx.BorderStyleBindings)
+            foreach (var (element, binding) in _ctx.Host.Paint.BorderStyleBindings)
             {
                 BorderStyleSilhouette.Detach(element, binding);
             }
-            _ctx.BorderStyleBindings.Clear();
+            _ctx.Host.Paint.BorderStyleBindings.Clear();
             // Detach each so a still-mounted divider at root disposal leaves no live delegate.
             foreach (var (element, binding) in _ctx.DivideDashBindings)
             {
@@ -1107,53 +1090,53 @@ namespace Velvet
             // Gradient elements hold an inline background-image referencing a shared baked texture: clear
             // the inline image so a still-mounted element released at root disposal carries no residue
             // (the cached textures themselves are shared and outlive the reconciler).
-            foreach (var (element, binding) in _ctx.GradientBackgrounds)
+            foreach (var (element, binding) in _ctx.Host.Paint.GradientBackgrounds)
             {
                 GradientBackground.Detach(element, binding);
                 GradientBackground.Clear(element);
             }
-            _ctx.GradientBackgrounds.Clear();
+            _ctx.Host.Paint.GradientBackgrounds.Clear();
         }
 
         private void ReleaseDriverBindings()
         {
             // animate-* motions hold a recurring scheduled tick: pause each (and restore the styles it drove)
             // so a still-mounted animated element released at root disposal stops ticking and carries no residue.
-            foreach (var (element, binding) in _ctx.AnimationBindings)
+            foreach (var (element, binding) in _ctx.Host.Paint.AnimationBindings)
             {
                 StyleAnimateDriver.Detach(element, binding);
             }
-            _ctx.AnimationBindings.Clear();
+            _ctx.Host.Paint.AnimationBindings.Clear();
             // filter-* transitions hold a one-shot scheduled tick: pause + unregister each binding transition-filter made,
             // so a still-mounted element released at root disposal stops ticking its in-flight filter tween. A tween
             // the write hook bound runs to its end and settles on its own target.
-            foreach (var (element, binding) in _ctx.FilterTransitionBindings)
+            foreach (var (element, binding) in _ctx.Host.Paint.FilterTransitionBindings)
             {
                 StyleFilterTransitionDriver.Detach(element, binding);
             }
-            _ctx.FilterTransitionBindings.Clear();
+            _ctx.Host.Paint.FilterTransitionBindings.Clear();
             // SceneView bindings own a live RenderTexture with a camera rendering into it: release both
             // ends so a still-mounted scene view at root disposal leaves no orphaned texture and no
             // camera left targeting one.
-            foreach (var (element, binding) in _ctx.SceneViewBindings)
+            foreach (var (element, binding) in _ctx.Host.Scene.SceneViewBindings)
             {
                 SceneViewDriver.Detach(element, binding);
             }
-            _ctx.SceneViewBindings.Clear();
+            _ctx.Host.Scene.SceneViewBindings.Clear();
             // Particles bindings own a live GameObject (the hidden simulation host): destroy each so a
             // still-mounted particles element at root disposal leaves no orphaned system simulating.
-            foreach (var (element, binding) in _ctx.ParticlesBindings)
+            foreach (var (element, binding) in _ctx.Host.Scene.ParticlesBindings)
             {
                 ParticlesDriver.Detach(element, binding);
             }
-            _ctx.ParticlesBindings.Clear();
+            _ctx.Host.Scene.ParticlesBindings.Clear();
             // Anchored bindings own a recurring projection tick: pause each so a still-mounted anchored
             // element at root disposal leaves nothing still ticking.
-            foreach (var (element, binding) in _ctx.AnchoredBindings)
+            foreach (var (element, binding) in _ctx.Host.Scene.AnchoredBindings)
             {
                 AnchoredDriver.Detach(element, binding);
             }
-            _ctx.AnchoredBindings.Clear();
+            _ctx.Host.Scene.AnchoredBindings.Clear();
             // Focus-scope bindings own a registered attach callback each; the navigator's listeners
             // (and any still-pending attach hooks) sit on elements that outlive this reconciler, so both
             // are released explicitly.

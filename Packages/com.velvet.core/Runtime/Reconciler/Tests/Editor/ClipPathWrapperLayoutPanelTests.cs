@@ -236,7 +236,7 @@ namespace Velvet.Tests
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            var binding = _mounted.Root.Reconciler.Context.ClipPathBindings[card];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings[card];
             Assert.That((oldY, binding.Wrapper.style.backgroundPositionY.value.offset.value),
                 Is.EqualTo((240f, binding.Bounds.y)));
         }
@@ -252,7 +252,7 @@ namespace Velvet.Tests
 
             // Assert
             var card = Named("card");
-            var binding = _mounted.Root.Reconciler.Context.ClipPathBindings[card];
+            var binding = _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings[card];
             var ws = binding.Wrapper.style;
             Assert.That(
                 (ws.backgroundPositionX.value.offset.value, ws.backgroundPositionY.value.offset.value),

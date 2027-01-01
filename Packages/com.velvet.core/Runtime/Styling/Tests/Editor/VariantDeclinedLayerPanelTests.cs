@@ -56,7 +56,7 @@ namespace Velvet.Tests
         {
             // Act
             var masked = AroundDark("dark:clip-path-[circle(40%)]",
-                leaf => _mounted.Root.Reconciler.Context.ClipPathBindings[leaf].Wrapper.resolvedStyle.backgroundImage.vectorImage != null);
+                leaf => _mounted.Root.Reconciler.Context.Host.Paint.ClipPathBindings[leaf].Wrapper.resolvedStyle.backgroundImage.vectorImage != null);
 
             // Assert
             Assert.That(masked, Is.EqualTo("False True False"));
@@ -119,7 +119,7 @@ namespace Velvet.Tests
         {
             // Act
             var running = AroundDark("dark:animate-pulse",
-                leaf => _mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(leaf));
+                leaf => _mounted.Root.Reconciler.Context.Host.Paint.AnimationBindings.ContainsKey(leaf));
 
             // Assert
             Assert.That(running, Is.EqualTo("False True False"));

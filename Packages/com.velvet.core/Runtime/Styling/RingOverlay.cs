@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Reconciler-side bookkeeping for one ringed element, keyed in ReconcilerContext.RingBindings by the
+    // Reconciler-side bookkeeping for one ringed element, keyed in PaintState.RingBindings by the
     // element itself. Holds the overlays that paint the bands, the callbacks that keep them tracking the element
     // (so they can be unregistered on detach), the latest class list (the geometry sync re-resolves the corner
     // radius from it) and the resolved spec.
@@ -231,25 +231,25 @@ namespace Velvet
             {
                 return;
             }
-            ctx.PendingRingPlacements.Add(element);
+            ctx.Host.Paint.PendingRingPlacements.Add(element);
         }
 
         public static void DrainPendingPlacements(ReconcilerContext ctx)
         {
-            if (ctx.PendingRingPlacements.Count == 0)
+            if (ctx.Host.Paint.PendingRingPlacements.Count == 0)
             {
                 return;
             }
-            foreach (var element in ctx.PendingRingPlacements)
+            foreach (var element in ctx.Host.Paint.PendingRingPlacements)
             {
                 // The binding may be gone already: the element could have been unmounted, or its ring
                 // detached by a patch, between the create that queued it and this drain.
-                if (ctx.RingBindings.TryGetValue(element, out var binding))
+                if (ctx.Host.Paint.RingBindings.TryGetValue(element, out var binding))
                 {
                     Place(element, binding);
                 }
             }
-            ctx.PendingRingPlacements.Clear();
+            ctx.Host.Paint.PendingRingPlacements.Clear();
         }
 
         // Places element's band again, after a face border overlay came or went beside it.

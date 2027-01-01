@@ -9,6 +9,8 @@ namespace Velvet
     {
         internal DragAndDropState DragAndDrop { get; } = new();
         internal StylingState Styling { get; } = new();
+        internal PaintState Paint { get; } = new();
+        internal SceneState Scene { get; } = new();
     }
 
     internal sealed class StylingState
@@ -136,7 +138,7 @@ namespace Velvet
         // UI Toolkit rich text has no overline tag (unlike Underline/LineThrough, which rewrite the string
         // with <u>/<s>), so Overline is realised as a generateVisualContent PAINT binding on the leaf
         // TextElement instead — see TextOverlineBinding / TextOverlineSilhouette. Unlike the pure
-        // tables above, an entry here owns a live delegate subscription (like ReconcilerContext's ShadowBindings and
+        // tables above, an entry here owns a live delegate subscription (like PaintState.ShadowBindings and
         // BorderStyleBindings), so it is deliberately NOT enrolled —
         // FiberElementCleaner detaches the callback explicitly before an element is torn down or returned to
         // the pool, mirroring exactly how those paint bindings are swept.
@@ -206,6 +208,120 @@ namespace Velvet
             pure.Enroll(FontScope.Families);
             pure.Enroll(ThemedClasses);
         }
+    }
+
+    internal sealed class PaintState
+    {
+        // Per-element box-shadow bookkeeping for the shadow-* className layer, keyed by the element
+        // itself — the shadow needs NO structural wrapper. Like gradient, the shadow is painted
+        // by the element's own generateVisualContent (BoxShadowSilhouette draws the baked shadow texture
+        // BEHIND the content, bleeding outside the box), so it composes as a paint, not a wrapper —
+        // matching CSS box-shadow (non-structural: it neither alters layout nor escapes a transform on the
+        // element). Maintained by FiberNodePatcher's shadow methods and torn down by FiberElementCleaner.
+        public Dictionary<VisualElement, BoxShadowBinding> ShadowBindings { get; } = new();
+
+        // Per-element clip-path bookkeeping for the clip-path-* className layer, keyed by the INNER
+        // (real) element. An entry means the element is wrapped in a stencil-masking clip wrapper
+        // (also present in ReconcilerContext.WrapperToInnerMap) whose baked VectorImage must be destroyed when the
+        // element is cleaned up or the clip class is removed. Maintained by FiberNodePatcher's
+        // clip-path methods and torn down by FiberElementCleaner. The shadow paint is suppressed
+        // while a clip is active (CSS clip-path clips the box-shadow too), but that is a paint gate,
+        // not a wrapper conflict — the clip wrapper still hosts a now-paint-shadow inner fine.
+        public WalkTable<VisualElement, ClipPathBinding> ClipPathBindings { get; } = new();
+
+        // Hook to re-resolve a clipped element's mask from its live class list, set by FiberNodePatcher.
+        // StyleVariantPayload.Apply invokes it after toggling a clip-path payload on a state change
+        // (hover:clip-path-[…] etc.) — a clip class toggle alone does nothing (UITK has no clip-path
+        // property), so the clip wrapper's mask must be re-derived. Null until the patcher wires it.
+        public System.Action<VisualElement> ClipPathReResolve { get; set; } = null!;
+
+        // Per-element ring-* / outline-* bookkeeping, keyed by the element itself. An entry means a
+        // native-border overlay painting the outset (or inset) band is hosted as a reconciler-invisible
+        // sibling of the element (RingOverlay). No GPU resource to dispose (unlike clip), but cleanup must
+        // still remove the overlay from the hierarchy: it lives in the element's parent, so it does not leave
+        // with the element's own subtree. Suppressed by an active clip-path-* (CSS clip-path clips an outline)
+        // — a suppression gate, not a competition for a wrapper, since this layer adds none.
+        public Dictionary<VisualElement, RingBinding> RingBindings { get; } = new();
+
+        // Elements whose ring overlay still needs a host, drained at the top-level reconcile boundary
+        // (Reconciler.FinishTopLevelPass, shared with ContinueReconcile so a time-sliced pass places its
+        // bands at the slice that finishes it) — the first point at which an element created during it is in its
+        // final parent. A create-time attach cannot place the overlay itself: the factory returns the element
+        // for the caller to insert, so element.parent is still null while the binding is being built.
+        public List<VisualElement> PendingRingPlacements { get; } = new();
+
+        // Per-element backdrop-* bookkeeping (BackdropFilterLayer), every entry placed again where
+        // PendingRingPlacements drains. The layer lives in the element's parent, so cleanup has to remove it.
+        public Dictionary<VisualElement, BackdropBinding> BackdropBindings { get; } = new();
+
+        // The elements whose inline rotate and scale slots carry their skew (FiberSkewApplier), by the skew classes
+        // that won on each axis.
+        public ElementSideTable<(string? X, string? Y)> SkewTransformed { get; } = new();
+
+        // The angles the classes resolve to for an element whose skew a motion play is drawing, which the play's
+        // channels run toward and away from (FiberSkewApplier.Drive).
+        public ElementSideTable<(float X, float Y)> SkewDriven { get; } = new();
+
+        // The holds Motion plays take on an element's paint layers (FiberPaintLeases). Set by the wrapper-element
+        // appliers, which own the layers' appliers.
+        public FiberPaintLeases? PaintLeases { get; set; }
+
+        // Dashed / dotted border outline per element (border-dashed / border-dotted), keyed by the element
+        // itself — the outline is painted by the element's own generateVisualContent with no
+        // wrapper (only the border color is suppressed; the fill and width are untouched). Defers to the
+        // shadow when it owns the face. Maintained by FiberWrapperElementAppliers' border-style methods
+        // and torn down by FiberElementCleaner / Reconciler.Dispose.
+        public Dictionary<VisualElement, BorderStyleBinding> BorderStyleBindings { get; } = new();
+
+        // Active gradient background per element (bg-gradient-to-* + from/via/to). Keyed by the element
+        // itself — the gradient is baked to a texture set as the element's own background-image, no
+        // wrapper. The stored spec lets the patch path skip a redundant re-bake, and cleanup clears the
+        // background-image so a pooled element cannot ghost a prior gradient. The binding also holds the
+        // geometry watch a gradient laid out over the box's proportions needs, which cleanup removes.
+        public Dictionary<VisualElement, GradientBinding> GradientBackgrounds { get; } = new();
+
+        // Per-element animate-* motion (animate-gradient / -shimmer / -hue). Keyed by the element itself — the
+        // motion drives the element's own inline style (a background-position pan or a hue-rotate filter) with
+        // no wrapper. The binding holds a recurring scheduled tick, so cleanup must PAUSE it (unlike the pure
+        // side-tables); FiberElementCleaner / Reconciler.Dispose call StyleAnimateDriver.Detach.
+        public Dictionary<VisualElement, StyleAnimateBinding> AnimationBindings { get; } = new();
+
+        // Per-element filter-* transition (the transition-filter class), keyed by the element itself — the tween
+        // drives the element's own inline filter with no wrapper. The binding holds a one-shot scheduled tick,
+        // so cleanup must PAUSE it (unlike the pure side-tables); FiberElementCleaner / Reconciler.Dispose call
+        // StyleFilterTransitionDriver.Detach. The driver's own ConditionalWeakTable is the lookup the resolver
+        // uses during event callbacks (no context there); this dictionary mirrors the bindings made for
+        // transition-filter so the dispose sweep can enumerate them (a CWT is not enumerable).
+        public Dictionary<VisualElement, StyleFilterTransitionBinding> FilterTransitionBindings { get; } = new();
+
+        internal void Enroll(ElementSideTables pure)
+        {
+            pure.Enroll(SkewTransformed);
+            pure.Enroll(SkewDriven);
+        }
+    }
+
+    internal sealed class SceneState
+    {
+        // Per-SceneView-element bookkeeping (V.SceneView), keyed by the element itself. The binding
+        // owns a live resource pair — the framework-created RenderTexture and the camera targeting it —
+        // so it is NOT a pure side-table: FiberElementCleaner releases both ends on element teardown
+        // (geometry callback unregistered, camera politely untargeted, texture destroyed) and
+        // Reconciler.Dispose sweeps any binding still live at root disposal.
+        public Dictionary<VisualElement, SceneViewBinding> SceneViewBindings { get; } = new();
+
+        // Per-Particles-element bookkeeping (V.Particles), keyed by the element itself. The binding
+        // owns a live GameObject — the hidden simulation host cloned from the source effect — plus a
+        // painter callback and a repaint tick, so it is NOT a pure side-table: FiberElementCleaner
+        // destroys the host on element teardown and Reconciler.Dispose sweeps any binding still live
+        // at root disposal.
+        public Dictionary<VisualElement, ParticlesBinding> ParticlesBindings { get; } = new();
+
+        // Per-Anchored-element bookkeeping (V.Anchored), keyed by the element itself. The binding owns a
+        // live resource — the recurring per-frame projection tick (AnchoredDriver) — so it is NOT a pure
+        // side-table: FiberElementCleaner pauses the tick on element teardown and Reconciler.Dispose sweeps
+        // any binding still live at root disposal.
+        public Dictionary<VisualElement, AnchoredBinding> AnchoredBindings { get; } = new();
     }
 
     internal sealed class DragAndDropState

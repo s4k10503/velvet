@@ -354,7 +354,7 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_root, before, CardTree(false, "clip-path-[circle(20%)]", null));
 
             // Assert
-            Assert.That(_reconciler.Context.ClipPathBindings[card].Spec?.Source, Does.Contain("20%"));
+            Assert.That(_reconciler.Context.Host.Paint.ClipPathBindings[card].Spec?.Source, Does.Contain("20%"));
         }
 
         private static VNode[] PortalRowsTree(VisualElement target, VNode? later, params string[] keys)
