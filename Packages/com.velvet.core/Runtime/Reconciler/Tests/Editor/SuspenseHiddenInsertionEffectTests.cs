@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 using Velvet.TestUtilities.Rendering;
 
@@ -175,19 +174,14 @@ namespace Velvet.Tests
         public void Given_AComponentMountedWhileItsPrimaryIsHiddenWithARefdPortalChild_When_TheBoundaryReveals_Then_ItsInsertionEffectRunsOnlyThen()
         {
             // Arrange
-            s_portalTarget = new VisualElement();
-            using var mounted = V.Mount(new VisualElement(), V.Component(HostRender, key: "host"));
-            s_setBlocked.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            s_setPortal.Invoke(true);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_portalTarget = TestNode.Container();
+            using var mounted = TestRenderer.Create(V.Component(HostRender, key: "host"));
+            SetBlocked(mounted);
+            mounted.Act(() => s_setPortal.Invoke(true));
             var whileHidden = s_portalInsertionSetups;
 
             // Act
-            s_source.TrySetResult(5);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Reveal(mounted);
 
             // Assert
             Assert.That((whileHidden, s_portalInsertionSetups), Is.EqualTo((0, 1)),
@@ -214,7 +208,7 @@ namespace Velvet.Tests
         private static StateUpdater<bool> s_setMounted;
         private static StateUpdater<bool> s_setExtra;
         private static StateUpdater<bool> s_setPortal;
-        private static VisualElement s_portalTarget;
+        private static TestNode s_portalTarget;
         private static VelvetTaskCompletionSource<int> s_source;
         private static Func<int, int> s_depsOf;
         private static int s_insertionSetups;
@@ -289,12 +283,11 @@ namespace Velvet.Tests
                 s_portalInsertionSetups++;
                 return (Action)null;
             }, Array.Empty<object>());
+            var portaled = V.Div(name: "portaled");
+            portaled.HostRef = new Func<TestNode, Action>(static _ => null);
             return V.Div(children: new VNode[]
             {
-                V.Portal(s_portalTarget, children: new VNode[]
-                {
-                    V.Div(name: "portaled", refCallback: _ => null),
-                }),
+                new PortalNode { HostTarget = s_portalTarget, Children = new VNode[] { portaled } },
             });
         }
 

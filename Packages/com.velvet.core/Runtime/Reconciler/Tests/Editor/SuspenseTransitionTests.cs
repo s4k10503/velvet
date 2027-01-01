@@ -32,12 +32,6 @@ namespace Velvet.Tests
 
         private static string Texts(TestRenderer mounted) => mounted.Host.Root.DisplayedTexts("|");
 
-        private static void FlushTwice(MountedTree mounted)
-        {
-            mounted.FlushStateForTest();
-            mounted.FlushStateForTest();
-        }
-
         [Test]
         public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_ThePrimaryStaysShown()
         {
@@ -73,13 +67,12 @@ namespace Velvet.Tests
         {
             // Arrange
             var log = new EventLog();
-            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(ProbedHostRender, key: "host")));
-            mounted.DrainForTest();
+            using var mounted = TestRenderer.Create(log.Provide(V.Component(ProbedHostRender, key: "host")));
+            mounted.Act();
             log.Clear();
 
             // Act
-            s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
+            mounted.Act(() => s_start.Invoke(() => s_setKey.Invoke(1)));
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo(""));
@@ -481,7 +474,7 @@ namespace Velvet.Tests
         private static VNode ProbedReaderRender(int key)
         {
             EventLog.UseInsertionAndLayoutEffects("P", new object[] { 0 });
-            var probedRef = EventLog.UseRefCallback<VisualElement>("P");
+            var probedRef = EventLog.UseRefCallback<TestNode>("P");
             var value = Hooks.Use<int>(_ =>
             {
                 if (key == 0) return VelvetTask.FromResult(0);
@@ -489,7 +482,9 @@ namespace Velvet.Tests
                 s_sources.Add(source);
                 return source.Task;
             }, key);
-            return V.Div(refCallback: probedRef, children: new VNode[] { V.Label(text: "value:" + value) });
+            var probed = V.Div(children: new VNode[] { V.Label(text: "value:" + value) });
+            probed.HostRef = probedRef;
+            return probed;
         }
 
         [Component]

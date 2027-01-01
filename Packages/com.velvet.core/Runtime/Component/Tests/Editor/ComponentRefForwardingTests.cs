@@ -76,7 +76,7 @@ namespace Velvet.Tests
         public void Given_FactoryReadsDescendantElementRef_When_Mounted_Then_ObservesAttachedElement()
         {
             // Act
-            using var mounted = V.Mount(new VisualElement(), V.Component(ChildRefForwardingParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ChildRefForwardingParentRender, key: "parent"));
 
             // Assert
             Assert.That(s_observedChildElementAtFactory, Is.Not.Null,
@@ -87,7 +87,7 @@ namespace Velvet.Tests
         public void Given_FactoryReadsDescendantElementRef_When_Mounted_Then_ParentRefHoldsBuiltHandle()
         {
             // Act
-            using var mounted = V.Mount(new VisualElement(), V.Component(ChildRefForwardingParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ChildRefForwardingParentRender, key: "parent"));
 
             // Assert
             Assert.That(s_parentHandleRefForChildAttach.Current, Is.Not.Null,
@@ -99,12 +99,11 @@ namespace Velvet.Tests
         {
             // Arrange
             ResetDepsChange();
-            using var mounted = V.Mount(new VisualElement(), V.Component(DepsChangeParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(DepsChangeParentRender, key: "parent"));
             Assume.That(s_depsChangeFactoryCallCount, Is.EqualTo(1), "Precondition: the factory ran once on mount");
 
             // Act
-            s_depsChangeSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_depsChangeSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_depsChangeFactoryCallCount, Is.EqualTo(2),
@@ -116,13 +115,12 @@ namespace Velvet.Tests
         {
             // Arrange
             ResetDepsChange();
-            using var mounted = V.Mount(new VisualElement(), V.Component(DepsChangeParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(DepsChangeParentRender, key: "parent"));
             Assume.That(s_depsChangeParentRef.Current?.Element, Is.Not.Null,
                 "Precondition: the factory observed the attached child element on first commit");
 
             // Act
-            s_depsChangeSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_depsChangeSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_depsChangeParentRef.Current?.Element, Is.Not.Null,
@@ -222,23 +220,34 @@ namespace Velvet.Tests
 
         private interface IElementHandle
         {
-            VisualElement Element { get; }
+            TestNode Element { get; }
         }
 
         private sealed class ElementHandle : IElementHandle
         {
-            public ElementHandle(VisualElement element) { Element = element; }
-            public VisualElement Element { get; }
+            public ElementHandle(TestNode element) { Element = element; }
+            public TestNode Element { get; }
+        }
+
+        private static VNode UseFieldWithRef(IHookRefSetter elementRef)
+        {
+            var field = V.TextField();
+            field.HostRef = Hooks.UseCallback<Func<TestNode, Action>>(node =>
+            {
+                elementRef.Set(node);
+                return () => elementRef.Set(null);
+            }, elementRef);
+            return field;
         }
 
         private static Ref<IElementHandle> s_parentHandleRefForChildAttach;
-        private static Ref<VisualElement> s_childElementRef;
-        private static VisualElement s_observedChildElementAtFactory;
+        private static Ref<TestNode> s_childElementRef;
+        private static TestNode s_observedChildElementAtFactory;
 
         private static void ResetChildRefForwarding()
         {
             s_parentHandleRefForChildAttach = new Ref<IElementHandle>();
-            s_childElementRef = new Ref<VisualElement>();
+            s_childElementRef = new Ref<TestNode>();
             s_observedChildElementAtFactory = null;
         }
 
@@ -253,7 +262,7 @@ namespace Velvet.Tests
                     return new ElementHandle(s_childElementRef.Current);
                 },
                 Array.Empty<object>());
-            return V.TextField(refCallback: s_childElementRef.SetElement);
+            return UseFieldWithRef(s_childElementRef);
         }
 
         #endregion
@@ -263,14 +272,14 @@ namespace Velvet.Tests
         private static int s_depsChangeFactoryCallCount;
         private static Action<int> s_depsChangeSetTick;
         private static Ref<IElementHandle> s_depsChangeParentRef;
-        private static Ref<VisualElement> s_depsChangeChildElementRef;
+        private static Ref<TestNode> s_depsChangeChildElementRef;
 
         private static void ResetDepsChange()
         {
             s_depsChangeFactoryCallCount = 0;
             s_depsChangeSetTick = null;
             s_depsChangeParentRef = new Ref<IElementHandle>();
-            s_depsChangeChildElementRef = new Ref<VisualElement>();
+            s_depsChangeChildElementRef = new Ref<TestNode>();
         }
 
         [Component]
@@ -286,7 +295,7 @@ namespace Velvet.Tests
                     return new ElementHandle(s_depsChangeChildElementRef.Current);
                 },
                 new object[] { tick });
-            return V.TextField(refCallback: s_depsChangeChildElementRef.SetElement);
+            return UseFieldWithRef(s_depsChangeChildElementRef);
         }
 
         #endregion
