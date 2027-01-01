@@ -17,6 +17,33 @@ namespace Velvet.Tests
         {
         }
 
+        // Keeping both entries of an element its turn reveals and then hides reddens it.
+        [Test]
+        public void Given_ASuspenseShowingItsFallbackInTwoHiddenActivities_When_ItsChildrenReturnWithAnUpdateBesideThem_Then_TheyStayHidden()
+        {
+            // Arrange
+            VisualElement kept = null!;
+            Func<VisualElement, Action> keep = element =>
+            {
+                kept = element;
+                return static () => { };
+            };
+            Mount(false, (hidden, v) => Activity(hidden,
+                Activity(hidden, LoadingByKey(Reader(), V.Div(refCallback: keep))), Probe("O", v)));
+
+            // Act
+            Play(Hide, Set<string?>("Key", "a"), Both(Set<string?>("Key", "0"), Increment("V")),
+                Note(() => "display:" + kept.style.display.value));
+
+            // Assert
+            Assert.That(Log, Is.EqualTo(Steps(
+                "render:R=0 render:O=0 ins:R ins:O ref:R lay:R ref:O lay:O eff:R eff:O",
+                "lay-x:R ref-x:R lay-x:O ref-x:O eff-x:R eff-x:O render:R=0 render:O=0",
+                "render:R=a load:a render:F ins:F",
+                "render:R=0 render:O=1 ins-x:F ins-x:O ins:O",
+                "display:None")));
+        }
+
         [Test]
         public void Given_AReaderInASuspenseMountedHidden_When_ItSettlesBeforeTheShow_Then_NothingConnectsUntilTheShow()
         {

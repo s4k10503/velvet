@@ -2800,14 +2800,16 @@ namespace Velvet
         {
             if (commit.OffscreenTurns is not { } turns) return;
             if (turns.Count > 1) LeaveTheRevealsToTheLast(turns);
+            var hides = turns.Exists(static turn => turn.Elements?.Exists(static change => change.Hidden) == true);
             foreach (var turn in turns)
             {
+                var ends = turn != turns[^1] ? OffscreenEnd.Later : hides ? OffscreenEnd.AfterHides : OffscreenEnd.Here;
                 if (turn.End == 0)
                 {
-                    _ctx.HostCommit.ApplyOffscreenChanges(turn.Elements, turn.Fibers);
+                    _ctx.HostCommit.ApplyOffscreenChanges(turn.Elements, turn.Fibers, ends);
                     continue;
                 }
-                turn.Apply = () => _ctx.HostCommit.ApplyOffscreenChanges(turn.Elements, turn.Fibers);
+                turn.Apply = () => _ctx.HostCommit.ApplyOffscreenChanges(turn.Elements, turn.Fibers, ends);
                 if (turn.Elements == null) continue;
                 foreach (var (_, element, hidden) in turn.Elements) _ctx.Pass.HidesDecided[element.Element()] = hidden;
             }
@@ -2817,26 +2819,29 @@ namespace Velvet
         // last entry leaves it: a Suspense can reveal one that the Suspense enclosing it, deciding later in the walk, hides.
         private static void LeaveTheRevealsToTheLast(List<OffscreenTurn> turns)
         {
-            var ends = new Dictionary<HostInstance, (OffscreenTurn Turn, bool Hidden)>();
+            var deciding = new Dictionary<HostInstance, (OffscreenTurn Turn, int Index, bool Hidden)>();
             foreach (var turn in turns)
             {
-                if (turn.Elements == null) continue;
-                foreach (var (_, element, hidden) in turn.Elements)
+                for (var i = 0; i < (turn.Elements?.Count ?? 0); i++)
                 {
-                    // Where two hide it, the first does.
-                    if (!hidden || !ends.GetValueOrDefault(element).Hidden) ends[element] = (turn, hidden);
+                    var (_, element, hidden) = turn.Elements![i];
+                    // Where two hide it with no reveal between them, the first does.
+                    if (!hidden || !deciding.GetValueOrDefault(element).Hidden) deciding[element] = (turn, i, hidden);
                 }
             }
+            if (deciding.Count == 0) return;
             var reveals = new List<(int Row, HostInstance Element, bool Hidden)>();
             foreach (var turn in turns)
             {
-                if (turn.Elements == null) continue;
-                turn.Elements.RemoveAll(change => ends[change.Element].Turn != turn);
-                if (turn == turns[^1]) continue;
-                reveals.AddRange(turn.Elements.FindAll(static change => !change.Hidden));
-                turn.Elements.RemoveAll(static change => !change.Hidden);
+                if (turn.Elements is not { } changes) continue;
+                turn.Elements = new();
+                for (var i = 0; i < changes.Count; i++)
+                {
+                    var entry = deciding[changes[i].Element];
+                    if (entry.Turn == turn && entry.Index == i) (changes[i].Hidden ? turn.Elements : reveals).Add(changes[i]);
+                }
             }
-            if (ends.Count > 0) (turns[^1].Elements ??= new()).InsertRange(0, reveals);
+            (turns[^1].Elements ??= new()).AddRange(reveals);
         }
 
         // Walks what the boundary's record says is in the container — the fallback, behind the primary where that

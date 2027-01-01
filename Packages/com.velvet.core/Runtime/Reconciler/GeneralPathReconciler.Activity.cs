@@ -212,8 +212,8 @@ namespace Velvet
                 changes.Add((0, element, true));
                 _ctx.Pass.HidesDecided[element.Element()] = true;
             }
-            if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(() => _ctx.HostCommit.ApplyOffscreenChanges(changes, null));
-            else _ctx.HostCommit.ApplyOffscreenChanges(changes, null);
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(() => _ctx.HostCommit.ApplyOffscreenChanges(changes, null, OffscreenEnd.AfterHides));
+            else _ctx.HostCommit.ApplyOffscreenChanges(changes, null, OffscreenEnd.AfterHides);
         }
 
         private void ShowActivity(InlineWalk walk, ComponentFiber activity, int from)

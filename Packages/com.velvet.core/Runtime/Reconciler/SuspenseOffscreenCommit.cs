@@ -2,6 +2,14 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
+    // Whether an Apply is the walk's last, which shows what the walk reveals, and whether the walk hid any element.
+    internal enum OffscreenEnd
+    {
+        Later,
+        Here,
+        AfterHides,
+    }
+
     // Applies what the Suspenses of a walk decided about their primaries once the walk has placed its rows: the
     // elements to hide or reveal and the components going offscreen or coming back. A hide follows React's Offscreen
     // mutation case: one pre-order walk of the hidden tree first (disappearLayoutEffects, PreOrderTeardown), in which a
@@ -23,14 +31,14 @@ namespace Velvet
 
         internal static void Apply(ReconcilerContext ctx,
             List<(int Row, HostInstance Element, bool Hidden)>? displayChanges,
-            List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges)
+            List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges, OffscreenEnd ends)
         {
             if (displayChanges == null && offscreenChanges == null) return;
             var commit = s_pool.Count > 0 ? s_pool.Pop() : new SuspenseOffscreenCommit();
             commit.Ctx = ctx;
             try
             {
-                commit.Run(displayChanges, offscreenChanges);
+                commit.Run(displayChanges, offscreenChanges, ends);
             }
             finally
             {
@@ -40,7 +48,7 @@ namespace Velvet
         }
 
         private void Run(List<(int Row, HostInstance Element, bool Hidden)>? displayChanges,
-            List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges)
+            List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges, OffscreenEnd ends)
         {
             // An element ends as its last entry leaves it (GeneralPathReconciler.LeaveTheRevealsToTheLast).
             if (displayChanges != null)
@@ -78,10 +86,10 @@ namespace Velvet
             }
             Disappear();
             foreach (var element in _hidden) SuspenseHiddenElements.HideHeld(element.Element());
-            if (_hidden.Count > 0 && Ctx.MayHideAnActivity) Ctx.SettleExitsHiddenByActivities();
+            if (ends == OffscreenEnd.AfterHides && Ctx.MayHideAnActivity) Ctx.SettleExitsHiddenByActivities();
             // After the hides: a reveal attaches the refs below it short of an element a Suspense hides, and the walk
             // has just taken those of the elements hidden here off.
-            if (displayChanges != null) Show(displayChanges);
+            if (displayChanges != null && ends != OffscreenEnd.Later) Show(displayChanges);
             foreach (var (fiber, hidden) in _afterTheWalk)
             {
                 if (hidden)
