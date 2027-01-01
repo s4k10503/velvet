@@ -69,6 +69,41 @@ namespace Velvet
 
         internal override void ClearEmpty(HostInstance parent) => parent.Element().Clear();
 
+        // Without taking the row off its panel, which would end its transitions and let go of a pointer it captured.
+        internal override void Move(HostInstance container, int from, int to)
+        {
+            var children = container.Element().hierarchy;
+            var row = children[from];
+            if (to >= children.childCount - 1) row.BringToFront();
+            else row.PlaceBehind(children[to < from ? to : to + 1]);
+        }
+
+        // One sort costs what the renderer spends on every child of the container, moved or not, and a move what it spends
+        // on the row.
+        internal override bool Arranges(HostInstance container, int moves) => moves > 1 && moves * 10 >= Count(container) * 9;
+
+        internal override void Arrange(HostInstance container, List<HostInstance> order)
+        {
+            try
+            {
+                for (var i = 0; i < order.Count; i++) s_exchangeRank[order[i].Element()] = i;
+                container.Element().hierarchy.Sort(s_compareExchange);
+            }
+            finally
+            {
+                s_exchangeRank.Clear();
+            }
+        }
+
+        // What stands beside the row goes with it. No attach of the row tells it to.
+        internal override void Moved(HostInstance row)
+        {
+            var element = row.Element();
+            BackdropFilterLayer.Replace(element);
+            FaceBorderOverlay.Replace(element);
+            RingOverlay.Replace(element);
+        }
+
         private static readonly Dictionary<VisualElement, int> s_exchangeRank = new();
         private static readonly Comparison<VisualElement> s_compareExchange = CompareExchange;
 

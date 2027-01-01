@@ -12,8 +12,8 @@ namespace Velvet
     // aligned interpolation slots, and the exact static list to settle to.
     internal sealed class StyleFilterTransitionBinding
     {
-        // The one-shot tick, null when idle/settled. Scheduled on the PANEL ROOT (not the element) so a keyed
-        // reorder — which briefly detaches the element and would make UI Toolkit silently drop a per-element
+        // The one-shot tick, null when idle/settled. Scheduled on the PANEL ROOT (not the element) so a move
+        // — which can briefly detach the element and make UI Toolkit silently drop a per-element
         // scheduled item — does not stall the tween. Paused + nulled on settle and on teardown.
         public IVisualElementScheduledItem? Scheduled;
         // Start on Clock. Progress is elapsed/duration so a dropped frame never accumulates drift.

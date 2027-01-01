@@ -148,6 +148,5 @@ clock gives). Four properties define it:
 
   The SceneView applies it on its recurring tick.
 
-Frames tick while the component's host is attached to a panel and pause while it is not, and
-that stays true across a keyed reorder of the host — the component's position in the panel's
-firing order does not reshuffle just because its element moved.
+Frames tick while the component's host is attached to a panel and pause while it is not. A keyed
+reorder of the host leaves the component's position in the panel's firing order as it was.
