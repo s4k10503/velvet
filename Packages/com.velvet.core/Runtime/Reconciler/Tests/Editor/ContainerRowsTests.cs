@@ -78,7 +78,7 @@ namespace Velvet.Tests
                     default:
                         var keys = new Dictionary<VisualElement, int>();
                         for (var i = 0; i < count; i++) keys[parent[i]] = random.Next(1000) * 1000 + i;
-                        ChildListWrites.HierarchySort(parent, (a, b) => keys[a].CompareTo(keys[b]));
+                        LiveRows.HierarchySort(parent, (a, b) => keys[a].CompareTo(keys[b]));
                         break;
                 }
                 var rows = RowModelAccess.Peek(parent);
@@ -97,7 +97,7 @@ namespace Velvet.Tests
         {
             for (var slot = -1; slot <= parent.childCount + 1; slot++)
             {
-                var expected = LogicalChildSlots.ToPhysical(parent, slot);
+                var expected = RowModelAccess.ToPhysical(parent, slot);
                 var actual = RowModelAccess.ToPhysical(rows, slot);
                 if (expected != actual) return $"ToPhysical({slot}) {actual}, scan {expected}";
             }
@@ -108,7 +108,7 @@ namespace Velvet.Tests
         {
             for (var slot = -1; slot <= parent.childCount + 1; slot++)
             {
-                var expected = LogicalChildSlots.TryGetPhysical(parent, slot, out var expectedAt);
+                var expected = RowModelAccess.TryGetPhysical(parent, slot, out var expectedAt);
                 var actual = RowModelAccess.TryGetPhysical(rows, slot, out var actualAt);
                 if (expected != actual || expectedAt != actualAt)
                 {
@@ -122,8 +122,8 @@ namespace Velvet.Tests
         {
             for (var slot = -1; slot <= parent.childCount + 1; slot++)
             {
-                var expected = LogicalChildSlots.TryGetPhysical(parent, slot, out var physical) ? parent[physical] : null;
-                if (!ReferenceEquals(expected, rows.RowAt(slot))) return $"RowAt({slot}) is not the scan's child";
+                var expected = RowModelAccess.TryGetPhysical(parent, slot, out var physical) ? parent[physical] : null;
+                if (!ReferenceEquals(expected, rows.RowAt(slot).Value)) return $"RowAt({slot}) is not the scan's child";
             }
             return null;
         }
@@ -159,7 +159,7 @@ namespace Velvet.Tests
                 ? null
                 : $"RenderedCount {rows.RenderedCount}, scan {ScanCount(parent)}";
 
-        // A walk of the live child list: LogicalChildSlots.Count and ToLogical read the model, so comparing the model
+        // A walk of the live child list: ChildListWrites.RenderedCount and ToLogical read the model, so comparing the model
         // with them would compare it with itself.
         private static int ScanCount(VisualElement parent) => ScanToLogical(parent, parent.childCount);
 
@@ -198,7 +198,7 @@ namespace Velvet.Tests
             if (rows.TotalCount != parent.childCount) return $"TotalCount {rows.TotalCount}, live {parent.childCount}";
             for (var i = 0; i < parent.childCount; i++)
             {
-                if (!ReferenceEquals(rows.ElementAt(i), parent[i])) return $"ElementAt({i}) is another element";
+                if (!ReferenceEquals(rows.ElementAt(i).Value, parent[i])) return $"ElementAt({i}) is another element";
             }
             return null;
         }
@@ -499,7 +499,7 @@ namespace Velvet.Tests
             ChildListWrites.Reclassify(marker);
 
             // Assert
-            Assert.That(RowModelAccess.ToPhysical(RowModelAccess.Peek(parent)!, 1), Is.EqualTo(LogicalChildSlots.ToPhysical(parent, 1)));
+            Assert.That(RowModelAccess.ToPhysical(RowModelAccess.Peek(parent)!, 1), Is.EqualTo(RowModelAccess.ToPhysical(parent, 1)));
         }
 
         // GREEN_ON_BASE(refactor): reads the model through the surface step 1 added, which this change leaves as it was.
@@ -533,7 +533,7 @@ namespace Velvet.Tests
             ChildListWrites.VerifyTouched();
 
             // Assert
-            Assert.That(RowModelAccess.Peek(parent)!.ElementAt(0), Is.SameAs(parent[0]));
+            Assert.That(RowModelAccess.Peek(parent)!.ElementAt(0).Value, Is.SameAs(parent[0]));
         }
 
         [Test]
@@ -600,7 +600,7 @@ namespace Velvet.Tests
         private static ContainerRows ModelOf(List<VisualElement> elements)
         {
             var rows = new ContainerRows();
-            for (var i = 0; i < elements.Count; i++) rows.Insert(i, elements[i], RowKind.Rendered);
+            for (var i = 0; i < elements.Count; i++) rows.Insert(i, elements[i].AsInstance(), RowKind.Rendered);
             return rows;
         }
 
@@ -738,7 +738,7 @@ namespace Velvet.Tests
             ChildListWrites.VerifyTouched();
 
             // Assert
-            Assert.That(RowModelAccess.Peek(from)!.ElementAt(0), Is.SameAs(from[0]));
+            Assert.That(RowModelAccess.Peek(from)!.ElementAt(0).Value, Is.SameAs(from[0]));
         }
 
         // GREEN_ON_BASE(characterization): a slot converted over a model that drifted between the probes is answered from the rebuilt model.
@@ -757,7 +757,7 @@ namespace Velvet.Tests
             third.PlaceBehind(second);
 
             // Act
-            var physical = ChildListWrites.ToPhysical(parent, 1);
+            var physical = RowModelAccess.ToPhysical(parent, 1);
 
             // Assert
             Assert.That(physical, Is.EqualTo(1));
@@ -819,7 +819,7 @@ namespace Velvet.Tests
             parent.Add(new VisualElement());
 
             // Act
-            ChildListWrites.ToLogical(parent, 0);
+            RowModelAccess.ToLogical(parent, 0);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent), Is.Null);
@@ -876,7 +876,7 @@ namespace Velvet.Tests
             var rows = ModelOf(elements);
 
             // Act
-            rows.Remove(elements[0]);
+            rows.Remove(elements[0].AsInstance());
 
             // Assert
             Assert.That(RowModelAccess.FirstBlockElements(rows)[2], Is.Null);
@@ -903,10 +903,10 @@ namespace Velvet.Tests
             // Arrange
             var elements = Rendered(ContainerRows.BlockMax + 1);
             var rows = ModelOf(elements);
-            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i]);
+            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i].AsInstance());
 
             // Act
-            var first = rows.ElementAt(0);
+            var first = rows.ElementAt(0).Value;
 
             // Assert
             Assert.That(first, Is.SameAs(elements[(ContainerRows.BlockMax + 1) / 2]));
@@ -921,7 +921,7 @@ namespace Velvet.Tests
             var rows = ModelOf(elements);
 
             // Act
-            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i]);
+            for (var i = 0; i < (ContainerRows.BlockMax + 1) / 2; i++) rows.Remove(elements[i].AsInstance());
 
             // Assert
             Assert.That(RowModelAccess.HasElementTable(rows), Is.False);
@@ -946,7 +946,7 @@ namespace Velvet.Tests
             var rows = ModelOf(Rendered(ContainerRows.BlockMax + 1));
 
             // Act
-            var contained = rows.Contains(new VisualElement());
+            var contained = rows.Contains(new VisualElement().AsInstance());
 
             // Assert
             Assert.That(contained, Is.False);
