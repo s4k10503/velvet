@@ -35,7 +35,7 @@ namespace Velvet
         // The element at the old leaf's slot: a wrapper, a z-layer placeholder or the element itself.
         internal HostInstance Occupant(int index) => Entry(_occupants, index, default);
 
-        // The element a patch of the old leaf is handed (FiberNodePatcher.ResolveWrapped of the occupant).
+        // The element a patch of the old leaf is handed (HostConfig.WrappedIn of the occupant).
         internal HostInstance Resolved(int index) => Entry(_resolved, index, default);
 
         private T Entry<T>(List<T> entries, int index, T none)
@@ -74,7 +74,7 @@ namespace Velvet
             _patcher!.ChildLists.Rows(_parent, _slotStart, Math.Min(_slotStart + _count, _slotLimit), _occupants);
             for (var i = 0; i < _occupants.Count; i++)
             {
-                _resolved.Add(_patcher!.ResolveWrapped(_occupants[i].Element()).AsInstance());
+                _resolved.Add(_patcher!.HostConfig.WrappedIn(_occupants[i]));
             }
             // MUTANT_SURVIVES(equivalent): an entry padded past the count reads as an index past the entries does.
             // Entry answers such an index with the same null written here.
@@ -106,7 +106,7 @@ namespace Velvet
             {
                 if (_occupants[i] != from) continue;
                 _occupants[i] = to;
-                _resolved[i] = _patcher!.ResolveWrapped(to.Element()).AsInstance();
+                _resolved[i] = _patcher!.HostConfig.WrappedIn(to);
             }
         }
 

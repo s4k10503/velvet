@@ -346,7 +346,7 @@ namespace Velvet
             var placeholder = CreatePlaceholder();
             Hold(placeholder, Role.Slot, outer);
             Hold(outer, RoleFor(facts!.Value.Z), null, placeholder);
-            ctx.ZLayerPlaceholders[placeholder] = outer;
+            ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = outer;
             ctx.PendingPortalMounts.Add(
                 (placeholder.AsInstance(), new ZLayerMountNode
                 {
@@ -366,7 +366,7 @@ namespace Velvet
             // The parent alone cannot say the pair was torn down: a placeholder inside an element whose creation
             // failed is still parented by that element when this drains. The mapping can, since TakeReal removes it
             // before the real element is pooled.
-            if (parent == null || !ctx.ZLayerPlaceholders.ContainsKey(placeholder))
+            if (parent == null || !ctx.Host.Occupants.ZLayerPlaceholders.ContainsKey(placeholder))
             {
                 return;
             }
@@ -375,7 +375,7 @@ namespace Velvet
             if (!IsExplicit(ctx, real, ctx.StackingFacts.TryGetValue(real, out var facts) ? facts : null, parent))
             {
                 ChildListWrites.HierarchyInsert(parent, ChildListWrites.HierarchyIndexOf(parent, placeholder), real);
-                ctx.ZLayerPlaceholders.Remove(placeholder);
+                ctx.Host.Occupants.ZLayerPlaceholders.Remove(placeholder);
                 Release(placeholder);
                 Release(real);
                 ChildListWrites.PassPortalSlot(placeholder, real);
@@ -404,7 +404,7 @@ namespace Velvet
             if (held.Slot != null)
             {
                 Hold(held.Slot, Role.Slot, newReal);
-                ctx.ZLayerPlaceholders[held.Slot] = newReal;
+                ctx.Host.Occupants.ZLayerPlaceholders[held.Slot] = newReal;
             }
             if (anchor != null)
             {
@@ -632,7 +632,7 @@ namespace Velvet
         // The placeholder standing at real's declared slot while it is relocated, placed or still queued; null while
         // real is in that slot itself.
         internal static VisualElement? PlaceholderOf(ReconcilerContext ctx, VisualElement real)
-            => s_held.TryGetValue(real, out var held) && held.Slot is { } slot && ctx.ZLayerPlaceholders.ContainsKey(slot)
+            => s_held.TryGetValue(real, out var held) && held.Slot is { } slot && ctx.Host.Occupants.ZLayerPlaceholders.ContainsKey(slot)
                 ? slot
                 : null;
 
@@ -648,7 +648,7 @@ namespace Velvet
             var placeholder = CreatePlaceholder();
             Hold(placeholder, Role.Slot, real);
             Hold(real, RoleFor(facts.Z), null, placeholder);
-            ctx.ZLayerPlaceholders[placeholder] = real;
+            ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = real;
             ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
             ChildListWrites.HierarchyInsert(parent, ChildListWrites.HierarchyIndexOf(parent, real), placeholder);
             ctx.NoteSlotOccupantChanged(real, placeholder);
@@ -668,7 +668,7 @@ namespace Velvet
             Retire(ctx, placeholder);
             RetireAnchorOf(ctx, real);
             Release(real);
-            ctx.ZLayerPlaceholders.Remove(placeholder);
+            ctx.Host.Occupants.ZLayerPlaceholders.Remove(placeholder);
             ctx.ZLayerMembers.Remove(real);
             if (ctx.ZLayerHosts.TryGetValue(parent, out var record))
             {
@@ -685,7 +685,7 @@ namespace Velvet
         internal static VisualElement? TakeReal(ReconcilerContext ctx, VisualElement placeholder, out bool stillPlaced)
         {
             stillPlaced = false;
-            if (!ctx.ZLayerPlaceholders.Remove(placeholder, out var real))
+            if (!ctx.Host.Occupants.ZLayerPlaceholders.Remove(placeholder, out var real))
             {
                 return null;
             }
@@ -793,7 +793,7 @@ namespace Velvet
         // one slice and insert it in a later one.
         private static void RecordStackingParents(ReconcilerContext ctx)
         {
-            s_arrivals.AddRange(ctx.StackingArrivals.Keys);
+            foreach (var real in ctx.StackingArrivals.Keys) s_arrivals.Add(real);
             foreach (var real in s_arrivals)
             {
                 var parent = ChildListWrites.ParentOf(PlaceholderOf(ctx, real) ?? real);
@@ -1005,7 +1005,7 @@ namespace Velvet
                 {
                     continue;
                 }
-                var real = ctx.ZLayerPlaceholders.TryGetValue(child, out var placed) ? placed : child;
+                var real = ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(child, out var placed) ? placed : child;
                 if (ctx.StackingFacts.ContainsKey(real) || ctx.PinnedGhosts.TryGetValue(real, out _))
                 {
                     return true;
@@ -1024,7 +1024,7 @@ namespace Velvet
                 {
                     continue;
                 }
-                var real = ctx.ZLayerPlaceholders.TryGetValue(child, out var placed) ? placed : child;
+                var real = ctx.Host.Occupants.ZLayerPlaceholders.TryGetValue(child, out var placed) ? placed : child;
                 if (s_entryPool.Count <= entries.Count)
                 {
                     s_entryPool.Add(new SlotEntry());
@@ -1162,7 +1162,7 @@ namespace Velvet
             {
                 var placeholder = CreatePlaceholder();
                 Hold(placeholder, Role.Slot, entry.Real);
-                ctx.ZLayerPlaceholders[placeholder] = entry.Real;
+                ctx.Host.Occupants.ZLayerPlaceholders[placeholder] = entry.Real;
                 ChildListWrites.HierarchyAdd(parent, placeholder);
                 ChildListWrites.PassPortalSlot(entry.Real, placeholder);
                 entry.Slot = placeholder;
@@ -1174,7 +1174,7 @@ namespace Velvet
                 Retire(ctx, entry.Slot);
                 RetireAnchorOf(ctx, entry.Real);
                 Release(entry.Real);
-                ctx.ZLayerPlaceholders.Remove(entry.Slot);
+                ctx.Host.Occupants.ZLayerPlaceholders.Remove(entry.Slot);
                 ctx.ZLayerMembers.Remove(entry.Real);
                 ChildListWrites.PassPortalSlot(entry.Slot, entry.Real);
                 entry.Slot = entry.Real;

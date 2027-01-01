@@ -1082,6 +1082,7 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_log), Is.EqualTo("a:null,b:set"));
         }
 
+        // GREEN_ON_BASE(refactor): the base answers it without asking a host where the element keeps its slot.
         [Test]
         public void Given_AnElementAndOneOfItsChildren_When_TheTreeAsksWhetherTheParentPrecedesTheChild_Then_ItDoesNot()
         {
@@ -1089,7 +1090,8 @@ namespace Velvet.Tests
             var parent = new VisualElement();
             var child = new VisualElement();
             parent.Add(child);
-            var tree = new LogicalElementTree(new ReconcilerContext());
+            using var reconciler = new Reconciler();
+            var tree = new LogicalElementTree(reconciler.Context);
 
             // Act
             var precedes = tree.Precedes(parent.AsInstance(), child.AsInstance());
@@ -1098,6 +1100,7 @@ namespace Velvet.Tests
             Assert.That(precedes, Is.False);
         }
 
+        // GREEN_ON_BASE(refactor): the base answers it without asking a host where the element keeps its slot.
         [Test]
         public void Given_AnElementAndOneOfItsChildren_When_TheTreeAsksWhetherTheChildPrecedesTheParent_Then_ItDoes()
         {
@@ -1105,7 +1108,8 @@ namespace Velvet.Tests
             var parent = new VisualElement();
             var child = new VisualElement();
             parent.Add(child);
-            var tree = new LogicalElementTree(new ReconcilerContext());
+            using var reconciler = new Reconciler();
+            var tree = new LogicalElementTree(reconciler.Context);
 
             // Act
             var precedes = tree.Precedes(child.AsInstance(), parent.AsInstance());

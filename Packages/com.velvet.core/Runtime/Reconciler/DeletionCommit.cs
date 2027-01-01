@@ -199,7 +199,8 @@ namespace Velvet
                     }
                 }
             }
-            if (Ctx.ZLayerPlaceholders.TryGetValue(root.Element(), out var real)) RemovePortalRowsUnder(real.AsInstance());
+            var real = Ctx.HostConfig.SlotOwnerOf(root);
+            if (real != root) RemovePortalRowsUnder(real);
         }
 
         // The rows of a Portal whose children leave its target while the Portal stays (FiberElementCleaner.
@@ -306,7 +307,7 @@ namespace Velvet
         {
             if (!_portalRows.TryGetValue(placeholder, out var portal) || !_deletion.CleanedRows.Add(row)) return;
             var poolable = _deletion.PoolableOf(row);
-            if (poolable.IsNone) poolable = _cleaner.PoolableOccupantOf(row.Element()).AsInstance();
+            if (poolable.IsNone) poolable = Ctx.HostConfig.WrappedIn(row);
             CleanUp(row, poolable, discardedRoot: default, portal.Owner, observed);
         }
 
@@ -448,13 +449,15 @@ namespace Velvet
         private void VisitRow(HostInstance row)
         {
             Visit(row);
-            if (Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real)) Visit(real.AsInstance());
+            var real = Ctx.HostConfig.SlotOwnerOf(row);
+            if (real != row) Visit(real);
         }
 
         private void AddRowAsRoot(HostInstance row)
         {
             AddRoot(row);
-            if (Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real)) AddRoot(real.AsInstance());
+            var real = Ctx.HostConfig.SlotOwnerOf(row);
+            if (real != row) AddRoot(real);
         }
 
         private void AddRoot(HostInstance element)
@@ -465,7 +468,7 @@ namespace Velvet
             if (_deletion.Roots.ContainsKey(element)) return;
             List<ComponentFiber>? mounted = null;
             Ctx.ComponentRegistry.CollectFibersIn(element, ref mounted);
-            _deletion.Roots[element] = new DeletionPlan.PlannedRoot(mounted, _cleaner.PoolableOccupantOf(element.Element()).AsInstance());
+            _deletion.Roots[element] = new DeletionPlan.PlannedRoot(mounted, Ctx.HostConfig.WrappedIn(element));
             _rootsInOrder.Add(element);
         }
 
@@ -516,7 +519,8 @@ namespace Velvet
                 var child = Ctx.ChildLists.HierarchyChild(element, i);
                 if (Ctx.HostConfig.SlotHolderOf(child) != child) continue;
                 MeetPortalsUnder(child);
-                if (Ctx.ZLayerPlaceholders.TryGetValue(child.Element(), out var real)) MeetPortalsUnder(real.AsInstance());
+                var real = Ctx.HostConfig.SlotOwnerOf(child);
+                if (real != child) MeetPortalsUnder(real);
             }
         }
 
@@ -553,7 +557,7 @@ namespace Velvet
             var index = fiber.MountSlotStart - _slotStart;
             var row = index >= 0 && index < oldLength ? _occupants.Occupant(index) : default;
             if (row.IsNone) return;
-            var start = Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row;
+            var start = Ctx.HostConfig.SlotOwnerOf(row);
             if (PlaceAt(start, fiber)) _orphanRows.Add((index, start));
         }
 
@@ -565,7 +569,7 @@ namespace Velvet
             // It detaches no ref, and takes down only the fibers that start at the row, as the row's own takedown does.
             if (_startsInsideARow || Ctx.RefCallbacks.Count > 0) return true;
             // MUTANT_SURVIVES(equivalent, boundary): walking a row that needs no walk takes down nothing more.
-            return Ctx.ZLayerPlaceholders.Count > 0 || Ctx.PortalState.Count > 0;
+            return Ctx.HostConfig.KeepsInstancesElsewhere || Ctx.PortalState.Count > 0;
         }
 
         // A fiber the walk reached no element for, an orphan holding no row behind the container's last one among them,

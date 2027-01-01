@@ -109,7 +109,8 @@ namespace Velvet
 
     // Per-relocated-element bookkeeping: the placeholder standing in its declared slot, the parent both share, and
     // the z (null for auto) and flex order it was last arranged at. Keyed by the REAL element in
-    // ReconcilerContext.ZLayerMembers; the reverse index (placeholder -> real) is ZLayerPlaceholders.
+    // ReconcilerContext.ZLayerMembers; the reverse index (placeholder -> real) is
+    // OccupantState.ZLayerPlaceholders.
     internal readonly record struct ZLayerMember(
         VisualElement Placeholder, VisualElement StackingParent, int? Z, int Order);
 
@@ -399,7 +400,6 @@ namespace Velvet
         public FiberStack FiberStack { get; }
         public ReconcilerBufferPool BufferPool { get; }
 
-        public WalkTable<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
         // The panels this context renders onto, followed for the changes its own passes do not make.
         public RelationalTreeWatch RelationalTreeWatch { get; }
 
@@ -415,15 +415,7 @@ namespace Velvet
         internal void RecordElementNode(HostInstance element, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            ElementNodes[ContentElementOf(element.Element())] = node;
-        }
-
-        // The element itself, under the z-layer placeholder and the wrappers that hold its slot.
-        internal VisualElement ContentElementOf(VisualElement row)
-        {
-            if (ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
-            while (WrapperToInnerMap.TryGetValue(row, out var inner)) row = inner;
-            return row;
+            ElementNodes[HostConfig.NodeInstanceOf(element).Element()] = node;
         }
 
         // The per-element "pure" side-tables (structural / has-[.class]: / data-/aria- rules + their attribute
@@ -1109,12 +1101,6 @@ namespace Velvet
         // dropped once the parent holds no relocated child.
         public ElementSideTable<ZLayerHostRecord> ZLayerHosts { get; } = new();
 
-        // Placeholder -> real element, for a slot whose element FiberZLayerCoordinator relocated within its parent.
-        // FiberElementCleaner's CleanupZLayerPlaceholder consults this (keyed by the PLACEHOLDER, which is what a
-        // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
-        // an entry here always accompanies retiring the real element.
-        public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
-
         // The elements whose class list FiberZLayerCoordinator.TryClassify last classified, keyed by the element
         // carrying the classes, so a z a custom property supplies can stack one that its patch left unstacked.
         internal System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, object> ZLayerCandidates { get; } = new();
@@ -1345,9 +1331,8 @@ namespace Velvet
                 ChildLists.Rows(info.Container.AsInstance(), 0, int.MaxValue, _portalRowsRead);
                 foreach (var row in _portalRowsRead)
                 {
-                    var occupant = row.Element();
                     // A row FiberZLayerCoordinator relocates keeps only a placeholder in its slot.
-                    _portalRows.Add(ZLayerPlaceholders.TryGetValue(occupant, out var real) ? real : occupant);
+                    _portalRows.Add(HostConfig.SlotOwnerOf(row).Element());
                 }
             }
             _portalRowsRead.Clear();

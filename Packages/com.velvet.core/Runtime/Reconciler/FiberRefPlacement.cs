@@ -162,15 +162,14 @@ namespace Velvet
 
     // Reads the order of elements in the tree the components describe rather than the one the panel holds: a
     // Portal's rows are children of its placeholder, and a z-* element is the placeholder left at its slot. The
-    // maps are built when the tree is filled, and each container's children read once while it is held
-    // (RenderedChildrenCache), which its holders do over work that changes no element.
+    // children of a container are read once while the tree is held (RenderedChildrenCache), which its holders do over
+    // work that changes no element.
     internal sealed class LogicalElementTree
     {
         // An instance per holder on the stack, so a commit nested in another takes one of its own.
         private static readonly Stack<LogicalElementTree> s_pool = new();
 
         private ReconcilerContext _ctx = null!;
-        private readonly Dictionary<HostInstance, HostInstance> _standInOf = new();
         private readonly List<HostInstance> _chainA = new();
         private readonly List<HostInstance> _chainB = new();
         private readonly RenderedChildrenCache _rendered = new();
@@ -191,7 +190,6 @@ namespace Velvet
         internal void Return()
         {
             _ctx = null!;
-            _standInOf.Clear();
             _chainA.Clear();
             _chainB.Clear();
             _rendered.Clear();
@@ -201,7 +199,6 @@ namespace Velvet
         private void Fill(ReconcilerContext ctx)
         {
             _ctx = ctx;
-            foreach (var pair in ctx.ZLayerPlaceholders) _standInOf[pair.Value.AsInstance()] = pair.Key.AsInstance();
         }
 
         // Whether a Portal's rows mount after the pass that rendered the Portal: the late arrival SortByTreeOrder
@@ -307,7 +304,8 @@ namespace Velvet
         {
             var physical = _ctx.ChildLists.ParentOf(element);
             if (physical.IsNone) return default;
-            if (_standInOf.TryGetValue(element, out var standIn)) return standIn;
+            var holder = _ctx.HostConfig.SlotHolderOf(element);
+            if (holder != element) return holder;
             return _ctx.ChildLists.ContainerOf(element) is { Value: PortalContainer portal } ? portal.Placeholder.AsInstance() : physical;
         }
 
