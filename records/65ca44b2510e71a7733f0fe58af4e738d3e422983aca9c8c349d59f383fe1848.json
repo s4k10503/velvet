@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "264fa5486e2901e8ded7e082ee4c44a54abd35413f36e7d9e66fc7cd04b0781a",
+ "killers": [],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 83,
+  "line": 62,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/LiveRows.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "survived"
+}

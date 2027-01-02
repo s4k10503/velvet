@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 1429 case(s) that ran the site: Given_ATweenExitOnAPinnedPopLayoutGhost_When_Started_Then_TheDriverShowsItsFromValue",
+ "file": "0b3d90b31e3dfcae4152658932894c5d5ec0c6f5f300411daa22fb06159d37cb",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionSpringDriverTests.Given_ATweenExitOnAPinnedPopLayoutGhost_When_Started_Then_TheDriverShowsItsFromValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionSpringDriverTests.cs": "2654f2d4c6e40e043b1a7adaf9ecf6401830078c984b15f3c1105bb378e35f2f"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "",
+  "before": " || (play.IsExit && InsidePinnedGhost(play.Element))",
+  "column": 15,
+  "line": 2634,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

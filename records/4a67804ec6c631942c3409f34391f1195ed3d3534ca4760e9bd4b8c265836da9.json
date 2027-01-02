@@ -1,0 +1,64 @@
+{
+ "detail": "EditMode: 4 failed among the 605 case(s) that ran the site: Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(\"A=pq A! A=pqr m@0 B?x B! A! A=q A!\",True,\"pq,mpq,mpq,mpqr,mq\"), Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(\"A%pq A! A%pqr m@0 B?x B! A! A%q A!\",True,\"pq,mpq,mpq,mpqr,mq\"), Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(\"A=pq A! B+x B! A=pqr m@0 B?xy B! A! A=q A!\",False,\"pq,pqx,mpqx,mpqx,mpqxr,mqx\")",
+ "file": "5fa62af20ca454bd08fbe0da8a30068eae111506483881d4031ddf6c3d9dd5c1",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ParkedPassSharedTargetTests.Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(\"A%pq A! A%pqr m@0 B?x B! A! A%q A!\",True,\"pq,mpq,mpq,mpqr,mq\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedPassSharedTargetTests.cs": "d118f2b74dced7d32e1598e4371de05760211e34d471800b0476b4b190d6ded7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ParkedPassSharedTargetTests.Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(\"A=pq A! A=pqr m@0 B?x B! A! A=q A!\",True,\"pq,mpq,mpq,mpqr,mq\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedPassSharedTargetTests.cs": "d118f2b74dced7d32e1598e4371de05760211e34d471800b0476b4b190d6ded7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ParkedPassSharedTargetTests.Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(\"A=pq A! B+x B! A=pqr m@0 B?xy B! A! A=q A!\",False,\"pq,pqx,mpqx,mpqx,mpqxr,mqx\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedPassSharedTargetTests.cs": "d118f2b74dced7d32e1598e4371de05760211e34d471800b0476b4b190d6ded7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ParkedPassSharedTargetTests.Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(\"A=pq A! B+x B! A=pqr m@0 B?xy B! A! A=q A!\",True,\"pq,pqx,mpqx,mpqx,mpqxr,mqx\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedPassSharedTargetTests.cs": "d118f2b74dced7d32e1598e4371de05760211e34d471800b0476b4b190d6ded7",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "",
+  "before": " || AnyStillPending(in primary)",
+  "column": 37,
+  "line": 2038,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

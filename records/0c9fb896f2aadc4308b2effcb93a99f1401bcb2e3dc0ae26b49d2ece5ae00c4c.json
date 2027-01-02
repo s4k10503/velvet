@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "3b5c04e0cbac526e9960f69d8757a00f0242dfe42b00de4208fd680e57e2c398",
+ "killers": [],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ";",
+  "before": "FiberHookCommit.TruncateTo(fiber.PendingLayoutEffects, committedPendingLayoutCount);",
+  "column": 16,
+  "line": 688,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRenderer.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "survived"
+}

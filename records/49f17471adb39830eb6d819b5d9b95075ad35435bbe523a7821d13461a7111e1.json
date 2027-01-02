@@ -1,0 +1,25 @@
+{
+ "detail": "EditMode: 2 failed among the 506 case(s) that ran the site: Given_AReadOfADeferredValue_When_ATransitionBelowItCommitsFirst_Then_BothAreShownOnceTheirReadSettles, Given_AReaderADeferredValueMounts_When_ATransitionCommitsAroundIt_Then_ItIsShownOnceItsReadSettles",
+ "file": "3b594e1bf3d76aa237314d34222077545caedc2863321e27dc7432004c3c7431",
+ "killers": [],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 42,
+  "line": 1530,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": [
+   "clause removed",
+   "literal",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

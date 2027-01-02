@@ -1,0 +1,52 @@
+{
+ "detail": "EditMode: 3 failed: Given_AFlushOutsideEveryDrain_When_ItSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit, Given_ATimeSlicedTransitionReconcile_When_ItsResumedSliceThrowsPastEveryInPassBoundary_Then_TheOuterFallbackReadsTheHolderAndItsReaderWithoutTheEntry, Given_ATimeSlicedTransitionReconcile_When_ItsTerminalSliceSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit",
+ "file": "e3958e64f6f4352c781d8311a39939a4a130eacc9e21802b1055344e0f45048d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseOptimisticRevertCommitTests.Given_AFlushOutsideEveryDrain_When_ItSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseOptimisticRevertCommitTests.cs": "d241aa4c9a715dd61b05fb1fc6d09c0bb966fedda32f75edbf547d01a436e888",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseOptimisticRevertCommitTests.Given_ATimeSlicedTransitionReconcile_When_ItsResumedSliceThrowsPastEveryInPassBoundary_Then_TheOuterFallbackReadsTheHolderAndItsReaderWithoutTheEntry",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseOptimisticRevertCommitTests.cs": "d241aa4c9a715dd61b05fb1fc6d09c0bb966fedda32f75edbf547d01a436e888",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseOptimisticRevertCommitTests.Given_ATimeSlicedTransitionReconcile_When_ItsTerminalSliceSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseOptimisticRevertCommitTests.cs": "d241aa4c9a715dd61b05fb1fc6d09c0bb966fedda32f75edbf547d01a436e888",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ";",
+  "before": "Discharge(EnrolledTransitionSlots);",
+  "column": 12,
+  "line": 841,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

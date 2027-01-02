@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: 4 failed in Velvet.Tests.Reconciler.Editor: Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows, Given_ATransitionAndADeferredValueOfTheSameChildren_When_EachRunOfEventsIsPlayed_Then_ItShowsWhatReactShows, Given_ATransitionAndADeferredValueOfTheSameChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows",
+ "file": "3b594e1bf3d76aa237314d34222077545caedc2863321e27dc7432004c3c7431",
+ "killers": [],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ";",
+  "before": "context.Pass.Journal.RecordLanes(fiber);",
+  "column": 12,
+  "line": 1034,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

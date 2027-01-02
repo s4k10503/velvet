@@ -5,7 +5,7 @@
   {
    "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AHiddenActivityInASuspendedSuspense_When_ItsChildUpdates_Then_TheChildRendersAfterTheReveal",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "09850314c55c3da54fcccd7d1f93870b674ffddb25ef10dbde01d8ef802a0dc4",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
@@ -16,7 +16,7 @@
   {
    "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AVisibleActivityInASuspense_When_TheSuspenseHidesIt_Then_ItsPassiveEffectsStay",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "09850314c55c3da54fcccd7d1f93870b674ffddb25ef10dbde01d8ef802a0dc4",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
@@ -27,7 +27,7 @@
   {
    "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AnActivityInASuspendedSuspense_When_ItHides_Then_TheRevealLeavesItDisconnected",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "09850314c55c3da54fcccd7d1f93870b674ffddb25ef10dbde01d8ef802a0dc4",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
@@ -36,7 +36,7 @@
    }
   }
  ],
- "measured_by": "53151737928",
+ "measured_by": "53212919211",
  "mutant": {
   "after": ";",
   "before": "FiberEffects.StageDeletedPassiveCleanups(fiber);",
@@ -50,6 +50,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "b90c3269a99caad8e764ca2126aa6a6851dd4b809b9eba9d6e6ae3a81489bf19",
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
  "verdict": "killed"
 }

@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed among the 48 case(s) that ran the site: Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains, Given_ATransitionOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+ "file": "5fa62af20ca454bd08fbe0da8a30068eae111506483881d4031ddf6c3d9dd5c1",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SuspendedRenderDiscardTests.Given_ATransitionOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SuspendedRenderDiscardTests.Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 29,
+  "line": 770,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

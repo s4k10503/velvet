@@ -1,0 +1,36 @@
+{
+ "detail": "EditMode: 2 failed among the 6 case(s) that ran the site: 0d), 0d)",
+ "file": "6533bb4a03244a41930c35c2c64f8a3ad26425abfae467a4b86fecbf1599e26f",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PatchLoopSlotLookupScalingTests.Given_ALabelListInOneContainer_When_ItIsReconciledAtTwiceTheLength_Then_TheContainerReadsGrowLessThanTwoAndAHalfTimes(True,0.0d)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PatchLoopSlotLookupScalingTests.cs": "531e2e496a1cdf0ad16209519333df97cf4df7a3f2389761d29b32f0545482d7"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PatchLoopSlotLookupScalingTests.Given_ALabelListInOneContainer_When_ItIsReconciledAtTwiceTheLength_Then_TheContainerReadsGrowLessThanTwoAndAHalfTimes(True,60000.0d)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PatchLoopSlotLookupScalingTests.cs": "531e2e496a1cdf0ad16209519333df97cf4df7a3f2389761d29b32f0545482d7"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "+",
+  "before": "-",
+  "column": 50,
+  "line": 2147,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

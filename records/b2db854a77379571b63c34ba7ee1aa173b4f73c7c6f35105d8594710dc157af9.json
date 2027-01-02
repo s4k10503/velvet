@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed among the 1581 case(s) that ran the site: Given_WaitModeRapidSwap_When_OldExitsWhileNewWithheld_Then_NoStrandedOrDuplicatedCard",
+ "file": "8bb0ba594b2e3c8279dfdd854f6c9e4b6f84744ff00d477f9257a8ff3ad9c1d6",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ReconcilerInlineSlotDesyncTests.Given_WaitModeRapidSwap_When_OldExitsWhileNewWithheld_Then_NoStrandedOrDuplicatedCard",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ReconcilerInlineSlotDesyncTests.cs": "5210e0341c461d0e181aac6fe88e464fd82319a7a67df009fad43e6fb732ec4a",
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SimulatedPanelTestBase.cs": "a06149cf212c91277fd1442580aee292a959fef6bf985e77628aabdbb0acacc8"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ";",
+  "before": "_inPlace += by;",
+  "column": 12,
+  "line": 458,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilePass.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

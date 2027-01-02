@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed among the 157 case(s) that ran the site: Given_AHiddenUpdateLongAfterTheLastOneEnded_When_ItRenders_Then_ItIsSliced, Given_ASlowHiddenRenderLeftPartway_When_AVisibleComponentUpdates_Then_ItRendersAheadOfTheRest",
+ "file": "15657b729313eb9a0448f8e2cd2928f2a397e9b6c160b622726d4e8456610ef9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HiddenTierSchedulingTests.Given_AHiddenUpdateLongAfterTheLastOneEnded_When_ItRenders_Then_ItIsSliced",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HiddenTierSchedulingTests.cs": "0febc31a61264f25bb08a831ea9a5b3ad8d8fe0b47ed8d39f42ec59c44e515be",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HiddenTierSchedulingTests.Given_ASlowHiddenRenderLeftPartway_When_AVisibleComponentUpdates_Then_ItRendersAheadOfTheRest",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HiddenTierSchedulingTests.cs": "0febc31a61264f25bb08a831ea9a5b3ad8d8fe0b47ed8d39f42ec59c44e515be",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 91,
+  "line": 207,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberBatchScheduler.cs",
+  "shadowed": [
+   "clause removed",
+   "literal",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

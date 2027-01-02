@@ -1,0 +1,48 @@
+{
+ "detail": "EditMode: 4 failed among the 411 case(s) that ran the site: Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsNotDisposed, Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsStashed, Given_AStashedResource_When_ARenderOutsideATransitionStashesAnotherInItsPlace_Then_TheFirstIsDisposed",
+ "file": "e3958e64f6f4352c781d8311a39939a4a130eacc9e21802b1055344e0f45048d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsNotDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "0f07139dbeaed11adf00be977c526550577da932173943d0fc4a4d276693dfda"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_APendingResourceATransitionStarted_When_ARenderOutsideATransitionAsksForAnotherKey_Then_ItIsStashed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "0f07139dbeaed11adf00be977c526550577da932173943d0fc4a4d276693dfda"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_AStashedResource_When_ARenderOutsideATransitionStashesAnotherInItsPlace_Then_TheFirstIsDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "0f07139dbeaed11adf00be977c526550577da932173943d0fc4a4d276693dfda"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAsyncStashTests.Given_NoResourceInTheSlotAndNoneStashed_When_ARenderOutsideATransitionAsks_Then_NoneIsGivenBack",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAsyncStashTests.cs": "0f07139dbeaed11adf00be977c526550577da932173943d0fc4a4d276693dfda"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 24,
+  "line": 442,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

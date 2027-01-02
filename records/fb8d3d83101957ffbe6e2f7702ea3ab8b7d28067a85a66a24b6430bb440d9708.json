@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "ab906bf65b39d07925182df86bb8c1d166a25f826b0bc6b335bd8dc57b10b4a3",
+ "killers": [],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "",
+  "before": " && !ReferenceEquals(other, _ctx)",
+  "column": 52,
+  "line": 4017,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "survived"
+}

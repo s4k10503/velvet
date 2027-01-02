@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 201 case(s) that ran the site: Given_AHandleShowingACall_When_TheComponentUnmounts_Then_TheListenerHearsTheHandleLeaveIt",
+ "file": "d2a88a2fb25148d0f517f3dde081ca0ed83000e99e72a87de32a1bffdb41e90a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MutationCacheTests.Given_AHandleShowingACall_When_TheComponentUnmounts_Then_TheListenerHearsTheHandleLeaveIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/MutationCacheTests.cs": "f25f5b8dbc8e29b5fce40b1ee3f994dc01fe16134b13ca93f602ef55c0e282a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VelvetTaskFrameDriverTestExtensions.cs": "0e6fdaecfb53c37e3943edddc49923eddecd4a9cb293d2bd2a77fc06e81a3e75"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ";",
+  "before": "Unsubscribe();",
+  "column": 12,
+  "line": 634,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Hooks/HookSlots.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

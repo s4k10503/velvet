@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "3aca4f75c2a1bb584f9bbbfdaf9943a59034f9fb6683ee871677f2397199cf2f",
+ "killers": [],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "",
+  "before": " && !fiber.LayoutEffectsHidden",
+  "column": 76,
+  "line": 423,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberStrictMode.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "survived"
+}

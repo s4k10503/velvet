@@ -1,0 +1,99 @@
+{
+ "detail": "EditMode: 7 failed: Given_AHiddenActivityInASuspendedSuspense_When_ItsChildUpdates_Then_TheChildRendersAfterTheReveal, Given_AHiddenReadBelowOnlyAnOuterSuspense_When_ItIsShownPending_Then_TheOuterFallbackIsShown, Given_AnActivityInASuspendedSuspense_When_ItHides_Then_TheRevealLeavesItDisconnected",
+ "file": "3b5c04e0cbac526e9960f69d8757a00f0242dfe42b00de4208fd680e57e2c398",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AHiddenActivityInASuspendedSuspense_When_ItsChildUpdates_Then_TheChildRendersAfterTheReveal",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AHiddenReadBelowOnlyAnOuterSuspense_When_ItIsShownPending_Then_TheOuterFallbackIsShown",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AReaderInASuspenseMountedHidden_When_ItIsShownPending_Then_TheFallbackConnectsWithTheShow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AShownSuspenseThatWasHidden_When_ItSuspendsAndIsShownPending_Then_TheShowConnectsItsFallback",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_ASuspenseShowingItsFallback_When_ItsActivityHides_Then_TheFallbackDisconnectsAndTheChildrensPassiveEffectsToo",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AVisibleActivityInASuspense_When_TheSuspenseHidesIt_Then_ItsPassiveEffectsStay",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AnActivityInASuspendedSuspense_When_ItHides_Then_TheRevealLeavesItDisconnected",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 80,
+  "line": 622,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRenderer.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

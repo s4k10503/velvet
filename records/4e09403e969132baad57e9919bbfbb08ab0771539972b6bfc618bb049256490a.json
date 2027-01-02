@@ -1,0 +1,41 @@
+{
+ "detail": "EditMode: 2 failed among the 608 case(s) that ran the site: Given_AProviderHiddenWithTheChildren_When_AProviderOfTheSameValueMovesBesideTheSameSuspense_Then_TheSuspenseBehindItIsLeftAlone, Given_AReadWaitingInChildrenNeverShown_When_TheParentHandsTheSameSuspense_Then_TheReadIsNotTriedAgain",
+ "file": "5fa62af20ca454bd08fbe0da8a30068eae111506483881d4031ddf6c3d9dd5c1",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SameElementSuspenseTests.Given_AProviderHiddenWithTheChildren_When_AProviderOfTheSameValueMovesBesideTheSameSuspense_Then_TheSuspenseBehindItIsLeftAlone",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SameElementSuspenseTests.cs": "bdb9878c722d49a0ec8235b9edd3b8fe64db20222778d5dd8c2a0a7a9f0b7b67",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SameElementSuspenseTests.Given_AReadWaitingInChildrenNeverShown_When_TheParentHandsTheSameSuspense_Then_TheReadIsNotTriedAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SameElementSuspenseTests.cs": "bdb9878c722d49a0ec8235b9edd3b8fe64db20222778d5dd8c2a0a7a9f0b7b67",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": "",
+  "before": " || (!declines && CanGiveUpAMount(commit, boundaryFiber))",
+  "column": 33,
+  "line": 2030,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

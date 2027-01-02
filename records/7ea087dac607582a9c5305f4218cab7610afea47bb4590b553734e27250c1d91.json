@@ -1,0 +1,121 @@
+{
+ "detail": "EditMode: 9 failed among the 994 case(s) that ran the site: Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a presence's child added\"), Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a memo added\"), Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a Motion entering\")",
+ "file": "6c764d691c0f34c74601d9c1708801f3a68069204cf8985d6e0f2faae3bc7efc",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a Motion entering on a spring\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a Motion entering with nothing to play\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a Motion entering\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a Portal mounted ahead of another on its target\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a Portal mounted\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a Portal removed\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a memo added\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"a presence's child added\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DiscardedHostStateTests.Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(\"an element holding a Portal removed\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "1b63be3c5c8b8c88fb2cb7c53a9d33605113b1db28892bfe342302cb91a618a8",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedHostStateTests.cs": "6a6087b415c1d9a08853322a2eac40e5071a7ef922d677c0406ab3e9b9ab463a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "2586d55f67df4902ae7a912f4a39b977de26a7f35beb81e3962fce72834a6af0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ";",
+  "before": "_journal.RecordShiftedRows(this);",
+  "column": 16,
+  "line": 1187,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

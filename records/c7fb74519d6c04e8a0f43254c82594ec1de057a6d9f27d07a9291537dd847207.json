@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed: Given_APortalInAnActivity_When_ItIsHiddenUpdatedAndShown_Then_ItsRowsFollowTheActivity",
+ "file": "6533bb4a03244a41930c35c2c64f8a3ad26425abfae467a4b86fecbf1599e26f",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ActivityEventLogTests(UIToolkit).Given_APortalInAnActivity_When_ItIsHiddenUpdatedAndShown_Then_ItsRowsFollowTheActivity",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogTests.cs": "3f56e92a19cf62287f351ebf8e127b1b662613ab9c3ace9495f4fdba6df1a91c",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ";",
+  "before": "MoveToPortal(pass, child, into.Portal, index);",
+  "column": 16,
+  "line": 1203,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}

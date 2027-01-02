@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed: Given_ALabelPatchedBeforeABoundaryCatchesInTheSamePass_When_ThePassEnds_Then_NoFlexMinManipulatorIsLeftOnAnElementOutsideTheTree",
+ "file": "9f88971c138f03e4a6060f687272f828ad84e39f351ba53401e50f410659c6dc",
+ "killers": [
+  {
+   "case": "Velvet.Tests.StagedTextPatchRollbackTests.Given_ALabelPatchedBeforeABoundaryCatchesInTheSamePass_When_ThePassEnds_Then_NoFlexMinManipulatorIsLeftOnAnElementOutsideTheTree",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/StagedTextPatchRollbackTests.cs": "fd8f131cd53edccb9afc8b9d0c26a191f783e5003b3954884d35d868ba650e3a",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53212919211",
+ "mutant": {
+  "after": ">",
+  "before": ">=",
+  "column": 39,
+  "line": 155,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ElementSideTable.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "verdict": "killed"
+}
