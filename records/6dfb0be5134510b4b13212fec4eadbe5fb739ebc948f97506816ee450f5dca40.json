@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 40 case(s) that ran the site: Given_ADescendantExitCompleted_When_TheKeyReturnsBeforeTheDropRender_Then_TheWaitAndItsRegistrationAreGone",
+ "file": "e2ccb76720f0699459ae1c4a2e0c722d93ecbeeaeffa61b0ae545cbee0cd141b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AnimatePresenceDescendantExitStateTests.Given_ADescendantExitCompleted_When_TheKeyReturnsBeforeTheDropRender_Then_TheWaitAndItsRegistrationAreGone",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/AnimatePresenceDescendantExitStateTests.cs": "09ffeaf2e2145e976206163008aae614eb042f28f245631272ca464a46141955",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 28,
+  "line": 4455,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode: 1 failed in Velvet.Tests.Reconciler.Editor: Given_ASuspenseHidingItsChildren_When_EachRunOfEventsIsPlayedAroundAnAsyncAction_Then_ItShowsWhatReactShows",
+ "file": "e2ccb76720f0699459ae1c4a2e0c722d93ecbeeaeffa61b0ae545cbee0cd141b",
+ "killers": [],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 71,
+  "line": 2439,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "292b1f2212ed8d21bd55f3647feae27bf23d29a0b933e70522a5ddeb50427b0b",
+ "killers": [],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "if (name.StartsWith(\"--\", StringComparison.Ordinal)) values.Variables.Add(name);",
+  "column": 16,
+  "line": 88,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionPoseSheets.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "survived"
+}

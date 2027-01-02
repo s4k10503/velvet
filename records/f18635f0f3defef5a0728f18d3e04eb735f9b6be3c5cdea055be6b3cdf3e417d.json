@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "b12d5f4c3f563d5de056dbca9826be7068c0ea718d6e7e3cd474deef073ef7bf",
+ "killers": [],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "_ctx.Host.Paint.ClipPathBindings.Remove(element);",
+  "column": 16,
+  "line": 171,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberClipPathApplier.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "survived"
+}

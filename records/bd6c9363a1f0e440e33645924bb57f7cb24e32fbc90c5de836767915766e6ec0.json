@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "0d2c3218efa933d7e786597d11679e13e1d9f340c5731b098e5f8a7bb8493df6",
+ "killers": [],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "DndScopeBindings.Clear();",
+  "column": 12,
+  "line": 430,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/UIToolkitHostContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "survived"
+}

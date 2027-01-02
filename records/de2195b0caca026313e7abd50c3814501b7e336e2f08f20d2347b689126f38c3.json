@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "ea40948bcf0f3b873a2233661defb6d5e32488f5c51922c813cdd7ac22fc1379",
+ "killers": [],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": "",
+  "before": "if (Same(_shown, shown)) return;",
+  "column": 16,
+  "line": 429,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleClassProjection.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "survived"
+}

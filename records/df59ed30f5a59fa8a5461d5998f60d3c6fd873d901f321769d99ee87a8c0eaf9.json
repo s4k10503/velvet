@@ -1,0 +1,55 @@
+{
+ "detail": "EditMode: 3 failed among the 12 case(s) that ran the site: Given_AHiddenReadBelowOnlyAnOuterSuspense_When_ItIsPending_Then_TheOuterFallbackIsNotShown, Given_AHiddenReadWithNoSuspense_When_ItIsPending_Then_VisibleUpdatesStillCommit, Given_AShownReadThatWasHidden_When_ItSuspendsBelowOnlyAnOuterSuspense_Then_NothingCommitsUntilItSettles",
+ "file": "3b594e1bf3d76aa237314d34222077545caedc2863321e27dc7432004c3c7431",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AHiddenReadBelowOnlyAnOuterSuspense_When_ItIsPending_Then_TheOuterFallbackIsNotShown",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AHiddenReadWithNoSuspense_When_ItIsPending_Then_VisibleUpdatesStillCommit",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AShownReadThatWasHidden_When_ItSuspendsBelowOnlyAnOuterSuspense_Then_NothingCommitsUntilItSettles",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "context.HeldUpdates.HoldHidden(activity, fiber, lane);",
+  "column": 24,
+  "line": 1518,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

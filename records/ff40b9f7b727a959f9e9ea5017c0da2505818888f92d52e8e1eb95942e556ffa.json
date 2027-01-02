@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "b0c0f97119a15961c69f78ba9f6a14e8e7f5ac9c0fcaa42ce57914f79858575d",
+ "killers": [],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "MotionSpringDriver.ClearInlineOverrides(element, spring, landed);",
+  "column": 16,
+  "line": 5416,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "survived"
+}

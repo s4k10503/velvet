@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 37 case(s) that ran the site: Given_ADrivenSwapRunning_When_AZeroDurationBezierPoseNamingOpacityFollows_Then_OpacityLandsOnTheNextFrame(Spring)",
+ "file": "b0c0f97119a15961c69f78ba9f6a14e8e7f5ac9c0fcaa42ce57914f79858575d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionZeroDurationLandingTests.Given_ADrivenSwapRunning_When_AZeroDurationBezierPoseNamingOpacityFollows_Then_OpacityLandsOnTheNextFrame(Spring)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionZeroDurationLandingTests.cs": "e34c1c0e15e994a15473705c3ff37643993d425dd3c528287d49ac12d44ce892",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "MotionSpringDriver.ReleaseChannels(element, pending.Spring, named);",
+  "column": 16,
+  "line": 4585,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

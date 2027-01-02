@@ -1,8 +1,8 @@
 {
- "detail": "EditMode: 2 failed among the 506 case(s) that ran the site: Given_AReadOfADeferredValue_When_ATransitionBelowItCommitsFirst_Then_BothAreShownOnceTheirReadSettles, Given_AReaderADeferredValueMounts_When_ATransitionCommitsAroundIt_Then_ItIsShownOnceItsReadSettles",
+ "detail": "EditMode: 2 failed among the 507 case(s) that ran the site: Given_AReadOfADeferredValue_When_ATransitionBelowItCommitsFirst_Then_BothAreShownOnceTheirReadSettles, Given_AReaderADeferredValueMounts_When_ATransitionCommitsAroundIt_Then_ItIsShownOnceItsReadSettles",
  "file": "3b594e1bf3d76aa237314d34222077545caedc2863321e27dc7432004c3c7431",
  "killers": [],
- "measured_by": "53212919211",
+ "measured_by": "53273675200",
  "mutant": {
   "after": "!=",
   "before": "==",
@@ -20,6 +20,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "53639b99338cdc3fbe027f4122a9f730d56045509b29ecd74cc3b58bdedca0f9",
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
  "verdict": "killed"
 }

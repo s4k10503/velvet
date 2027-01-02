@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed: Given_AVerificationBetweenARecordedInsertAndItsApplication_When_AForeignWriteLeftTheModelBehind_Then_TheNextVerificationRebuildsIt",
+ "file": "6533bb4a03244a41930c35c2c64f8a3ad26425abfae467a4b86fecbf1599e26f",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RecordedChildListWritesTests.Given_AVerificationBetweenARecordedInsertAndItsApplication_When_AForeignWriteLeftTheModelBehind_Then_TheNextVerificationRebuildsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RecordedChildListWritesTests.cs": "2564c7964db5bf8f574854777cf1b334b9bf47d8a48062d2890400e2799ff96b",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowModelAccess.cs": "1f5aa8becaa865dd9d9595863308b0561a30870d8011518f8689fe681e27950f"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 64,
+  "line": 2653,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

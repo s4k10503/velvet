@@ -1,0 +1,36 @@
+{
+ "detail": "EditMode: 1 failed among the 1 case(s) that ran the site: Given_TwoClassesOfAnApplicationsInTurn_When_TheChangeBackWaits_Then_TheValueHoldsWhereItShows",
+ "file": "292b1f2212ed8d21bd55f3647feae27bf23d29a0b933e70522a5ddeb50427b0b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_TwoClassesOfAnApplicationsInTurn_When_TheChangeBackWaits_Then_TheValueHoldsWhereItShows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c773ca69beb3091381797565ef53fc5fb527d726505addaf75c3faeac11c39d0",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "88669d555a472c0ed52956d004e4ce00a8bca02d0efb4002e0aa5a50d64a7ceb",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff",
+    "Packages/com.velvet.core/TestUtilities/UseFrameFakeClockHost.cs": "832e6d1a29eac04e37d6f7a12601c3572a72772621452748e332bb8c2d3d1194",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "Array.Copy(parts, wider, parts.Length);",
+  "column": 16,
+  "line": 704,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionPoseSheets.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

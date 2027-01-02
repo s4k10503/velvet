@@ -1,0 +1,26 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "9f88971c138f03e4a6060f687272f828ad84e39f351ba53401e50f410659c6dc",
+ "killers": [],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 25,
+  "line": 184,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ElementSideTable.cs",
+  "shadowed": [
+   "boundary",
+   "clause removed",
+   "equality",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "survived"
+}

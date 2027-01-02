@@ -1,0 +1,39 @@
+{
+ "detail": "EditMode: 2 failed among the 409 case(s) that ran the site: Given_AVariantMotion_When_AnimateLabelChanges_Then_TheVariantClassesSwapInPlace, Given_SameTypeMotion_When_Patched_Then_ClassUpdatesInPlace",
+ "file": "292b1f2212ed8d21bd55f3647feae27bf23d29a0b933e70522a5ddeb50427b0b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AnimatePresenceTests.Given_AVariantMotion_When_AnimateLabelChanges_Then_TheVariantClassesSwapInPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/AnimatePresenceTests.cs": "d68149d8e0f54e7a243f0b25f02b8add378a811d56dc3e6d820bd9b1a3cd8c2a",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.AnimatePresenceTests.Given_SameTypeMotion_When_Patched_Then_ClassUpdatesInPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/AnimatePresenceTests.cs": "d68149d8e0f54e7a243f0b25f02b8add378a811d56dc3e6d820bd9b1a3cd8c2a",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": "",
+  "before": " || Holds(element)",
+  "column": 23,
+  "line": 348,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionPoseSheets.cs",
+  "shadowed": [
+   "guard removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

@@ -1,0 +1,55 @@
+{
+ "detail": "EditMode: 3 failed: Given_ALayoutEffectThatThrows_When_ItsHiddenTreeIsShown_Then_TheBoundaryCatchesItThere, Given_AnErrorBoundaryAroundAnActivity_When_AHiddenRenderThrows_Then_TheBoundaryShowsItsFallback, Given_AnErrorBoundaryInAHiddenActivity_When_ItCatches_Then_ItReportsWithTheShow",
+ "file": "6533bb4a03244a41930c35c2c64f8a3ad26425abfae467a4b86fecbf1599e26f",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_ALayoutEffectThatThrows_When_ItsHiddenTreeIsShown_Then_TheBoundaryCatchesItThere",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AnErrorBoundaryAroundAnActivity_When_AHiddenRenderThrows_Then_TheBoundaryShowsItsFallback",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ActivitySuspenseEventLogTests(UIToolkit).Given_AnErrorBoundaryInAHiddenActivity_When_ItCatches_Then_ItReportsWithTheShow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivityEventLogFixture.cs": "29f5c1ea56f275bf058b269d6814dc58e0dd03329377ab37c4f9545d15b2d865",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ActivitySuspenseEventLogTests.cs": "48879c7f509c75941418659796171b5507452c3045327f50a5e9817e45418a12",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 23,
+  "line": 1843,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}

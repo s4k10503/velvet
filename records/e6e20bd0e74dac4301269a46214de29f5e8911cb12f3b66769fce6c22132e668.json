@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 38 case(s) that ran the site: Given_ATargetEndingInABoundsSpacer_When_APortalAndTheOneInsideItGrow_Then_TheRowsGoInInTheOrderTheyWereWritten(\"outer and inner grow\",\"own A B N X\")",
+ "file": "6533bb4a03244a41930c35c2c64f8a3ad26425abfae467a4b86fecbf1599e26f",
+ "killers": [
+  {
+   "case": "Velvet.Tests.NestedPortalRangeTests.Given_ATargetEndingInABoundsSpacer_When_APortalAndTheOneInsideItGrow_Then_TheRowsGoInInTheOrderTheyWereWritten(\"outer and inner grow\",\"own A B N X\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/NestedPortalRangeTests.cs": "82d3aec00fcafc4d3c8a59705cdb36d0be44c0201374d9c0a81d84114512282f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "53273675200",
+ "mutant": {
+  "after": ";",
+  "before": "pass.PlacedAhead.Add(container);",
+  "column": 12,
+  "line": 1462,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2f4197021e4ec98f0b3797dc8a20c58282d066e0bca5ec4ac96085cc26a7e578",
+ "verdict": "killed"
+}
