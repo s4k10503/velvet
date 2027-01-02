@@ -36,13 +36,21 @@ namespace Velvet
         public List<FilterFunction>? Target;
         // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they compose to.
         public bool Swapping;
-        public (List<FilterFunction>? To, bool Deferred) Swapped;
+        public (List<FilterFunction>? To, bool Deferred, bool GivesWay) Swapped;
         // Whether the running tween goes by a WaitingTiming, whatever the element's transition lists say.
         public bool Waited;
+        // Of the play the filter was last put under: the value it gives, and what times a change back to that value.
+        public (List<FilterFunction>? To, EaseFunction? Curve, WaitingTiming Back)? Led;
     }
 
     // The timing of a change no transition list of the element times: what a play replaced ahead of its swap still makes.
-    internal readonly record struct WaitingTiming(float DurationSec, float DelaySec, EasingMode Easing, EaseFunction? Curve);
+    internal readonly record struct WaitingTiming(float DurationSec, float DelaySec, EasingMode Easing, EaseFunction? Curve)
+    {
+        // One pass of a play the change follows, which times a later change back to the value it gives.
+        public (float DurationSec, EaseFunction Curve)? Pass { get; init; }
+
+        internal WaitingTiming? Back => Pass is var (durationSec, curve) ? new WaitingTiming(durationSec, 0f, EasingMode.Linear, curve) : null;
+    }
 
     // Drives filter-* transitions (blur / brightness / contrast / …) via the scheduler tween Velvet already
     // uses for animate-hue, lerping the filter parameters itself and writing a fresh inline list per frame
@@ -117,7 +125,7 @@ namespace Velvet
         {
             if (s_bindings.TryGetValue(element, out var b))
             {
-                b.Swapping = false;
+                (b.Swapping, b.Led) = (false, null);
                 Cancel(b);
             }
         }
@@ -173,10 +181,60 @@ namespace Velvet
                 return;
             }
             b.Swapping = false;
-            if (b.Swapped.Deferred && !TryStartOrRedirect(element, b.Swapped.To, timing))
+            if (!b.Swapped.Deferred) return;
+            if (b.Swapped.GivesWay)
+            {
+                GiveWay(element);
+            }
+            else if (!TryStartOrRedirect(element, b.Swapped.To, timing))
             {
                 StyleFilterEngineWrite.Write(element, b.Swapped.To);
             }
+        }
+
+        private static bool Defers(StyleFilterTransitionBinding? b, List<FilterFunction>? to, bool givesWay)
+        {
+            if (b == null) return false;
+            if (!b.Swapping) return false;
+            b.Swapped = (to, !StyleFilterEngineWrite.TransitionsWithheld, givesWay);
+            return b.Swapped.Deferred;
+        }
+
+        // Leaves the filter to the stylesheet rule that outranks every utility of the element, whose value only the style
+        // pass knows, and the change to it to the engine.
+        internal static void GiveWay(VisualElement element)
+        {
+            if (s_bindings.TryGetValue(element, out var b))
+            {
+                if (Defers(b, null, givesWay: true)) return;
+                Cancel(b);
+            }
+            StyleFilterEngineWrite.Uncover(element);
+        }
+
+        // Whether a change that leaves no utility's filter leaves the element a stylesheet rule's, or what it shows already.
+        private static bool FallsToARule(VisualElement element, List<FilterFunction>? to)
+        {
+            if (to != null || element.panel == null) return false;
+            if (StyleFilterEngineWrite.TransitionsWithheld) return false;
+            return element.style.filter.value == null || BorderPreflight.AuthorRuleSets(element, s_filterNames) == true;
+        }
+
+        // For a class pass that took the filter utility off ahead of adding the class whose rule gives the filter now.
+        internal static void YieldToARule(VisualElement element)
+        {
+            if (!s_bindings.TryGetValue(element, out var b) || b.Swapping) return;
+            if (b.Scheduled != null && FallsToARule(element, b.Target)) GiveWay(element);
+        }
+
+        private static readonly string[] s_filterNames = { FilterPropertyName };
+
+        // What a change starts from: the inline list, or where there is none, what a rule or the engine's transition shows.
+        private static List<FilterFunction>? Shown(VisualElement element)
+        {
+            if (element.style.filter.value is { } inline) return inline;
+            var shown = element.resolvedStyle.filter?.ToList();
+            return shown?.Count > 0 ? shown : null;
         }
 
         // The write hook, called from ApplyCombinedFilter with the freshly composed target list (null = clear).
@@ -185,11 +243,11 @@ namespace Velvet
         internal static bool TryStartOrRedirect(VisualElement element, List<FilterFunction>? to, WaitingTiming? waiting = null)
         {
             s_bindings.TryGetValue(element, out var bound);
-            if (bound is { Swapping: true })
+            if (Defers(bound, to, givesWay: false)) return true;
+            if (FallsToARule(element, to))
             {
-                var deferred = !StyleFilterEngineWrite.TransitionsWithheld;
-                bound.Swapped = (to, deferred);
-                if (deferred) return true;
+                GiveWay(element);
+                return true;
             }
             // The value a running tween heads for is no change to it: it runs on, and its frame is written back over
             // whatever the element shows now.
@@ -198,6 +256,8 @@ namespace Velvet
                 ApplyFrame(element, bound, Progress(bound));
                 return true;
             }
+            waiting = Led(element, to, waiting);
+            s_bindings.TryGetValue(element, out bound);
             // Off-panel: there is no host to tick and no paint to animate, so apply instantly (CSS does not
             // transition an off-render value either). The RESOLVED transition lists — not the class list — decide
             // which animator owns the change (see the note on the class), and the entry that runs for filter gives
@@ -217,8 +277,9 @@ namespace Velvet
                 && Times(element, clock, waiting, out durationMs, out delayMs, out easing);
             // Read the CURRENT applied list as the from-side. During an in-flight tween this is last frame's
             // interpolated list, so a redirect starts from where the eye is — not the tween's original start.
+            var from = Shown(element);
             if (!runs || ChangeIsDiscrete(element.style.filter.value, element.resolvedStyle.filter, to)
-                || !TryBuildChannels(element.style.filter.value, to, out channels))
+                || !TryBuildChannels(from, to, out channels))
             {
                 // Nothing runs for the tween, or the change does not interpolate: a discrete instant write.
                 if (bound != null)
@@ -243,7 +304,7 @@ namespace Velvet
             // Transitions' reversing shortening, whose factor is the running tween's eased output weighted by that
             // tween's own factor, and which shortens the duration and a negative delay.
             var factor = 1f;
-            var adjustedStart = Copy(element.style.filter.value);
+            var adjustedStart = Copy(from);
             if (bound?.Scheduled != null && SameList(bound.AdjustedStart, to))
             {
                 var eased = Eased(bound, Progress(bound));
@@ -262,6 +323,8 @@ namespace Velvet
             {
                 (b.DurationSec, b.DelaySec, b.Easing, b.Curve) = given;
             }
+            // The engine's transition of a rule's filter would go on over the frames.
+            if (element.style.filter.value == null) MotionSlotContext.CancelNativeTransition(element, StyleLonghand.Filter);
             // Write the start frame now so there is no one-frame flash of the pre-change value.
             ApplyFrame(element, b, Progress(b));
             // Reuse a running tick — resetting StartTime/Channels/Target redirects it in place (the tick reads
@@ -271,6 +334,19 @@ namespace Velvet
                 StartTick(element, b);
             }
             return true;
+        }
+
+        // What times a change to to: waiting, or where the change goes back to what a play gives, a pass of that play.
+        private static WaitingTiming? Led(VisualElement element, List<FilterFunction>? to, WaitingTiming? waiting)
+        {
+            if (waiting is { } given)
+            {
+                if (given.Back is { } back) Bind(element).Led = (to, given.Curve, back);
+                return waiting;
+            }
+            if (!s_bindings.TryGetValue(element, out var b)) return null;
+            if (b.Led is not { } led) return null;
+            return SameList(led.To, to) ? led.Back : null;
         }
 
         // Whether the tween, rather than the engine or nothing, runs a change of filter, and on what; on waiting where that
@@ -305,14 +381,20 @@ namespace Velvet
         internal static void Restart(VisualElement element)
         {
             if (!s_bindings.TryGetValue(element, out var b)) return;
-            if (b.Clock is not MotionClock.Stopped held) return;
-            if (!TryFindTransition(element, FilterPropertyName, null, out var durationMs, out var delayMs, out var easing)) return;
-            if (!TryBuildChannels(element.style.filter.value, b.Target, out var channels)) return;
+            if (b.Clock is not MotionClock.Stopped) return;
+            StartAgain(element, b);
+        }
+
+        private static bool StartAgain(VisualElement element, StyleFilterTransitionBinding b)
+        {
+            if (!TryFindTransition(element, FilterPropertyName, null, out var durationMs, out var delayMs, out var easing)) return false;
+            if (!TryBuildChannels(element.style.filter.value, b.Target, out var channels)) return false;
             b.Channels = channels;
             b.AdjustedStart = Copy(element.style.filter.value);
             b.ReversingFactor = 1f;
-            b.Clock = held.Running;
+            if (b.Clock is MotionClock.Stopped held) b.Clock = held.Running;
             Time(element, b, durationMs, delayMs, easing);
+            return true;
         }
 
         // The USS names of the filter property and of the one the inline-filter setter animates a list write by.
@@ -488,6 +570,43 @@ namespace Velvet
             StyleAnimateDriver.ReassertLoop(element, MotionTransitionSlots.Filter);
             Cancel(b);
         }
+
+        // For a play whose progress curve gives. One cut short leaves the value to the play that takes over, which has it held
+        // or started on by the next tick, and lands it where none does.
+        internal static void EndFollowing(VisualElement element, EaseFunction curve, bool landed)
+        {
+            if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (Nullable.Equals(b.Led?.Curve, curve)) b.Led = null;
+            if (!Follows(b, curve)) return;
+            if (landed || element.panel == null)
+            {
+                Settle(element, b);
+                return;
+            }
+            PanelHostContent.TreeOf(element)!.schedule.Execute(() =>
+            {
+                if (Follows(b, curve) && b.Clock is not MotionClock.Stopped) Settle(element, b);
+            });
+        }
+
+        // Has a tween that follows curve go on once to where it heads, on the element's own timing.
+        internal static void StopFollowing(VisualElement element, EaseFunction curve)
+        {
+            if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (!Follows(b, curve) || b.Clock is MotionClock.Stopped) return;
+            if (!StartAgain(element, b)) Settle(element, b);
+        }
+
+        internal static void StepFollowing(VisualElement element, EaseFunction curve)
+        {
+            if (!s_bindings.TryGetValue(element, out var b)) return;
+            if (!Follows(b, curve)) return;
+            if (element.panel == null || b.Clock is MotionClock.Stopped) return;
+            ApplyFrame(element, b, Progress(b));
+        }
+
+        private static bool Follows(StyleFilterTransitionBinding b, EaseFunction curve)
+            => b.Scheduled != null && Nullable.Equals(b.Curve, curve);
 
         // Pauses + drops the tick, keeping the binding registered (idle). Used when a change resolves to an
         // instant write (off-panel / zero-duration / not the tween's to run / non-interpolable) and by Detach.

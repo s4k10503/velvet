@@ -11,6 +11,7 @@
 0922acec390c	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
 092daeb1fa0d	Runtime/Hooks/FocusManager.cs,Runtime/Styling/RelationalTreeWatch.cs,Runtime/Styling/StyleCascade.cs,Runtime/Styling/StyleTransitionBehavior.cs
 093b40cd54e6	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
+09b26df2d987	Runtime/Styling/MotionPoseSheets.cs,Runtime/Styling/VelvetStyleUtilities.cs
 0a20f2311fab	CodeGen/ReactiveScopeRegions.Hosts.cs,CodeGen/ReactiveScopeRegions.Values.cs
 0b382412f364	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 0cc521a3992b	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
@@ -34,13 +35,14 @@
 1f0a4ca1ca86	Runtime/Styling/SnappedBorderSheets.cs,Runtime/Styling/StyleInheritedTransition.cs
 1f820b222255	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 2041b99724a1	Editor/Preview/CheckerboardBackground.cs,Editor/Preview/PreviewInspectOverlay.cs
+2123a501db4a	Runtime/Styling/MotionPoseSheets.cs,Runtime/Styling/VelvetStyleUtilities.cs
 213e3c422312	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
 225f957b0a77	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 22b8107c2d8a	Runtime/Styling/StyleChildVariantManipulator.cs,Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
 23bd7d8a9832	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 249a51115746	Runtime/Hooks/HookSlots.cs,Runtime/Hooks/InfiniteQuery.cs,Runtime/Hooks/MutationOptionsBase.cs,Runtime/Hooks/QueryCache.cs,Runtime/Routing/Router.cs
 2707b7d0046f	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
-27c01e13a10a	Runtime/Styling/MarkerSheets.cs,Runtime/Styling/PanelStyleChanges.cs,Runtime/Styling/RunningStyleTransition.cs
+27c01e13a10a	Runtime/Styling/PanelStyleChanges.cs,Runtime/Styling/RunningStyleTransition.cs
 28583b3e3dd8	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
 2899906b7a43	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Runtime/Reconciler/DndSortable.cs,Runtime/Reconciler/ReconcilerContext.cs,Runtime/Styling/StyleArbitraryValueResolver.cs,Runtime/Styling/StyleClassProjection.cs,Runtime/Styling/StyleClipPathClass.cs,Runtime/Styling/StyleColorValueParser.cs,Runtime/Styling/StyleSlotRecipe.cs,Runtime/Styling/VariantSignalSource.cs,Runtime/Styling/VelvetStyleUtilities.cs
 28b27bfedd54	Runtime/Styling/StyleChildVariantManipulator.cs,Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
@@ -63,6 +65,7 @@
 39e268b4e058	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 3bed11d923bb	Runtime/Hooks/MutationCache.cs,Runtime/Hooks/QueryCache.cs
 3d33d33e7e3c	Runtime/Styling/InlineFontLedger.cs,Runtime/Styling/StyleFontTransition.cs
+3d67ec70d23e	Runtime/Styling/MotionPoseSheets.cs,Runtime/Styling/VelvetStyleUtilities.cs
 3daf8f4f460c	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
 3ea615293621	Runtime/Styling/CancelledTransitionEvents.cs,Runtime/Styling/StyleUserClassProperties.cs
 3fb449b8b760	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
@@ -95,6 +98,7 @@
 5ff06fc3cabb	Runtime/Component/DndContextHost.cs,Runtime/Component/DragOverlayHost.cs,Runtime/Component/SortableHosts.cs,Runtime/Component/VNodeTypes.cs,Runtime/Hooks/AnimateSelector.cs,Runtime/Preview/VelvetPreviewHost.cs,Runtime/Reconciler/ActivityMotions.cs,Runtime/Reconciler/FiberEventBindingManager.cs,Runtime/Reconciler/FiberFocusNavigator.cs,Runtime/Reconciler/FiberNodePatcher.cs,Runtime/Reconciler/GeneralPathReconciler.Activity.cs,Runtime/Reconciler/GeneralPathReconciler.cs,Runtime/Reconciler/LiveRows.cs,Runtime/Reconciler/NodeCreateWalk.cs,Runtime/Reconciler/TurnAnchor.cs,Runtime/Reconciler/UIToolkitHost.cs,Runtime/Styling/MotionBesideCurve.cs
 60178cab6b48	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 608acca9f532	Runtime/Styling/GestureChannelMask.cs,Runtime/Styling/MotionDrawnValues.cs
+60d51a0e1a58	Runtime/Styling/MotionFollowedValues.cs,Runtime/Styling/StyleAnimationScheduler.cs
 60f2e5f1dd78	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
 6130ad51d6df	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 6221fb011545	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
@@ -107,7 +111,7 @@
 73fef1ce4f48	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 754f81c8ffdf	Runtime/Styling/StyleConditionalVariantManipulator.cs,Runtime/Styling/StyleContainerVariantManipulator.cs,Runtime/Styling/StyleRelationalVariantManipulator.cs
 75fcbc0ff622	Runtime/Styling/StyleArbitraryValueResolver.cs,Runtime/Styling/StyleTransformValueParser.cs
-76267b27eb7f	Runtime/Styling/StyleAnimationScheduler.cs,Runtime/Styling/StyleFilterEngineWrite.cs
+76267b27eb7f	Runtime/Styling/MotionFollowedValues.cs,Runtime/Styling/StyleAnimationScheduler.cs,Runtime/Styling/StyleFilterEngineWrite.cs
 7730320218b3	Runtime/Reconciler/ChildReconciler.cs,Runtime/Reconciler/GeneralPathReconciler.cs
 7804b3e11b18	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 78a3e04d06c8	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
@@ -117,7 +121,7 @@
 7ee9cc3ec4a8	Runtime/Styling/StyleChildVariantManipulator.cs,Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
 7eea6a28beb5	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
 7f250eb16a37	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
-7f4d520303ed	Runtime/Styling/BorderPreflight.cs,Runtime/Styling/SnappedBorderSheets.cs,Runtime/Styling/StyleInheritedTransition.cs,Runtime/Styling/StyleTransitionInterpolation.cs,Runtime/Styling/VelvetStyleUtilities.cs
+7f4d520303ed	Runtime/Styling/BorderPreflight.cs,Runtime/Styling/MotionPoseSheets.cs,Runtime/Styling/SnappedBorderSheets.cs,Runtime/Styling/StyleInheritedTransition.cs,Runtime/Styling/StyleTransitionInterpolation.cs,Runtime/Styling/VelvetStyleUtilities.cs
 821f581d2bcc	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
 830b4a5b18ea	Runtime/Styling/StyleAnimateClass.cs,Runtime/Styling/StyleArbitraryValueResolver.cs
 8486406c6258	Runtime/Styling/PanelItems.cs,Runtime/Styling/PanelScaleWatch.cs,Runtime/Styling/StyleInputBoxSurface.cs,Runtime/Styling/StyleResponsiveScope.cs,Runtime/Styling/StyleTextEffectResolver.cs
@@ -175,6 +179,7 @@ b5271f4503b1	Runtime/Hooks/UseFrameDispatcher.cs,Runtime/Styling/ElementInteract
 b6c2d4ee324e	Runtime/Styling/MotionPoseSpelling.cs,Runtime/Styling/StyleFilterValueParser.cs
 b7d1b2a93e98	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 b8fec61b1274	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
+b9471a3088b5	Runtime/Styling/MotionPoseSheets.cs,Runtime/Styling/VelvetStyleUtilities.cs
 b96e63847524	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 b9ad3c4c8fc8	Runtime/EngineMember.cs,Runtime/Styling/RunningStyleTransition.cs,Runtime/Styling/StyleCascade.cs
 b9c523114335	Runtime/Styling/StyleChildVariantManipulator.cs,Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
@@ -218,7 +223,7 @@ e3b057f99e1a	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuil
 e7851b6e8106	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
 e8c42f02097f	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 e8c8cc40f992	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
-ea3601e9193e	Runtime/Styling/StyleAnimationScheduler.cs,Runtime/Styling/StyleFilterEngineWrite.cs
+ea3601e9193e	Runtime/Styling/MotionFollowedValues.cs,Runtime/Styling/StyleAnimationScheduler.cs,Runtime/Styling/StyleFilterEngineWrite.cs
 ea693aa2adb4	Runtime/Styling/StyleChildVariantManipulator.cs,Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
 ead0390b8959	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 ec05aaf6ddc8	Runtime/Styling/StyleConditionalVariantManipulator.cs,Runtime/Styling/StyleContainerVariantManipulator.cs

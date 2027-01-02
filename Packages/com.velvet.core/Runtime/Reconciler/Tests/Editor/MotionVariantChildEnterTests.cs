@@ -101,6 +101,48 @@ namespace Velvet.Tests
             Assert.That((EnteredSwapped("c0"), EnteredSwapped("c1")), Is.EqualTo((true, false)));
         }
 
+        private static VNode Labels(string initial, StyleTransitionConfig transition)
+            => V.Motion(key: "p", name: "p", initial: initial, animate: "visible", transition: transition,
+                children: new[] { Child("c0"), Child("c1") });
+
+        // Which of the two children has swapped to its resting pose.
+        private string Entered() => (EnteredSwapped("c0") ? "c0 " : "") + (EnteredSwapped("c1") ? "c1" : "");
+
+        [Test]
+        public void Given_AParentOfLabelsAlone_When_TwoInheritingChildrenMountWithIt_Then_ItsTransitionStaggersTheirEnters(
+            [Values("hidden", null)] string initial)
+        {
+            // Arrange
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), new[]
+            {
+                Labels(initial, new StyleTransitionConfig { DurationSec = 0.1f, StaggerChildrenSec = 0.3f }),
+            });
+
+            // Act — past the first slot, short of the second's 300ms.
+            Frames(6);
+
+            // Assert
+            Assert.That(Entered(), Is.EqualTo("c0 "));
+        }
+
+        // GREEN_ON_BASE(characterization): the base orchestrates no enter under such a parent, so none waits for it either.
+        // Holding the children for the transition's own span (FiberNodePatcher.ResolveChildOrchestration) reddens it.
+        [Test]
+        public void Given_AParentOfLabelsAloneDeclaringBeforeChildren_When_TwoInheritingChildrenMountWithIt_Then_TheyEnterAtOnce()
+        {
+            // Arrange — a span of a second the parent plays nothing over.
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), new[]
+            {
+                Labels("hidden", new StyleTransitionConfig { DurationSec = 1f, When = TransitionWhen.BeforeChildren }),
+            });
+
+            // Act
+            Frames(6);
+
+            // Assert
+            Assert.That(Entered(), Is.EqualTo("c0 c1"));
+        }
+
         [Test]
         public void Given_AParentEnterDeclaringAfterChildren_When_ItMountsWithAnInheritingChild_Then_ItEntersOnlyOnceTheChildHasEntered()
         {

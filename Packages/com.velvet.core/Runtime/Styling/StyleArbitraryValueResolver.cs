@@ -1956,7 +1956,7 @@ namespace Velvet
             public void RemoveArrival(ArbitraryProperty property, long priority)
                 => _arrivals.Remove((property, priority));
 
-            public bool HasLayers => Count > 0;
+            public bool HasLayers => Count + (Customs?.Count ?? 0) > 0;
 
             public void CollectLayers(List<StyleClassProjection.InlineLayer> into)
                 => CollectLayerPriorities(this, into);
@@ -1971,7 +1971,7 @@ namespace Velvet
         internal static StyleClassProjection.Model GetOrCreateProjection(VisualElement element)
         {
             var map = s_layers.GetValue(element, static _ => new LayerMap());
-            return map.Projection ??= new StyleClassProjection.Model(map);
+            return map.Projection ??= new StyleClassProjection.Model(map) { Ruled = MotionPoseSheets.Holds(element) };
         }
 
         // The element's class projection, or null when nothing has needed one.
@@ -2120,6 +2120,21 @@ namespace Velvet
             return false;
         }
 
+        // Whether a gesture channel sets one of longhands on element, by a layer or by a class.
+        internal static bool HoldsGesture(VisualElement element, StyleLonghandSet longhands)
+        {
+            if (!s_layers.TryGetValue(element, out var map)) return false;
+            foreach (var pair in map)
+            {
+                if (!StyleArbitraryLonghands.Of(pair.Key).Overlaps(longhands)) continue;
+                foreach (var key in pair.Value.Keys)
+                {
+                    if (StyleLayerPriority.IsGesture(key)) return true;
+                }
+            }
+            return map.Projection?.HoldsGesture(longhands) == true;
+        }
+
         // Whether a layer holding slot, as HoldsMotionSlot reads it, is in force under a variant.
         internal static bool HoldsVariantLayer(VisualElement element, ArbitraryProperty slot)
         {
@@ -2158,6 +2173,11 @@ namespace Velvet
                 {
                     into.Add(new StyleClassProjection.InlineLayer(pair.Key, priorities[i]));
                 }
+            }
+            if (map.Customs == null) return;
+            foreach (var (_, stack) in map.Customs)
+            {
+                foreach (var priority in stack.Keys) into.Add(new StyleClassProjection.InlineLayer(ArbitraryProperty.FilterCustom, priority));
             }
         }
 
@@ -4550,6 +4570,18 @@ namespace Velvet
 
         private static bool IsFilter(ArbitraryProperty p) => s_filterSet.Contains(p);
 
+        internal static bool ComposesFilter(ArbitraryProperty p) => p == ArbitraryProperty.FilterCustom || IsFilter(p);
+
+        // The layers of a filter property, or null where it has none or a rule outranks them all.
+        private static SortedList<long, ArbitraryStyle>? FilterLayers(LayerMap map, ArbitraryProperty property)
+        {
+            if (!map.TryGetValue(property, out var layers) || layers.Count == 0) return null;
+            return layers.Keys[layers.Count - 1] > FilterFloor(map, property) ? layers : null;
+        }
+
+        private static long FilterFloor(LayerMap map, ArbitraryProperty property)
+            => map.Floors?.TryGetValue(property, out var floor) == true ? floor : long.MinValue;
+
         // CSS composes filter functions left-to-right into one `filter` property; UITK matches (one
         // StyleList<FilterFunction>). Each filter-* utility is its own layer, so they are gathered here in a
         // fixed canonical order (the standard CSS filter order) into a single list — a missing one is just
@@ -4603,7 +4635,35 @@ namespace Velvet
                 }
                 return;
             }
+            if (LeavesFilterToARule(map))
+            {
+                StyleFilterTransitionDriver.GiveWay(element);
+                return;
+            }
             WriteComposedFilter(element, functions);
+        }
+
+        // Whether the element has filter utilities and a rule outranks every one.
+        private static bool LeavesFilterToARule(LayerMap map)
+        {
+            var outranked = false;
+            foreach (var property in s_filterSet)
+            {
+                if (!map.TryGetValue(property, out var layers)) continue;
+                if (layers.Count == 0) continue;
+                if (FilterLayers(map, property) != null) return false;
+                outranked = true;
+            }
+            if (map.Customs == null) return outranked;
+            var floor = FilterFloor(map, ArbitraryProperty.FilterCustom);
+            foreach (var (_, stack) in map.Customs)
+            {
+                var top = TopAcceptedLayer(stack);
+                if (top < 0) continue;
+                if (stack.Keys[top] > floor) return false;
+                outranked = true;
+            }
+            return outranked;
         }
 
         private static void WriteComposedFilter(VisualElement element, List<FilterFunction>? functions)
@@ -4632,14 +4692,8 @@ namespace Velvet
         // Whether the drop shadow drawn reads --tw-drop-shadow-color, as AppendDropShadows decides it.
         private static bool ReadsDropShadowColour(LayerMap map)
         {
-            if (!map.TryGetValue(ArbitraryProperty.FilterDropShadow, out var sizes) || sizes.Count == 0)
-            {
-                return false;
-            }
-            if (!map.TryGetValue(ArbitraryProperty.FilterDropShadowColor, out var colors) || colors.Count == 0)
-            {
-                return false;
-            }
+            if (FilterLayers(map, ArbitraryProperty.FilterDropShadow) is not { } sizes) return false;
+            if (FilterLayers(map, ArbitraryProperty.FilterDropShadowColor) is not { } colors) return false;
             var top = sizes.Values[sizes.Count - 1].DropShadow;
             if (top == null)
             {
@@ -4653,7 +4707,10 @@ namespace Velvet
             => StyleLayerPriority.RankOf(colors.Keys[colors.Count - 1]) >= StyleLayerPriority.RankOf(sizes.Keys[sizes.Count - 1]);
 
         private static bool HoldsRejected(LayerMap map, ArbitraryProperty property)
-            => map.TryGetValue(property, out var layers) && layers.Count > 0 && layers.Values[layers.Count - 1].Rejected;
+        {
+            var layers = FilterLayers(map, property);
+            return layers?.Values[layers.Count - 1].Rejected == true;
+        }
 
         private static List<FilterFunction>? ComposeFilter(VisualElement element, LayerMap map, out bool dropped)
         {
@@ -4665,10 +4722,7 @@ namespace Velvet
             {
                 foreach (var prop in s_filterOrder)
                 {
-                    if (!map.TryGetValue(prop, out var layers) || layers.Count == 0)
-                    {
-                        continue;
-                    }
+                    if (FilterLayers(map, prop) is not { } layers) continue;
                     // A keyword layer is the function at its initial value, which Tailwind composes as no function.
                     var winner = layers.Values[layers.Count - 1];
                     if (winner.Keyword == StyleKeyword.Undefined && TryMeasureFilter(element, winner, out var value)
@@ -4691,6 +4745,7 @@ namespace Velvet
             {
                 return functions;
             }
+            var floor = FilterFloor(map, ArbitraryProperty.FilterCustom);
             foreach (var (_, stack) in map.Customs)
             {
                 var top = TopAcceptedLayer(stack);
@@ -4698,6 +4753,7 @@ namespace Velvet
                 {
                     continue;
                 }
+                if (stack.Keys[top] <= floor) continue;
                 var custom = stack.Values[top].Custom!;
                 if (custom.Definition == null)
                 {
@@ -4750,15 +4806,11 @@ namespace Velvet
         // Whether a filter layer holds a length the element measures, which RelativeLengthPoll measures again.
         private static bool FilterMeasures(LayerMap map)
         {
-            if (map.TryGetValue(ArbitraryProperty.FilterBlur, out var blurs) && blurs.Count > 0
-                && blurs.Values[blurs.Count - 1].Expression != null)
+            if (FilterLayers(map, ArbitraryProperty.FilterBlur) is { } blurs)
             {
-                return true;
+                if (blurs.Values[blurs.Count - 1].Expression != null) return true;
             }
-            if (!map.TryGetValue(ArbitraryProperty.FilterDropShadow, out var sizes))
-            {
-                return false;
-            }
+            if (FilterLayers(map, ArbitraryProperty.FilterDropShadow) is not { } sizes) return false;
             // Indexed, as the poll asks this on every tick.
             for (var i = 0; i < sizes.Count; i++)
             {
@@ -4790,10 +4842,7 @@ namespace Velvet
         // after the others and wins, so the comparison reads ranks alone, never the rule's place in a key.
         private static void AppendDropShadows(VisualElement element, LayerMap map, ref List<FilterFunction>? functions)
         {
-            if (!map.TryGetValue(ArbitraryProperty.FilterDropShadow, out var sizes) || sizes.Count == 0)
-            {
-                return;
-            }
+            if (FilterLayers(map, ArbitraryProperty.FilterDropShadow) is not { } sizes) return;
             var definition = BuiltInFilterDefinitions.DropShadow;
             if (definition == null || sizes.Values[sizes.Count - 1].DropShadow is not { } top)
             {
@@ -4802,8 +4851,8 @@ namespace Velvet
             Color? variable = null;
             var colorWrites = false;
             // A keyword colour is --tw-drop-shadow-color left without a value, so each shadow takes its fallback.
-            if (map.TryGetValue(ArbitraryProperty.FilterDropShadowColor, out var colors) && colors.Count > 0
-                && colors.Values[colors.Count - 1].Keyword == StyleKeyword.Undefined)
+            var colors = FilterLayers(map, ArbitraryProperty.FilterDropShadowColor);
+            if (colors?.Values[colors.Count - 1].Keyword == StyleKeyword.Undefined)
             {
                 var color = colors.Values[colors.Count - 1].Color;
                 color.a *= AlphaVariable(sizes) ?? 1f;

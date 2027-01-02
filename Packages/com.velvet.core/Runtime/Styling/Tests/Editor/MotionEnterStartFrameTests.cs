@@ -462,6 +462,25 @@ namespace Velvet.Tests
             Assert.That(partWay ? element.style.opacity.value : float.NaN, Is.EqualTo(1f).Within(0.01f));
         }
 
+        [Test]
+        public void Given_AnExitUnderWay_When_AnotherReplacesIt_Then_ThePoseLeftIsTheSecondOnes()
+        {
+            // Arrange
+            StartFakeClock();
+            var element = Styled("opacity-100");
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayExit(element, s_linearPresetFade, onComplete: null);
+            Frame(FrameMs);
+            Frame(500);
+            var second = new StyleTransitionConfig { DurationSec = 1f, ExitFromClass = "opacity-100", ExitToClass = "opacity-50" };
+
+            // Act
+            _scheduler.PlayExit(element, second, onComplete: null);
+
+            // Assert
+            Assert.That(_scheduler.TakeExitPose(element), Is.EqualTo(new[] { "opacity-50" }));
+        }
+
         // A driven variant exit that replaces an enter half way, played half way and then cancelled, as a re-added key
         // cancels it. reversalMs is how far into the reversal the clock has stepped when this returns.
         private VisualElement ReAddedAfterReplacingAnEnter(string from, string to, long reversalMs,

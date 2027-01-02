@@ -177,6 +177,10 @@ namespace Velvet
         // DurationSec is one pass; ElapsedSec counts from the play's start across every pass Repeat adds.
         public float DurationSec;
         public float ElapsedSec;
+        // What an endless play's folding has taken off ElapsedSec.
+        public float FoldedSec;
+        // The time a timing of a value's own runs on, as Framer Motion plays one once whatever the play repeats.
+        public float OnceSec => ElapsedSec + FoldedSec;
         // Set for a play waiting to start and by a seek to the start of the run, cleared by the next step: a channel of no
         // duration then still shows its From where it would otherwise land.
         public bool AtStart;
@@ -405,6 +409,7 @@ namespace Velvet
                 state.ElapsedSec = nextSec > state.DelaySec
                     ? state.DelaySec + state.Repeat.Fold(nextSec - state.DelaySec, state.DurationSec)
                     : nextSec;
+                state.FoldedSec += nextSec - state.ElapsedSec;
                 state.AtStart = false;
             }
             ApplyEased(element, state);
@@ -435,7 +440,7 @@ namespace Velvet
         /// </summary>
         public static bool SeekTo(VisualElement element, BezierTweenState state, float timeSec)
         {
-            state.ElapsedSec = Mathf.Max(0f, timeSec);
+            (state.ElapsedSec, state.FoldedSec) = (Mathf.Max(0f, timeSec), 0f);
             state.AtStart = timeSec <= 0f;
             ApplyEased(element, state);
             return state.ElapsedSec >= state.EndSec;
@@ -609,8 +614,8 @@ namespace Velvet
             var timing = own ?? channel.Timing;
             var duration = timing?.DurationSec ?? state.DurationSec;
             var restarted = timing is { } given
-                ? (given with { DelaySec = state.ElapsedSec, DurationSec = duration }).OverTravel(channel.To - channel.From)
-                : new TweenChannelTiming(state.ElapsedSec, duration, state.Easing ?? EasingMode.Linear,
+                ? (given with { DelaySec = state.OnceSec, DurationSec = duration }).OverTravel(channel.To - channel.From)
+                : new TweenChannelTiming(state.OnceSec, duration, state.Easing ?? EasingMode.Linear,
                     curve: !state.Easing.HasValue) { Accelerated = Accelerated(state, channel) };
             channel.Timing = restarted;
             state.SlowestTimingEndSec = Mathf.Max(state.SlowestTimingEndSec, restarted.DelaySec + restarted.DurationSec);
@@ -779,7 +784,7 @@ namespace Velvet
                 // A bezier's reversal starts now: the wait an earlier entry's start gave its curve is spent.
                 state.DelaySec = 0f;
             }
-            state.ElapsedSec = 0f;
+            (state.ElapsedSec, state.FoldedSec) = (0f, 0f);
             state.Repeat = default;
         }
 
@@ -894,9 +899,9 @@ namespace Velvet
             }
             if (own.Spring != null || own.Bezier != null)
             {
-                return own.SpringOrBezierFraction(state.ElapsedSec - own.DelaySec, channel.To - channel.From);
+                return own.SpringOrBezierFraction(state.OnceSec - own.DelaySec, channel.To - channel.From);
             }
-            var progress = Progress(state, state.ElapsedSec - own.DelaySec, own.DurationSec);
+            var progress = Progress(state, state.OnceSec - own.DelaySec, own.DurationSec);
             return own.Curve
                 ? CubicBezierEvaluator.Evaluate(state.X1, state.Y1, state.X2, state.Y2, progress)
                 : MotionEasing.Evaluate(own.Easing, progress, own.Accelerated);

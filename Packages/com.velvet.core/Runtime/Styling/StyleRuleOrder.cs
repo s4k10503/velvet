@@ -143,6 +143,26 @@ namespace Velvet
         private const int DeclarationPlaceBits = 12;
         private const int DeclarationPlaceMask = (1 << DeclarationPlaceBits) - 1;
 
+        // Set in the declaration of a class the pose of a Motion names, above the two places.
+        private const int PosesRule = 1 << 26;
+
+        private static string[] s_pose = Array.Empty<string>();
+
+        // Has DeclarationOf tell the classes of pose from the element's own until it is disposed.
+        internal static PoseScope Posing(string[] pose) => new(pose);
+
+        internal readonly ref struct PoseScope
+        {
+            private readonly string[] _outer;
+
+            internal PoseScope(string[] pose) => (_outer, s_pose) = (s_pose, pose);
+
+            public void Dispose() => s_pose = _outer;
+        }
+
+        // Whether the declaration is of a class the pose of a Motion names.
+        internal static bool IsPoses(int declaration) => declaration > 0 && (declaration & PosesRule) != 0;
+
         // The rule place a variant's payload is applied with: OrdinalOf, with GeneralOrdinalOf carried beside it. The
         // payload can land on another element ([&>*]:, a field's input box), whose own class list says nothing of either.
         public static int DeclarationOf(string[] classNames, int index)
@@ -150,6 +170,7 @@ namespace Velvet
             Order(classNames);
             var place = Math.Min(s_lastOrdinals[index], DeclarationPlaceMask);
             var general = s_lastGenerals?[index] ?? -1;
+            if (Array.IndexOf(s_pose, classNames[index]) >= 0) place |= PosesRule;
             return general < 0 ? place : place | (Math.Min(general, DeclarationPlaceMask) + 1) << DeclarationPlaceBits;
         }
 
@@ -158,7 +179,11 @@ namespace Velvet
 
         // The place of the class's second utility in a declaration, its own place where the declaration holds none.
         public static int GeneralPlaceIn(int declaration)
-            => declaration <= DeclarationPlaceMask ? declaration : (declaration >> DeclarationPlaceBits) - 1;
+        {
+            if (declaration < 0) return declaration;
+            var places = declaration & ~PosesRule;
+            return places <= DeclarationPlaceMask ? places : (places >> DeclarationPlaceBits) - 1;
+        }
 
         private static void Order(string[] classNames)
         {

@@ -83,6 +83,12 @@ namespace Velvet
         // refuses to register all spell a payload that never applies here, and a scan would rank the element
         // by them anyway. A caller that supplies none leaves its payloads ranked behind every declared one in
         // their band, tied among themselves and so ordered by arrival.
+        private static long RankOf(long priority, int declaration, bool important)
+        {
+            if (StyleRuleOrder.IsPoses(declaration)) priority = StyleLayerPriority.PoseOf(priority);
+            return important ? StyleLayerPriority.ImportantOf(priority) : priority;
+        }
+
         public static void Apply(VisualElement target, string?[] payloads, bool on,
             long priority = StyleLayerPriority.Base,
             ReconcilerContext? ctx = null, object? owner = null, int[]? declarations = null)
@@ -92,6 +98,7 @@ namespace Velvet
                 return;
             }
             var control = target;
+            MotionPoseRanks.Contest(ctx, control, payloads, priority, on);
             VisualElement? box = null;
             var boxChanged = false;
 
@@ -140,7 +147,7 @@ namespace Velvet
                 containerChanged |= IsContainerUtility(core);
                 minimumChanged |= IsMinimumSizeUtility(core);
                 var dest = DestinationOf(ctx, control, core, on);
-                var effectivePriority = important ? StyleLayerPriority.ImportantOf(priority) : priority;
+                var effectivePriority = RankOf(priority, declaration, important);
 
                 var payloadGated = ToggleResolvedPayload(dest, payload, on, effectivePriority, ctx, declaration);
                 if (ReferenceEquals(dest, control))
@@ -295,9 +302,7 @@ namespace Velvet
         // a toggle on this element ever change what a class-driven pass builds", which the reconciler asks so
         // it can put the array aside for a re-sync that will have none of its own.
         //
-        // Peel recognized variant layers with their own parsers, which preserve colons inside bracketed
-        // payloads such as font-[weight:700] and font-[addr:Fonts/Body]. A bare arbitrary utility has no
-        // variant layer, so its internal colon must not open a variant source entry.
+        // A bare arbitrary utility has no variant layer, so its internal colon must not open a variant source entry.
         public static bool DeclaresGatePayload(string[] classNames)
         {
             if (classNames == null)
@@ -310,18 +315,8 @@ namespace Velvet
                 {
                     continue;
                 }
-                var payload = cls;
-                var variant = false;
-                while (StyleVariantClass.TryParse(payload, out _, out var next)
-                    || StyleHasVariantClass.TryParse(payload, out _, out _, out next)
-                    || StyleAttributeVariantClass.TryParse(payload, out _, out _, out _, out next)
-                    || StyleStructuralVariantClass.TryParse(payload, out _, out _, out next)
-                    || StyleSupportsVariantClass.TryParse(payload, out _, out _, out next)
-                    || StyleChildVariantClass.TryParse(payload, out next))
-                {
-                    variant = true;
-                    payload = next ?? string.Empty;
-                }
+                var payload = PayloadOf(cls);
+                var variant = payload.Length < cls.Length;
                 if (!variant && !StyleCustomPropertyClass.MayBeCustomPropertyClassAsWritten(payload))
                 {
                     continue;
@@ -346,6 +341,23 @@ namespace Velvet
                 }
             }
             return false;
+        }
+
+        // cls without the variants it is written behind, peeled by their own parsers, which preserve colons inside bracketed
+        // payloads such as font-[weight:700] and font-[addr:Fonts/Body].
+        internal static string PayloadOf(string cls)
+        {
+            var payload = cls;
+            while (StyleVariantClass.TryParse(payload, out _, out var next)
+                || StyleHasVariantClass.TryParse(payload, out _, out _, out next)
+                || StyleAttributeVariantClass.TryParse(payload, out _, out _, out _, out next)
+                || StyleStructuralVariantClass.TryParse(payload, out _, out _, out next)
+                || StyleSupportsVariantClass.TryParse(payload, out _, out _, out next)
+                || StyleChildVariantClass.TryParse(payload, out next))
+            {
+                payload = next ?? string.Empty;
+            }
+            return payload;
         }
 
         // True when a channel's class array — whileHoverClass, a drag's class — holds a gate token.

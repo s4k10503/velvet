@@ -692,6 +692,9 @@ namespace Velvet
         internal static readonly EngineMember StyleSheetBuilderAddFloat =
             Method(UIElements, StyleSheetBuilderType, "AddValue", "System.Void", "System.Single");
 
+        internal static readonly EngineMember StyleSheetBuilderAddKeyword = Method(UIElements, StyleSheetBuilderType,
+            "AddValue", "System.Void", "enum:UnityEngine.UIElements.StyleValueKeyword");
+
         internal static readonly EngineMember StyleSheetBuilderEndProperty =
             Method(UIElements, StyleSheetBuilderType, "EndProperty", "System.Void");
 
@@ -703,6 +706,9 @@ namespace Velvet
 
         internal static readonly EngineMember StyleSelectorPartCreateClass = Method(UIElements, StyleSelectorPartTypeName,
             "CreateClass", StyleSelectorPartTypeName, "System.String");
+
+        internal static readonly EngineMember StyleValueKeywordUnset = Field(UIElements,
+            "UnityEngine.UIElements.StyleValueKeyword", "Unset", "enum:UnityEngine.UIElements.StyleValueKeyword");
 
         internal static readonly EngineMember DimensionUnitPixel =
             Field(UIElements, DimensionType + "+Unit", "Pixel", "enum:" + DimensionType + "+Unit");
@@ -724,6 +730,13 @@ namespace Velvet
 
         internal static readonly EngineMember StyleRuleSetProperties =
             Method(UIElements, StyleRuleTypeName, "SetProperties", "System.Void", StylePropertyTypeName + "[]");
+
+        // MotionPoseSheets' cut of a copied stylesheet down to the rules it is for.
+        internal static readonly EngineMember StyleSheetSetRules =
+            Method(UIElements, StyleSheetType, "SetRules", "System.Void", StyleRuleTypeName + "[]");
+
+        internal static readonly EngineMember StyleSheetFlattenImports =
+            Method(UIElements, StyleSheetType, "FlattenImportedStyleSheetsRecursive", "System.Void");
 
         internal static readonly EngineMember ElementSetInlineRule =
             Method(UIElements, VisualElementType, "SetInlineRule", "System.Void", StyleSheetType, StyleRuleTypeName);

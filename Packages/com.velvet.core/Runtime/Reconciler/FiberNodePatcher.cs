@@ -340,6 +340,7 @@ namespace Velvet
                 // Two lists decided alike under this theme may be decided apart under the next.
                 TrackThemed(element, declared);
             }
+            MotionPoseRanks.Written(_ctx, element, declared, changed);
             StyleResponsiveScope.ObserveMarkers(element);
             // The font layer reads the COMPOSED source, so the class diff answers only half of whether its
             // input moved: applying a variant's payload moves the token set without moving either class
@@ -1094,8 +1095,8 @@ namespace Velvet
             string[] fromVariantClasses, MotionAppliedClassSet target)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            var heldTokens = Array.FindAll(CollectInlineResolved(fromVariantClasses), WaitsForSwap);
-            if (SameTokens(heldTokens, Array.FindAll(CollectInlineResolved(target.VariantClasses), WaitsForSwap)))
+            var heldTokens = WrittenAtSwap(fromVariantClasses);
+            if (SameTokens(heldTokens, WrittenAtSwap(target.VariantClasses)))
             {
                 return null;
             }
@@ -1240,6 +1241,9 @@ namespace Velvet
             => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.IsRead(core)
                 || StyleThemeClass.IsClearedBundled(core);
 
+        // Those of a pose's classes a play's onSwap writes the inline values of.
+        internal static string[] WrittenAtSwap(string[] classes) => Array.FindAll(CollectInlineResolved(classes), WaitsForSwap);
+
         private static bool WaitsForSwap(string cls) => !MotionAtOnce.Holds(LonghandsOf(new[] { cls }));
 
         private static bool SameTokens(string[] a, string[] b)
@@ -1321,10 +1325,11 @@ namespace Velvet
             if (childLabelChanged && hasOwnOrchestration)
             {
                 // Framer starts a BeforeChildren Motion's children once its play has ended, delayed by delayChildren
-                // and the stagger alone: everything before that is the wait.
+                // and the stagger alone: everything before that is the wait. One with no pose on either side plays nothing.
+                var playsNothing = fromClasses?.Length == 0 && toClasses?.Length == 0;
                 return new MotionOrchestrationFrame(swapTransition.DelayChildrenSec,
                     swapTransition.StaggerChildrenSec,
-                    swapTransition.When == TransitionWhen.BeforeChildren
+                    swapTransition.When == TransitionWhen.BeforeChildren && !playsNothing
                         ? new OrchestrationStart(extraDelaySec.Sec + MotionOrchestrationWait.HeldSec(swapTransition,
                             fromClasses, toClasses, element, scheduler))
                         : extraDelaySec,
@@ -1727,6 +1732,7 @@ namespace Velvet
             // Last: the readers of the live list (StyleClipPathClass.TryExtractLive, LiveClasses) end on the last
             // token of a family, and a token added by this diff sits behind the ones already there.
             StyleFamilyOrder.RestoreLiveOrder(element, newClasses);
+            StyleFilterTransitionDriver.YieldToARule(element);
             return true;
         }
 
@@ -1893,8 +1899,10 @@ namespace Velvet
                 && !StyleCustomPropertyClass.IsCustomPropertyToken(core);
         }
 
-        private static bool IsEmptyOrVariantToken(string rawCls)
-            => string.IsNullOrEmpty(rawCls) || StyleVariantClass.IsVariant(rawCls)
+        private static bool IsEmptyOrVariantToken(string rawCls) => string.IsNullOrEmpty(rawCls) || IsVariantToken(rawCls);
+
+        internal static bool IsVariantToken(string rawCls)
+            => StyleVariantClass.IsVariant(rawCls)
                 || StyleStructuralVariantClass.IsStructural(rawCls)
                 || StyleHasVariantClass.IsHas(rawCls)
                 || StyleAttributeVariantClass.IsAttribute(rawCls)
@@ -2040,7 +2048,7 @@ namespace Velvet
 
         // The property and layer an inline-resolved class writes, or null for one that writes none or whose
         // layers are not keyed by property (filter-[name:...]).
-        private static (ArbitraryProperty Property, long Priority)? InlineWriteOf(string raw)
+        internal static (ArbitraryProperty Property, long Priority)? InlineWriteOf(string raw)
         {
             if (!TryGetInlineResolvedCore(raw, out var core, out var important))
             {
@@ -3022,12 +3030,14 @@ namespace Velvet
             if (!ReferenceEquals(kept, before.Written))
             {
                 using var leaving = StyleThemeTokens.Under(before.Scope, _ctx, element);
+                MotionPoseRanks.Leave(_ctx, element);
                 DiffClassList(element, before.Written, kept);
                 ApplyVariantManipulators(element, kept);
                 ApplyChildVariantManipulator(element, kept);
             }
             DiffClassList(element, kept, written);
             ApplyVariantManipulators(element, declared);
+            MotionPoseRanks.Written(_ctx, element, declared, changed: true);
             ApplyFontLayer(element, before.Written, written);
             // A list's ScrollView gets none of them where it is created and patched (CommitVirtualList).
             if (!_ctx.VirtualListControllers.ContainsKey(element))
@@ -3114,6 +3124,7 @@ namespace Velvet
             using var themeScope = StyleThemeTokens.Use(_ctx);
             TrackThemed(element, classNames);
             classNames = AsWritten(element, classNames);
+            using var posing = StyleRuleOrder.Posing(MotionPoseRanks.PoseOf(_ctx, element));
             RecordVariantGateSource(element, classNames);
             if (!MayDeclareVariantState(classNames) && !HoldsVariantState(element))
             {

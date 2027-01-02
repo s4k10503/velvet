@@ -979,6 +979,8 @@ namespace Velvet.Tests
                 type => (type, true, true, true, true, true, true, true, true, true))));
         }
 
+        // GREEN_ON_BASE(characterization): an important inline opacity outranks the exit on the base too.
+        // With an exit that draws nothing completed as it starts, the completion is counted in the removal render.
         [Test]
         public void Given_AMountedInlineOpacityWithAConstantBezierExit_When_TheKeyIsRemoved_Then_TheExitDoesNotCompleteInTheRemovalRender()
         {
@@ -993,7 +995,7 @@ namespace Velvet.Tests
             };
             var transition = new StyleTransitionConfig { Type = TransitionType.Bezier, DurationSec = 1f };
             var completions = 0;
-            var motion = V.Motion(key: "entry", name: "constant-exit", className: "opacity-[0.7]",
+            var motion = V.Motion(key: "entry", name: "constant-exit", className: "!opacity-[0.7]",
                 variants: variants, animate: "rest", exit: "gone", transition: transition, enterOnMount: false);
             _mounted = V.Mount(parent, V.AnimatePresence(key: "presence", initial: false,
                 onExitComplete: () => completions++, children: new VNode[] { motion }));

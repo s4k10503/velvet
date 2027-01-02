@@ -17,8 +17,15 @@ to an important utility, behind a variant or not. A gesture channel (`whileHover
 `whileFocusClass`, `whileDraggingClass`) outranks them but an exit's, as Framer Motion's `variantPriorityOrder`
 ranks gesture states above `animate` and below `exit`: a property such a class sets stays where it puts it while
 the state is on, on every driver, a play other than an exit starting during the state leaves it out, and a
-Spring or Bezier play still running as the state ends moves it on from where the state left it;
-styling-variants.md's *Class channels that are not variants* owns the ranking. A variant's classes rank as the element's own once its play ends.
+Spring or Bezier play still running as the state ends moves it on from where the state left it, and a value no driver
+reads back to the pose once, in one pass of the play;
+styling-variants.md's *Class channels that are not variants* owns the ranking. A variant's classes go on outranking the Motion's own `className` once its play ends, its `hover:` and other variants
+and the `[&>*]:` classes of its container included, as the style Framer Motion writes a value to outranks a class: `opacity-50` in
+the `className` shows only in a pose that gives no opacity, whatever the `className` turns to meanwhile. An important
+utility of the Motion's own still wins. A pose's own `hover:` shows over the pose's plain class. A class of your own
+stylesheet takes the same rank in each of these places, value by value: the order is one among the classes the element
+carries and its inline values, and a rule that names none of those classes stays outside it. A rule for
+`.card:hover` or `.dark .card` shows while it matches, and leaves the value to the next rank while it does not.
 
 ## Variants & labels
 
@@ -58,7 +65,7 @@ lists.
 it. A Motion naming any of the three takes neither, as Framer treats a Motion naming any variant label
 as controlling its own; one naming only an `initial` rests at that pose. A coordinator can therefore
 flip one label and drive a whole subtree of inheriting children — that is also what orchestration
-staggers (below).
+staggers (below), as the coordinator mounts as well as on a change, whether or not it has a pose of its own for the label.
 
 ## Enter on mount (`initial` → `animate`)
 
@@ -187,7 +194,8 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   `V.Fragment` child holds every element it places until its Motions' exits finish.
 - An `exit` pose moves the values it names. One it omits stays where the `animate` pose has it until the child is
   unmounted, as in Framer, where `animate` stays active under `exit`: a width beside an exit's opacity, the right
-  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y. A filter is one value. An `exit`
+  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y, the letter spacing of a class
+  of your own beside an exit's class that writes the opacity alone. A filter is one value. An `exit`
   pose with no class animates nothing, so the child is unmounted at once, unless a Motion below it plays an exit of its
   own. An `exit` label naming no pose plays the classic exit instead.
 - An `exit` on a Motion outside every `V.AnimatePresence` plays nothing, as in Framer.
@@ -257,8 +265,8 @@ A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from un
 is once the delay has passed or, where a `PropertyOverrides` entry names a shorter one, once that has. As in Framer
 Motion, a keyword (`absolute`, `justify-end`, `overflow-hidden`, `italic`), a `z-*` and a `bg-[url]` are set as the play
 starts, ahead of the delay, and the play completes after it; one held back by a `BeforeChildren` or `AfterChildren`
-wait starts when that ends. A class of your own is set then only where its rules write
-nothing else. `hidden` and `invisible`, and a class of your own that gives `display: none` or `visibility: hidden`, take
+wait starts when that ends. A class of your own gives
+its keywords then, and the values it animates once the delay has passed. `hidden` and `invisible`, and a class of your own that gives `display: none` or `visibility: hidden`, take
 the child away as the play ends, so that it animates out of sight, and a pose without them shows it as the play starts;
 an entry of `PropertyOverrides` for `display` or `visibility` times that on its own. A class a pose shares with the Motion's own
 `className` stays on the element when that pose is left, unless the next pose writes the same property.
@@ -297,7 +305,7 @@ mount enter plays — no `AnimatePresence` boundary required. "Its transition" i
 swapping into (see *Transition semantics* below):
 
 ```csharp
-V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
+V.Motion(key: "list", animate: label, variants: s_fade, className: "flex flex-col gap-2",
     transition: new StyleTransitionConfig
     {
         DurationSec = 0.2f,          // the parent's own swap
@@ -315,7 +323,7 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   `PropertyOverrides` entry names, the time that entry gives it. A
   pose that only hides the parent (`hidden`, `invisible`, or a class of your own that does) counts for its whole duration. A
   play with no channel to animate, as when an important utility of the element's own keeps the only one
-  out, holds them for its delay. A
+  out, holds them for its delay, and a parent with no pose for the label does not hold them at all. A
   spring's wait is measured from the pose classes at rest, so a spring that interrupts a running
   one, starting where that one stood and with its velocity, can end before or after its children
   start, where Framer's children wait for the animation itself.
@@ -512,8 +520,9 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   written first. [styling-arbitrary-lengths.md](styling-arbitrary-lengths.md) owns that order
   ([a shorthand and its longhand](styling-arbitrary-lengths.md#a-shorthand-and-its-longhand),
   [two utilities of one property](styling-arbitrary-lengths.md#two-inline-utilities-of-one-property)).
-  Classes left in place participate in the cascade of the slots named by the delta. A resting inline
-  value keeps its slot over a plain stylesheet utility, so `pt-[2px]` beside a `p-0` → `p-8` swap keeps its top edge. Running
+  Classes left in place participate in the cascade of the slots named by the delta: those of the pose by the order below,
+  while the Motion's own `className`, important utilities aside, holds no slot a pose names. A resting inline
+  value of the pose keeps its slot over a plain stylesheet utility, so `pt-[2px]` beside a `p-0` → `p-8` swap keeps its top edge. Running
   custom frames and native targets supply current values instead of ordinary resting holders, and
   so do a `space-*` margin, a `divide-*` color or width that is not important, and a dashed divider's masked edge, each of
   which gives way to the element's own classes. Resting
@@ -523,7 +532,7 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   other three toward `p-8`, and `opacity-50 opacity-20` animates toward `opacity-50`. A slot held by a
   class no number is read from (`w-auto`) lands with the swap, and the classes it
   outranks do not drive it. A `scale-[…]` of the per-axis utilities' importance or above holds both scale
-  axes, as the element draws it alone, so `scale-x-[.5] scale-[1.4]` animates toward 1.4. A resting class or value in force under a variant
+  axes, as the element draws it alone, so `scale-x-[.5] scale-[1.4]` animates toward 1.4. A resting class or value of the pose in force under a variant
   (`hover:scale-x-[.5]`, `focus:scale-50`, `focus:translate-8`, `focus:opacity-50`, `focus:bg-red-500`,
   `focus:w-[60px]`) ranks above the swap's classes, so the slots it holds land with the swap, the element drawing
   the resting value. A resting `translate-x-*` or `translate-y-*`, important or not, keeps its
@@ -541,7 +550,7 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   one of the pose an interrupted exit reverses to. A gap, a grid's included, adds to a driven margin, and to an
   important margin of the element's own that outranks the play
   ([styling-flexbox-and-gap.md](styling-flexbox-and-gap.md)). This holds for a play that is planned; a swap whose
-  target a resting holder under a variant outranks plans none for that slot (*Classes on one side* above), as a
+  target a resting holder of the pose's under a variant outranks plans none for that slot (*Classes on one side* above), as a
   class change that leaves the computed value alone starts no transition.
 - **Semantic colours** (`bg-primary`, `text-subtle`, `border-default`, the rest of the sheet's role tokens) are read
   from the live element's `--color-*` custom property when the play starts, so a dark theme or a theme override
@@ -565,8 +574,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
 - **What a driver does not read** (`blur-*` and the other filters, `backdrop-*`, `grow`, an em letter spacing, a class only
   a project's sheet declares) moves on UI Toolkit's transition beside the driver, along the play's own curve: the
   cubic-bezier for its duration, or the spring as Framer Motion runs one on a value it cannot count, from 0 to 100 percent
-  of the way. A play that repeats, is on a playback or is on another clock (*Clocks* below), and an exit inside a
-  `PopLayout` ghost, land such a value with the pose.
+  of the way. It goes back as the play repeats in reverse, and stops, seeks and changes pace with the play's playback or
+  clock (*Clocks* below).
 - A target-only uniform scale lands instantly when the sampled x and y scale values differ. The edge
   a `divide-dashed` or `divide-dotted` divider draws is sampled as the color its dash takes.
 - **Percentage translate** (`translate-x-1/2`, `translate-x-full`, `translate-1/2`, `translate-full`, `translate-x-[50%]`)
@@ -612,8 +621,7 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   When it does, the play narrows the element's transitions: the longhands it writes come out of the list (an `all`
   or a shorthand becoming the other longhands it covers, on its own timing) and the element's other
   transitions keep running, as Framer Motion takes over only the values it animates. Off a panel the element's
-  transitions cannot be read, so none runs until the next tick reads them. A driven Tween (*Clocks*) lands
-  everything the swap changes, its other properties included, with the swap. Two overlapping plays
+  transitions cannot be read, so none runs until the next tick reads them. Two overlapping plays
   each hold their own claim, so the first to finish cannot release the second's, and the narrowing lifts as soon
   as the last one settles or is cancelled. Reach for `Tween` on the default clock, on no sequence's playback and repeating nothing, when you want the
   class's own transition to do the work instead; any other `Tween` is driven (*Clocks* below).
@@ -1044,9 +1052,7 @@ frame's worth:
   transition, which would run on the panel's time: on the tween's own duration, delay and
   `PropertyOverrides`, eased by the curve that transition runs each `Easing` on ([Named eases](#named-eases)). So it
   animates the channels *Driven channels* lists, a `StyleTransition` preset's opacity, translate and scale
-  among them. A property outside them lands with the swap where the play suspends the element's own
-  transitions, which it does while they name a property one of its channels writes (`transition-all` does);
-  transitions naming no such property, `transition-filter` among them, are left running. The play
+  among them, and moves a property outside them with the play (*What a driver does not read*). The play
   completes once its slowest `PropertyOverrides` entry has run, whether or not a channel plays that entry's property.
 - **A `layoutId` move**, the opacity a crossfade hands back as it ends, and the rotate and border radius a move
   runs on past its landing.

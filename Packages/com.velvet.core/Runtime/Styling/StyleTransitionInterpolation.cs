@@ -121,11 +121,11 @@ namespace Velvet
                 }
                 var startTime = (double)set.StartTime.GetValue(timing)!;
                 // The curve StyleEaseCurve gives such a run, which it leaves to this class to give.
-                var curve = StyleEaseCurve.TakenOver(element, property.ToString(), entry.Id, startTime, current);
+                var duration = (float)set.Duration.GetValue(timing)!;
+                var curve = StyleEaseCurve.TakenOver(element, property.ToString(), entry.Id, startTime, duration, current);
                 var shortening = (float)set.Shortening.GetValue(timing)!;
                 var from = set.Start.GetValue(style)!;
                 var to = set.End.GetValue(style)!;
-                var duration = (float)set.Duration.GetValue(timing)!;
                 var run = Shape(property, new Run.Parts(entry, curve, shortening, startTime, duration), from, to);
                 var eases = run?.Curve ?? curve;
                 if (ReferenceEquals(eases, current))

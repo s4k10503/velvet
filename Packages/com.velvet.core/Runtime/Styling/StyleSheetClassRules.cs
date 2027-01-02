@@ -133,7 +133,7 @@ namespace Velvet
         }
 
         // Whether a stylesheet is none of Velvet's.
-        private static bool IsApplications(StyleSheet sheet)
+        internal static bool IsApplications(StyleSheet sheet)
             => !VelvetStyleUtilities.IsSheet(sheet) && !MarkerSheets.IsMarker(sheet) && !RadiusWatchSheets.IsWatch(sheet)
                 && !SnappedBorderSheets.IsSnapped(sheet);
 

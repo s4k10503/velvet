@@ -23,6 +23,10 @@ namespace Velvet
             return index >= 0 && index < s_sets.Length ? s_sets[index] : StyleLonghandSet.Empty;
         }
 
+        // Of, with the one property every filter layer composes into, for a comparison with a rule that writes it whole.
+        internal static StyleLonghandSet OverRules(ArbitraryProperty property)
+            => StyleArbitraryValueResolver.ComposesFilter(property) ? StyleLonghandSet.Of(StyleLonghand.Filter) : Of(property);
+
         private static StyleLonghandSet[] Build()
         {
             var sets = new StyleLonghandSet[System.Enum.GetValues(typeof(ArbitraryProperty)).Length];

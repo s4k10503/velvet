@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using UnityEngine.UIElements;
 
 namespace Velvet
@@ -9,7 +10,7 @@ namespace Velvet
     // Toolkit send CustomStyleResolvedEvent to an element carrying the class on a panel without the bundled
     // stylesheet too: FiberFontScope's for an inheritor, StyleTransitionBehavior's for an element that can run a
     // transition, FirstStylePass's for one waiting for its style. A reader of an element's sheets skips them through
-    // IsMarker.
+    // IsMarker, and MotionPoseSheets' copies of an application's rules with them.
     internal static class MarkerSheets
     {
         // The specificity of a single class selector in a stylesheet the importer builds, as SnappedBorderSheets gives it.
@@ -34,6 +35,7 @@ namespace Velvet
         private static readonly string[] s_names =
         {
             FiberFontScope.MarkerClass, StyleTransitionBehavior.WatchClass, FirstStylePass.MarkerClass,
+            MotionPoseSheets.SheetName, MotionPoseSheets.WatchClass,
         };
 
         internal static bool Builds { get; } = s_builderType != null && s_beginRule != null && s_beginSelector != null
@@ -41,7 +43,20 @@ namespace Velvet
             && s_endProperty != null && s_endRule != null && s_buildTo != null && s_createClass != null && s_isDefault != null
             && s_sheetRules != null && s_declaredVariables != null;
 
-        internal static bool IsMarker(StyleSheet? sheet) => sheet != null && Array.IndexOf(s_names, sheet.name) >= 0;
+        // By sheet, as reading a name allocates.
+        private static readonly ConditionalWeakTable<StyleSheet, object> s_known = new();
+        private static readonly object s_marker = new(), s_other = new();
+
+        internal static bool IsMarker(StyleSheet? sheet)
+        {
+            if (sheet == null) return false;
+            if (!s_known.TryGetValue(sheet, out var known))
+            {
+                known = Array.IndexOf(s_names, sheet.name) >= 0 ? s_marker : s_other;
+                s_known.Add(sheet, known);
+            }
+            return ReferenceEquals(known, s_marker);
+        }
 
         // Marked a default sheet, as a theme is, so that the matcher's readers do not take its rule for an author's
         // (BorderPreflight.HasAuthorSheet). Null where a member does not resolve.

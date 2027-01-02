@@ -104,6 +104,23 @@ namespace Velvet
             }
         }
 
+        // Clears the inline filter for the rule under it to show, leaving the change to the engine even where Velvet's tween
+        // runs the element's filter changes: a tween to no filter would end short of the rule's value.
+        internal static void Uncover(VisualElement element)
+        {
+            if (element.style.filter.value == null || StyleAnimateDriver.DrivesFilter(element))
+            {
+                return;
+            }
+            if (TransitionsWithheld)
+            {
+                WriteSuspended(element, null);
+                return;
+            }
+            using var frame = StyleTransitionInterpolation.AtFrameTime(element);
+            WritePlain(element, null);
+        }
+
         // A frame of Velvet's tween, written past the animation the setter would start for it.
         public static void WriteFrame(VisualElement element, List<FilterFunction> frame)
         {

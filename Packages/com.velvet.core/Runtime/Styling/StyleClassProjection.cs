@@ -23,8 +23,8 @@ namespace Velvet
     // replaced by the per-corner classes of the corners it still owns (StyleCornerRemainder).
     //
     // A class with no entry in StyleUtilityProperties — a user's own, or one of the families Velvet realises
-    // in C# rather than in USS — has an empty property set. It neither claims a longhand nor loses one, so
-    // two of a user's own classes tie exactly as they did before, with no way to rank them.
+    // in C# rather than in USS — has an empty property set until a probe reads its rule. On a Motion the rules are read
+    // from the stylesheets and ranked by MotionPoseSheets, and the class stays on the element (Model.Ruled).
     internal static class StyleClassProjection
     {
         // The base priority takes the model-free path until some payload above it exists: two base classes
@@ -184,6 +184,15 @@ namespace Velvet
             private HashSet<string>? _remainders;
             private int _deadCount;
             private TransformPart _claimedParts;
+            // Of Ruled: the classes a stylesheet of an application's gives, and what of each rank their rules that match show
+            // over the inline layers, with what the walk has come to of that.
+            private readonly HashSet<string> _ruled = new();
+            private Dictionary<long, StyleLonghandSet>? _shown;
+            private StyleLonghandSet _claimedByRules;
+
+            // Whether MotionPoseSheets ranks the classes of an application's here: none is taken off the element, nor takes
+            // another off.
+            public bool Ruled { get; set; }
 
             public Model(ILayerHost host) => _host = host;
 
@@ -212,9 +221,9 @@ namespace Velvet
                     }
                 if (IndexOf(cls, priority) < 0)
                 {
-                    var (properties, gate) = RuleOf(element, cls, request: priority != StyleLayerPriority.Base);
+                    var (properties, gate) = RuleOf(element, cls, request: priority != StyleLayerPriority.Base && !Ruled);
                     _entries.Add(new Entry(cls, priority, properties, gate));
-                    if (priority != StyleLayerPriority.Base && !properties.IsEmpty && !StyleUtilityProperties.TryGet(cls, out _))
+                    if (priority != StyleLayerPriority.Base && !Ruled && !properties.IsEmpty && !StyleUtilityProperties.TryGet(cls, out _))
                     {
                         AskForTheRest(element);
                     }
@@ -395,6 +404,72 @@ namespace Velvet
 
             public void Recompute(VisualElement element)
             {
+                _ruled.Clear();
+                if (Ruled) ReadRules(element);
+                Judge(element);
+                ApplyClassVerdict(element);
+                _host.ApplyFloors(element, _floors ?? s_noFloors);
+                if (Ruled) MotionPoseSheets.Follow(element);
+            }
+
+            private void ReadRules(VisualElement element)
+            {
+                for (var i = 0; i < _entries.Count; i++)
+                {
+                    var cls = _entries[i].Class;
+                    if (!StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls)) continue;
+                    _ruled.Add(cls);
+                    _entries[i] = _entries[i].WithProperties(MotionPoseSheets.WrittenBy(element, cls));
+                }
+            }
+
+            // For MotionPoseSheets: what the rules of each rank that match show now of what an inline layer may write.
+            public void ShowRules(VisualElement element, Dictionary<long, StyleLonghandSet>? shown)
+            {
+                if (Same(_shown, shown)) return;
+                _shown = shown;
+                Judge(element);
+                _host.ApplyFloors(element, _floors ?? s_noFloors);
+            }
+
+            private static bool Same(Dictionary<long, StyleLonghandSet>? a, Dictionary<long, StyleLonghandSet>? b)
+            {
+                if ((a?.Count ?? 0) != (b?.Count ?? 0)) return false;
+                if (a == null || b == null) return true;
+                foreach (var pair in a)
+                {
+                    if (!b.TryGetValue(pair.Key, out var other) || other != pair.Value) return false;
+                }
+                return true;
+            }
+
+            // The classes on the element, each at the highest rank that holds it.
+            public Dictionary<string, long> TopRanks()
+            {
+                var ranks = new Dictionary<string, long>();
+                foreach (var entry in _entries)
+                {
+                    if (!entry.Dead) ranks[entry.Class] = System.Math.Max(entry.Priority, ranks.GetValueOrDefault(entry.Class, long.MinValue));
+                }
+                return ranks;
+            }
+
+            // What the inline layers under priority write, preflight's aside (BorderPreflight).
+            public StyleLonghandSet InlineBelow(long priority)
+            {
+                var below = StyleLonghandSet.Empty;
+                foreach (var layer in Inline)
+                {
+                    if (layer.Priority < priority && layer.Priority != StyleLayerPriority.Preflight)
+                    {
+                        below = below.Union(StyleArbitraryLonghands.OverRules(layer.Property));
+                    }
+                }
+                return below;
+            }
+
+            private void Judge(VisualElement element)
+            {
                 CollectInlineLayers(element);
                 for (var i = 0; i < _entries.Count; i++)
                 {
@@ -408,6 +483,7 @@ namespace Velvet
                 _remainderOf?.Clear();
                 _deadCount = 0;
                 _claimedParts = TransformPart.None;
+                _claimedByRules = StyleLonghandSet.Empty;
 
                 var cutoff = long.MaxValue;
                 while (TryNextBand(cutoff, out var priority))
@@ -416,9 +492,6 @@ namespace Velvet
                     ClaimBand(priority);
                     cutoff = priority;
                 }
-
-                ApplyClassVerdict(element);
-                _host.ApplyFloors(element, _floors ?? s_noFloors);
             }
 
             private void CollectInlineLayers(VisualElement element)
@@ -450,6 +523,11 @@ namespace Velvet
                         found = true;
                     }
                 }
+                if (_shown == null) return found;
+                foreach (var key in _shown.Keys)
+                {
+                    if (key < cutoff && (!found || key > priority)) (priority, found) = (key, true);
+                }
                 return found;
             }
 
@@ -461,6 +539,7 @@ namespace Velvet
                 for (var i = 0; i < _entries.Count; i++)
                 {
                     var entry = _entries[i];
+                    if (_ruled.Contains(entry.Class)) continue;
                     if (entry.Priority == priority && !entry.Properties.IsEmpty
                         && IsSubset(entry.Properties, _claimed[entry.Gate]))
                     {
@@ -483,11 +562,11 @@ namespace Velvet
                 for (var i = 0; i < inline.Count; i++)
                 {
                     var layer = inline[i];
-                    var properties = StyleArbitraryLonghands.Of(layer.Property);
+                    var properties = StyleArbitraryLonghands.OverRules(layer.Property);
                     var parts = TransformParts.Of(layer.Property);
                     if (layer.Priority != priority || properties.IsEmpty
                         || (parts.Supplies == TransformPart.None
-                            ? !IsSubset(properties, _claimed[(int)StyleUtilityGate.None])
+                            ? !IsSubset(properties, _claimed[(int)StyleUtilityGate.None].Union(_claimedByRules))
                             : !parts.FallsUnder(_claimedParts)))
                     {
                         continue;
@@ -506,9 +585,15 @@ namespace Velvet
             private void ClaimBand(long priority)
             {
                 var none = (int)StyleUtilityGate.None;
+                if (_shown != null)
+                {
+                    var shown = _shown.GetValueOrDefault(priority, StyleLonghandSet.Empty);
+                    _claimedByRules = _claimedByRules.Union(shown);
+                    _claimedParts |= TransformParts.OfClass(shown);
+                }
                 foreach (var entry in _entries)
                 {
-                    if (entry.Priority == priority)
+                    if (entry.Priority == priority && !_ruled.Contains(entry.Class))
                     {
                         _claimed[entry.Gate] = _claimed[entry.Gate].Union(entry.Properties);
                         if (entry.Gate == none)
@@ -658,7 +743,8 @@ namespace Velvet
                 for (var i = 0; i < _entries.Count; i++)
                 {
                     var entry = _entries[i];
-                    if (entry.Dead || entry.Gate != (int)StyleUtilityGate.None || !entry.Properties.Contains(longhand))
+                    if (entry.Dead || entry.Gate != (int)StyleUtilityGate.None || !entry.Properties.Contains(longhand)
+                        || (_ruled.Contains(entry.Class) && !Shows(entry.Priority, longhand)))
                     {
                         continue;
                     }
@@ -672,6 +758,9 @@ namespace Velvet
                 }
                 return index;
             }
+
+            private bool Shows(long priority, StyleLonghand longhand)
+                => _shown?.GetValueOrDefault(priority, StyleLonghandSet.Empty).Contains(longhand) == true;
 
             // The class `rank` accepts at the highest key the element holds it at, whether or not a layer above
             // took its longhands, and of those at that key the one `rank` places highest; null for none. A rank

@@ -17,9 +17,9 @@ namespace Velvet
     // so a play's gap-*, shadow-* or skew-* applies while the play shows it. A bracket value a preset play shows
     // (realiseInline) is applied as an inline layer at the play's priority beside its list entry. A Motion's own
     // poses leave theirs to the reconciler's inline hold (FiberNodePatcher.HoldInlineForEnter, PlanInlineExit),
-    // which writes them at the base priority. A theme class (StyleThemeClass) is on no class list, so a play puts none
-    // there either: a preset play shows what the class resolves to on the element, and a Motion's own pose leaves it to
-    // that hold.
+    // which writes them at the base priority; an exit's show at the exit's besides (StyleAnimationScheduler.AddPose). A
+    // theme class (StyleThemeClass) is on no class list, so a play puts none there either: a preset play shows what the
+    // class resolves to on the element, and a Motion's own pose leaves it to that hold.
     internal static class StyleAnimationClassUtils
     {
         // The bracket values each element shows as an inline layer for a play, by the class each came from, so only a
@@ -53,7 +53,9 @@ namespace Velvet
                     continue;
                 }
                 CornerRadiusFit.TrackClass(dest, cls);
+                if (priority != StyleLayerPriority.Base) MotionPoseRanks.Adding(ctx, element, cls);
                 Add(dest, cls, priority);
+                MotionPoseRanks.Moved(ctx, element, cls, on: true);
                 if (realiseInline && priority != StyleLayerPriority.Base)
                 {
                     changes.Note(dest, ShowRule(dest, core, priority, ctx), core);
@@ -133,6 +135,7 @@ namespace Velvet
                 var keep = kept != null && System.Array.IndexOf(kept, cls) >= 0;
                 var dest = StyleVariantPayload.DestinationOf(ctx, element, core, on: keep);
                 var also = Companions.Of(element, dest, core, important);
+                if (!keep) MotionPoseRanks.Moved(ctx, element, cls, on: false);
                 Settle(dest, cls, core, keep, ctx, ref changes);
                 if (also.Shared != null)
                 {
@@ -206,6 +209,7 @@ namespace Velvet
                 return;
             }
             var listed = Listed(cls, out _);
+            MotionPoseSheets.HidePart(dest, listed);
             if (StyleClassProjection.HoldsUnderVariant(dest, listed))
             {
                 StyleClassProjection.RawReleased(dest, listed);
@@ -227,6 +231,7 @@ namespace Velvet
         private static void Add(VisualElement element, string cls, long priority)
         {
             var listed = Listed(cls, out var important);
+            MotionPoseSheets.HidePart(element, listed);
             StyleTransitionBehavior.TrackClass(element, listed);
             if (!StyleClassProjection.Suppresses(element, listed))
             {

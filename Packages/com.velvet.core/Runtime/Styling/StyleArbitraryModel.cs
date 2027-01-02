@@ -112,7 +112,8 @@ namespace Velvet
         public static long RankOf(long key) => key & ~RuleMask;
 
         // Whether key's rank carries a variant, its important flag aside.
-        public static bool UnderVariant(long key) => key != Preflight && (RankOf(key) & ~Important) != Base;
+        public static bool UnderVariant(long key)
+            => key != Preflight && !IsPose(key) && (RankOf(key) & ~Important) != Base;
 
         // priority, placed after every rule a className declares at that rank.
         public static long AfterEveryRule(long priority) => priority | RuleMask;
@@ -147,9 +148,17 @@ namespace Velvet
         // attribute's included, and below every important one; a gesture channel ranks above it (Gesture).
         public const long Animation = Gesture - 1;
 
+        // A class of the pose a Motion shows (MotionPoseRanks), which a play's shows over.
+        public const long Pose = 1L << 60;
+
+        // A variant of such a pose, which ranks within the pose as it would among the element's own.
+        public static long PoseOf(long priority) => Pose | priority;
+
+        public static bool IsPose(long key) => (RankOf(key) & ~Important) == Pose;
+
         // StyleOverrides, Velvet's style attribute. CSS ranks a declaration there above every rule that is not
         // important, below every important one and below an animation's.
-        public const long InlineStyle = Animation - 1;
+        public const long InlineStyle = Pose - 1;
 
         internal static long ForVariant(StyleVariantKind kind)
             => StyleVariantClass.NameOfBreakpoint(kind) != null ? StyleVariantClass.BreakpointRank(kind) : s_forVariant[kind];

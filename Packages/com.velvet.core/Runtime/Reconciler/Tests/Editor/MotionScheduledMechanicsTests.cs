@@ -7216,6 +7216,8 @@ namespace Velvet.Tests
             Assert.That((written < 0.9f, Mathf.Abs(a.resolvedStyle.opacity - written) < 0.1f), Is.EqualTo((true, true)));
         }
 
+        // GREEN_ON_BASE(characterization): an important class outranks the pose on the base too.
+        // With the swap's duration kept for the class that lands after it, the opacity is at its end by the last tick.
         [Test]
         public void Given_AMemberBehindALeadWhoseVariantSwapHasEnded_When_AClassChangesItsOpacity_Then_ItIsCarriedOnTheClassesTransition()
         {
@@ -7231,8 +7233,8 @@ namespace Velvet.Tests
             RenderShared(mounted);
             for (var i = 0; i < 25; i++) Tick();
 
-            // Act — a tenth of a second or so after "a" takes opacity-50, before the fade out starts.
-            s_aClasses += " opacity-50";
+            // Act — a tenth of a second or so after "a" takes !opacity-50, before the fade out starts.
+            s_aClasses += " !opacity-50";
             RenderShared(mounted);
             for (var i = 0; i < 9; i++) Tick();
 
@@ -8100,12 +8102,13 @@ namespace Velvet.Tests
         // inheriting the parent's label, and so out of this stagger — see test (f)).
         private static VNode[] Tree(
             string parentLabel, StyleTransitionConfig parentTransition,
-            string child0Animate = null, StyleTransitionConfig childTransition = null)
+            string child0Animate = null, StyleTransitionConfig childTransition = null,
+            Dictionary<string, MotionVariant> parentPoses = null)
         {
             childTransition ??= new StyleTransitionConfig { DurationSec = 0.15f };
             return new VNode[]
             {
-                V.Motion(key: "p", name: "p", animate: parentLabel, transition: parentTransition,
+                V.Motion(key: "p", name: "p", variants: parentPoses, animate: parentLabel, transition: parentTransition,
                     children: new VNode[]
                     {
                         V.Motion(key: "c0", name: "c0", variants: s_fade, animate: child0Animate, transition: childTransition, enterOnMount: false),
@@ -8218,16 +8221,18 @@ namespace Velvet.Tests
             Assert.That(Root.Q<VisualElement>("c0").ClassListContains("opacity-100"), Is.True);
         }
 
+        // GREEN_ON_BASE(characterization): the parent has poses here, and the base waits for those as well. Dropping the
+        // HeldSec wait from FiberNodePatcher.ResolveChildOrchestration reddens it.
         [Test]
         public void Given_WhenIsBeforeChildren_When_TheParentLabelFlips_Then_TheChildDoesNotSwapUntilTheParentsOwnDurationElapses()
         {
             // Arrange — no delayChildren/staggerChildren, isolating BeforeChildren's own contribution:
             // children wait for the parent's own 400ms swap to finish before starting theirs.
             var transition = new StyleTransitionConfig { DurationSec = 0.4f, When = TransitionWhen.BeforeChildren };
-            _reconciler.Reconcile(Root, Array.Empty<VNode>(), Tree("hidden", transition));
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), Tree("hidden", transition, parentPoses: s_fade));
 
             // Act — flip the parent's label. Sample shortly before the 400ms slot and again once it elapses.
-            _reconciler.Reconcile(Root, Tree("hidden", transition), Tree("visible", transition));
+            _reconciler.Reconcile(Root, Tree("hidden", transition, parentPoses: s_fade), Tree("visible", transition, parentPoses: s_fade));
             for (var i = 0; i < 23; i++) Tick();
             var beforeSlot = Root.Q<VisualElement>("c0").ClassListContains("opacity-100");
             AdvancePast(0.2f);
@@ -8238,6 +8243,8 @@ namespace Velvet.Tests
             Assert.That((beforeSlot, afterSlot), Is.EqualTo((false, true)));
         }
 
+        // GREEN_ON_BASE(characterization): the parent has poses here, and the base waits for those as well. Dropping the
+        // HeldSec wait from FiberNodePatcher.ResolveChildOrchestration reddens it.
         [Test]
         public void Given_BeforeChildrenWithAParentDelay_When_TheLabelFlips_Then_TheChildWaitsForTheDelayAndTheDuration()
         {
@@ -8249,11 +8256,11 @@ namespace Velvet.Tests
                 DelaySec = 0.2f,
                 When = TransitionWhen.BeforeChildren,
             };
-            _reconciler.Reconcile(Root, Array.Empty<VNode>(), Tree("hidden", transition));
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), Tree("hidden", transition, parentPoses: s_fade));
 
             // Act — flip the parent's label. Sample shortly before the 600ms slot (DelaySec + DurationSec)
             // and again once it elapses.
-            _reconciler.Reconcile(Root, Tree("hidden", transition), Tree("visible", transition));
+            _reconciler.Reconcile(Root, Tree("hidden", transition, parentPoses: s_fade), Tree("visible", transition, parentPoses: s_fade));
             for (var i = 0; i < 35; i++) Tick();
             var beforeSlot = Root.Q<VisualElement>("c0").ClassListContains("opacity-100");
             AdvancePast(0.2f);
@@ -8265,10 +8272,27 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AHoverOpacityInForce_When_ASpringVariantSwapsInAPlainOpacity_Then_TheHoverOpacityIsDrawn()
+        public void Given_BeforeChildrenOnAParentWithNoPoses_When_TheLabelFlips_Then_TheChildSwapsAtOnce()
         {
-            // Arrange — hover:opacity-50 outranks the plain opacity-100 the pose swaps in, as in CSS, so the swap
-            // plans no opacity channel and the element keeps drawing 0.5.
+            // Arrange — a delay and a duration of a second the parent plays nothing over.
+            var transition = new StyleTransitionConfig
+            {
+                DurationSec = 1f, DelaySec = 1f, When = TransitionWhen.BeforeChildren,
+            };
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), Tree("hidden", transition));
+
+            // Act
+            _reconciler.Reconcile(Root, Tree("hidden", transition), Tree("visible", transition));
+            for (var i = 0; i < 6; i++) Tick();
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("c0").ClassListContains("opacity-100"), Is.True);
+        }
+
+        [Test]
+        public void Given_AHoverOpacityInForce_When_ASpringVariantSwapsInAPlainOpacity_Then_ThePosesOpacityIsDrawn()
+        {
+            // Arrange — as in Framer Motion, whose inline value of the pose outranks a :hover rule of the element's own.
             VelvetStyleUtilities.AttachTo(Root);
             var spring = new StyleTransitionConfig { Type = TransitionType.Spring, Stiffness = 100f, Damping = 10f, Mass = 1f };
             VNode[] Tree(string label) => new VNode[]
@@ -8290,11 +8314,11 @@ namespace Velvet.Tests
             AdvancePast(2f);
 
             // Assert
-            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-4f));
         }
 
         [Test]
-        public void Given_AHoverOpacityInForceNamingTheFromPose_When_ASpringVariantSwapsItOut_Then_TheHoverOpacityIsDrawn()
+        public void Given_AHoverOpacityInForceNamingTheFromPose_When_ASpringVariantSwapsItOut_Then_ThePosesOpacityIsDrawn()
         {
             // Arrange — the swap takes the pose's opacity-50 out while hover:opacity-50, the same class, still applies.
             VelvetStyleUtilities.AttachTo(Root);
@@ -8319,7 +8343,7 @@ namespace Velvet.Tests
             AdvancePast(2f);
 
             // Assert
-            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-4f));
         }
 
         [Test]
